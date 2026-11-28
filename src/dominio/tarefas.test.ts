@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { gerarTarefas } from './tarefas';
-import type { Objetivo } from './tipos';
+import { gerarTarefas, listarTarefasDeHoje } from './tarefas';
+import type { Objetivo, Tarefa } from './tipos';
 
 function criarObjetivoBase(sobrescritas: Partial<Objetivo> = {}): Objetivo {
   return {
@@ -63,5 +63,76 @@ describe('gerarTarefas', () => {
     );
 
     expect(tarefas).toEqual([]);
+  });
+});
+
+function criarTarefaBase(sobrescritas: Partial<Tarefa> = {}): Tarefa {
+  return {
+    id: 'tar-1',
+    objetivoId: 'obj-1',
+    unidade: 1,
+    parte: 1,
+    titulo: 'Tarefa 1',
+    dataPlanejada: '2026-11-28',
+    status: 'pendente',
+    concluidaEm: null,
+    ...sobrescritas,
+  };
+}
+
+describe('listarTarefasDeHoje', () => {
+  it('retorna somente tarefas planejadas para hoje de objetivos não pausados', () => {
+    const objetivos: Objetivo[] = [
+      criarObjetivoBase({ id: 'obj-ativo', status: 'ativo' }),
+      criarObjetivoBase({ id: 'obj-pausado', status: 'pausado' }),
+      criarObjetivoBase({ id: 'obj-concluido', status: 'concluido' }),
+    ];
+
+    const tarefas: Tarefa[] = [
+      criarTarefaBase({
+        id: 'tar-hoje-ativo',
+        objetivoId: 'obj-ativo',
+        dataPlanejada: '2026-11-28',
+      }),
+      criarTarefaBase({
+        id: 'tar-amanha-ativo',
+        objetivoId: 'obj-ativo',
+        dataPlanejada: '2026-11-29',
+      }),
+      criarTarefaBase({
+        id: 'tar-ontem-ativo',
+        objetivoId: 'obj-ativo',
+        dataPlanejada: '2026-11-27',
+      }),
+      criarTarefaBase({
+        id: 'tar-sem-data',
+        objetivoId: 'obj-ativo',
+        dataPlanejada: null,
+      }),
+      criarTarefaBase({
+        id: 'tar-hoje-pausado',
+        objetivoId: 'obj-pausado',
+        dataPlanejada: '2026-11-28',
+      }),
+      criarTarefaBase({
+        id: 'tar-hoje-concluido',
+        objetivoId: 'obj-concluido',
+        dataPlanejada: '2026-11-28',
+        status: 'feita',
+        concluidaEm: '2026-11-28T15:00:00.000Z',
+      }),
+      criarTarefaBase({
+        id: 'tar-solta',
+        objetivoId: null,
+        dataPlanejada: '2026-11-28',
+      }),
+    ];
+
+    const resultado = listarTarefasDeHoje(objetivos, tarefas, '2026-11-28');
+
+    expect(resultado.map((tarefa) => tarefa.id)).toEqual([
+      'tar-hoje-ativo',
+      'tar-hoje-concluido',
+    ]);
   });
 });

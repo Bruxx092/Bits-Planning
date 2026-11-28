@@ -63,3 +63,22 @@ export function gerarTarefas(
 
   return tarefas;
 }
+
+export function listarTarefasDeHoje(
+  objetivos: readonly Objetivo[],
+  tarefas: readonly Tarefa[],
+  hoje: DataLocal,
+): Tarefa[] {
+  const objetivosPorId = new Map(
+    objetivos.map((objetivo) => [objetivo.id, objetivo]),
+  );
+
+  return tarefas.filter((tarefa) => {
+    if (tarefa.dataPlanejada !== hoje || tarefa.objetivoId === null) {
+      return false;
+    }
+
+    const objetivo = objetivosPorId.get(tarefa.objetivoId);
+    return objetivo !== undefined && objetivo.status !== 'pausado';
+  });
+}
