@@ -32,6 +32,7 @@ export interface PayloadCriarObjetivo {
   readonly titulo: string;
   readonly plano: PlanoInicialObjetivo;
   readonly prazo: DataLocal;
+  readonly diasAtivos?: readonly DiaDaSemana[];
   readonly hoje: DataLocal;
   readonly criadoEm: string;
   readonly criarIdTarefa?: () => string;
@@ -103,18 +104,36 @@ function camposDeUnidadeDoPlano(
   }
 }
 
+function normalizarDiasAtivos(
+  diasAtivos?: readonly DiaDaSemana[],
+): DiaDaSemana[] {
+  if (diasAtivos === undefined) {
+    return [...TODOS_OS_DIAS];
+  }
+
+  return Array.from(new Set(diasAtivos)).sort((a, b) => a - b);
+}
+
 export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
   switch (acao.type) {
     case 'CRIAR_OBJETIVO': {
-      const { idObjetivo, titulo, plano, prazo, hoje, criadoEm, criarIdTarefa } =
-        acao.payload;
+      const {
+        idObjetivo,
+        titulo,
+        plano,
+        prazo,
+        diasAtivos,
+        hoje,
+        criadoEm,
+        criarIdTarefa,
+      } = acao.payload;
 
       const novoObjetivo: Objetivo = {
         id: idObjetivo,
         titulo: titulo.trim(),
         ...camposDeUnidadeDoPlano(plano),
         prazo,
-        diasAtivos: TODOS_OS_DIAS,
+        diasAtivos: normalizarDiasAtivos(diasAtivos),
         status: 'ativo',
         criadoEm,
       };
