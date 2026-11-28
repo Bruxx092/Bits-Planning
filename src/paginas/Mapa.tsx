@@ -35,6 +35,7 @@ function CanvasMapa() {
     estado,
     criarObjetivo,
     concluirTarefa,
+    reabrirTarefa,
     moverNo,
     organizarMapaPorDia,
   } = useAppEstado();
@@ -165,28 +166,13 @@ function CanvasMapa() {
   const mapaVazio = estado.objetivos.length === 0 && estado.tarefas.length === 0;
 
   return (
-    <div className="flex h-full flex-col bg-canvas text-text">
-      <header className="flex items-center justify-between border-b-[length:var(--hairline)] border-border bg-surface px-5 py-3">
-        <div className="flex items-center gap-2.5">
-          <span
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-pill bg-fill-subtle text-text-2"
-            aria-hidden="true"
-          >
-            <IconeMapa size={16} strokeWidth={1.5} />
-          </span>
-          <h1 className="text-base font-semibold tracking-[-0.015em] text-text">
-            Bits Planning
-          </h1>
-        </div>
-      </header>
-
-      <main className="relative flex-1 overflow-hidden">
-        <div className="pointer-events-none absolute inset-x-0 top-4 z-10 flex justify-center px-4">
-          <div
-            role="toolbar"
-            aria-label="Ações do Mapa"
-            className="pointer-events-auto inline-flex items-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface/90 p-1.5 shadow-sm backdrop-blur-md"
-          >
+    <main className="relative flex-1 overflow-hidden">
+      <div className="pointer-events-none absolute inset-x-0 top-4 z-10 flex justify-center px-4">
+        <div
+          role="toolbar"
+          aria-label="Ações do Mapa"
+          className="pointer-events-auto inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface/90 p-1.5 shadow-sm backdrop-blur-md"
+        >
             <button
               type="button"
               onClick={abrirFormulario}
@@ -271,11 +257,11 @@ function CanvasMapa() {
             tarefa={tarefaSelecionada}
             objetivo={objetivoDaTarefa}
             aoConcluir={concluirTarefa}
+            aoReabrir={reabrirTarefa}
             aoFechar={() => setTarefaSelecionadaId(null)}
           />
         )}
-      </main>
-    </div>
+    </main>
   );
 }
 
