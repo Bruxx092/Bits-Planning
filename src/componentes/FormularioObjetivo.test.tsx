@@ -121,3 +121,131 @@ describe('FormularioObjetivo (T04)', () => {
     );
   });
 });
+
+describe('FormularioObjetivo — dias ativos e erros de distribuição (T03)', () => {
+  it('envia os dias da semana ativos escolhidos pelo usuário', async () => {
+    const user = userEvent.setup();
+    const aoCriar = vi.fn();
+
+    render(
+      <FormularioObjetivo
+        hoje="2026-11-23"
+        aoCriar={aoCriar}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    await user.type(
+      screen.getByLabelText(/Título do objetivo/i),
+      'Estudar Algoritmos',
+    );
+
+    // Todos os dias começam marcados; desmarca Dom, Seg, Qua, Sex e Sáb para deixar só Ter (2) e Qui (4)
+    await user.click(screen.getByRole('checkbox', { name: /Domingo/i }));
+    await user.click(screen.getByRole('checkbox', { name: /Segunda-feira/i }));
+    await user.click(screen.getByRole('checkbox', { name: /Quarta-feira/i }));
+    await user.click(screen.getByRole('checkbox', { name: /Sexta-feira/i }));
+    await user.click(screen.getByRole('checkbox', { name: /Sábado/i }));
+
+    await user.click(screen.getByRole('button', { name: /Criar objetivo/i }));
+
+    expect(aoCriar).toHaveBeenCalledTimes(1);
+    expect(aoCriar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        titulo: 'Estudar Algoritmos',
+        diasAtivos: [2, 4],
+      }),
+    );
+  });
+
+  it('exibe erro claro quando o prazo é anterior à data de início (PRAZO_INVALIDO)', async () => {
+    const user = userEvent.setup();
+    const aoCriar = vi.fn();
+
+    render(
+      <FormularioObjetivo
+        hoje="2026-11-23"
+        aoCriar={aoCriar}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    await user.type(
+      screen.getByLabelText(/Título do objetivo/i),
+      'Prazo Vencido',
+    );
+
+    const campoPrazo = screen.getByLabelText(/Prazo/i);
+    await user.clear(campoPrazo);
+    await user.type(campoPrazo, '2026-11-22');
+
+    await user.click(screen.getByRole('button', { name: /Criar objetivo/i }));
+
+    expect(screen.getByRole('alert').textContent).toMatch(
+      /prazo igual ou posterior/i,
+    );
+    expect(aoCriar).not.toHaveBeenCalled();
+  });
+
+  it('exibe erro claro quando nenhum dia ativo está marcado (SEM_DIAS_DISPONIVEIS)', async () => {
+    const user = userEvent.setup();
+    const aoCriar = vi.fn();
+
+    render(
+      <FormularioObjetivo
+        hoje="2026-11-23"
+        aoCriar={aoCriar}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    await user.type(screen.getByLabelText(/Título do objetivo/i), 'Sem Dias');
+
+    for (const checkbox of screen.getAllByRole('checkbox')) {
+      await user.click(checkbox);
+    }
+
+    await user.click(screen.getByRole('button', { name: /Criar objetivo/i }));
+
+    expect(screen.getByRole('alert').textContent).toMatch(
+      /selecione pelo menos um dia/i,
+    );
+    expect(aoCriar).not.toHaveBeenCalled();
+  });
+
+  it('exibe erro claro quando nenhum dia ativo cai no intervalo até o prazo (SEM_DIAS_DISPONIVEIS)', async () => {
+    const user = userEvent.setup();
+    const aoCriar = vi.fn();
+
+    render(
+      <FormularioObjetivo
+        hoje="2026-11-23"
+        aoCriar={aoCriar}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    await user.type(
+      screen.getByLabelText(/Título do objetivo/i),
+      'Só Fim de Semana',
+    );
+
+    // Deixa apenas Sábado e Domingo marcados num intervalo de segunda (23/11) a sexta (27/11)
+    await user.click(screen.getByRole('checkbox', { name: /Segunda-feira/i }));
+    await user.click(screen.getByRole('checkbox', { name: /Terça-feira/i }));
+    await user.click(screen.getByRole('checkbox', { name: /Quarta-feira/i }));
+    await user.click(screen.getByRole('checkbox', { name: /Quinta-feira/i }));
+    await user.click(screen.getByRole('checkbox', { name: /Sexta-feira/i }));
+
+    const campoPrazo = screen.getByLabelText(/Prazo/i);
+    await user.clear(campoPrazo);
+    await user.type(campoPrazo, '2026-11-27');
+
+    await user.click(screen.getByRole('button', { name: /Criar objetivo/i }));
+
+    expect(screen.getByRole('alert').textContent).toMatch(
+      /nenhum dia ativo/i,
+    );
+    expect(aoCriar).not.toHaveBeenCalled();
+  });
+});
