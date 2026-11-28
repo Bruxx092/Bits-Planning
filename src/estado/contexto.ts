@@ -1,9 +1,10 @@
 import { createContext, useContext } from 'react';
 import type { DataLocal, EstadoApp, PosicaoMapa } from '../dominio/tipos';
+import type { PlanoInicialObjetivo } from './reducer';
 
 export interface EntradaCriarObjetivo {
   readonly titulo: string;
-  readonly quantidadeTarefas: number;
+  readonly plano: PlanoInicialObjetivo;
   readonly prazo: DataLocal;
 }
 

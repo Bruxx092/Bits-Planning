@@ -11,10 +11,26 @@ import type {
 
 const TODOS_OS_DIAS: readonly DiaDaSemana[] = [0, 1, 2, 3, 4, 5, 6];
 
+export type PlanoInicialObjetivo =
+  | {
+      readonly modo: 'quantidade';
+      readonly quantidadeTarefas: number;
+    }
+  | {
+      readonly modo: 'unidades';
+      readonly nomeUnidade: string;
+      readonly primeiraUnidade: number;
+      readonly ultimaUnidade: number;
+      readonly tarefasPorUnidade: number;
+    }
+  | {
+      readonly modo: 'livre';
+    };
+
 export interface PayloadCriarObjetivo {
   readonly idObjetivo: string;
   readonly titulo: string;
-  readonly quantidadeTarefas: number;
+  readonly plano: PlanoInicialObjetivo;
   readonly prazo: DataLocal;
   readonly hoje: DataLocal;
   readonly criadoEm: string;
@@ -50,27 +66,53 @@ export type AcaoApp =
       readonly type: 'ORGANIZAR_POR_DIA';
     };
 
+function camposDeUnidadeDoPlano(
+  plano: PlanoInicialObjetivo,
+): Pick<
+  Objetivo,
+  'nomeUnidade' | 'primeiraUnidade' | 'ultimaUnidade' | 'tarefasPorUnidade'
+> {
+  switch (plano.modo) {
+    case 'quantidade': {
+      const temTarefas = plano.quantidadeTarefas > 0;
+      return {
+        nomeUnidade: 'Tarefa',
+        primeiraUnidade: temTarefas ? 1 : null,
+        ultimaUnidade: temTarefas ? plano.quantidadeTarefas : null,
+        tarefasPorUnidade: 1,
+      };
+    }
+
+    case 'unidades': {
+      const nomeLimpo = plano.nomeUnidade.trim();
+      return {
+        nomeUnidade: nomeLimpo.length > 0 ? nomeLimpo : 'Tarefa',
+        primeiraUnidade: plano.primeiraUnidade,
+        ultimaUnidade: plano.ultimaUnidade,
+        tarefasPorUnidade: plano.tarefasPorUnidade,
+      };
+    }
+
+    case 'livre':
+      return {
+        nomeUnidade: null,
+        primeiraUnidade: null,
+        ultimaUnidade: null,
+        tarefasPorUnidade: 1,
+      };
+  }
+}
+
 export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
   switch (acao.type) {
     case 'CRIAR_OBJETIVO': {
-      const {
-        idObjetivo,
-        titulo,
-        quantidadeTarefas,
-        prazo,
-        hoje,
-        criadoEm,
-        criarIdTarefa,
-      } = acao.payload;
+      const { idObjetivo, titulo, plano, prazo, hoje, criadoEm, criarIdTarefa } =
+        acao.payload;
 
-      const temTarefas = quantidadeTarefas > 0;
       const novoObjetivo: Objetivo = {
         id: idObjetivo,
         titulo: titulo.trim(),
-        nomeUnidade: 'Tarefa',
-        primeiraUnidade: temTarefas ? 1 : null,
-        ultimaUnidade: temTarefas ? quantidadeTarefas : null,
-        tarefasPorUnidade: 1,
+        ...camposDeUnidadeDoPlano(plano),
         prazo,
         diasAtivos: TODOS_OS_DIAS,
         status: 'ativo',
