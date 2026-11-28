@@ -30,6 +30,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
         titulo: entrada.titulo,
         plano: entrada.plano,
         prazo: entrada.prazo,
+        diasAtivos: entrada.diasAtivos,
         hoje: formatarDataLocal(agora),
         criadoEm: agora.toISOString(),
       },

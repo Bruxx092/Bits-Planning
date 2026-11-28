@@ -1,4 +1,4 @@
-import type { DataLocal } from './tipos';
+import type { DataLocal, DiaDaSemana } from './tipos';
 
 export function formatarDataLocal(data: Date): DataLocal {
   const ano = String(data.getFullYear()).padStart(4, '0');
@@ -34,4 +34,9 @@ export function listarDatasNoIntervalo(
 export function formatarDataExibicao(data: DataLocal): string {
   const [ano, mes, dia] = data.split('-');
   return `${dia}/${mes}/${ano}`;
+}
+
+export function diaDaSemanaLocal(data: DataLocal): DiaDaSemana {
+  const [ano, mes, dia] = data.split('-').map(Number);
+  return new Date(ano, mes - 1, dia, 12).getDay() as DiaDaSemana;
 }

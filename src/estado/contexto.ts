@@ -1,11 +1,17 @@
 import { createContext, useContext } from 'react';
-import type { DataLocal, EstadoApp, PosicaoMapa } from '../dominio/tipos';
+import type {
+  DataLocal,
+  DiaDaSemana,
+  EstadoApp,
+  PosicaoMapa,
+} from '../dominio/tipos';
 import type { PlanoInicialObjetivo } from './reducer';
 
 export interface EntradaCriarObjetivo {
   readonly titulo: string;
   readonly plano: PlanoInicialObjetivo;
   readonly prazo: DataLocal;
+  readonly diasAtivos?: readonly DiaDaSemana[];
 }
 
 export interface ValorAppContext {

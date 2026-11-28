@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
 import { formatarDataLocal } from '../dominio/datas';
-import type { DataLocal } from '../dominio/tipos';
+import { distribuirTarefas } from '../dominio/distribuicao';
+import type { DataLocal, DiaDaSemana } from '../dominio/tipos';
 import type { EntradaCriarObjetivo } from '../estado/contexto';
 import type { PlanoInicialObjetivo } from '../estado/reducer';
 
@@ -10,9 +11,26 @@ export type DadosFormularioObjetivo = EntradaCriarObjetivo;
 type ModoCriacao = PlanoInicialObjetivo['modo'];
 
 interface FormularioObjetivoProps {
+  readonly hoje?: DataLocal;
   readonly aoCriar: (dados: DadosFormularioObjetivo) => void;
   readonly aoFechar: () => void;
 }
+
+const DIAS_DA_SEMANA: readonly {
+  readonly valor: DiaDaSemana;
+  readonly sigla: string;
+  readonly nome: string;
+}[] = [
+  { valor: 0, sigla: 'Dom', nome: 'Domingo' },
+  { valor: 1, sigla: 'Seg', nome: 'Segunda-feira' },
+  { valor: 2, sigla: 'Ter', nome: 'Terça-feira' },
+  { valor: 3, sigla: 'Qua', nome: 'Quarta-feira' },
+  { valor: 4, sigla: 'Qui', nome: 'Quinta-feira' },
+  { valor: 5, sigla: 'Sex', nome: 'Sexta-feira' },
+  { valor: 6, sigla: 'Sáb', nome: 'Sábado' },
+];
+
+const TODOS_OS_DIAS: readonly DiaDaSemana[] = [0, 1, 2, 3, 4, 5, 6];
 
 const OPCOES_MODO: readonly {
   readonly valor: ModoCriacao;
@@ -36,10 +54,40 @@ const OPCOES_MODO: readonly {
   },
 ];
 
-function sugerirPrazoPadrao(hoje: Date): DataLocal {
-  return formatarDataLocal(
-    new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 11, 12),
-  );
+function sugerirPrazoPadrao(dataBase: DataLocal): DataLocal {
+  const [ano, mes, dia] = dataBase.split('-').map(Number);
+  return formatarDataLocal(new Date(ano, mes - 1, dia + 11, 12));
+}
+
+function validarCalendario(
+  hoje: DataLocal,
+  prazo: DataLocal,
+  diasAtivos: readonly DiaDaSemana[],
+): string | null {
+  if (!prazo) {
+    return 'Informe um prazo para o objetivo.';
+  }
+
+  try {
+    distribuirTarefas({
+      tarefasRestantes: 1,
+      dataInicio: hoje,
+      prazo,
+      diasAtivos,
+    });
+    return null;
+  } catch (erro) {
+    if (erro instanceof Error && erro.message === 'PRAZO_INVALIDO') {
+      return 'Escolha um prazo igual ou posterior a hoje.';
+    }
+    if (erro instanceof Error && erro.message === 'SEM_DIAS_DISPONIVEIS') {
+      if (diasAtivos.length === 0) {
+        return 'Selecione pelo menos um dia da semana ativo.';
+      }
+      return 'Nenhum dia ativo cai entre hoje e o prazo escolhido. Ajuste o prazo ou os dias ativos.';
+    }
+    return 'Não foi possível calcular a distribuição com os dados informados.';
+  }
 }
 
 function lerInteiro(texto: string): number | null {
@@ -127,11 +175,11 @@ function validarPlanoInicial(campos: {
 }
 
 export function FormularioObjetivo({
+  hoje: hojeProp,
   aoCriar,
   aoFechar,
 }: FormularioObjetivoProps) {
-  const agora = new Date();
-  const hoje = formatarDataLocal(agora);
+  const hoje = hojeProp ?? formatarDataLocal(new Date());
 
   const [titulo, setTitulo] = useState('');
   const [modo, setModo] = useState<ModoCriacao>('quantidade');
@@ -141,12 +189,24 @@ export function FormularioObjetivo({
   const [ultimaUnidadeTexto, setUltimaUnidadeTexto] = useState('10');
   const [tarefasPorUnidadeTexto, setTarefasPorUnidadeTexto] = useState('1');
   const [prazo, setPrazo] = useState<DataLocal>(() =>
-    sugerirPrazoPadrao(agora),
+    sugerirPrazoPadrao(hoje),
   );
+  const [diasAtivos, setDiasAtivos] = useState<DiaDaSemana[]>([
+    ...TODOS_OS_DIAS,
+  ]);
   const [erro, setErro] = useState<string | null>(null);
 
   function aoAlterarModo(novoModo: ModoCriacao) {
     setModo(novoModo);
+    setErro(null);
+  }
+
+  function alternarDiaAtivo(dia: DiaDaSemana) {
+    setDiasAtivos((atual) =>
+      atual.includes(dia)
+        ? atual.filter((item) => item !== dia)
+        : [...atual, dia].sort((a, b) => a - b),
+    );
     setErro(null);
   }
 
@@ -172,8 +232,9 @@ export function FormularioObjetivo({
       return;
     }
 
-    if (!prazo || prazo < hoje) {
-      setErro('Escolha um prazo igual ou posterior a hoje.');
+    const erroCalendario = validarCalendario(hoje, prazo, diasAtivos);
+    if (erroCalendario !== null) {
+      setErro(erroCalendario);
       return;
     }
 
@@ -182,6 +243,7 @@ export function FormularioObjetivo({
       titulo: tituloLimpo,
       plano: resultadoPlano.plano,
       prazo,
+      diasAtivos,
     });
   }
 
@@ -384,6 +446,40 @@ export function FormularioObjetivo({
             className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text tabular-nums"
           />
         </div>
+
+        <fieldset className="flex flex-col gap-1.5 border-0 p-0">
+          <legend className="mb-1.5 text-sm font-medium text-text">
+            Dias da semana ativos
+          </legend>
+          <div className="grid grid-cols-7 gap-1.5">
+            {DIAS_DA_SEMANA.map((dia) => {
+              const selecionado = diasAtivos.includes(dia.valor);
+              return (
+                <label
+                  key={dia.valor}
+                  title={dia.nome}
+                  className={`flex min-h-[44px] cursor-pointer items-center justify-center rounded-row border text-xs font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${
+                    selecionado
+                      ? 'border-btn-primary-bg bg-btn-primary-bg text-btn-primary-text'
+                      : 'border-border bg-canvas text-text-2 hover:bg-fill-subtle hover:text-text'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selecionado}
+                    onChange={() => alternarDiaAtivo(dia.valor)}
+                    aria-label={dia.nome}
+                    className="sr-only"
+                  />
+                  <span aria-hidden="true">{dia.sigla}</span>
+                </label>
+              );
+            })}
+          </div>
+          <p className="text-xs text-text-2">
+            As tarefas serão distribuídas apenas nos dias marcados até o prazo.
+          </p>
+        </fieldset>
 
         {erro && (
           <p

@@ -171,3 +171,36 @@ describe('estadoReducer — CRIAR_OBJETIVO (T04)', () => {
     expect(proximo.mapa.posicoes['obj:obj-livre']).toEqual({ x: 0, y: 0 });
   });
 });
+
+describe('estadoReducer — diasAtivos em CRIAR_OBJETIVO (T03)', () => {
+  it('persiste diasAtivos normalizados e gera tarefas apenas nos dias escolhidos', () => {
+    let seq = 0;
+    const proximo = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-ter-qui',
+        titulo: 'Inglês Técnico',
+        plano: { modo: 'quantidade', quantidadeTarefas: 10 },
+        prazo: '2026-12-06',
+        diasAtivos: [4, 2, 2],
+        hoje: '2026-11-23',
+        criadoEm: '2026-11-23T10:00:00.000Z',
+        criarIdTarefa: () => `tar-${++seq}`,
+      },
+    });
+
+    expect(proximo.objetivos[0].diasAtivos).toEqual([2, 4]);
+    expect(proximo.tarefas.map((t) => t.dataPlanejada)).toEqual([
+      '2026-11-24',
+      '2026-11-24',
+      '2026-11-24',
+      '2026-11-26',
+      '2026-11-26',
+      '2026-11-26',
+      '2026-12-01',
+      '2026-12-01',
+      '2026-12-03',
+      '2026-12-03',
+    ]);
+  });
+});

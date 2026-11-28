@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  diaDaSemanaLocal,
   formatarDataExibicao,
   formatarDataLocal,
   listarDatasNoIntervalo,
@@ -38,5 +39,13 @@ describe('datas locais', () => {
   it('formata DataLocal para exibição brasileira DD/MM/YYYY', () => {
     expect(formatarDataExibicao('2026-11-24')).toBe('24/11/2026');
     expect(formatarDataExibicao('2026-01-05')).toBe('05/01/2026');
+  });
+
+  it('retorna o dia da semana local (0 = domingo até 6 = sábado) sem depender de UTC', () => {
+    expect(diaDaSemanaLocal('2026-11-22')).toBe(0); // domingo
+    expect(diaDaSemanaLocal('2026-11-23')).toBe(1); // segunda
+    expect(diaDaSemanaLocal('2026-11-24')).toBe(2); // terça
+    expect(diaDaSemanaLocal('2026-11-26')).toBe(4); // quinta
+    expect(diaDaSemanaLocal('2026-11-28')).toBe(6); // sábado
   });
 });
