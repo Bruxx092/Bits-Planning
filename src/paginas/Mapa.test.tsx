@@ -250,3 +250,339 @@ describe('Fluxo ponta a ponta no Mapa (T02)', () => {
     expect(salvo.tarefas).toEqual([]);
   });
 });
+
+describe('Gerenciar objetivos no Mapa (T08)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.location.hash = '#/';
+  });
+
+  it('abre PainelObjetivo ao clicar no objetivo, edita título/prazo/dias sem sobrescrever dataPlanejada das tarefas e sugere Distribuir', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const prazoOriginal = dataDaquiADias(5);
+    const prazoNovo = dataDaquiADias(15);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Estudar TypeScript',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: prazoOriginal,
+            diasAtivos: [1, 2, 3, 4, 5],
+            status: 'ativo',
+            criadoEm: '2026-11-28T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-1',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Tarefa 1',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'tar-2',
+            objetivoId: 'obj-1',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Tarefa 2',
+            dataPlanejada: prazoOriginal,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: {
+          posicoes: {
+            'obj:obj-1': { x: 0, y: 0 },
+            'tar:tar-1': { x: 320, y: 0 },
+            'tar:tar-2': { x: 540, y: 0 },
+          },
+        },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Estudar TypeScript/i }),
+    );
+
+    const painel = screen.getByRole('complementary', {
+      name: /Detalhes do objetivo/i,
+    });
+    const campoTitulo = within(painel).getByLabelText(/Título do objetivo/i);
+    await user.clear(campoTitulo);
+    await user.type(campoTitulo, 'TypeScript Estrito');
+
+    const campoPrazo = within(painel).getByLabelText(/Prazo/i);
+    await user.clear(campoPrazo);
+    await user.type(campoPrazo, prazoNovo);
+
+    await user.click(within(painel).getByRole('checkbox', { name: /Sábado/i }));
+    await user.click(
+      within(painel).getByRole('button', { name: /Salvar alterações/i }),
+    );
+
+    expect(within(painel).getByRole('status').textContent).toMatch(
+      /Distribuir/i,
+    );
+    expect(screen.getByText('TypeScript Estrito')).toBeTruthy();
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(salvo.objetivos[0]).toMatchObject({
+      titulo: 'TypeScript Estrito',
+      prazo: prazoNovo,
+      diasAtivos: [1, 2, 3, 4, 5, 6],
+    });
+    expect(
+      salvo.tarefas.map((t: { dataPlanejada: string }) => t.dataPlanejada),
+    ).toEqual([hoje, prazoOriginal]);
+  });
+
+  it('pausa objetivo atenuando no Mapa e ocultando suas tarefas em Hoje, e retoma restaurando normalmente', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Projeto Pessoal',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo: hoje,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-28T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-1',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Escrever testes',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Projeto Pessoal/i }));
+    const painel = screen.getByRole('complementary', {
+      name: /Detalhes do objetivo/i,
+    });
+    await user.click(
+      within(painel).getByRole('button', { name: /Pausar objetivo/i }),
+    );
+
+    const botaoNoObjetivo = screen.getByRole('button', {
+      name: /Projeto Pessoal/i,
+    });
+    expect(botaoNoObjetivo.getAttribute('data-status')).toBe('pausado');
+    expect(within(botaoNoObjetivo).getByText('Pausado')).toBeTruthy();
+
+    // Ir para Hoje: tarefa do objetivo pausado não aparece
+    const nav = screen.getByRole('navigation', {
+      name: /Navegação principal/i,
+    });
+    await user.click(within(nav).getByRole('link', { name: /Hoje/i }));
+    expect(screen.queryByText('Escrever testes')).toBeNull();
+    expect(screen.getByText(/Nenhuma tarefa planejada para hoje/i)).toBeTruthy();
+
+    // Voltar para o Mapa e retomar
+    await user.click(within(nav).getByRole('link', { name: /Mapa/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Projeto Pessoal/i }));
+    const painelReaberto = screen.getByRole('complementary', {
+      name: /Detalhes do objetivo/i,
+    });
+    await user.click(
+      within(painelReaberto).getByRole('button', { name: /Retomar objetivo/i }),
+    );
+
+    expect(
+      screen
+        .getByRole('button', { name: /Projeto Pessoal/i })
+        .getAttribute('data-status'),
+    ).toBe('ativo');
+
+    await user.click(within(nav).getByRole('link', { name: /Hoje/i }));
+    expect(screen.getByText('Escrever testes')).toBeTruthy();
+  });
+
+  it('permite concluir manualmente e excluir com confirmação limpando tarefas e posições no storage', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Objetivo Temporário',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: hoje,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-28T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-1',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Tarefa 1',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'tar-2',
+            objetivoId: 'obj-1',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Tarefa 2',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: {
+          posicoes: {
+            'obj:obj-1': { x: 10, y: 20 },
+            'tar:tar-1': { x: 320, y: 0 },
+            'tar:tar-2': { x: 320, y: 90 },
+          },
+        },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Objetivo Temporário/i }),
+    );
+    const painel = screen.getByRole('complementary', {
+      name: /Detalhes do objetivo/i,
+    });
+
+    // Concluir manualmente
+    await user.click(
+      within(painel).getByRole('button', { name: /Concluir objetivo/i }),
+    );
+    const botaoObjetivo = screen.getByRole('button', {
+      name: /Objetivo Temporário/i,
+    });
+    expect(within(botaoObjetivo).getByText('Concluído')).toBeTruthy();
+
+    // Excluir com confirmação explícita
+    await user.click(
+      within(painel).getByRole('button', { name: /Excluir objetivo/i }),
+    );
+    await user.click(
+      within(painel).getByRole('button', { name: /Confirmar exclusão/i }),
+    );
+
+    expect(screen.queryByText('Objetivo Temporário')).toBeNull();
+    expect(screen.queryByText('Tarefa 1')).toBeNull();
+    expect(
+      screen.queryByRole('complementary', { name: /Detalhes do objetivo/i }),
+    ).toBeNull();
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(salvo.objetivos).toEqual([]);
+    expect(salvo.tarefas).toEqual([]);
+    expect(salvo.mapa.posicoes).toEqual({});
+  });
+
+  it('marca o objetivo automaticamente como concluído no Mapa quando sua última tarefa é concluída', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Meta Curta',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo: hoje,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-28T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-1',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Única tarefa',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Única tarefa/i }));
+    const painelTarefa = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    await user.click(
+      within(painelTarefa).getByRole('button', { name: /Concluir tarefa/i }),
+    );
+
+    const botaoObjetivo = screen.getByRole('button', { name: /Meta Curta/i });
+    expect(botaoObjetivo.getAttribute('data-status')).toBe('concluido');
+    expect(within(botaoObjetivo).getByText('Concluído')).toBeTruthy();
+  });
+});

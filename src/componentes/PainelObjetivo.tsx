@@ -1,0 +1,404 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import {
+  CheckCircle2,
+  Circle,
+  PauseCircle,
+  PlayCircle,
+  RotateCcw,
+  Trash2,
+  X,
+} from 'lucide-react';
+import type { Progresso } from '../dominio/progresso';
+import type { DataLocal, DiaDaSemana, Objetivo } from '../dominio/tipos';
+
+export interface DadosEdicaoObjetivo {
+  readonly titulo: string;
+  readonly prazo: DataLocal;
+  readonly diasAtivos: readonly DiaDaSemana[];
+}
+
+interface PainelObjetivoProps {
+  readonly objetivo: Objetivo;
+  readonly progresso: Progresso;
+  readonly aoSalvar: (dados: DadosEdicaoObjetivo) => void;
+  readonly aoPausar: (objetivoId: string) => void;
+  readonly aoRetomar: (objetivoId: string) => void;
+  readonly aoConcluir: (objetivoId: string) => void;
+  readonly aoExcluir: (objetivoId: string) => void;
+  readonly aoFechar: () => void;
+}
+
+const DIAS_DA_SEMANA: readonly {
+  readonly valor: DiaDaSemana;
+  readonly sigla: string;
+  readonly nome: string;
+}[] = [
+  { valor: 0, sigla: 'Dom', nome: 'Domingo' },
+  { valor: 1, sigla: 'Seg', nome: 'Segunda-feira' },
+  { valor: 2, sigla: 'Ter', nome: 'Terça-feira' },
+  { valor: 3, sigla: 'Qua', nome: 'Quarta-feira' },
+  { valor: 4, sigla: 'Qui', nome: 'Quinta-feira' },
+  { valor: 5, sigla: 'Sex', nome: 'Sexta-feira' },
+  { valor: 6, sigla: 'Sáb', nome: 'Sábado' },
+];
+
+function mesmosDias(
+  a: readonly DiaDaSemana[],
+  b: readonly DiaDaSemana[],
+): boolean {
+  const ordenadosA = Array.from(new Set(a)).sort((x, y) => x - y);
+  const ordenadosB = Array.from(new Set(b)).sort((x, y) => x - y);
+  if (ordenadosA.length !== ordenadosB.length) {
+    return false;
+  }
+  return ordenadosA.every((dia, indice) => dia === ordenadosB[indice]);
+}
+
+export function PainelObjetivo({
+  objetivo,
+  progresso,
+  aoSalvar,
+  aoPausar,
+  aoRetomar,
+  aoConcluir,
+  aoExcluir,
+  aoFechar,
+}: PainelObjetivoProps) {
+  const [titulo, setTitulo] = useState(objetivo.titulo);
+  const [prazo, setPrazo] = useState<DataLocal>(objetivo.prazo);
+  const [diasAtivos, setDiasAtivos] = useState<DiaDaSemana[]>(() =>
+    Array.from(new Set(objetivo.diasAtivos)).sort((a, b) => a - b),
+  );
+  const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
+
+  useEffect(() => {
+    function aoTeclar(evento: KeyboardEvent) {
+      if (evento.key !== 'Escape') {
+        return;
+      }
+      if (confirmandoExclusao) {
+        setConfirmandoExclusao(false);
+        return;
+      }
+      aoFechar();
+    }
+
+    window.addEventListener('keydown', aoTeclar);
+    return () => window.removeEventListener('keydown', aoTeclar);
+  }, [aoFechar, confirmandoExclusao]);
+
+  function alternarDiaAtivo(dia: DiaDaSemana) {
+    setDiasAtivos((atual) =>
+      atual.includes(dia)
+        ? atual.filter((item) => item !== dia)
+        : [...atual, dia].sort((a, b) => a - b),
+    );
+    setErro(null);
+  }
+
+  function aoEnviar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+
+    const tituloLimpo = titulo.trim();
+    if (tituloLimpo.length === 0) {
+      setErro('Informe um título para o objetivo.');
+      setAviso(null);
+      return;
+    }
+
+    if (prazo.trim().length === 0) {
+      setErro('Informe um prazo para o objetivo.');
+      setAviso(null);
+      return;
+    }
+
+    if (diasAtivos.length === 0) {
+      setErro('Selecione pelo menos um dia da semana ativo.');
+      setAviso(null);
+      return;
+    }
+
+    const calendarioMudou =
+      prazo !== objetivo.prazo || !mesmosDias(diasAtivos, objetivo.diasAtivos);
+
+    setErro(null);
+    aoSalvar({
+      titulo: tituloLimpo,
+      prazo,
+      diasAtivos,
+    });
+
+    if (calendarioMudou) {
+      setAviso(
+        'Prazo ou dias ativos atualizados. As datas das tarefas existentes foram mantidas — use Distribuir quando quiser recalcular o plano.',
+      );
+    } else {
+      setAviso('Alterações salvas.');
+    }
+  }
+
+  const pausado = objetivo.status === 'pausado';
+  const concluido = objetivo.status === 'concluido';
+
+  return (
+    <aside
+      aria-label="Detalhes do objetivo"
+      className="absolute inset-y-0 right-0 z-20 flex w-full max-w-sm flex-col border-l-[length:var(--hairline)] border-border bg-surface shadow-sm"
+    >
+      <div className="flex items-center justify-between border-b-[length:var(--hairline)] border-border px-5 py-4">
+        <h2 className="text-base font-semibold tracking-[-0.015em] text-text">
+          Detalhes do objetivo
+        </h2>
+        <button
+          type="button"
+          onClick={aoFechar}
+          aria-label="Fechar painel do objetivo"
+          className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
+        >
+          <X size={18} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      </div>
+
+      <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
+        <div className="rounded-card border-[length:var(--hairline)] border-border bg-canvas p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {concluido ? (
+              <span className="inline-flex items-center gap-[5px] rounded-pill border border-done-border bg-done-bg px-[10px] py-[3px] text-xs font-medium text-done-text">
+                <CheckCircle2
+                  size={14}
+                  strokeWidth={1.5}
+                  className="shrink-0 text-done-icon"
+                  aria-hidden="true"
+                />
+                Concluído
+              </span>
+            ) : pausado ? (
+              <span className="inline-flex items-center gap-[5px] rounded-pill border border-border bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text-2">
+                <PauseCircle
+                  size={14}
+                  strokeWidth={1.5}
+                  className="shrink-0 text-text-2"
+                  aria-hidden="true"
+                />
+                Pausado
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-[5px] rounded-pill bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text-2">
+                <Circle
+                  size={14}
+                  strokeWidth={1.5}
+                  className="shrink-0 text-text-2"
+                  aria-hidden="true"
+                />
+                Ativo
+              </span>
+            )}
+
+            <span className="text-xs text-text-2 tabular-nums">
+              {progresso.feitos}/{progresso.total} tarefas ({progresso.percentual}
+              %)
+            </span>
+          </div>
+
+          <div
+            className="mt-3 h-1 w-full overflow-hidden rounded-pill bg-fill-subtle"
+            role="progressbar"
+            aria-valuenow={progresso.percentual}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={`Progresso de ${objetivo.titulo}`}
+          >
+            <div
+              className="h-full rounded-pill bg-done-icon transition-all"
+              style={{ width: `${progresso.percentual}%` }}
+            />
+          </div>
+        </div>
+
+        <form onSubmit={aoEnviar} noValidate className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="painel-objetivo-titulo"
+              className="text-sm font-medium text-text"
+            >
+              Título do objetivo
+            </label>
+            <input
+              id="painel-objetivo-titulo"
+              type="text"
+              value={titulo}
+              onChange={(e) => {
+                setTitulo(e.target.value);
+                setErro(null);
+              }}
+              className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text placeholder:text-text-3"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="painel-objetivo-prazo"
+              className="text-sm font-medium text-text"
+            >
+              Prazo
+            </label>
+            <input
+              id="painel-objetivo-prazo"
+              type="date"
+              value={prazo}
+              onChange={(e) => {
+                setPrazo(e.target.value);
+                setErro(null);
+              }}
+              className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text tabular-nums"
+            />
+          </div>
+
+          <fieldset className="flex flex-col gap-1.5 border-0 p-0">
+            <legend className="mb-1.5 text-sm font-medium text-text">
+              Dias da semana ativos
+            </legend>
+            <div className="grid grid-cols-7 gap-1.5">
+              {DIAS_DA_SEMANA.map((dia) => {
+                const selecionado = diasAtivos.includes(dia.valor);
+                return (
+                  <label
+                    key={dia.valor}
+                    title={dia.nome}
+                    className={`flex min-h-[44px] cursor-pointer items-center justify-center rounded-row border text-xs font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${
+                      selecionado
+                        ? 'border-btn-primary-bg bg-btn-primary-bg text-btn-primary-text'
+                        : 'border-border bg-canvas text-text-2 hover:bg-fill-subtle hover:text-text'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selecionado}
+                      onChange={() => alternarDiaAtivo(dia.valor)}
+                      aria-label={dia.nome}
+                      className="sr-only"
+                    />
+                    <span aria-hidden="true">{dia.sigla}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          {erro && (
+            <p
+              role="alert"
+              className="rounded-row border border-late-border bg-late-bg px-3.5 py-2.5 text-xs font-medium text-late-text"
+            >
+              {erro}
+            </p>
+          )}
+
+          {aviso && (
+            <p
+              role="status"
+              className="rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 py-2.5 text-xs text-text-2"
+            >
+              {aviso}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-pill bg-btn-primary-bg px-5 text-sm font-medium text-btn-primary-text transition-opacity hover:opacity-90"
+          >
+            Salvar alterações
+          </button>
+        </form>
+
+        <section
+          aria-label="Ações de status do objetivo"
+          className="flex flex-col gap-2.5 border-t-[length:var(--hairline)] border-border pt-4"
+        >
+          {pausado ? (
+            <button
+              type="button"
+              onClick={() => aoRetomar(objetivo.id)}
+              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
+            >
+              <PlayCircle size={16} strokeWidth={1.5} aria-hidden="true" />
+              Retomar objetivo
+            </button>
+          ) : concluido ? (
+            <button
+              type="button"
+              onClick={() => aoRetomar(objetivo.id)}
+              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
+            >
+              <RotateCcw size={16} strokeWidth={1.5} aria-hidden="true" />
+              Retomar objetivo
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => aoPausar(objetivo.id)}
+              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
+            >
+              <PauseCircle size={16} strokeWidth={1.5} aria-hidden="true" />
+              Pausar objetivo
+            </button>
+          )}
+
+          {!concluido && (
+            <button
+              type="button"
+              onClick={() => aoConcluir(objetivo.id)}
+              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
+            >
+              <CheckCircle2 size={16} strokeWidth={1.5} aria-hidden="true" />
+              Concluir objetivo
+            </button>
+          )}
+        </section>
+
+        <section
+          aria-label="Excluir objetivo"
+          className="mt-auto border-t-[length:var(--hairline)] border-border pt-4"
+        >
+          {confirmandoExclusao ? (
+            <div className="flex flex-col gap-3 rounded-card border border-late-border bg-late-bg p-4">
+              <p className="text-xs font-medium text-late-text">
+                {progresso.total > 0
+                  ? `Excluir este objetivo e suas ${progresso.total} ${progresso.total === 1 ? 'tarefa vinculada' : 'tarefas vinculadas'}? Esta ação não pode ser desfeita.`
+                  : 'Excluir este objetivo? Esta ação não pode ser desfeita.'}
+              </p>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmandoExclusao(false)}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
+                >
+                  Cancelar exclusão
+                </button>
+                <button
+                  type="button"
+                  onClick={() => aoExcluir(objetivo.id)}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-pill border border-late-border bg-surface px-4 text-sm font-medium text-late-text transition-colors hover:bg-late-bg"
+                >
+                  <Trash2 size={15} strokeWidth={1.5} aria-hidden="true" />
+                  Confirmar exclusão
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmandoExclusao(true)}
+              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border border-late-border bg-surface px-4 text-sm font-medium text-late-text transition-colors hover:bg-late-bg"
+            >
+              <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
+              Excluir objetivo
+            </button>
+          )}
+        </section>
+      </div>
+    </aside>
+  );
+}

@@ -1,0 +1,198 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import type { Progresso } from '../dominio/progresso';
+import type { Objetivo } from '../dominio/tipos';
+import { PainelObjetivo } from './PainelObjetivo';
+
+function criarObjetivo(parcial: Partial<Objetivo> = {}): Objetivo {
+  return {
+    id: 'obj-1',
+    titulo: 'Fundamentos de Arquitetura',
+    nomeUnidade: 'Capítulo',
+    primeiraUnidade: 4,
+    ultimaUnidade: 27,
+    tarefasPorUnidade: 1,
+    prazo: '2026-12-10',
+    diasAtivos: [1, 2, 3, 4, 5],
+    status: 'ativo',
+    criadoEm: '2026-11-28T10:00:00.000Z',
+    ...parcial,
+  };
+}
+
+const PROGRESSO_PADRAO: Progresso = {
+  feitos: 6,
+  total: 24,
+  percentual: 25,
+};
+
+describe('PainelObjetivo (T08)', () => {
+  it('preenche os campos com os dados atuais e exibe aviso discreto de Distribuir apenas quando prazo ou dias ativos mudam', async () => {
+    const user = userEvent.setup();
+    const aoSalvar = vi.fn();
+
+    render(
+      <PainelObjetivo
+        objetivo={criarObjetivo()}
+        progresso={PROGRESSO_PADRAO}
+        aoSalvar={aoSalvar}
+        aoPausar={vi.fn()}
+        aoRetomar={vi.fn()}
+        aoConcluir={vi.fn()}
+        aoExcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    const campoTitulo = screen.getByLabelText(/Título do objetivo/i);
+    const campoPrazo = screen.getByLabelText(/Prazo/i);
+
+    expect((campoTitulo as HTMLInputElement).value).toBe(
+      'Fundamentos de Arquitetura',
+    );
+    expect((campoPrazo as HTMLInputElement).value).toBe('2026-12-10');
+    expect(
+      (screen.getByRole('checkbox', { name: /Segunda-feira/i }) as HTMLInputElement)
+        .checked,
+    ).toBe(true);
+    expect(
+      (screen.getByRole('checkbox', { name: /Domingo/i }) as HTMLInputElement)
+        .checked,
+    ).toBe(false);
+
+    // Editar apenas o título não deve exibir sugestão de Distribuir
+    await user.clear(campoTitulo);
+    await user.type(campoTitulo, 'Arquitetura Limpa');
+    await user.click(screen.getByRole('button', { name: /Salvar alterações/i }));
+
+    expect(aoSalvar).toHaveBeenCalledWith({
+      titulo: 'Arquitetura Limpa',
+      prazo: '2026-12-10',
+      diasAtivos: [1, 2, 3, 4, 5],
+    });
+    expect(screen.queryByText(/Distribuir/i)).toBeNull();
+
+    // Alterar prazo ou dias ativos exibe aviso discreto sugerindo Distribuir
+    await user.clear(campoPrazo);
+    await user.type(campoPrazo, '2026-12-20');
+    await user.click(screen.getByRole('checkbox', { name: /Sábado/i }));
+    await user.click(screen.getByRole('button', { name: /Salvar alterações/i }));
+
+    expect(aoSalvar).toHaveBeenLastCalledWith({
+      titulo: 'Arquitetura Limpa',
+      prazo: '2026-12-20',
+      diasAtivos: [1, 2, 3, 4, 5, 6],
+    });
+    expect(screen.getByRole('status').textContent).toMatch(/Distribuir/i);
+  });
+
+  it('valida título vazio e ausência de dias ativos antes de salvar', async () => {
+    const user = userEvent.setup();
+    const aoSalvar = vi.fn();
+
+    render(
+      <PainelObjetivo
+        objetivo={criarObjetivo({ diasAtivos: [1] })}
+        progresso={PROGRESSO_PADRAO}
+        aoSalvar={aoSalvar}
+        aoPausar={vi.fn()}
+        aoRetomar={vi.fn()}
+        aoConcluir={vi.fn()}
+        aoExcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    const campoTitulo = screen.getByLabelText(/Título do objetivo/i);
+    await user.clear(campoTitulo);
+    await user.click(screen.getByRole('button', { name: /Salvar alterações/i }));
+
+    expect(screen.getByRole('alert').textContent).toMatch(/título/i);
+    expect(aoSalvar).not.toHaveBeenCalled();
+
+    await user.type(campoTitulo, 'Título válido');
+    await user.click(screen.getByRole('checkbox', { name: /Segunda-feira/i }));
+    await user.click(screen.getByRole('button', { name: /Salvar alterações/i }));
+
+    expect(screen.getByRole('alert').textContent).toMatch(/pelo menos um dia/i);
+    expect(aoSalvar).not.toHaveBeenCalled();
+  });
+
+  it('exige confirmação explícita antes de excluir o objetivo e permite cancelar', async () => {
+    const user = userEvent.setup();
+    const aoExcluir = vi.fn();
+
+    render(
+      <PainelObjetivo
+        objetivo={criarObjetivo()}
+        progresso={PROGRESSO_PADRAO}
+        aoSalvar={vi.fn()}
+        aoPausar={vi.fn()}
+        aoRetomar={vi.fn()}
+        aoConcluir={vi.fn()}
+        aoExcluir={aoExcluir}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Excluir objetivo/i }));
+    expect(aoExcluir).not.toHaveBeenCalled();
+    expect(screen.getByText(/24 tarefas vinculadas/i)).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: /Cancelar exclusão/i }));
+    expect(screen.queryByRole('button', { name: /Confirmar exclusão/i })).toBeNull();
+    expect(aoExcluir).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: /Excluir objetivo/i }));
+    await user.click(screen.getByRole('button', { name: /Confirmar exclusão/i }));
+    expect(aoExcluir).toHaveBeenCalledTimes(1);
+    expect(aoExcluir).toHaveBeenCalledWith('obj-1');
+  });
+
+  it('aciona pausar, retomar e concluir conforme o status e fecha com Escape', async () => {
+    const user = userEvent.setup();
+    const aoPausar = vi.fn();
+    const aoRetomar = vi.fn();
+    const aoConcluir = vi.fn();
+    const aoFechar = vi.fn();
+
+    const { rerender } = render(
+      <PainelObjetivo
+        objetivo={criarObjetivo({ status: 'ativo' })}
+        progresso={PROGRESSO_PADRAO}
+        aoSalvar={vi.fn()}
+        aoPausar={aoPausar}
+        aoRetomar={aoRetomar}
+        aoConcluir={aoConcluir}
+        aoExcluir={vi.fn()}
+        aoFechar={aoFechar}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Pausar objetivo/i }));
+    expect(aoPausar).toHaveBeenCalledWith('obj-1');
+
+    await user.click(screen.getByRole('button', { name: /Concluir objetivo/i }));
+    expect(aoConcluir).toHaveBeenCalledWith('obj-1');
+
+    rerender(
+      <PainelObjetivo
+        objetivo={criarObjetivo({ status: 'pausado' })}
+        progresso={PROGRESSO_PADRAO}
+        aoSalvar={vi.fn()}
+        aoPausar={aoPausar}
+        aoRetomar={aoRetomar}
+        aoConcluir={aoConcluir}
+        aoExcluir={vi.fn()}
+        aoFechar={aoFechar}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Retomar objetivo/i }));
+    expect(aoRetomar).toHaveBeenCalledWith('obj-1');
+
+    await user.keyboard('{Escape}');
+    expect(aoFechar).toHaveBeenCalledTimes(1);
+  });
+});
