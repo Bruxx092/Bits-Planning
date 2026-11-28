@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { criarEstadoInicial } from '../dados/armazenamento';
 import type { EstadoApp } from '../dominio/tipos';
 import { estadoReducer } from './reducer';
 
@@ -72,5 +73,101 @@ describe('estadoReducer — REABRIR_TAREFA', () => {
 
     expect(proximo.tarefas[0].status).toBe('pendente');
     expect(proximo.objetivos[0].status).toBe('pausado');
+  });
+});
+
+describe('estadoReducer — CRIAR_OBJETIVO (T04)', () => {
+  it('cria objetivo no modo por quantidade mantendo o comportamento do T02 sem campo totalTarefas', () => {
+    let seq = 0;
+    const proximo = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-qtd',
+        titulo: 'Estudar TypeScript',
+        plano: { modo: 'quantidade', quantidadeTarefas: 3 },
+        prazo: '2026-11-30',
+        hoje: '2026-11-28',
+        criadoEm: '2026-11-28T10:00:00.000Z',
+        criarIdTarefa: () => `tar-${++seq}`,
+      },
+    });
+
+    expect(proximo.objetivos[0]).toEqual({
+      id: 'obj-qtd',
+      titulo: 'Estudar TypeScript',
+      nomeUnidade: 'Tarefa',
+      primeiraUnidade: 1,
+      ultimaUnidade: 3,
+      tarefasPorUnidade: 1,
+      prazo: '2026-11-30',
+      diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+      status: 'ativo',
+      criadoEm: '2026-11-28T10:00:00.000Z',
+    });
+    expect('totalTarefas' in proximo.objetivos[0]).toBe(false);
+    expect(proximo.tarefas.map((t) => t.titulo)).toEqual([
+      'Tarefa 1',
+      'Tarefa 2',
+      'Tarefa 3',
+    ]);
+  });
+
+  it('cria objetivo no modo por intervalo de unidades com 2 tarefas por unidade', () => {
+    let seq = 0;
+    const proximo = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-cap',
+        titulo: 'Fundamentos de Arquitetura',
+        plano: {
+          modo: 'unidades',
+          nomeUnidade: 'Capítulo',
+          primeiraUnidade: 4,
+          ultimaUnidade: 27,
+          tarefasPorUnidade: 2,
+        },
+        prazo: '2026-12-09',
+        hoje: '2026-11-28',
+        criadoEm: '2026-11-28T10:00:00.000Z',
+        criarIdTarefa: () => `tar-${++seq}`,
+      },
+    });
+
+    expect(proximo.objetivos[0]).toMatchObject({
+      nomeUnidade: 'Capítulo',
+      primeiraUnidade: 4,
+      ultimaUnidade: 27,
+      tarefasPorUnidade: 2,
+    });
+    expect(proximo.tarefas).toHaveLength(48);
+    expect(proximo.tarefas[0].titulo).toBe('Capítulo 4 (parte 1/2)');
+    expect(proximo.tarefas[1].titulo).toBe('Capítulo 4 (parte 2/2)');
+    expect(proximo.tarefas[47].titulo).toBe('Capítulo 27 (parte 2/2)');
+  });
+
+  it('cria objetivo no modo livre sem tarefas iniciais e posiciona o nó no Mapa', () => {
+    const proximo = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-livre',
+        titulo: 'Carreira 2027',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-20',
+        hoje: '2026-11-28',
+        criadoEm: '2026-11-28T10:00:00.000Z',
+      },
+    });
+
+    expect(proximo.objetivos[0]).toMatchObject({
+      id: 'obj-livre',
+      titulo: 'Carreira 2027',
+      nomeUnidade: null,
+      primeiraUnidade: null,
+      ultimaUnidade: null,
+      tarefasPorUnidade: 1,
+      status: 'ativo',
+    });
+    expect(proximo.tarefas).toEqual([]);
+    expect(proximo.mapa.posicoes['obj:obj-livre']).toEqual({ x: 0, y: 0 });
   });
 });

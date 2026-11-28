@@ -11,7 +11,7 @@ describe('construirElementosMapa', () => {
       payload: {
         idObjetivo: 'obj-1',
         titulo: 'Fundamentos de Arquitetura',
-        quantidadeTarefas: 24,
+        plano: { modo: 'quantidade', quantidadeTarefas: 24 },
         prazo: '2026-12-05',
         hoje: '2026-11-24',
         criadoEm: '2026-11-24T12:00:00.000Z',

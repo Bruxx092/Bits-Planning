@@ -149,4 +149,104 @@ describe('Fluxo ponta a ponta no Mapa (T02)', () => {
       'tar:tar-1': { x: 320, y: 0 },
     });
   });
+
+  it('cria objetivo por intervalo de unidades (Capítulos 4 a 27) com 1 e 2 tarefas por unidade no Mapa', async () => {
+    const user = userEvent.setup();
+    const prazo12Dias = dataDaquiADias(11);
+
+    const { unmount } = render(<App />);
+
+    await user.click(screen.getByRole('button', { name: /Novo objetivo/i }));
+    await user.type(
+      screen.getByLabelText(/Título do objetivo/i),
+      'Arquitetura de Software',
+    );
+    await user.click(screen.getByLabelText(/Por intervalo de unidades/i));
+
+    const campoPrimeira = screen.getByLabelText(/Primeira unidade/i);
+    await user.clear(campoPrimeira);
+    await user.type(campoPrimeira, '4');
+
+    const campoUltima = screen.getByLabelText(/Última unidade/i);
+    await user.clear(campoUltima);
+    await user.type(campoUltima, '27');
+
+    const campoPrazo = screen.getByLabelText(/Prazo/i);
+    await user.clear(campoPrazo);
+    await user.type(campoPrazo, prazo12Dias);
+
+    await user.click(screen.getByRole('button', { name: /Criar objetivo/i }));
+
+    expect(screen.getByText('Arquitetura de Software')).toBeTruthy();
+    expect(screen.getByText('0/24 tarefas')).toBeTruthy();
+    expect(screen.getByText('Capítulo 4')).toBeTruthy();
+    expect(screen.getByText('Capítulo 27')).toBeTruthy();
+    expect(document.querySelectorAll('.react-flow__node')).toHaveLength(25);
+
+    unmount();
+    window.localStorage.clear();
+
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: /Novo objetivo/i }));
+    await user.type(
+      screen.getByLabelText(/Título do objetivo/i),
+      'Leitura Aprofundada',
+    );
+    await user.click(screen.getByLabelText(/Por intervalo de unidades/i));
+
+    const primeira2 = screen.getByLabelText(/Primeira unidade/i);
+    await user.clear(primeira2);
+    await user.type(primeira2, '4');
+
+    const ultima2 = screen.getByLabelText(/Última unidade/i);
+    await user.clear(ultima2);
+    await user.type(ultima2, '27');
+
+    const tarefasPorUnidade2 = screen.getByLabelText(/Tarefas por unidade/i);
+    await user.clear(tarefasPorUnidade2);
+    await user.type(tarefasPorUnidade2, '2');
+
+    await user.click(screen.getByRole('button', { name: /Criar objetivo/i }));
+
+    expect(screen.getByText('0/48 tarefas')).toBeTruthy();
+    expect(screen.getByText('Capítulo 4 (parte 1/2)')).toBeTruthy();
+    expect(screen.getByText('Capítulo 4 (parte 2/2)')).toBeTruthy();
+    expect(screen.getByText('Capítulo 27 (parte 2/2)')).toBeTruthy();
+    expect(document.querySelectorAll('.react-flow__node')).toHaveLength(49);
+  });
+
+  it('cria objetivo sem tarefas iniciais (modo livre) exibindo 0% (0/0) sem quebrar o Mapa', async () => {
+    const user = userEvent.setup();
+
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: /Novo objetivo/i }));
+    await user.type(
+      screen.getByLabelText(/Título do objetivo/i),
+      'Meta Livre de Carreira',
+    );
+    await user.click(screen.getByLabelText(/Sem tarefas iniciais/i));
+    await user.click(screen.getByRole('button', { name: /Criar objetivo/i }));
+
+    expect(screen.getByText('Meta Livre de Carreira')).toBeTruthy();
+    expect(screen.getByText('0%')).toBeTruthy();
+    expect(screen.getByText('0/0 tarefas')).toBeTruthy();
+    expect(document.querySelectorAll('.react-flow__node')).toHaveLength(1);
+
+    await user.click(
+      screen.getByRole('button', { name: /Organizar por dia/i }),
+    );
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(salvo.objetivos[0]).toMatchObject({
+      titulo: 'Meta Livre de Carreira',
+      nomeUnidade: null,
+      primeiraUnidade: null,
+      ultimaUnidade: null,
+    });
+    expect(salvo.tarefas).toEqual([]);
+  });
 });

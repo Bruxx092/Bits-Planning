@@ -28,7 +28,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       payload: {
         idObjetivo: crypto.randomUUID(),
         titulo: entrada.titulo,
-        quantidadeTarefas: entrada.quantidadeTarefas,
+        plano: entrada.plano,
         prazo: entrada.prazo,
         hoje: formatarDataLocal(agora),
         criadoEm: agora.toISOString(),

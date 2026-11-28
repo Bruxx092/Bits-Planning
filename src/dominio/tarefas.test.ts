@@ -57,12 +57,145 @@ describe('gerarTarefas', () => {
 
   it('retorna lista vazia quando o objetivo não tem intervalo de unidades', () => {
     const tarefas = gerarTarefas(
-      criarObjetivoBase({ primeiraUnidade: null, ultimaUnidade: null }),
+      criarObjetivoBase({
+        nomeUnidade: null,
+        primeiraUnidade: null,
+        ultimaUnidade: null,
+      }),
       '2026-11-24',
       () => 'tar-x',
     );
 
     expect(tarefas).toEqual([]);
+  });
+
+  it('gera 24 tarefas de Capítulo 4 a Capítulo 27 com 1 tarefa por unidade', () => {
+    let sequencia = 0;
+    const tarefas = gerarTarefas(
+      criarObjetivoBase({
+        nomeUnidade: 'Capítulo',
+        primeiraUnidade: 4,
+        ultimaUnidade: 27,
+        tarefasPorUnidade: 1,
+      }),
+      '2026-11-24',
+      () => `tar-${++sequencia}`,
+    );
+
+    expect(tarefas).toHaveLength(24);
+    expect(tarefas[0]).toMatchObject({
+      titulo: 'Capítulo 4',
+      unidade: 4,
+      parte: 1,
+      objetivoId: 'obj-1',
+    });
+    expect(tarefas[23]).toMatchObject({
+      titulo: 'Capítulo 27',
+      unidade: 27,
+      parte: 1,
+      objetivoId: 'obj-1',
+    });
+  });
+
+  it('gera 48 tarefas de Capítulo 4 (parte 1/2) até Capítulo 27 (parte 2/2) com 2 tarefas por unidade', () => {
+    let sequencia = 0;
+    const tarefas = gerarTarefas(
+      criarObjetivoBase({
+        nomeUnidade: 'Capítulo',
+        primeiraUnidade: 4,
+        ultimaUnidade: 27,
+        tarefasPorUnidade: 2,
+      }),
+      '2026-11-24',
+      () => `tar-${++sequencia}`,
+    );
+
+    expect(tarefas).toHaveLength(48);
+    expect(tarefas[0]).toMatchObject({
+      titulo: 'Capítulo 4 (parte 1/2)',
+      unidade: 4,
+      parte: 1,
+    });
+    expect(tarefas[1]).toMatchObject({
+      titulo: 'Capítulo 4 (parte 2/2)',
+      unidade: 4,
+      parte: 2,
+    });
+    expect(tarefas[46]).toMatchObject({
+      titulo: 'Capítulo 27 (parte 1/2)',
+      unidade: 27,
+      parte: 1,
+    });
+    expect(tarefas[47]).toMatchObject({
+      titulo: 'Capítulo 27 (parte 2/2)',
+      unidade: 27,
+      parte: 2,
+    });
+  });
+
+  it('normaliza espaços no nome da unidade e usa "Tarefa" como padrão quando vazio', () => {
+    const tarefas = gerarTarefas(
+      criarObjetivoBase({
+        nomeUnidade: '   ',
+        primeiraUnidade: 1,
+        ultimaUnidade: 2,
+        tarefasPorUnidade: 1,
+      }),
+      '2026-11-24',
+      () => 'tar-id',
+    );
+
+    expect(tarefas.map((t) => t.titulo)).toEqual(['Tarefa 1', 'Tarefa 2']);
+  });
+
+  it('lança INTERVALO_UNIDADES_INVALIDO quando a última unidade é menor que a primeira ou o intervalo é incompleto', () => {
+    expect(() =>
+      gerarTarefas(
+        criarObjetivoBase({
+          nomeUnidade: 'Capítulo',
+          primeiraUnidade: 10,
+          ultimaUnidade: 4,
+        }),
+        '2026-11-24',
+      ),
+    ).toThrow('INTERVALO_UNIDADES_INVALIDO');
+
+    expect(() =>
+      gerarTarefas(
+        criarObjetivoBase({
+          nomeUnidade: 'Capítulo',
+          primeiraUnidade: 4,
+          ultimaUnidade: null,
+        }),
+        '2026-11-24',
+      ),
+    ).toThrow('INTERVALO_UNIDADES_INVALIDO');
+  });
+
+  it('lança TAREFAS_POR_UNIDADE_INVALIDO quando tarefasPorUnidade é menor que 1 ou não inteiro', () => {
+    expect(() =>
+      gerarTarefas(
+        criarObjetivoBase({
+          nomeUnidade: 'Capítulo',
+          primeiraUnidade: 4,
+          ultimaUnidade: 6,
+          tarefasPorUnidade: 0,
+        }),
+        '2026-11-24',
+      ),
+    ).toThrow('TAREFAS_POR_UNIDADE_INVALIDO');
+
+    expect(() =>
+      gerarTarefas(
+        criarObjetivoBase({
+          nomeUnidade: 'Capítulo',
+          primeiraUnidade: 4,
+          ultimaUnidade: 6,
+          tarefasPorUnidade: 1.5,
+        }),
+        '2026-11-24',
+      ),
+    ).toThrow('TAREFAS_POR_UNIDADE_INVALIDO');
   });
 });
 
