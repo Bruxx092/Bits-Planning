@@ -3,7 +3,11 @@ import type { ReactNode } from 'react';
 import { carregarEstado, salvarEstado } from '../dados/armazenamento';
 import { formatarDataLocal } from '../dominio/datas';
 import type { PosicaoMapa } from '../dominio/tipos';
-import { AppContext, type EntradaCriarObjetivo } from './contexto';
+import {
+  AppContext,
+  type EntradaCriarObjetivo,
+  type EntradaEditarObjetivo,
+} from './contexto';
 import { estadoReducer } from './reducer';
 
 export function AppProvider({ children }: { readonly children: ReactNode }) {
@@ -34,6 +38,41 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
         hoje: formatarDataLocal(agora),
         criadoEm: agora.toISOString(),
       },
+    });
+  }, []);
+
+  const editarObjetivo = useCallback((entrada: EntradaEditarObjetivo) => {
+    dispatch({
+      type: 'EDITAR_OBJETIVO',
+      payload: entrada,
+    });
+  }, []);
+
+  const pausarObjetivo = useCallback((objetivoId: string) => {
+    dispatch({
+      type: 'PAUSAR_OBJETIVO',
+      payload: { objetivoId },
+    });
+  }, []);
+
+  const retomarObjetivo = useCallback((objetivoId: string) => {
+    dispatch({
+      type: 'RETOMAR_OBJETIVO',
+      payload: { objetivoId },
+    });
+  }, []);
+
+  const concluirObjetivo = useCallback((objetivoId: string) => {
+    dispatch({
+      type: 'CONCLUIR_OBJETIVO',
+      payload: { objetivoId },
+    });
+  }, []);
+
+  const excluirObjetivo = useCallback((objetivoId: string) => {
+    dispatch({
+      type: 'EXCLUIR_OBJETIVO',
+      payload: { objetivoId },
     });
   }, []);
 
@@ -74,6 +113,11 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     () => ({
       estado,
       criarObjetivo,
+      editarObjetivo,
+      pausarObjetivo,
+      retomarObjetivo,
+      concluirObjetivo,
+      excluirObjetivo,
       concluirTarefa,
       reabrirTarefa,
       moverNo,
@@ -82,6 +126,11 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     [
       estado,
       criarObjetivo,
+      editarObjetivo,
+      pausarObjetivo,
+      retomarObjetivo,
+      concluirObjetivo,
+      excluirObjetivo,
       concluirTarefa,
       reabrirTarefa,
       moverNo,
