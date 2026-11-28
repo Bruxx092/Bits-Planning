@@ -21,7 +21,12 @@ import {
 } from '../componentes/FormularioObjetivo';
 import { NoObjetivo } from '../componentes/NoObjetivo';
 import { NoTarefa } from '../componentes/NoTarefa';
+import {
+  PainelObjetivo,
+  type DadosEdicaoObjetivo,
+} from '../componentes/PainelObjetivo';
 import { PainelTarefa } from '../componentes/PainelTarefa';
+import { progressoDoObjetivo } from '../dominio/progresso';
 import type { PosicaoMapa } from '../dominio/tipos';
 import { useAppEstado } from '../estado/contexto';
 
@@ -34,6 +39,11 @@ function CanvasMapa() {
   const {
     estado,
     criarObjetivo,
+    editarObjetivo,
+    pausarObjetivo,
+    retomarObjetivo,
+    concluirObjetivo,
+    excluirObjetivo,
     concluirTarefa,
     reabrirTarefa,
     moverNo,
@@ -42,6 +52,9 @@ function CanvasMapa() {
   const { fitView } = useReactFlow();
 
   const [formularioAberto, setFormularioAberto] = useState(false);
+  const [objetivoSelecionadoId, setObjetivoSelecionadoId] = useState<
+    string | null
+  >(null);
   const [tarefaSelecionadaId, setTarefaSelecionadaId] = useState<string | null>(
     null,
   );
@@ -49,8 +62,15 @@ function CanvasMapa() {
     Record<string, PosicaoMapa>
   >({});
 
+  const selecionarObjetivo = useCallback((objetivoId: string) => {
+    setFormularioAberto(false);
+    setTarefaSelecionadaId(null);
+    setObjetivoSelecionadoId(objetivoId);
+  }, []);
+
   const selecionarTarefa = useCallback((tarefaId: string) => {
     setFormularioAberto(false);
+    setObjetivoSelecionadoId(null);
     setTarefaSelecionadaId(tarefaId);
   }, []);
 
@@ -59,10 +79,19 @@ function CanvasMapa() {
       construirElementosMapa({
         estado,
         posicoesArrasto,
+        objetivoSelecionadoId,
         tarefaSelecionadaId,
+        aoSelecionarObjetivo: selecionarObjetivo,
         aoSelecionarTarefa: selecionarTarefa,
       }),
-    [estado, posicoesArrasto, tarefaSelecionadaId, selecionarTarefa],
+    [
+      estado,
+      posicoesArrasto,
+      objetivoSelecionadoId,
+      tarefaSelecionadaId,
+      selecionarObjetivo,
+      selecionarTarefa,
+    ],
   );
 
   const aoAlterarNos = useCallback<OnNodesChange<NoMapa>>((changes) => {
@@ -112,16 +141,20 @@ function CanvasMapa() {
     (_evento: React.MouseEvent, no: NoMapa) => {
       if (no.type === 'tarefa') {
         selecionarTarefa(no.data.tarefa.id);
+      } else if (no.type === 'objetivo') {
+        selecionarObjetivo(no.data.objetivo.id);
       }
     },
-    [selecionarTarefa],
+    [selecionarObjetivo, selecionarTarefa],
   );
 
   const aoClicarFundo = useCallback(() => {
+    setObjetivoSelecionadoId(null);
     setTarefaSelecionadaId(null);
   }, []);
 
   const abrirFormulario = useCallback(() => {
+    setObjetivoSelecionadoId(null);
     setTarefaSelecionadaId(null);
     setFormularioAberto(true);
   }, []);
@@ -144,6 +177,45 @@ function CanvasMapa() {
       void fitView({ padding: 0.2, duration: 250 });
     });
   }, [organizarMapaPorDia, fitView]);
+
+  const objetivoSelecionado = useMemo(
+    () =>
+      objetivoSelecionadoId
+        ? (estado.objetivos.find((o) => o.id === objetivoSelecionadoId) ?? null)
+        : null,
+    [estado.objetivos, objetivoSelecionadoId],
+  );
+
+  const progressoObjetivoSelecionado = useMemo(() => {
+    if (!objetivoSelecionado) {
+      return null;
+    }
+    const tarefasDoObjetivo = estado.tarefas.filter(
+      (tarefa) => tarefa.objetivoId === objetivoSelecionado.id,
+    );
+    return progressoDoObjetivo(tarefasDoObjetivo);
+  }, [estado.tarefas, objetivoSelecionado]);
+
+  const aoSalvarObjetivo = useCallback(
+    (dados: DadosEdicaoObjetivo) => {
+      if (!objetivoSelecionadoId) {
+        return;
+      }
+      editarObjetivo({
+        objetivoId: objetivoSelecionadoId,
+        ...dados,
+      });
+    },
+    [editarObjetivo, objetivoSelecionadoId],
+  );
+
+  const aoExcluirObjetivo = useCallback(
+    (objetivoId: string) => {
+      excluirObjetivo(objetivoId);
+      setObjetivoSelecionadoId(null);
+    },
+    [excluirObjetivo],
+  );
 
   const tarefaSelecionada = useMemo(
     () =>
@@ -249,6 +321,20 @@ function CanvasMapa() {
           <FormularioObjetivo
             aoCriar={aoCriarObjetivo}
             aoFechar={() => setFormularioAberto(false)}
+          />
+        )}
+
+        {objetivoSelecionado && progressoObjetivoSelecionado && (
+          <PainelObjetivo
+            key={objetivoSelecionado.id}
+            objetivo={objetivoSelecionado}
+            progresso={progressoObjetivoSelecionado}
+            aoSalvar={aoSalvarObjetivo}
+            aoPausar={pausarObjetivo}
+            aoRetomar={retomarObjetivo}
+            aoConcluir={concluirObjetivo}
+            aoExcluir={aoExcluirObjetivo}
+            aoFechar={() => setObjetivoSelecionadoId(null)}
           />
         )}
 

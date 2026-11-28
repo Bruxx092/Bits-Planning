@@ -17,3 +17,8 @@ export function progressoDoObjetivo(tarefas: readonly Tarefa[]): Progresso {
     percentual,
   };
 }
+
+export function todasTarefasConcluidas(tarefas: readonly Tarefa[]): boolean {
+  const { feitos, total } = progressoDoObjetivo(tarefas);
+  return total > 0 && feitos === total;
+}

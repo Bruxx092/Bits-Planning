@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { progressoDoObjetivo } from './progresso';
+import { progressoDoObjetivo, todasTarefasConcluidas } from './progresso';
 import type { Tarefa } from './tipos';
 
 function criarTarefa(id: string, status: Tarefa['status']): Tarefa {
@@ -51,5 +51,23 @@ describe('progressoDoObjetivo', () => {
       total: 3,
       percentual: 100,
     });
+  });
+});
+
+describe('todasTarefasConcluidas', () => {
+  it('retorna true somente quando há ao menos uma tarefa e todas estão feitas', () => {
+    expect(todasTarefasConcluidas([])).toBe(false);
+    expect(
+      todasTarefasConcluidas([
+        criarTarefa('1', 'feita'),
+        criarTarefa('2', 'pendente'),
+      ]),
+    ).toBe(false);
+    expect(
+      todasTarefasConcluidas([
+        criarTarefa('1', 'feita'),
+        criarTarefa('2', 'feita'),
+      ]),
+    ).toBe(true);
   });
 });

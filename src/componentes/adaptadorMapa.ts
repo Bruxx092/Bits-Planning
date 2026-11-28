@@ -15,6 +15,8 @@ import type {
 export interface DadosNoObjetivo extends Record<string, unknown> {
   readonly objetivo: Objetivo;
   readonly progresso: Progresso;
+  readonly selecionado: boolean;
+  readonly aoSelecionar: (objetivoId: string) => void;
 }
 
 export interface DadosNoTarefa extends Record<string, unknown> {
@@ -30,7 +32,9 @@ export type NoMapa = NoObjetivoFlow | NoTarefaFlow;
 export interface EntradaElementosMapa {
   readonly estado: EstadoApp;
   readonly posicoesArrasto: Readonly<Record<string, PosicaoMapa>>;
+  readonly objetivoSelecionadoId: string | null;
   readonly tarefaSelecionadaId: string | null;
+  readonly aoSelecionarObjetivo: (objetivoId: string) => void;
   readonly aoSelecionarTarefa: (tarefaId: string) => void;
 }
 
@@ -42,7 +46,9 @@ export interface ElementosMapa {
 export function construirElementosMapa({
   estado,
   posicoesArrasto,
+  objetivoSelecionadoId,
   tarefaSelecionadaId,
+  aoSelecionarObjetivo,
   aoSelecionarTarefa,
 }: EntradaElementosMapa): ElementosMapa {
   const posicoesFallback = organizarPorDia({
@@ -63,16 +69,20 @@ export function construirElementosMapa({
       posicoesArrasto[chave] ??
       estado.mapa.posicoes[chave] ??
       posicoesFallback[chave] ?? { x: 0, y: 0 };
+    const selecionado = objetivo.id === objetivoSelecionadoId;
 
     nodes.push({
       id: chave,
       type: 'objetivo',
       position,
+      selected: selecionado,
       initialWidth: 260,
       initialHeight: 118,
       data: {
         objetivo,
         progresso,
+        selecionado,
+        aoSelecionar: aoSelecionarObjetivo,
       },
     });
   }

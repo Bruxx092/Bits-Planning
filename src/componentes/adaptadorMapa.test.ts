@@ -22,7 +22,9 @@ describe('construirElementosMapa', () => {
     const { nodes, edges } = construirElementosMapa({
       estado,
       posicoesArrasto: {},
+      objetivoSelecionadoId: null,
       tarefaSelecionadaId: null,
+      aoSelecionarObjetivo: () => {},
       aoSelecionarTarefa: () => {},
     });
 

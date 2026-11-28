@@ -1,5 +1,9 @@
-import { organizarPorDia } from '../dominio/mapa';
-import { progressoDoObjetivo } from '../dominio/progresso';
+import {
+  chaveNoObjetivo,
+  chaveNoTarefa,
+  organizarPorDia,
+} from '../dominio/mapa';
+import { todasTarefasConcluidas } from '../dominio/progresso';
 import { gerarTarefas } from '../dominio/tarefas';
 import type {
   DataLocal,
@@ -7,6 +11,7 @@ import type {
   EstadoApp,
   Objetivo,
   PosicaoMapa,
+  StatusObjetivo,
 } from '../dominio/tipos';
 
 const TODOS_OS_DIAS: readonly DiaDaSemana[] = [0, 1, 2, 3, 4, 5, 6];
@@ -42,6 +47,39 @@ export type AcaoApp =
   | {
       readonly type: 'CRIAR_OBJETIVO';
       readonly payload: PayloadCriarObjetivo;
+    }
+  | {
+      readonly type: 'EDITAR_OBJETIVO';
+      readonly payload: {
+        readonly objetivoId: string;
+        readonly titulo: string;
+        readonly prazo: DataLocal;
+        readonly diasAtivos: readonly DiaDaSemana[];
+      };
+    }
+  | {
+      readonly type: 'PAUSAR_OBJETIVO';
+      readonly payload: {
+        readonly objetivoId: string;
+      };
+    }
+  | {
+      readonly type: 'RETOMAR_OBJETIVO';
+      readonly payload: {
+        readonly objetivoId: string;
+      };
+    }
+  | {
+      readonly type: 'CONCLUIR_OBJETIVO';
+      readonly payload: {
+        readonly objetivoId: string;
+      };
+    }
+  | {
+      readonly type: 'EXCLUIR_OBJETIVO';
+      readonly payload: {
+        readonly objetivoId: string;
+      };
     }
   | {
       readonly type: 'CONCLUIR_TAREFA';
@@ -114,6 +152,26 @@ function normalizarDiasAtivos(
   return Array.from(new Set(diasAtivos)).sort((a, b) => a - b);
 }
 
+function atualizarStatusObjetivo(
+  estado: EstadoApp,
+  objetivoId: string,
+  novoStatus: StatusObjetivo,
+): EstadoApp {
+  const alvo = estado.objetivos.find((objetivo) => objetivo.id === objetivoId);
+  if (!alvo || alvo.status === novoStatus) {
+    return estado;
+  }
+
+  return {
+    ...estado,
+    objetivos: estado.objetivos.map((objetivo) =>
+      objetivo.id === objetivoId
+        ? { ...objetivo, status: novoStatus }
+        : objetivo,
+    ),
+  };
+}
+
 export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
   switch (acao.type) {
     case 'CRIAR_OBJETIVO': {
@@ -159,6 +217,90 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       };
     }
 
+    case 'EDITAR_OBJETIVO': {
+      const { objetivoId, titulo, prazo, diasAtivos } = acao.payload;
+      const tituloLimpo = titulo.trim();
+      const diasNormalizados = normalizarDiasAtivos(diasAtivos);
+      if (
+        tituloLimpo.length === 0 ||
+        prazo.trim().length === 0 ||
+        diasNormalizados.length === 0
+      ) {
+        return estado;
+      }
+
+      const existe = estado.objetivos.some(
+        (objetivo) => objetivo.id === objetivoId,
+      );
+      if (!existe) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        objetivos: estado.objetivos.map((objetivo) =>
+          objetivo.id === objetivoId
+            ? {
+                ...objetivo,
+                titulo: tituloLimpo,
+                prazo,
+                diasAtivos: diasNormalizados,
+              }
+            : objetivo,
+        ),
+      };
+    }
+
+    case 'PAUSAR_OBJETIVO':
+      return atualizarStatusObjetivo(estado, acao.payload.objetivoId, 'pausado');
+
+    case 'RETOMAR_OBJETIVO':
+      return atualizarStatusObjetivo(estado, acao.payload.objetivoId, 'ativo');
+
+    case 'CONCLUIR_OBJETIVO':
+      return atualizarStatusObjetivo(
+        estado,
+        acao.payload.objetivoId,
+        'concluido',
+      );
+
+    case 'EXCLUIR_OBJETIVO': {
+      const { objetivoId } = acao.payload;
+      const existe = estado.objetivos.some(
+        (objetivo) => objetivo.id === objetivoId,
+      );
+      if (!existe) {
+        return estado;
+      }
+
+      const chavesRemovidas = new Set<string>([chaveNoObjetivo(objetivoId)]);
+      const novasTarefas = estado.tarefas.filter((tarefa) => {
+        if (tarefa.objetivoId === objetivoId) {
+          chavesRemovidas.add(chaveNoTarefa(tarefa.id));
+          return false;
+        }
+        return true;
+      });
+
+      const novasPosicoes: Record<string, PosicaoMapa> = {};
+      for (const [chave, posicao] of Object.entries(estado.mapa.posicoes)) {
+        if (!chavesRemovidas.has(chave)) {
+          novasPosicoes[chave] = posicao;
+        }
+      }
+
+      return {
+        ...estado,
+        objetivos: estado.objetivos.filter(
+          (objetivo) => objetivo.id !== objetivoId,
+        ),
+        tarefas: novasTarefas,
+        mapa: {
+          posicoes: novasPosicoes,
+        },
+      };
+    }
+
     case 'CONCLUIR_TAREFA': {
       const { tarefaId, concluidaEm } = acao.payload;
       const tarefaAlvo = estado.tarefas.find(
@@ -183,8 +325,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         const tarefasDoObjetivo = novasTarefas.filter(
           (tarefa) => tarefa.objetivoId === tarefaAlvo.objetivoId,
         );
-        const progresso = progressoDoObjetivo(tarefasDoObjetivo);
-        if (progresso.total > 0 && progresso.feitos === progresso.total) {
+        if (todasTarefasConcluidas(tarefasDoObjetivo)) {
           novosObjetivos = estado.objetivos.map((objetivo) =>
             objetivo.id === tarefaAlvo.objetivoId
               ? { ...objetivo, status: 'concluido' as const }

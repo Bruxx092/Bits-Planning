@@ -204,3 +204,147 @@ describe('estadoReducer — diasAtivos em CRIAR_OBJETIVO (T03)', () => {
     ]);
   });
 });
+
+describe('estadoReducer — gerenciar objetivos (T08)', () => {
+  it('edita título, prazo e diasAtivos normalizados sem alterar dataPlanejada das tarefas existentes', () => {
+    let seq = 0;
+    const inicial = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-1',
+        titulo: 'Estudar React',
+        plano: { modo: 'quantidade', quantidadeTarefas: 2 },
+        prazo: '2026-11-30',
+        diasAtivos: [1, 2, 3, 4, 5],
+        hoje: '2026-11-28',
+        criadoEm: '2026-11-28T10:00:00.000Z',
+        criarIdTarefa: () => `tar-${++seq}`,
+      },
+    });
+    const datasOriginais = inicial.tarefas.map((t) => t.dataPlanejada);
+
+    const editado = estadoReducer(inicial, {
+      type: 'EDITAR_OBJETIVO',
+      payload: {
+        objetivoId: 'obj-1',
+        titulo: '  Arquitetura React  ',
+        prazo: '2026-12-10',
+        diasAtivos: [5, 1, 3, 1],
+      },
+    });
+
+    expect(editado.objetivos[0]).toMatchObject({
+      id: 'obj-1',
+      titulo: 'Arquitetura React',
+      prazo: '2026-12-10',
+      diasAtivos: [1, 3, 5],
+    });
+    expect(editado.tarefas.map((t) => t.dataPlanejada)).toEqual(datasOriginais);
+  });
+
+  it('pausa, retoma e conclui um objetivo manualmente sem alterar suas tarefas', () => {
+    let seq = 0;
+    const inicial = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-1',
+        titulo: 'Estudar React',
+        plano: { modo: 'quantidade', quantidadeTarefas: 2 },
+        prazo: '2026-11-30',
+        hoje: '2026-11-28',
+        criadoEm: '2026-11-28T10:00:00.000Z',
+        criarIdTarefa: () => `tar-${++seq}`,
+      },
+    });
+
+    const pausado = estadoReducer(inicial, {
+      type: 'PAUSAR_OBJETIVO',
+      payload: { objetivoId: 'obj-1' },
+    });
+    expect(pausado.objetivos[0].status).toBe('pausado');
+
+    const retomado = estadoReducer(pausado, {
+      type: 'RETOMAR_OBJETIVO',
+      payload: { objetivoId: 'obj-1' },
+    });
+    expect(retomado.objetivos[0].status).toBe('ativo');
+
+    const concluido = estadoReducer(retomado, {
+      type: 'CONCLUIR_OBJETIVO',
+      payload: { objetivoId: 'obj-1' },
+    });
+    expect(concluido.objetivos[0].status).toBe('concluido');
+    expect(concluido.tarefas.map((t) => t.status)).toEqual([
+      'pendente',
+      'pendente',
+    ]);
+  });
+
+  it('marca o objetivo como concluído automaticamente quando todas as tarefas (>= 1) são concluídas', () => {
+    let seq = 0;
+    const inicial = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-1',
+        titulo: 'Livro de Arquitetura',
+        plano: { modo: 'quantidade', quantidadeTarefas: 2 },
+        prazo: '2026-11-30',
+        hoje: '2026-11-28',
+        criadoEm: '2026-11-28T10:00:00.000Z',
+        criarIdTarefa: () => `tar-${++seq}`,
+      },
+    });
+
+    const aposPrimeira = estadoReducer(inicial, {
+      type: 'CONCLUIR_TAREFA',
+      payload: { tarefaId: 'tar-1', concluidaEm: '2026-11-28T12:00:00.000Z' },
+    });
+    expect(aposPrimeira.objetivos[0].status).toBe('ativo');
+
+    const aposSegunda = estadoReducer(aposPrimeira, {
+      type: 'CONCLUIR_TAREFA',
+      payload: { tarefaId: 'tar-2', concluidaEm: '2026-11-28T13:00:00.000Z' },
+    });
+    expect(aposSegunda.objetivos[0].status).toBe('concluido');
+  });
+
+  it('exclui objetivo removendo suas tarefas vinculadas e suas chaves obj:/tar: de mapa.posicoes sem afetar outros objetivos', () => {
+    let seq = 0;
+    const comPrimeiro = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-1',
+        titulo: 'Objetivo 1',
+        plano: { modo: 'quantidade', quantidadeTarefas: 2 },
+        prazo: '2026-11-30',
+        hoje: '2026-11-28',
+        criadoEm: '2026-11-28T10:00:00.000Z',
+        criarIdTarefa: () => `tar-${++seq}`,
+      },
+    });
+    const comDois = estadoReducer(comPrimeiro, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-2',
+        titulo: 'Objetivo 2',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-11-30',
+        hoje: '2026-11-28',
+        criadoEm: '2026-11-28T10:05:00.000Z',
+        criarIdTarefa: () => `tar-${++seq}`,
+      },
+    });
+
+    const aposExclusao = estadoReducer(comDois, {
+      type: 'EXCLUIR_OBJETIVO',
+      payload: { objetivoId: 'obj-1' },
+    });
+
+    expect(aposExclusao.objetivos.map((o) => o.id)).toEqual(['obj-2']);
+    expect(aposExclusao.tarefas.map((t) => t.id)).toEqual(['tar-3']);
+    expect(Object.keys(aposExclusao.mapa.posicoes).sort()).toEqual([
+      'obj:obj-2',
+      'tar:tar-3',
+    ]);
+  });
+});
