@@ -7,11 +7,24 @@ export function gerarTarefas(
   criarId: () => string = () => crypto.randomUUID(),
 ): Tarefa[] {
   if (
+    !Number.isSafeInteger(objetivo.tarefasPorUnidade) ||
+    objetivo.tarefasPorUnidade < 1
+  ) {
+    throw new Error('TAREFAS_POR_UNIDADE_INVALIDO');
+  }
+
+  if (objetivo.primeiraUnidade === null && objetivo.ultimaUnidade === null) {
+    return [];
+  }
+
+  if (
     objetivo.primeiraUnidade === null ||
     objetivo.ultimaUnidade === null ||
+    !Number.isSafeInteger(objetivo.primeiraUnidade) ||
+    !Number.isSafeInteger(objetivo.ultimaUnidade) ||
     objetivo.ultimaUnidade < objetivo.primeiraUnidade
   ) {
-    return [];
+    throw new Error('INTERVALO_UNIDADES_INVALIDO');
   }
 
   const unidades = objetivo.ultimaUnidade - objetivo.primeiraUnidade + 1;
@@ -31,7 +44,8 @@ export function gerarTarefas(
     }
   }
 
-  const prefixo = objetivo.nomeUnidade ?? 'Tarefa';
+  const nomeLimpo = objetivo.nomeUnidade?.trim() ?? '';
+  const prefixo = nomeLimpo.length > 0 ? nomeLimpo : 'Tarefa';
   const tarefas: Tarefa[] = [];
   let indiceData = 0;
 
