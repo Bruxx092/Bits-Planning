@@ -34,6 +34,12 @@ export type AcaoApp =
       };
     }
   | {
+      readonly type: 'REABRIR_TAREFA';
+      readonly payload: {
+        readonly tarefaId: string;
+      };
+    }
+  | {
       readonly type: 'MOVER_NO';
       readonly payload: {
         readonly chaveNo: string;
@@ -124,6 +130,42 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
               : objetivo,
           );
         }
+      }
+
+      return {
+        ...estado,
+        objetivos: novosObjetivos,
+        tarefas: novasTarefas,
+      };
+    }
+
+    case 'REABRIR_TAREFA': {
+      const { tarefaId } = acao.payload;
+      const tarefaAlvo = estado.tarefas.find(
+        (tarefa) => tarefa.id === tarefaId,
+      );
+      if (!tarefaAlvo || tarefaAlvo.status === 'pendente') {
+        return estado;
+      }
+
+      const novasTarefas = estado.tarefas.map((tarefa) =>
+        tarefa.id === tarefaId
+          ? {
+              ...tarefa,
+              status: 'pendente' as const,
+              concluidaEm: null,
+            }
+          : tarefa,
+      );
+
+      let novosObjetivos = estado.objetivos;
+      if (tarefaAlvo.objetivoId !== null) {
+        novosObjetivos = estado.objetivos.map((objetivo) =>
+          objetivo.id === tarefaAlvo.objetivoId &&
+          objetivo.status === 'concluido'
+            ? { ...objetivo, status: 'ativo' as const }
+            : objetivo,
+        );
       }
 
       return {

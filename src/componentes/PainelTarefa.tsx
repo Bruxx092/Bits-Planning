@@ -1,4 +1,12 @@
-import { Calendar, Check, CheckCircle2, Circle, Target, X } from 'lucide-react';
+import {
+  Calendar,
+  Check,
+  CheckCircle2,
+  Circle,
+  RotateCcw,
+  Target,
+  X,
+} from 'lucide-react';
 import { formatarDataExibicao } from '../dominio/datas';
 import type { Objetivo, Tarefa } from '../dominio/tipos';
 
@@ -6,6 +14,7 @@ interface PainelTarefaProps {
   readonly tarefa: Tarefa;
   readonly objetivo: Objetivo | null;
   readonly aoConcluir: (tarefaId: string) => void;
+  readonly aoReabrir?: (tarefaId: string) => void;
   readonly aoFechar: () => void;
 }
 
@@ -13,6 +22,7 @@ export function PainelTarefa({
   tarefa,
   objetivo,
   aoConcluir,
+  aoReabrir,
   aoFechar,
 }: PainelTarefaProps) {
   const feita = tarefa.status === 'feita';
@@ -92,11 +102,23 @@ export function PainelTarefa({
           </div>
         </dl>
 
-        <div className="mt-auto pt-2">
+        <div className="mt-auto flex flex-col gap-2.5 pt-2">
           {feita ? (
-            <p className="rounded-row border border-done-border bg-done-bg px-4 py-3 text-center text-sm font-medium text-done-text">
-              Tarefa concluída.
-            </p>
+            <>
+              <p className="rounded-row border border-done-border bg-done-bg px-4 py-3 text-center text-sm font-medium text-done-text">
+                Tarefa concluída.
+              </p>
+              {aoReabrir && (
+                <button
+                  type="button"
+                  onClick={() => aoReabrir(tarefa.id)}
+                  className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-5 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
+                >
+                  <RotateCcw size={16} strokeWidth={1.5} aria-hidden="true" />
+                  Reabrir tarefa
+                </button>
+              )}
+            </>
           ) : (
             <button
               type="button"
