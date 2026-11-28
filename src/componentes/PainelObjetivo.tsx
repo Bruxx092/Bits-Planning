@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   CheckCircle2,
   Circle,
@@ -73,6 +73,38 @@ export function PainelObjetivo({
   const [aviso, setAviso] = useState<string | null>(null);
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
 
+  const refTitulo = useRef<HTMLInputElement>(null);
+  const refBotaoExcluir = useRef<HTMLButtonElement>(null);
+  const refCancelarExclusao = useRef<HTMLButtonElement>(null);
+  const refEstavaConfirmando = useRef(false);
+  const refElementoAnterior = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    refElementoAnterior.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    refTitulo.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (confirmandoExclusao) {
+      refEstavaConfirmando.current = true;
+      refCancelarExclusao.current?.focus();
+    } else if (refEstavaConfirmando.current) {
+      refEstavaConfirmando.current = false;
+      refBotaoExcluir.current?.focus();
+    }
+  }, [confirmandoExclusao]);
+
+  const fecharPainel = useCallback(() => {
+    const anterior = refElementoAnterior.current;
+    aoFechar();
+    if (anterior?.isConnected) {
+      anterior.focus();
+    }
+  }, [aoFechar]);
+
   useEffect(() => {
     function aoTeclar(evento: KeyboardEvent) {
       if (evento.key !== 'Escape') {
@@ -82,12 +114,12 @@ export function PainelObjetivo({
         setConfirmandoExclusao(false);
         return;
       }
-      aoFechar();
+      fecharPainel();
     }
 
     window.addEventListener('keydown', aoTeclar);
     return () => window.removeEventListener('keydown', aoTeclar);
-  }, [aoFechar, confirmandoExclusao]);
+  }, [fecharPainel, confirmandoExclusao]);
 
   function alternarDiaAtivo(dia: DiaDaSemana) {
     setDiasAtivos((atual) =>
@@ -153,7 +185,7 @@ export function PainelObjetivo({
         </h2>
         <button
           type="button"
-          onClick={aoFechar}
+          onClick={fecharPainel}
           aria-label="Fechar painel do objetivo"
           className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
         >
@@ -226,6 +258,7 @@ export function PainelObjetivo({
               Título do objetivo
             </label>
             <input
+              ref={refTitulo}
               id="painel-objetivo-titulo"
               type="text"
               value={titulo}
@@ -264,24 +297,22 @@ export function PainelObjetivo({
               {DIAS_DA_SEMANA.map((dia) => {
                 const selecionado = diasAtivos.includes(dia.valor);
                 return (
-                  <label
+                  <button
                     key={dia.valor}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={selecionado}
+                    aria-label={dia.nome}
                     title={dia.nome}
-                    className={`flex min-h-[44px] cursor-pointer items-center justify-center rounded-row border text-xs font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${
+                    onClick={() => alternarDiaAtivo(dia.valor)}
+                    className={`flex min-h-[44px] cursor-pointer items-center justify-center rounded-row border text-xs font-medium transition-colors ${
                       selecionado
                         ? 'border-btn-primary-bg bg-btn-primary-bg text-btn-primary-text'
                         : 'border-border bg-canvas text-text-2 hover:bg-fill-subtle hover:text-text'
                     }`}
                   >
-                    <input
-                      type="checkbox"
-                      checked={selecionado}
-                      onChange={() => alternarDiaAtivo(dia.valor)}
-                      aria-label={dia.nome}
-                      className="sr-only"
-                    />
                     <span aria-hidden="true">{dia.sigla}</span>
-                  </label>
+                  </button>
                 );
               })}
             </div>
@@ -371,6 +402,7 @@ export function PainelObjetivo({
               </p>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <button
+                  ref={refCancelarExclusao}
                   type="button"
                   onClick={() => setConfirmandoExclusao(false)}
                   className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
@@ -389,6 +421,7 @@ export function PainelObjetivo({
             </div>
           ) : (
             <button
+              ref={refBotaoExcluir}
               type="button"
               onClick={() => setConfirmandoExclusao(true)}
               className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border border-late-border bg-surface px-4 text-sm font-medium text-late-text transition-colors hover:bg-late-bg"

@@ -271,6 +271,8 @@ function CanvasMapa() {
             nodes={nodes}
             edges={edges}
             nodeTypes={nodeTypes}
+            nodesFocusable={false}
+            edgesFocusable={false}
             onNodesChange={aoAlterarNos}
             onNodeDragStop={aoSoltarNo}
             onNodeClick={aoClicarNo}
