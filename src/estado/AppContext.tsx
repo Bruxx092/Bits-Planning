@@ -46,6 +46,15 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     });
   }, []);
 
+  const reabrirTarefa = useCallback((tarefaId: string) => {
+    dispatch({
+      type: 'REABRIR_TAREFA',
+      payload: {
+        tarefaId,
+      },
+    });
+  }, []);
+
   const moverNo = useCallback((chaveNo: string, posicao: PosicaoMapa) => {
     dispatch({
       type: 'MOVER_NO',
@@ -65,10 +74,18 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       estado,
       criarObjetivo,
       concluirTarefa,
+      reabrirTarefa,
       moverNo,
       organizarMapaPorDia,
     }),
-    [estado, criarObjetivo, concluirTarefa, moverNo, organizarMapaPorDia],
+    [
+      estado,
+      criarObjetivo,
+      concluirTarefa,
+      reabrirTarefa,
+      moverNo,
+      organizarMapaPorDia,
+    ],
   );
 
   return <AppContext.Provider value={valor}>{children}</AppContext.Provider>;

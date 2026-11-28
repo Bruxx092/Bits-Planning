@@ -11,6 +11,7 @@ export interface ValorAppContext {
   readonly estado: EstadoApp;
   readonly criarObjetivo: (entrada: EntradaCriarObjetivo) => void;
   readonly concluirTarefa: (tarefaId: string) => void;
+  readonly reabrirTarefa: (tarefaId: string) => void;
   readonly moverNo: (chaveNo: string, posicao: PosicaoMapa) => void;
   readonly organizarMapaPorDia: () => void;
 }
