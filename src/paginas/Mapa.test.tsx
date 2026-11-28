@@ -585,4 +585,73 @@ describe('Gerenciar objetivos no Mapa (T08)', () => {
     expect(botaoObjetivo.getAttribute('data-status')).toBe('concluido');
     expect(within(botaoObjetivo).getByText('Concluído')).toBeTruthy();
   });
+
+  it('permite abrir e fechar PainelObjetivo só pelo teclado, levando foco ao painel e devolvendo ao nó', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Objetivo Teclado',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo: hoje,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-28T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-1',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Tarefa 1',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    // Wrappers do React Flow não devem criar paradas duplicadas/invisíveis de Tab
+    const wrappersNos = document.querySelectorAll('.react-flow__node');
+    for (const wrapper of wrappersNos) {
+      expect(wrapper.getAttribute('tabindex')).toBeNull();
+    }
+
+    const botaoObjetivo = screen.getByRole('button', {
+      name: /Objetivo Teclado/i,
+    });
+    botaoObjetivo.focus();
+    await user.keyboard('{Enter}');
+
+    const painel = screen.getByRole('complementary', {
+      name: /Detalhes do objetivo/i,
+    });
+    expect(document.activeElement).toBe(
+      within(painel).getByLabelText(/Título do objetivo/i),
+    );
+
+    await user.keyboard('{Escape}');
+    expect(
+      screen.queryByRole('complementary', { name: /Detalhes do objetivo/i }),
+    ).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: /Objetivo Teclado/i }),
+    );
+  });
 });
