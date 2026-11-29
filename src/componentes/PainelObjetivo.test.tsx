@@ -53,13 +53,15 @@ describe('PainelObjetivo (T08)', () => {
     );
     expect((campoPrazo as HTMLInputElement).value).toBe('2026-12-10');
     expect(
-      (screen.getByRole('checkbox', { name: /Segunda-feira/i }) as HTMLInputElement)
-        .checked,
-    ).toBe(true);
+      screen
+        .getByRole('checkbox', { name: /Segunda-feira/i })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
     expect(
-      (screen.getByRole('checkbox', { name: /Domingo/i }) as HTMLInputElement)
-        .checked,
-    ).toBe(false);
+      screen
+        .getByRole('checkbox', { name: /Domingo/i })
+        .getAttribute('aria-checked'),
+    ).toBe('false');
 
     // Editar apenas o título não deve exibir sugestão de Distribuir
     await user.clear(campoTitulo);
@@ -194,5 +196,53 @@ describe('PainelObjetivo (T08)', () => {
 
     await user.keyboard('{Escape}');
     expect(aoFechar).toHaveBeenCalledTimes(1);
+  });
+
+  it('move o foco para o painel ao abrir, alterna dias ativos com Enter sem submeter e mantém foco na confirmação de exclusão', async () => {
+    const user = userEvent.setup();
+    const aoSalvar = vi.fn();
+    const aoFechar = vi.fn();
+
+    render(
+      <PainelObjetivo
+        objetivo={criarObjetivo()}
+        progresso={PROGRESSO_PADRAO}
+        aoSalvar={aoSalvar}
+        aoPausar={vi.fn()}
+        aoRetomar={vi.fn()}
+        aoConcluir={vi.fn()}
+        aoExcluir={vi.fn()}
+        aoFechar={aoFechar}
+      />,
+    );
+
+    // Foco entra direto no campo de título ao abrir o painel
+    const campoTitulo = screen.getByLabelText(/Título do objetivo/i);
+    expect(document.activeElement).toBe(campoTitulo);
+
+    // Alternar um dia da semana com Enter não dispara o submit do formulário
+    const diaSabado = screen.getByRole('checkbox', { name: /Sábado/i });
+    diaSabado.focus();
+    await user.keyboard('{Enter}');
+    expect(diaSabado.getAttribute('aria-checked')).toBe('true');
+    expect(aoSalvar).not.toHaveBeenCalled();
+
+    // Abrir confirmação de exclusão move o foco para Cancelar exclusão; Escape cancela e devolve foco para Excluir objetivo
+    const botaoExcluir = screen.getByRole('button', {
+      name: /Excluir objetivo/i,
+    });
+    botaoExcluir.focus();
+    await user.keyboard('{Enter}');
+
+    const botaoCancelar = screen.getByRole('button', {
+      name: /Cancelar exclusão/i,
+    });
+    expect(document.activeElement).toBe(botaoCancelar);
+
+    await user.keyboard('{Escape}');
+    expect(aoFechar).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: /Excluir objetivo/i }),
+    );
   });
 });

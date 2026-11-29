@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useRef } from 'react';
 import {
   Calendar,
   Check,
@@ -26,6 +27,40 @@ export function PainelTarefa({
   aoFechar,
 }: PainelTarefaProps) {
   const feita = tarefa.status === 'feita';
+  const refBotaoFechar = useRef<HTMLButtonElement>(null);
+  const refBotaoAcao = useRef<HTMLButtonElement>(null);
+  const refElementoAnterior = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    refElementoAnterior.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    (refBotaoAcao.current ?? refBotaoFechar.current)?.focus();
+  }, []);
+
+  const fecharPainel = useCallback(() => {
+    const anterior = refElementoAnterior.current;
+    aoFechar();
+    if (anterior?.isConnected) {
+      anterior.focus();
+    }
+  }, [aoFechar]);
+
+  useEffect(() => {
+    function aoTeclar(evento: KeyboardEvent) {
+      if (evento.key !== 'Escape') {
+        return;
+      }
+      evento.preventDefault();
+      evento.stopPropagation();
+      fecharPainel();
+    }
+
+    window.addEventListener('keydown', aoTeclar, { capture: true });
+    return () =>
+      window.removeEventListener('keydown', aoTeclar, { capture: true });
+  }, [fecharPainel]);
 
   return (
     <aside
@@ -37,8 +72,9 @@ export function PainelTarefa({
           Detalhes da tarefa
         </h2>
         <button
+          ref={refBotaoFechar}
           type="button"
-          onClick={aoFechar}
+          onClick={fecharPainel}
           aria-label="Fechar painel da tarefa"
           className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
         >
@@ -110,6 +146,7 @@ export function PainelTarefa({
               </p>
               {aoReabrir && (
                 <button
+                  ref={refBotaoAcao}
                   type="button"
                   onClick={() => aoReabrir(tarefa.id)}
                   className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-5 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
@@ -121,6 +158,7 @@ export function PainelTarefa({
             </>
           ) : (
             <button
+              ref={refBotaoAcao}
               type="button"
               onClick={() => aoConcluir(tarefa.id)}
               className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill bg-btn-primary-bg px-5 text-sm font-medium text-btn-primary-text transition-opacity hover:opacity-90"
