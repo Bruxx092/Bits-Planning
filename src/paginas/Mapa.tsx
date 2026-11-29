@@ -159,6 +159,18 @@ function CanvasMapa() {
     setFormularioAberto(true);
   }, []);
 
+  const fecharFormulario = useCallback(() => {
+    setFormularioAberto(false);
+  }, []);
+
+  const fecharPainelObjetivo = useCallback(() => {
+    setObjetivoSelecionadoId(null);
+  }, []);
+
+  const fecharPainelTarefa = useCallback(() => {
+    setTarefaSelecionadaId(null);
+  }, []);
+
   const aoCriarObjetivo = useCallback(
     (dados: DadosFormularioObjetivo) => {
       criarObjetivo(dados);
@@ -322,7 +334,7 @@ function CanvasMapa() {
         {formularioAberto && (
           <FormularioObjetivo
             aoCriar={aoCriarObjetivo}
-            aoFechar={() => setFormularioAberto(false)}
+            aoFechar={fecharFormulario}
           />
         )}
 
@@ -336,17 +348,18 @@ function CanvasMapa() {
             aoRetomar={retomarObjetivo}
             aoConcluir={concluirObjetivo}
             aoExcluir={aoExcluirObjetivo}
-            aoFechar={() => setObjetivoSelecionadoId(null)}
+            aoFechar={fecharPainelObjetivo}
           />
         )}
 
         {tarefaSelecionada && (
           <PainelTarefa
+            key={tarefaSelecionada.id}
             tarefa={tarefaSelecionada}
             objetivo={objetivoDaTarefa}
             aoConcluir={concluirTarefa}
             aoReabrir={reabrirTarefa}
-            aoFechar={() => setTarefaSelecionadaId(null)}
+            aoFechar={fecharPainelTarefa}
           />
         )}
     </main>

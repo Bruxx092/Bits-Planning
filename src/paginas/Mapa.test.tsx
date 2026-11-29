@@ -653,5 +653,41 @@ describe('Gerenciar objetivos no Mapa (T08)', () => {
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: /Objetivo Teclado/i }),
     );
+
+    // Abrir PainelTarefa pelo teclado e fechar com Escape devolvendo o foco à tarefa
+    const botaoTarefa = screen.getByRole('button', { name: /Tarefa 1/i });
+    botaoTarefa.focus();
+    await user.keyboard('{Enter}');
+
+    const painelTarefa = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    expect(painelTarefa.contains(document.activeElement)).toBe(true);
+
+    await user.keyboard('{Escape}');
+    expect(
+      screen.queryByRole('complementary', { name: /Detalhes da tarefa/i }),
+    ).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: /Tarefa 1/i }),
+    );
+
+    // Abrir FormularioObjetivo pelo teclado e fechar com Escape devolvendo o foco ao botão
+    const botaoNovo = screen.getByRole('button', { name: /Novo objetivo/i });
+    botaoNovo.focus();
+    await user.keyboard('{Enter}');
+
+    const painelFormulario = screen.getByRole('complementary', {
+      name: /Novo objetivo/i,
+    });
+    expect(document.activeElement).toBe(
+      within(painelFormulario).getByLabelText(/Título do objetivo/i),
+    );
+
+    await user.keyboard('{Escape}');
+    expect(
+      screen.queryByRole('complementary', { name: /Novo objetivo/i }),
+    ).toBeNull();
+    expect(document.activeElement).toBe(botaoNovo);
   });
 });

@@ -110,6 +110,8 @@ export function PainelObjetivo({
       if (evento.key !== 'Escape') {
         return;
       }
+      evento.preventDefault();
+      evento.stopPropagation();
       if (confirmandoExclusao) {
         setConfirmandoExclusao(false);
         return;
@@ -117,8 +119,9 @@ export function PainelObjetivo({
       fecharPainel();
     }
 
-    window.addEventListener('keydown', aoTeclar);
-    return () => window.removeEventListener('keydown', aoTeclar);
+    window.addEventListener('keydown', aoTeclar, { capture: true });
+    return () =>
+      window.removeEventListener('keydown', aoTeclar, { capture: true });
   }, [fecharPainel, confirmandoExclusao]);
 
   function alternarDiaAtivo(dia: DiaDaSemana) {
