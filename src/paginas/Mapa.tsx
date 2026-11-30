@@ -60,6 +60,7 @@ function CanvasMapa() {
     concluirTarefa,
     reabrirTarefa,
     criarTarefaLivre,
+    editarTituloTarefa,
     conectarTarefaAoObjetivo,
     desconectarTarefaDoObjetivo,
     moverNo,
@@ -592,6 +593,10 @@ function CanvasMapa() {
             key={tarefaSelecionada.id}
             tarefa={tarefaSelecionada}
             objetivo={objetivoDaTarefa}
+            objetivos={estado.objetivos}
+            aoEditarTitulo={editarTituloTarefa}
+            aoConectar={conectarTarefaAoObjetivo}
+            aoDesconectar={desconectarTarefaDoObjetivo}
             aoConcluir={concluirTarefa}
             aoReabrir={reabrirTarefa}
             aoFechar={fecharPainelTarefa}

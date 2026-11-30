@@ -25,6 +25,9 @@ export function Hoje() {
     estado,
     concluirTarefa,
     reabrirTarefa,
+    editarTituloTarefa,
+    conectarTarefaAoObjetivo,
+    desconectarTarefaDoObjetivo,
     replanejarTarefasAtrasadas,
   } = useAppEstado();
   const [tarefaSelecionadaId, setTarefaSelecionadaId] = useState<string | null>(
@@ -371,8 +374,13 @@ export function Hoje() {
 
       {tarefaSelecionada && (
         <PainelTarefa
+          key={tarefaSelecionada.id}
           tarefa={tarefaSelecionada}
           objetivo={objetivoDaTarefa}
+          objetivos={estado.objetivos}
+          aoEditarTitulo={editarTituloTarefa}
+          aoConectar={conectarTarefaAoObjetivo}
+          aoDesconectar={desconectarTarefaDoObjetivo}
           aoConcluir={concluirTarefa}
           aoReabrir={reabrirTarefa}
           aoFechar={() => setTarefaSelecionadaId(null)}

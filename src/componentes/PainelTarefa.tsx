@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   Calendar,
   Check,
@@ -6,14 +6,24 @@ import {
   Circle,
   RotateCcw,
   Target,
+  Unlink,
   X,
 } from 'lucide-react';
 import { formatarDataExibicao } from '../dominio/datas';
 import type { Objetivo, Tarefa } from '../dominio/tipos';
+import type { ResultadoConexaoTarefa } from '../estado/contexto';
+import { mensagemFalhaConexaoTarefa } from './mensagensConexao';
 
 interface PainelTarefaProps {
   readonly tarefa: Tarefa;
   readonly objetivo: Objetivo | null;
+  readonly objetivos?: readonly Objetivo[];
+  readonly aoEditarTitulo?: (tarefaId: string, titulo: string) => void;
+  readonly aoConectar?: (
+    tarefaId: string,
+    objetivoId: string,
+  ) => ResultadoConexaoTarefa;
+  readonly aoDesconectar?: (tarefaId: string) => ResultadoConexaoTarefa;
   readonly aoConcluir: (tarefaId: string) => void;
   readonly aoReabrir?: (tarefaId: string) => void;
   readonly aoFechar: () => void;
@@ -22,11 +32,39 @@ interface PainelTarefaProps {
 export function PainelTarefa({
   tarefa,
   objetivo,
+  objetivos,
+  aoEditarTitulo,
+  aoConectar,
+  aoDesconectar,
   aoConcluir,
   aoReabrir,
   aoFechar,
 }: PainelTarefaProps) {
   const feita = tarefa.status === 'feita';
+  const podeEditarVinculo = Boolean(objetivos && (aoConectar || aoDesconectar));
+  const podeEditar = Boolean(aoEditarTitulo || podeEditarVinculo);
+
+  const [titulo, setTitulo] = useState(tarefa.titulo);
+  const [tituloAnterior, setTituloAnterior] = useState(tarefa.titulo);
+  const [objetivoSelecionadoId, setObjetivoSelecionadoId] = useState(
+    tarefa.objetivoId ?? '',
+  );
+  const [objetivoAnteriorId, setObjetivoAnteriorId] = useState(
+    tarefa.objetivoId,
+  );
+  const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  if (tarefa.titulo !== tituloAnterior) {
+    setTituloAnterior(tarefa.titulo);
+    setTitulo(tarefa.titulo);
+  }
+  if (tarefa.objetivoId !== objetivoAnteriorId) {
+    setObjetivoAnteriorId(tarefa.objetivoId);
+    setObjetivoSelecionadoId(tarefa.objetivoId ?? '');
+  }
+
+  const refTitulo = useRef<HTMLInputElement>(null);
   const refBotaoFechar = useRef<HTMLButtonElement>(null);
   const refBotaoAcao = useRef<HTMLButtonElement>(null);
   const refElementoAnterior = useRef<HTMLElement | null>(null);
@@ -36,7 +74,11 @@ export function PainelTarefa({
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
-    (refBotaoAcao.current ?? refBotaoFechar.current)?.focus();
+    (
+      refTitulo.current ??
+      refBotaoAcao.current ??
+      refBotaoFechar.current
+    )?.focus();
   }, []);
 
   const fecharPainel = useCallback(() => {
@@ -61,6 +103,66 @@ export function PainelTarefa({
     return () =>
       window.removeEventListener('keydown', aoTeclar, { capture: true });
   }, [fecharPainel]);
+
+  function aoSubmeter(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    setErro(null);
+    setAviso(null);
+
+    const tituloLimpo = titulo.trim();
+    if (tituloLimpo.length === 0) {
+      setErro('Informe um título para a tarefa.');
+      return;
+    }
+
+    const proximoObjetivoId =
+      objetivoSelecionadoId.length > 0 ? objetivoSelecionadoId : null;
+    const mudouVinculo = proximoObjetivoId !== tarefa.objetivoId;
+
+    if (mudouVinculo) {
+      const resultado =
+        proximoObjetivoId === null
+          ? aoDesconectar?.(tarefa.id)
+          : aoConectar?.(tarefa.id, proximoObjetivoId);
+
+      if (resultado && !resultado.ok) {
+        setErro(mensagemFalhaConexaoTarefa(resultado.motivo));
+        setObjetivoSelecionadoId(tarefa.objetivoId ?? '');
+        return;
+      }
+    }
+
+    if (tituloLimpo !== tarefa.titulo) {
+      aoEditarTitulo?.(tarefa.id, tituloLimpo);
+    }
+
+    if (mudouVinculo && proximoObjetivoId !== null) {
+      setAviso(
+        'Tarefa vinculada ao objetivo. Use Distribuir no objetivo para agendar a data.',
+      );
+    } else if (mudouVinculo && proximoObjetivoId === null) {
+      setAviso('Tarefa desligada do objetivo.');
+    } else {
+      setAviso('Alterações salvas.');
+    }
+  }
+
+  function aoClicarDesligar() {
+    if (!aoDesconectar) {
+      return;
+    }
+
+    setErro(null);
+    setAviso(null);
+    const resultado = aoDesconectar(tarefa.id);
+    if (!resultado.ok) {
+      setErro(mensagemFalhaConexaoTarefa(resultado.motivo));
+      return;
+    }
+
+    setObjetivoSelecionadoId('');
+    setAviso('Tarefa desligada do objetivo.');
+  }
 
   return (
     <aside
@@ -109,7 +211,7 @@ export function PainelTarefa({
         </div>
 
         <dl className="flex flex-col gap-3 rounded-card border-[length:var(--hairline)] border-border bg-canvas p-4 text-sm">
-          {objetivo && (
+          {!podeEditarVinculo && (
             <div className="flex items-center gap-2.5">
               <Target
                 size={15}
@@ -117,8 +219,10 @@ export function PainelTarefa({
                 className="shrink-0 text-text-2"
                 aria-hidden="true"
               />
-              <dt className="sr-only">Objetivo</dt>
-              <dd className="truncate text-text">{objetivo.titulo}</dd>
+              <dt className="sr-only">Objetivo atual</dt>
+              <dd className="truncate text-text">
+                {objetivo ? objetivo.titulo : 'Solta (sem objetivo)'}
+              </dd>
             </div>
           )}
 
@@ -137,6 +241,95 @@ export function PainelTarefa({
             </dd>
           </div>
         </dl>
+
+        {podeEditar && (
+          <form onSubmit={aoSubmeter} className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="painel-tarefa-titulo"
+                className="text-xs font-medium text-text-2"
+              >
+                Título da tarefa
+              </label>
+              <input
+                ref={refTitulo}
+                id="painel-tarefa-titulo"
+                type="text"
+                value={titulo}
+                onChange={(evento) => {
+                  setTitulo(evento.target.value);
+                  setErro(null);
+                  setAviso(null);
+                }}
+                className="min-h-[44px] w-full rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text transition-shadow focus:border-focus focus:shadow-[0_0_0_3px_var(--focus-halo)] focus:outline-none"
+              />
+            </div>
+
+            {podeEditarVinculo && objetivos && (
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="painel-tarefa-objetivo"
+                  className="text-xs font-medium text-text-2"
+                >
+                  Objetivo
+                </label>
+                <select
+                  id="painel-tarefa-objetivo"
+                  value={objetivoSelecionadoId}
+                  onChange={(evento) => {
+                    setObjetivoSelecionadoId(evento.target.value);
+                    setErro(null);
+                    setAviso(null);
+                  }}
+                  className="min-h-[44px] w-full rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text transition-shadow focus:border-focus focus:shadow-[0_0_0_3px_var(--focus-halo)] focus:outline-none"
+                >
+                  <option value="">Solta (sem objetivo)</option>
+                  {objetivos.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.titulo}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {erro && (
+              <p
+                role="alert"
+                className="rounded-row border border-late-border bg-late-bg px-3.5 py-2.5 text-sm font-medium text-late-text"
+              >
+                {erro}
+              </p>
+            )}
+
+            {aviso && (
+              <p
+                role="status"
+                className="rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 py-2.5 text-sm text-text-2"
+              >
+                {aviso}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
+            >
+              Salvar alterações
+            </button>
+
+            {aoDesconectar && tarefa.objetivoId !== null && (
+              <button
+                type="button"
+                onClick={aoClicarDesligar}
+                className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-canvas px-4 text-sm font-medium text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
+              >
+                <Unlink size={15} strokeWidth={1.5} aria-hidden="true" />
+                Desligar do objetivo
+              </button>
+            )}
+          </form>
+        )}
 
         <div className="mt-auto flex flex-col gap-2.5 pt-2">
           {feita ? (
