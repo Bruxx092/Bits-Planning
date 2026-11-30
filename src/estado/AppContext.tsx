@@ -3,6 +3,11 @@ import type { ReactNode } from 'react';
 import { carregarEstado, salvarEstado } from '../dados/armazenamento';
 import { formatarDataLocal } from '../dominio/datas';
 import {
+  conectarTarefa,
+  desconectarTarefa,
+  extrairMotivoFalhaConexaoTarefa,
+} from '../dominio/mapa';
+import {
   extrairMotivoFalhaReplanejamento,
   replanejar,
   replanejarAtrasadas,
@@ -11,7 +16,9 @@ import type { PosicaoMapa } from '../dominio/tipos';
 import {
   AppContext,
   type EntradaCriarObjetivo,
+  type EntradaCriarTarefaLivre,
   type EntradaEditarObjetivo,
+  type ResultadoConexaoTarefa,
   type ResultadoDistribuicaoObjetivo,
   type ResultadoReplanejarAtrasadas,
 } from './contexto';
@@ -102,6 +109,79 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     });
   }, []);
 
+  const criarTarefaLivre = useCallback(
+    (entrada?: EntradaCriarTarefaLivre): string => {
+      const idTarefa = crypto.randomUUID();
+      dispatch({
+        type: 'CRIAR_TAREFA_LIVRE',
+        payload: {
+          idTarefa,
+          titulo: entrada?.titulo ?? 'Nova tarefa',
+          posicao: entrada?.posicao,
+        },
+      });
+      return idTarefa;
+    },
+    [],
+  );
+
+  const editarTituloTarefa = useCallback((tarefaId: string, titulo: string) => {
+    dispatch({
+      type: 'EDITAR_TITULO_TAREFA',
+      payload: {
+        tarefaId,
+        titulo,
+      },
+    });
+  }, []);
+
+  const conectarTarefaAoObjetivo = useCallback(
+    (tarefaId: string, objetivoId: string): ResultadoConexaoTarefa => {
+      try {
+        conectarTarefa(estado.tarefas, tarefaId, objetivoId);
+      } catch (erro) {
+        const motivo = extrairMotivoFalhaConexaoTarefa(erro);
+        if (motivo !== null) {
+          return { ok: false, motivo };
+        }
+        throw erro;
+      }
+
+      dispatch({
+        type: 'CONECTAR_TAREFA',
+        payload: {
+          tarefaId,
+          objetivoId,
+        },
+      });
+      return { ok: true };
+    },
+    [estado.tarefas],
+  );
+
+  const desconectarTarefaDoObjetivo = useCallback(
+    (tarefaId: string): ResultadoConexaoTarefa => {
+      try {
+        desconectarTarefa(estado.tarefas, tarefaId);
+      } catch (erro) {
+        const motivo = extrairMotivoFalhaConexaoTarefa(erro);
+        if (motivo !== null) {
+          return { ok: false, motivo };
+        }
+        throw erro;
+      }
+
+      dispatch({
+        type: 'DESCONECTAR_TAREFA',
+        payload: {
+          tarefaId,
+        },
+      });
+      return { ok: true };
+    },
+    [estado.tarefas],
+  );
+
   const moverNo = useCallback((chaveNo: string, posicao: PosicaoMapa) => {
     dispatch({
       type: 'MOVER_NO',
@@ -170,6 +250,10 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       excluirObjetivo,
       concluirTarefa,
       reabrirTarefa,
+      criarTarefaLivre,
+      editarTituloTarefa,
+      conectarTarefaAoObjetivo,
+      desconectarTarefaDoObjetivo,
       moverNo,
       organizarMapaPorDia,
       distribuirObjetivo,
@@ -185,6 +269,10 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       excluirObjetivo,
       concluirTarefa,
       reabrirTarefa,
+      criarTarefaLivre,
+      editarTituloTarefa,
+      conectarTarefaAoObjetivo,
+      desconectarTarefaDoObjetivo,
       moverNo,
       organizarMapaPorDia,
       distribuirObjetivo,
