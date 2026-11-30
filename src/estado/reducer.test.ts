@@ -526,3 +526,158 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
     ]);
   });
 });
+
+describe('estadoReducer — tarefas livres e conexões (T26)', () => {
+  it('CRIAR_TAREFA_LIVRE cria tarefa solta na posição clicada ou na faixa de soltas sem mover nós existentes', () => {
+    const comObjetivo = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-1',
+        titulo: 'Objetivo 1',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-10',
+        hoje: '2026-11-30',
+        criadoEm: '2026-11-30T10:00:00.000Z',
+      },
+    });
+
+    const comPosicao = estadoReducer(comObjetivo, {
+      type: 'CRIAR_TAREFA_LIVRE',
+      payload: {
+        idTarefa: 'tar-livre-1',
+        titulo: '  Pesquisar referências  ',
+        posicao: { x: 412.6, y: 184.2 },
+      },
+    });
+
+    expect(comPosicao.tarefas).toEqual([
+      {
+        id: 'tar-livre-1',
+        objetivoId: null,
+        unidade: null,
+        parte: null,
+        titulo: 'Pesquisar referências',
+        dataPlanejada: null,
+        status: 'pendente',
+        concluidaEm: null,
+      },
+    ]);
+    expect(comPosicao.mapa.posicoes['tar:tar-livre-1']).toEqual({
+      x: 413,
+      y: 184,
+    });
+    expect(comPosicao.mapa.posicoes['obj:obj-1']).toEqual({ x: 0, y: 0 });
+
+    const semPosicao = estadoReducer(comPosicao, {
+      type: 'CRIAR_TAREFA_LIVRE',
+      payload: {
+        idTarefa: 'tar-livre-2',
+        titulo: '',
+      },
+    });
+
+    expect(semPosicao.tarefas[1]?.titulo).toBe('Nova tarefa');
+    expect(semPosicao.mapa.posicoes['tar:tar-livre-2']).toEqual({
+      x: 320,
+      y: 240,
+    });
+    expect(semPosicao.mapa.posicoes['tar:tar-livre-1']).toEqual({
+      x: 413,
+      y: 184,
+    });
+  });
+
+  it('EDITAR_TITULO_TAREFA atualiza título com trim e ignora título vazio', () => {
+    const comTarefa = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_TAREFA_LIVRE',
+      payload: { idTarefa: 'tar-1', titulo: 'Nova tarefa' },
+    });
+
+    const editada = estadoReducer(comTarefa, {
+      type: 'EDITAR_TITULO_TAREFA',
+      payload: { tarefaId: 'tar-1', titulo: '  Revisar arquitetura  ' },
+    });
+    expect(editada.tarefas[0]?.titulo).toBe('Revisar arquitetura');
+
+    const vazia = estadoReducer(editada, {
+      type: 'EDITAR_TITULO_TAREFA',
+      payload: { tarefaId: 'tar-1', titulo: '   ' },
+    });
+    expect(vazia).toBe(editada);
+  });
+
+  it('CONECTAR_TAREFA vincula tarefa solta ao objetivo, reabre objetivo concluído e permite Distribuir atribuir datas', () => {
+    const inicial = criarEstadoComTarefaConcluida('concluido');
+    const comSolta = estadoReducer(inicial, {
+      type: 'CRIAR_TAREFA_LIVRE',
+      payload: { idTarefa: 'tar-solta', titulo: 'Praticar generics' },
+    });
+
+    const conectada = estadoReducer(comSolta, {
+      type: 'CONECTAR_TAREFA',
+      payload: { tarefaId: 'tar-solta', objetivoId: 'obj-1' },
+    });
+
+    expect(conectada.tarefas.find((t) => t.id === 'tar-solta')).toMatchObject({
+      objetivoId: 'obj-1',
+      dataPlanejada: null,
+    });
+    expect(conectada.objetivos[0]?.status).toBe('ativo');
+
+    const distribuida = estadoReducer(conectada, {
+      type: 'DISTRIBUIR_OBJETIVO',
+      payload: { objetivoId: 'obj-1', hoje: '2026-11-30' },
+    });
+
+    expect(
+      distribuida.tarefas.find((t) => t.id === 'tar-solta')?.dataPlanejada,
+    ).toBe('2026-11-30');
+    expect(distribuida.tarefas.find((t) => t.id === 'tar-1')).toMatchObject({
+      status: 'feita',
+      dataPlanejada: '2026-11-28',
+    });
+  });
+
+  it('DESCONECTAR_TAREFA devolve tarefa pendente para solta e mantém tarefa feita intacta', () => {
+    const inicial = criarEstadoComTarefaConcluida('ativo');
+    const comPendente: EstadoApp = {
+      ...inicial,
+      tarefas: [
+        ...inicial.tarefas,
+        {
+          id: 'tar-2',
+          objetivoId: 'obj-1',
+          unidade: null,
+          parte: null,
+          titulo: 'Tarefa 2',
+          dataPlanejada: '2026-12-01',
+          status: 'pendente',
+          concluidaEm: null,
+        },
+      ],
+    };
+
+    const aposDesconectarPendente = estadoReducer(comPendente, {
+      type: 'DESCONECTAR_TAREFA',
+      payload: { tarefaId: 'tar-2' },
+    });
+    expect(
+      aposDesconectarPendente.tarefas.find((t) => t.id === 'tar-2'),
+    ).toMatchObject({
+      objetivoId: null,
+      dataPlanejada: null,
+    });
+
+    const aposTentarFeita = estadoReducer(aposDesconectarPendente, {
+      type: 'DESCONECTAR_TAREFA',
+      payload: { tarefaId: 'tar-1' },
+    });
+    expect(aposTentarFeita).toBe(aposDesconectarPendente);
+    expect(aposTentarFeita.tarefas.find((t) => t.id === 'tar-1')).toMatchObject(
+      {
+        objetivoId: 'obj-1',
+        status: 'feita',
+      },
+    );
+  });
+});

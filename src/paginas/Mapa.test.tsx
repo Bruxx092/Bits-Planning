@@ -862,3 +862,330 @@ describe('Atraso visual e Distribuir no Mapa (T06)', () => {
     expect(salvo.tarefas[0].dataPlanejada).toBe(anteontem);
   });
 });
+
+describe('Tarefas livres e conexões no Mapa (T26)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.location.hash = '#/';
+  });
+
+  it('cria tarefa solta pelo botão + Nova tarefa e pelo duplo clique no fundo do canvas próximo ao ponto clicado', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: /Nova tarefa/i }));
+
+    const painel = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    expect(painel).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Nova tarefa.*Solta/i })).toBeTruthy();
+
+    // Fechar painel e criar outra tarefa por duplo clique no fundo do canvas
+    await user.keyboard('{Escape}');
+    const pane = document.querySelector('.react-flow__pane');
+    expect(pane).not.toBeNull();
+    fireEvent.doubleClick(pane as Element, { clientX: 480, clientY: 260 });
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(salvo.tarefas).toHaveLength(2);
+    expect(salvo.tarefas[1]).toMatchObject({
+      objetivoId: null,
+      dataPlanejada: null,
+      status: 'pendente',
+    });
+    const posicaoSegunda = salvo.mapa.posicoes[`tar:${salvo.tarefas[1].id}`];
+    expect(posicaoSegunda).toEqual({ x: 480, y: 260 });
+  });
+
+  it('edita título, vincula a objetivo A (50% -> 40%), distribui, troca para B e desliga de volta para solta pelo PainelTarefa', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const prazo = dataDaquiADias(4);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-a',
+            titulo: 'Objetivo A',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 4,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-28T10:00:00.000Z',
+          },
+          {
+            id: 'obj-b',
+            titulo: 'Objetivo B',
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-28T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'a-1',
+            objetivoId: 'obj-a',
+            unidade: 1,
+            parte: 1,
+            titulo: 'A1',
+            dataPlanejada: hoje,
+            status: 'feita',
+            concluidaEm: '2026-11-29T10:00:00.000Z',
+          },
+          {
+            id: 'a-2',
+            objetivoId: 'obj-a',
+            unidade: 2,
+            parte: 1,
+            titulo: 'A2',
+            dataPlanejada: hoje,
+            status: 'feita',
+            concluidaEm: '2026-11-29T11:00:00.000Z',
+          },
+          {
+            id: 'a-3',
+            objetivoId: 'obj-a',
+            unidade: 3,
+            parte: 1,
+            titulo: 'A3',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'a-4',
+            objetivoId: 'obj-a',
+            unidade: 4,
+            parte: 1,
+            titulo: 'A4',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    // Objetivo A começa em 50% (2/4)
+    expect(screen.getByText('50%')).toBeTruthy();
+
+    // Criar tarefa solta pelo botão + Nova tarefa
+    await user.click(screen.getByRole('button', { name: /Nova tarefa/i }));
+    const painel = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+
+    // Editar título e vincular ao Objetivo A
+    const campoTitulo = within(painel).getByLabelText(/Título da tarefa/i);
+    await user.clear(campoTitulo);
+    await user.type(campoTitulo, 'Estudar filas');
+
+    const campoObjetivo = within(painel).getByLabelText(/Objetivo/i);
+    await user.selectOptions(campoObjetivo, 'obj-a');
+    await user.click(
+      within(painel).getByRole('button', { name: /Salvar alterações/i }),
+    );
+
+    // Objetivo A passa de 50% (2/4) para 40% (2/5)
+    expect(screen.getByText('40%')).toBeTruthy();
+    expect(screen.getByText('2/5 tarefas')).toBeTruthy();
+
+    // Fechar painel e clicar em Distribuir no Objetivo A para dar data à tarefa sem data
+    await user.keyboard('{Escape}');
+    const botoesDistribuir = screen.getAllByRole('button', {
+      name: /^Distribuir$/i,
+    });
+    await user.click(botoesDistribuir[0]!);
+
+    const salvoAposDistribuir = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    const tarefaDistribuida = salvoAposDistribuir.tarefas.find(
+      (t: { titulo: string }) => t.titulo === 'Estudar filas',
+    );
+    expect(tarefaDistribuida.objetivoId).toBe('obj-a');
+    expect(tarefaDistribuida.dataPlanejada).not.toBeNull();
+
+    // Reabrir PainelTarefa e trocar vínculo de A para B (substitui vínculo anterior e zera data)
+    fireEvent.click(screen.getByRole('button', { name: /Estudar filas/i }));
+    const painelTroca = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    await user.selectOptions(
+      within(painelTroca).getByLabelText(/Objetivo/i),
+      'obj-b',
+    );
+    await user.click(
+      within(painelTroca).getByRole('button', { name: /Salvar alterações/i }),
+    );
+
+    expect(screen.getByText('50%')).toBeTruthy();
+    const salvoAposTroca = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(
+      salvoAposTroca.tarefas.find(
+        (t: { titulo: string }) => t.titulo === 'Estudar filas',
+      ),
+    ).toMatchObject({
+      objetivoId: 'obj-b',
+      dataPlanejada: null,
+    });
+
+    // Desligar a tarefa devolvendo para solta
+    await user.click(
+      within(painelTroca).getByRole('button', { name: /Desligar do objetivo/i }),
+    );
+
+    const salvoSolta = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    const tarefaSolta = salvoSolta.tarefas.find(
+      (t: { titulo: string }) => t.titulo === 'Estudar filas',
+    );
+    expect(tarefaSolta).toMatchObject({
+      objetivoId: null,
+      dataPlanejada: null,
+    });
+
+    // Organizar por dia coloca a tarefa solta na faixa própria no fim do Mapa
+    await user.keyboard('{Escape}');
+    await user.click(
+      screen.getByRole('button', { name: /Organizar por dia/i }),
+    );
+
+    const salvoOrganizado = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    const posObjB = salvoOrganizado.mapa.posicoes['obj:obj-b'];
+    const posSolta = salvoOrganizado.mapa.posicoes[`tar:${tarefaSolta.id}`];
+    expect(posSolta.y).toBeGreaterThan(posObjB.y);
+  });
+
+  it('recusa desligar ou trocar objetivo de tarefa concluída com erro claro no PainelTarefa', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Objetivo 1',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo: hoje,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'concluido',
+            criadoEm: '2026-11-28T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-feita',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Tarefa Concluída',
+            dataPlanejada: hoje,
+            status: 'feita',
+            concluidaEm: '2026-11-29T10:00:00.000Z',
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Tarefa Concluída/i }));
+    const painel = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+
+    await user.click(
+      within(painel).getByRole('button', { name: /Desligar do objetivo/i }),
+    );
+
+    expect(within(painel).getByRole('alert').textContent).toMatch(
+      /Reabra a tarefa antes de alterar ou desligar/i,
+    );
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(salvo.tarefas[0]).toMatchObject({
+      objetivoId: 'obj-1',
+      dataPlanejada: hoje,
+      status: 'feita',
+    });
+  });
+
+  it('impede Backspace no canvas de acionar voltar do navegador sem bloquear Backspace dentro de campos de texto', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    // Criar tarefa abre o painel com foco no input de título
+    await user.click(screen.getByRole('button', { name: /Nova tarefa/i }));
+    const painel = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    const campoTitulo = within(painel).getByLabelText(/Título da tarefa/i);
+
+    // Dentro de um input, Backspace não deve ser cancelado
+    const eventoNoInput = new KeyboardEvent('keydown', {
+      key: 'Backspace',
+      bubbles: true,
+      cancelable: true,
+    });
+    campoTitulo.dispatchEvent(eventoNoInput);
+    expect(eventoNoInput.defaultPrevented).toBe(false);
+
+    // Fora de inputs (inclusive em botões do Mapa ou links de navegação), Backspace deve ter preventDefault para não trocar de rota
+    await user.keyboard('{Escape}');
+    const botaoTarefa = screen.getByRole('button', {
+      name: /Nova tarefa.*Solta/i,
+    });
+    botaoTarefa.focus();
+    const eventoNoBotao = new KeyboardEvent('keydown', {
+      key: 'Backspace',
+      bubbles: true,
+      cancelable: true,
+    });
+    botaoTarefa.dispatchEvent(eventoNoBotao);
+    expect(eventoNoBotao.defaultPrevented).toBe(true);
+
+    const linkMapa = screen.getByRole('link', { name: /Mapa/i });
+    linkMapa.focus();
+    const eventoNoLink = new KeyboardEvent('keydown', {
+      key: 'Backspace',
+      bubbles: true,
+      cancelable: true,
+    });
+    linkMapa.dispatchEvent(eventoNoLink);
+    expect(eventoNoLink.defaultPrevented).toBe(true);
+  });
+});

@@ -1,6 +1,9 @@
 import {
   chaveNoObjetivo,
   chaveNoTarefa,
+  conectarTarefa,
+  desconectarTarefa,
+  extrairMotivoFalhaConexaoTarefa,
   organizarPorDia,
 } from '../dominio/mapa';
 import { todasTarefasConcluidas } from '../dominio/progresso';
@@ -121,6 +124,34 @@ export type AcaoApp =
       readonly type: 'REPLANEJAR_ATRASADAS';
       readonly payload: {
         readonly hoje: DataLocal;
+      };
+    }
+  | {
+      readonly type: 'CRIAR_TAREFA_LIVRE';
+      readonly payload: {
+        readonly idTarefa: string;
+        readonly titulo: string;
+        readonly posicao?: PosicaoMapa;
+      };
+    }
+  | {
+      readonly type: 'EDITAR_TITULO_TAREFA';
+      readonly payload: {
+        readonly tarefaId: string;
+        readonly titulo: string;
+      };
+    }
+  | {
+      readonly type: 'CONECTAR_TAREFA';
+      readonly payload: {
+        readonly tarefaId: string;
+        readonly objetivoId: string;
+      };
+    }
+  | {
+      readonly type: 'DESCONECTAR_TAREFA';
+      readonly payload: {
+        readonly tarefaId: string;
       };
     };
 
@@ -518,6 +549,133 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         mapa: {
           posicoes: novasPosicoes,
         },
+      };
+    }
+
+    case 'CRIAR_TAREFA_LIVRE': {
+      const { idTarefa, titulo, posicao } = acao.payload;
+      const tituloLimpo = titulo.trim();
+      const novaTarefa: Tarefa = {
+        id: idTarefa,
+        objetivoId: null,
+        unidade: null,
+        parte: null,
+        titulo: tituloLimpo.length > 0 ? tituloLimpo : 'Nova tarefa',
+        dataPlanejada: null,
+        status: 'pendente',
+        concluidaEm: null,
+      };
+      const novasTarefas = [...estado.tarefas, novaTarefa];
+      const chave = chaveNoTarefa(idTarefa);
+      const posicaoFinal: PosicaoMapa = posicao
+        ? {
+            x: Math.round(posicao.x),
+            y: Math.round(posicao.y),
+          }
+        : (organizarPorDia({
+            objetivos: estado.objetivos,
+            tarefas: novasTarefas,
+          })[chave] ?? { x: 320, y: 0 });
+
+      return {
+        ...estado,
+        tarefas: novasTarefas,
+        mapa: {
+          posicoes: {
+            ...estado.mapa.posicoes,
+            [chave]: posicaoFinal,
+          },
+        },
+      };
+    }
+
+    case 'EDITAR_TITULO_TAREFA': {
+      const { tarefaId, titulo } = acao.payload;
+      const tituloLimpo = titulo.trim();
+      if (tituloLimpo.length === 0) {
+        return estado;
+      }
+
+      const alvo = estado.tarefas.find((tarefa) => tarefa.id === tarefaId);
+      if (!alvo || alvo.titulo === tituloLimpo) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        tarefas: estado.tarefas.map((tarefa) =>
+          tarefa.id === tarefaId ? { ...tarefa, titulo: tituloLimpo } : tarefa,
+        ),
+      };
+    }
+
+    case 'CONECTAR_TAREFA': {
+      const { tarefaId, objetivoId } = acao.payload;
+      const objetivoAlvo = estado.objetivos.find(
+        (objetivo) => objetivo.id === objetivoId,
+      );
+      if (!objetivoAlvo) {
+        return estado;
+      }
+
+      const tarefaAlvo = estado.tarefas.find(
+        (tarefa) => tarefa.id === tarefaId,
+      );
+      if (!tarefaAlvo || tarefaAlvo.objetivoId === objetivoId) {
+        return estado;
+      }
+
+      let novasTarefas: Tarefa[];
+      try {
+        novasTarefas = conectarTarefa(estado.tarefas, tarefaId, objetivoId);
+      } catch (erro) {
+        if (extrairMotivoFalhaConexaoTarefa(erro) !== null) {
+          return estado;
+        }
+        throw erro;
+      }
+
+      const novosObjetivos =
+        tarefaAlvo.status === 'pendente' && objetivoAlvo.status === 'concluido'
+          ? estado.objetivos.map((objetivo) =>
+              objetivo.id === objetivoId
+                ? { ...objetivo, status: 'ativo' as const }
+                : objetivo,
+            )
+          : estado.objetivos;
+
+      return {
+        ...estado,
+        objetivos: novosObjetivos,
+        tarefas: novasTarefas,
+      };
+    }
+
+    case 'DESCONECTAR_TAREFA': {
+      const { tarefaId } = acao.payload;
+      const tarefaAlvo = estado.tarefas.find(
+        (tarefa) => tarefa.id === tarefaId,
+      );
+      if (
+        !tarefaAlvo ||
+        (tarefaAlvo.objetivoId === null && tarefaAlvo.dataPlanejada === null)
+      ) {
+        return estado;
+      }
+
+      let novasTarefas: Tarefa[];
+      try {
+        novasTarefas = desconectarTarefa(estado.tarefas, tarefaId);
+      } catch (erro) {
+        if (extrairMotivoFalhaConexaoTarefa(erro) !== null) {
+          return estado;
+        }
+        throw erro;
+      }
+
+      return {
+        ...estado,
+        tarefas: novasTarefas,
       };
     }
   }

@@ -13,14 +13,17 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
       <Handle
         type="target"
         position={Position.Left}
-        className="!h-2 !w-2 !border !border-border !bg-surface"
+        isConnectableStart
+        isConnectableEnd
+        aria-label={`Conectar tarefa ${tarefa.titulo} a um objetivo`}
+        className="!h-3 !w-3 !border !border-border !bg-surface transition-colors hover:!border-focus"
       />
 
       <button
         type="button"
         onClick={() => aoSelecionar(tarefa.id)}
         data-atrasada={atrasada ? 'true' : undefined}
-        className={`block w-[196px] cursor-pointer rounded-row border bg-surface px-3.5 py-2.5 text-left transition-shadow ${
+        className={`block w-[196px] cursor-pointer rounded-row border bg-surface px-3.5 py-2.5 text-left transition-shadow focus-visible:border-focus focus-visible:shadow-[0_0_0_3px_var(--focus-halo)] focus-visible:outline-none ${
           ativo
             ? 'border-focus shadow-[0_0_0_3px_var(--focus-halo)]'
             : atrasada
@@ -40,9 +43,11 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
 
         <div className="mt-1.5 flex items-center justify-between gap-2">
           <span className="truncate text-xs text-text-2 tabular-nums">
-            {tarefa.dataPlanejada
-              ? formatarDataExibicao(tarefa.dataPlanejada)
-              : 'Sem data'}
+            {tarefa.objetivoId === null
+              ? 'Solta'
+              : tarefa.dataPlanejada
+                ? formatarDataExibicao(tarefa.dataPlanejada)
+                : 'Sem data'}
           </span>
 
           {feita && (

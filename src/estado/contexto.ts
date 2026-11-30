@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { MotivoFalhaConexaoTarefa } from '../dominio/mapa';
 import type {
   FalhaReplanejamento,
   MotivoFalhaReplanejamento,
@@ -14,6 +15,15 @@ import type { PlanoInicialObjetivo } from './reducer';
 export type ResultadoDistribuicaoObjetivo =
   | { readonly ok: true }
   | { readonly ok: false; readonly motivo: MotivoFalhaReplanejamento };
+
+export type ResultadoConexaoTarefa =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly motivo: MotivoFalhaConexaoTarefa };
+
+export interface EntradaCriarTarefaLivre {
+  readonly titulo?: string;
+  readonly posicao?: PosicaoMapa;
+}
 
 export interface ResultadoReplanejarAtrasadas {
   readonly replanejados: readonly string[];
@@ -44,6 +54,15 @@ export interface ValorAppContext {
   readonly excluirObjetivo: (objetivoId: string) => void;
   readonly concluirTarefa: (tarefaId: string) => void;
   readonly reabrirTarefa: (tarefaId: string) => void;
+  readonly criarTarefaLivre: (entrada?: EntradaCriarTarefaLivre) => string;
+  readonly editarTituloTarefa: (tarefaId: string, titulo: string) => void;
+  readonly conectarTarefaAoObjetivo: (
+    tarefaId: string,
+    objetivoId: string,
+  ) => ResultadoConexaoTarefa;
+  readonly desconectarTarefaDoObjetivo: (
+    tarefaId: string,
+  ) => ResultadoConexaoTarefa;
   readonly moverNo: (chaveNo: string, posicao: PosicaoMapa) => void;
   readonly organizarMapaPorDia: () => void;
   readonly distribuirObjetivo: (

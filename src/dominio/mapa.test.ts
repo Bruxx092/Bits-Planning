@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   chaveNoObjetivo,
   chaveNoTarefa,
+  conectarTarefa,
+  desconectarTarefa,
+  extrairMotivoFalhaConexaoTarefa,
   organizarPorDia,
 } from './mapa';
-import type { Objetivo, Tarefa } from './tipos';
+import { progressoDoObjetivo } from './progresso';
+import type { Objetivo, StatusTarefa, Tarefa } from './tipos';
 
 function criarObjetivo(id: string, titulo: string): Objetivo {
   return {
@@ -25,6 +29,7 @@ function criarTarefa(
   id: string,
   objetivoId: string | null,
   dataPlanejada: string | null,
+  status: StatusTarefa = 'pendente',
 ): Tarefa {
   return {
     id,
@@ -33,8 +38,8 @@ function criarTarefa(
     parte: null,
     titulo: `Tarefa ${id}`,
     dataPlanejada,
-    status: 'pendente',
-    concluidaEm: null,
+    status,
+    concluidaEm: status === 'feita' ? '2026-11-24T15:00:00.000Z' : null,
   };
 }
 
@@ -89,5 +94,114 @@ describe('organizarPorDia', () => {
     expect(posicoes['obj:vazio']).toEqual({ x: 0, y: 0 });
     expect(posicoes['tar:solta-1']).toEqual({ x: 320, y: 150 });
     expect(posicoes['tar:solta-2']).toEqual({ x: 320, y: 240 });
+  });
+
+  it('posiciona tarefas soltas na faixa inicial quando ainda não há objetivos', () => {
+    const tarefas = [
+      criarTarefa('solta-1', null, null),
+      criarTarefa('solta-2', null, null),
+    ];
+
+    const posicoes = organizarPorDia({ objetivos: [], tarefas });
+
+    expect(posicoes['tar:solta-1']).toEqual({ x: 320, y: 0 });
+    expect(posicoes['tar:solta-2']).toEqual({ x: 320, y: 90 });
+  });
+});
+
+describe('conectarTarefa', () => {
+  it('liga tarefa solta pendente ao objetivo e reduz o progresso de 50% (2/4) para 40% (2/5)', () => {
+    const tarefas = [
+      criarTarefa('a1', 'A', '2026-11-24', 'feita'),
+      criarTarefa('a2', 'A', '2026-11-24', 'feita'),
+      criarTarefa('a3', 'A', '2026-11-25', 'pendente'),
+      criarTarefa('a4', 'A', '2026-11-25', 'pendente'),
+      criarTarefa('solta', null, null, 'pendente'),
+    ];
+
+    expect(
+      progressoDoObjetivo(tarefas.filter((t) => t.objetivoId === 'A')),
+    ).toEqual({ feitos: 2, total: 4, percentual: 50 });
+
+    const atualizadas = conectarTarefa(tarefas, 'solta', 'A');
+
+    expect(atualizadas.find((t) => t.id === 'solta')).toMatchObject({
+      objetivoId: 'A',
+      dataPlanejada: null,
+    });
+    expect(
+      progressoDoObjetivo(atualizadas.filter((t) => t.objetivoId === 'A')),
+    ).toEqual({ feitos: 2, total: 5, percentual: 40 });
+    // Imutabilidade: lista original não foi alterada
+    expect(tarefas.find((t) => t.id === 'solta')?.objetivoId).toBeNull();
+  });
+
+  it('substitui o objetivo A pelo B e limpa dataPlanejada ao trocar de objetivo', () => {
+    const tarefas = [
+      criarTarefa('t1', 'A', '2026-11-25', 'pendente'),
+      criarTarefa('t2', 'A', '2026-11-26', 'pendente'),
+    ];
+
+    const atualizadas = conectarTarefa(tarefas, 't1', 'B');
+
+    expect(atualizadas.find((t) => t.id === 't1')).toMatchObject({
+      objetivoId: 'B',
+      dataPlanejada: null,
+    });
+    expect(atualizadas.filter((t) => t.objetivoId === 'A')).toHaveLength(1);
+    expect(atualizadas.filter((t) => t.objetivoId === 'B')).toHaveLength(1);
+  });
+
+  it('recusa mover tarefa concluída para outro objetivo com erro TAREFA_CONCLUIDA', () => {
+    const tarefas = [criarTarefa('feita-1', 'A', '2026-11-24', 'feita')];
+
+    expect(() => conectarTarefa(tarefas, 'feita-1', 'B')).toThrow(
+      'TAREFA_CONCLUIDA',
+    );
+  });
+
+  it('mantém tarefa intacta (inclusive dataPlanejada) se já estiver ligada ao mesmo objetivo', () => {
+    const tarefas = [
+      criarTarefa('t1', 'A', '2026-11-25', 'pendente'),
+      criarTarefa('feita-1', 'A', '2026-11-24', 'feita'),
+    ];
+
+    expect(conectarTarefa(tarefas, 't1', 'A')).toEqual(tarefas);
+    expect(conectarTarefa(tarefas, 'feita-1', 'A')).toEqual(tarefas);
+  });
+});
+
+describe('desconectarTarefa', () => {
+  it('devolve tarefa pendente para solta limpando objetivoId e dataPlanejada', () => {
+    const tarefas = [
+      criarTarefa('t1', 'A', '2026-11-25', 'pendente'),
+      criarTarefa('t2', 'A', '2026-11-26', 'pendente'),
+    ];
+
+    const atualizadas = desconectarTarefa(tarefas, 't1');
+
+    expect(atualizadas.find((t) => t.id === 't1')).toMatchObject({
+      objetivoId: null,
+      dataPlanejada: null,
+    });
+    expect(atualizadas.find((t) => t.id === 't2')).toEqual(tarefas[1]);
+    // Imutabilidade
+    expect(tarefas[0]?.objetivoId).toBe('A');
+  });
+
+  it('recusa desligar tarefa com status feita lançando erro TAREFA_CONCLUIDA', () => {
+    const tarefas = [criarTarefa('feita-1', 'A', '2026-11-24', 'feita')];
+
+    let erroCapturado: unknown;
+    try {
+      desconectarTarefa(tarefas, 'feita-1');
+    } catch (erro) {
+      erroCapturado = erro;
+    }
+
+    expect(erroCapturado).toBeInstanceOf(Error);
+    expect(extrairMotivoFalhaConexaoTarefa(erroCapturado)).toBe(
+      'TAREFA_CONCLUIDA',
+    );
   });
 });

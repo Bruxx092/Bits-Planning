@@ -34,12 +34,61 @@ export type NoObjetivoFlow = Node<DadosNoObjetivo, 'objetivo'>;
 export type NoTarefaFlow = Node<DadosNoTarefa, 'tarefa'>;
 export type NoMapa = NoObjetivoFlow | NoTarefaFlow;
 
+export interface ConexaoTarefaObjetivo {
+  readonly objetivoId: string;
+  readonly tarefaId: string;
+}
+
+const PREFIXO_OBJETIVO = 'obj:';
+const PREFIXO_TAREFA = 'tar:';
+
+function extrairIdComPrefixo(
+  chave: string | null | undefined,
+  prefixo: string,
+): string | null {
+  if (!chave || !chave.startsWith(prefixo)) {
+    return null;
+  }
+  const id = chave.slice(prefixo.length);
+  return id.length > 0 ? id : null;
+}
+
+export function interpretarConexaoTarefaObjetivo(
+  origem: string | null | undefined,
+  destino: string | null | undefined,
+): ConexaoTarefaObjetivo | null {
+  const objetivoDaOrigem = extrairIdComPrefixo(origem, PREFIXO_OBJETIVO);
+  const tarefaDoDestino = extrairIdComPrefixo(destino, PREFIXO_TAREFA);
+  if (objetivoDaOrigem && tarefaDoDestino) {
+    return { objetivoId: objetivoDaOrigem, tarefaId: tarefaDoDestino };
+  }
+
+  const tarefaDaOrigem = extrairIdComPrefixo(origem, PREFIXO_TAREFA);
+  const objetivoDoDestino = extrairIdComPrefixo(destino, PREFIXO_OBJETIVO);
+  if (tarefaDaOrigem && objetivoDoDestino) {
+    return { objetivoId: objetivoDoDestino, tarefaId: tarefaDaOrigem };
+  }
+
+  return null;
+}
+
+export function extrairTarefaIdDaAresta(
+  aresta: Pick<Edge, 'source' | 'target'>,
+): string | null {
+  const conexao = interpretarConexaoTarefaObjetivo(
+    aresta.source,
+    aresta.target,
+  );
+  return conexao?.tarefaId ?? null;
+}
+
 export interface EntradaElementosMapa {
   readonly estado: EstadoApp;
   readonly hoje: DataLocal;
   readonly posicoesArrasto: Readonly<Record<string, PosicaoMapa>>;
   readonly objetivoSelecionadoId: string | null;
   readonly tarefaSelecionadaId: string | null;
+  readonly arestaSelecionadaId?: string | null;
   readonly aoSelecionarObjetivo: (objetivoId: string) => void;
   readonly aoSelecionarTarefa: (tarefaId: string) => void;
   readonly aoDistribuirObjetivo: (objetivoId: string) => void;
@@ -56,6 +105,7 @@ export function construirElementosMapa({
   posicoesArrasto,
   objetivoSelecionadoId,
   tarefaSelecionadaId,
+  arestaSelecionadaId = null,
   aoSelecionarObjetivo,
   aoSelecionarTarefa,
   aoDistribuirObjetivo,
@@ -124,13 +174,17 @@ export function construirElementosMapa({
 
     if (tarefa.objetivoId !== null) {
       const origem = chaveNoObjetivo(tarefa.objetivoId);
+      const idAresta = `aresta:${origem}->${chave}`;
+      const selecionadaAresta = idAresta === arestaSelecionadaId;
       edges.push({
-        id: `aresta:${origem}->${chave}`,
+        id: idAresta,
         source: origem,
         target: chave,
+        selected: selecionadaAresta,
+        interactionWidth: 20,
         style: {
-          stroke: 'var(--border)',
-          strokeWidth: 1.5,
+          stroke: selecionadaAresta ? 'var(--focus)' : 'var(--border)',
+          strokeWidth: selecionadaAresta ? 2 : 1.5,
         },
       });
     }
