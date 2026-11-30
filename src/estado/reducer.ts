@@ -4,7 +4,12 @@ import {
   organizarPorDia,
 } from '../dominio/mapa';
 import { todasTarefasConcluidas } from '../dominio/progresso';
-import { gerarTarefas } from '../dominio/tarefas';
+import {
+  extrairMotivoFalhaReplanejamento,
+  gerarTarefas,
+  replanejar,
+  replanejarAtrasadas,
+} from '../dominio/tarefas';
 import type {
   DataLocal,
   DiaDaSemana,
@@ -12,6 +17,7 @@ import type {
   Objetivo,
   PosicaoMapa,
   StatusObjetivo,
+  Tarefa,
 } from '../dominio/tipos';
 
 const TODOS_OS_DIAS: readonly DiaDaSemana[] = [0, 1, 2, 3, 4, 5, 6];
@@ -103,6 +109,19 @@ export type AcaoApp =
     }
   | {
       readonly type: 'ORGANIZAR_POR_DIA';
+    }
+  | {
+      readonly type: 'DISTRIBUIR_OBJETIVO';
+      readonly payload: {
+        readonly objetivoId: string;
+        readonly hoje: DataLocal;
+      };
+    }
+  | {
+      readonly type: 'REPLANEJAR_ATRASADAS';
+      readonly payload: {
+        readonly hoje: DataLocal;
+      };
     };
 
 function camposDeUnidadeDoPlano(
@@ -170,6 +189,48 @@ function atualizarStatusObjetivo(
         : objetivo,
     ),
   };
+}
+
+function atualizarPosicoesAposReplanejamento(
+  estado: EstadoApp,
+  novasTarefas: readonly Tarefa[],
+  idsObjetivosReplanejados: ReadonlySet<string>,
+): Record<string, PosicaoMapa> {
+  const posicoesOrganizadas = organizarPorDia({
+    objetivos: estado.objetivos,
+    tarefas: novasTarefas,
+  });
+  const novasPosicoes: Record<string, PosicaoMapa> = {
+    ...estado.mapa.posicoes,
+  };
+
+  for (const objetivoId of idsObjetivosReplanejados) {
+    const chaveObj = chaveNoObjetivo(objetivoId);
+    const posAtualObj = estado.mapa.posicoes[chaveObj];
+    const posOrgObj = posicoesOrganizadas[chaveObj];
+    const deltaX = posAtualObj && posOrgObj ? posAtualObj.x - posOrgObj.x : 0;
+    const deltaY = posAtualObj && posOrgObj ? posAtualObj.y - posOrgObj.y : 0;
+
+    if (!posAtualObj && posOrgObj) {
+      novasPosicoes[chaveObj] = posOrgObj;
+    }
+
+    for (const tarefa of novasTarefas) {
+      if (tarefa.objetivoId !== objetivoId) {
+        continue;
+      }
+      const chaveTar = chaveNoTarefa(tarefa.id);
+      const posOrgTar = posicoesOrganizadas[chaveTar];
+      if (posOrgTar) {
+        novasPosicoes[chaveTar] = {
+          x: posOrgTar.x + deltaX,
+          y: posOrgTar.y + deltaY,
+        };
+      }
+    }
+  }
+
+  return novasPosicoes;
 }
 
 export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
@@ -398,6 +459,64 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
             objetivos: estado.objetivos,
             tarefas: estado.tarefas,
           }),
+        },
+      };
+    }
+
+    case 'DISTRIBUIR_OBJETIVO': {
+      const { objetivoId, hoje } = acao.payload;
+      const objetivo = estado.objetivos.find((item) => item.id === objetivoId);
+      if (!objetivo) {
+        return estado;
+      }
+
+      let novasTarefas: Tarefa[];
+      try {
+        novasTarefas = replanejar(objetivo, estado.tarefas, hoje);
+      } catch (erro) {
+        if (extrairMotivoFalhaReplanejamento(erro) !== null) {
+          return estado;
+        }
+        throw erro;
+      }
+
+      const novasPosicoes = atualizarPosicoesAposReplanejamento(
+        estado,
+        novasTarefas,
+        new Set([objetivoId]),
+      );
+
+      return {
+        ...estado,
+        tarefas: novasTarefas,
+        mapa: {
+          posicoes: novasPosicoes,
+        },
+      };
+    }
+
+    case 'REPLANEJAR_ATRASADAS': {
+      const { hoje } = acao.payload;
+      const resultado = replanejarAtrasadas(
+        estado.objetivos,
+        estado.tarefas,
+        hoje,
+      );
+      if (resultado.replanejados.length === 0) {
+        return estado;
+      }
+
+      const novasPosicoes = atualizarPosicoesAposReplanejamento(
+        estado,
+        resultado.tarefas,
+        new Set(resultado.replanejados),
+      );
+
+      return {
+        ...estado,
+        tarefas: resultado.tarefas,
+        mapa: {
+          posicoes: novasPosicoes,
         },
       };
     }

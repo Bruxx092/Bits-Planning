@@ -348,3 +348,181 @@ describe('estadoReducer — gerenciar objetivos (T08)', () => {
     ]);
   });
 });
+
+describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', () => {
+  it('DISTRIBUIR_OBJETIVO redistribui pendentes (incluindo sem data) mantendo feitas intactas e atualizando posições das tarefas do objetivo', () => {
+    const inicial: EstadoApp = {
+      versao: 1,
+      objetivos: [
+        {
+          id: 'obj-1',
+          titulo: 'Arquitetura',
+          nomeUnidade: 'Tarefa',
+          primeiraUnidade: 1,
+          ultimaUnidade: 4,
+          tarefasPorUnidade: 1,
+          prazo: '2026-12-01', // 30/11 e 01/12
+          diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+          status: 'ativo',
+          criadoEm: '2026-11-24T10:00:00.000Z',
+        },
+      ],
+      tarefas: [
+        {
+          id: 'tar-1',
+          objetivoId: 'obj-1',
+          unidade: 1,
+          parte: 1,
+          titulo: 'Tarefa 1',
+          dataPlanejada: '2026-11-28',
+          status: 'feita',
+          concluidaEm: '2026-11-28T10:00:00.000Z',
+        },
+        {
+          id: 'tar-2',
+          objetivoId: 'obj-1',
+          unidade: 2,
+          parte: 1,
+          titulo: 'Tarefa 2',
+          dataPlanejada: '2026-11-29',
+          status: 'pendente',
+          concluidaEm: null,
+        },
+        {
+          id: 'tar-3',
+          objetivoId: 'obj-1',
+          unidade: 3,
+          parte: 1,
+          titulo: 'Tarefa 3',
+          dataPlanejada: null,
+          status: 'pendente',
+          concluidaEm: null,
+        },
+      ],
+      mapa: {
+        posicoes: {
+          'obj:obj-1': { x: 100, y: 50 },
+          'tar:tar-1': { x: 420, y: 50 },
+          'tar:tar-2': { x: 640, y: 50 },
+          'tar:tar-3': { x: 860, y: 50 },
+        },
+      },
+      configuracoes: { limiteDiarioTarefas: 6 },
+    };
+
+    const proximo = estadoReducer(inicial, {
+      type: 'DISTRIBUIR_OBJETIVO',
+      payload: { objetivoId: 'obj-1', hoje: '2026-11-30' },
+    });
+
+    expect(proximo.tarefas.map((t) => [t.id, t.dataPlanejada, t.status])).toEqual(
+      [
+        ['tar-1', '2026-11-28', 'feita'],
+        ['tar-2', '2026-11-30', 'pendente'],
+        ['tar-3', '2026-12-01', 'pendente'],
+      ],
+    );
+    // Posição manual do objetivo preservada
+    expect(proximo.mapa.posicoes['obj:obj-1']).toEqual({ x: 100, y: 50 });
+  });
+
+  it('DISTRIBUIR_OBJETIVO preserva estado inalterado quando o prazo do objetivo já passou', () => {
+    const inicial = criarEstadoComTarefaConcluida('ativo');
+    const comVencida: EstadoApp = {
+      ...inicial,
+      objetivos: [{ ...inicial.objetivos[0], prazo: '2026-11-25' }],
+      tarefas: [
+        {
+          ...inicial.tarefas[0],
+          status: 'pendente',
+          concluidaEm: null,
+          dataPlanejada: '2026-11-24',
+        },
+      ],
+    };
+
+    const proximo = estadoReducer(comVencida, {
+      type: 'DISTRIBUIR_OBJETIVO',
+      payload: { objetivoId: 'obj-1', hoje: '2026-11-30' },
+    });
+
+    expect(proximo).toBe(comVencida);
+  });
+
+  it('REPLANEJAR_ATRASADAS replaneja objetivos válidos sem alterar objetivos vencidos', () => {
+    const inicial: EstadoApp = {
+      versao: 1,
+      objetivos: [
+        {
+          id: 'obj-valido',
+          titulo: 'Válido',
+          nomeUnidade: 'Tarefa',
+          primeiraUnidade: 1,
+          ultimaUnidade: 2,
+          tarefasPorUnidade: 1,
+          prazo: '2026-12-01',
+          diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+          status: 'ativo',
+          criadoEm: '2026-11-24T10:00:00.000Z',
+        },
+        {
+          id: 'obj-vencido',
+          titulo: 'Vencido',
+          nomeUnidade: 'Tarefa',
+          primeiraUnidade: 1,
+          ultimaUnidade: 1,
+          tarefasPorUnidade: 1,
+          prazo: '2026-11-28',
+          diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+          status: 'ativo',
+          criadoEm: '2026-11-24T10:00:00.000Z',
+        },
+      ],
+      tarefas: [
+        {
+          id: 'tar-1',
+          objetivoId: 'obj-valido',
+          unidade: 1,
+          parte: 1,
+          titulo: 'Tarefa 1',
+          dataPlanejada: '2026-11-27',
+          status: 'pendente',
+          concluidaEm: null,
+        },
+        {
+          id: 'tar-2',
+          objetivoId: 'obj-valido',
+          unidade: 2,
+          parte: 1,
+          titulo: 'Tarefa 2',
+          dataPlanejada: '2026-11-28',
+          status: 'pendente',
+          concluidaEm: null,
+        },
+        {
+          id: 'tar-vencida',
+          objetivoId: 'obj-vencido',
+          unidade: 1,
+          parte: 1,
+          titulo: 'Tarefa Vencida',
+          dataPlanejada: '2026-11-27',
+          status: 'pendente',
+          concluidaEm: null,
+        },
+      ],
+      mapa: { posicoes: {} },
+      configuracoes: { limiteDiarioTarefas: 6 },
+    };
+
+    const proximo = estadoReducer(inicial, {
+      type: 'REPLANEJAR_ATRASADAS',
+      payload: { hoje: '2026-11-30' },
+    });
+
+    expect(proximo.tarefas.map((t) => [t.id, t.dataPlanejada])).toEqual([
+      ['tar-1', '2026-11-30'],
+      ['tar-2', '2026-12-01'],
+      ['tar-vencida', '2026-11-27'],
+    ]);
+  });
+});
