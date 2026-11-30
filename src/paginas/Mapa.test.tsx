@@ -1143,4 +1143,49 @@ describe('Tarefas livres e conexões no Mapa (T26)', () => {
       status: 'feita',
     });
   });
+
+  it('impede Backspace no canvas de acionar voltar do navegador sem bloquear Backspace dentro de campos de texto', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    // Criar tarefa abre o painel com foco no input de título
+    await user.click(screen.getByRole('button', { name: /Nova tarefa/i }));
+    const painel = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    const campoTitulo = within(painel).getByLabelText(/Título da tarefa/i);
+
+    // Dentro de um input, Backspace não deve ser cancelado
+    const eventoNoInput = new KeyboardEvent('keydown', {
+      key: 'Backspace',
+      bubbles: true,
+      cancelable: true,
+    });
+    campoTitulo.dispatchEvent(eventoNoInput);
+    expect(eventoNoInput.defaultPrevented).toBe(false);
+
+    // Fora de inputs (inclusive em botões do Mapa ou links de navegação), Backspace deve ter preventDefault para não trocar de rota
+    await user.keyboard('{Escape}');
+    const botaoTarefa = screen.getByRole('button', {
+      name: /Nova tarefa.*Solta/i,
+    });
+    botaoTarefa.focus();
+    const eventoNoBotao = new KeyboardEvent('keydown', {
+      key: 'Backspace',
+      bubbles: true,
+      cancelable: true,
+    });
+    botaoTarefa.dispatchEvent(eventoNoBotao);
+    expect(eventoNoBotao.defaultPrevented).toBe(true);
+
+    const linkMapa = screen.getByRole('link', { name: /Mapa/i });
+    linkMapa.focus();
+    const eventoNoLink = new KeyboardEvent('keydown', {
+      key: 'Backspace',
+      bubbles: true,
+      cancelable: true,
+    });
+    linkMapa.dispatchEvent(eventoNoLink);
+    expect(eventoNoLink.defaultPrevented).toBe(true);
+  });
 });

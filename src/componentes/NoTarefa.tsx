@@ -23,7 +23,7 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
         type="button"
         onClick={() => aoSelecionar(tarefa.id)}
         data-atrasada={atrasada ? 'true' : undefined}
-        className={`block w-[196px] cursor-pointer rounded-row border bg-surface px-3.5 py-2.5 text-left transition-shadow ${
+        className={`block w-[196px] cursor-pointer rounded-row border bg-surface px-3.5 py-2.5 text-left transition-shadow focus-visible:border-focus focus-visible:shadow-[0_0_0_3px_var(--focus-halo)] focus-visible:outline-none ${
           ativo
             ? 'border-focus shadow-[0_0_0_3px_var(--focus-halo)]'
             : atrasada

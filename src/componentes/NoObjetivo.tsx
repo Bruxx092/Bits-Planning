@@ -26,7 +26,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
   return (
     <div className="relative">
       <div
-        className={`w-[260px] rounded-card border bg-surface transition-shadow ${
+        className={`w-[260px] rounded-card border bg-surface transition-shadow has-[>button:focus-visible]:border-focus has-[>button:focus-visible]:shadow-[0_0_0_3px_var(--focus-halo)] ${
           ativo
             ? 'border-focus shadow-[0_0_0_3px_var(--focus-halo)]'
             : pausado
@@ -38,7 +38,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
           type="button"
           onClick={() => aoSelecionar(objetivo.id)}
           data-status={objetivo.status}
-          className="block w-full cursor-pointer rounded-t-card p-4 text-left"
+          className="block w-full cursor-pointer rounded-t-card p-4 text-left focus-visible:shadow-none focus-visible:outline-none"
         >
           <div className={pausado ? 'opacity-65' : undefined}>
             <div className="flex items-start gap-3">

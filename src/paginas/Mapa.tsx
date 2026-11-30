@@ -18,7 +18,7 @@ import {
   type OnNodeDrag,
   type OnNodesChange,
 } from '@xyflow/react';
-import { LayoutGrid, Map as IconeMapa, Plus, X } from 'lucide-react';
+import { LayoutGrid, Map as IconeMapa, Plus, Unlink, X } from 'lucide-react';
 import {
   construirElementosMapa,
   extrairTarefaIdDaAresta,
@@ -47,6 +47,21 @@ const nodeTypes: NodeTypes = {
   objetivo: NoObjetivo,
   tarefa: NoTarefa,
 };
+
+const TECLAS_APAGAR_ARESTA = ['Backspace', 'Delete'];
+
+function ehCampoEditavel(alvo: EventTarget | null): boolean {
+  if (!(alvo instanceof HTMLElement)) {
+    return false;
+  }
+  const tag = alvo.tagName;
+  return (
+    tag === 'INPUT' ||
+    tag === 'TEXTAREA' ||
+    tag === 'SELECT' ||
+    alvo.isContentEditable
+  );
+}
 
 function CanvasMapa() {
   const {
@@ -95,6 +110,19 @@ function CanvasMapa() {
       setSearchParams(proximos, { replace: true });
     }
   }, [searchParams, setSearchParams]);
+
+  useEffect(() => {
+    function impedirVoltarNoBackspace(evento: KeyboardEvent) {
+      if (evento.key !== 'Backspace' || ehCampoEditavel(evento.target)) {
+        return;
+      }
+      evento.preventDefault();
+    }
+
+    window.addEventListener('keydown', impedirVoltarNoBackspace);
+    return () =>
+      window.removeEventListener('keydown', impedirVoltarNoBackspace);
+  }, []);
   const [tarefaSelecionadaId, setTarefaSelecionadaId] = useState<string | null>(
     null,
   );
@@ -318,6 +346,18 @@ function CanvasMapa() {
     [desconectarTarefaDoObjetivo],
   );
 
+  const aoDesligarArestaSelecionada = useCallback(() => {
+    if (!arestaSelecionadaId) {
+      return;
+    }
+    const aresta = edges.find((item) => item.id === arestaSelecionadaId);
+    if (!aresta) {
+      setArestaSelecionadaId(null);
+      return;
+    }
+    aoExcluirArestas([aresta]);
+  }, [arestaSelecionadaId, edges, aoExcluirArestas]);
+
   const aoCriarTarefaLivre = useCallback(
     (posicao?: PosicaoMapa) => {
       const novaTarefaId = criarTarefaLivre({ posicao });
@@ -506,6 +546,19 @@ function CanvasMapa() {
           </div>
         )}
 
+        {arestaSelecionadaId && !erroConexaoCanvas && (
+          <div className="pointer-events-none absolute inset-x-0 top-20 z-10 flex justify-center px-4">
+            <button
+              type="button"
+              onClick={aoDesligarArestaSelecionada}
+              className="pointer-events-auto inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface/95 px-4 text-sm font-medium text-text shadow-sm backdrop-blur-md transition-colors hover:bg-fill-subtle"
+            >
+              <Unlink size={15} strokeWidth={1.5} aria-hidden="true" />
+              Desligar ligação
+            </button>
+          </div>
+        )}
+
         <div className="h-full w-full" onDoubleClick={aoDuploCliqueCanvas}>
           <ReactFlow
             nodes={nodes}
@@ -513,6 +566,7 @@ function CanvasMapa() {
             nodeTypes={nodeTypes}
             nodesFocusable={false}
             edgesFocusable={false}
+            deleteKeyCode={TECLAS_APAGAR_ARESTA}
             connectionMode={ConnectionMode.Loose}
             isValidConnection={ehConexaoValida}
             onConnect={aoConectarNoCanvas}
