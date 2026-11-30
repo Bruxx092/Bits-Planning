@@ -691,3 +691,174 @@ describe('Gerenciar objetivos no Mapa (T08)', () => {
     expect(document.activeElement).toBe(botaoNovo);
   });
 });
+
+describe('Atraso visual e Distribuir no Mapa (T06)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.location.hash = '#/';
+  });
+
+  it('destaca tarefa atrasada com borda tracejada e pílula calma, e Distribuir no objetivo redistribui atrasadas e sem data mantendo feitas intactas', async () => {
+    const user = userEvent.setup();
+    const anteontem = dataDaquiADias(-2);
+    const ontem = dataDaquiADias(-1);
+    const hoje = dataDaquiADias(0);
+    const amanha = dataDaquiADias(1);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Sistemas Distribuídos',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 4,
+            tarefasPorUnidade: 1,
+            prazo: amanha,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-25T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-feita',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Tarefa 1',
+            dataPlanejada: anteontem,
+            status: 'feita',
+            concluidaEm: '2026-11-28T10:00:00.000Z',
+          },
+          {
+            id: 'tar-atrasada',
+            objetivoId: 'obj-1',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Tarefa 2',
+            dataPlanejada: ontem,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'tar-sem-data-1',
+            objetivoId: 'obj-1',
+            unidade: null,
+            parte: null,
+            titulo: 'Tarefa solta vinculada',
+            dataPlanejada: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    const botaoAtrasada = screen.getByRole('button', { name: /Tarefa 2/i });
+    expect(botaoAtrasada.getAttribute('data-atrasada')).toBe('true');
+    expect(botaoAtrasada.className).toContain('border-dashed');
+    expect(within(botaoAtrasada).getByText('De antes')).toBeTruthy();
+
+    const botaoFeita = screen.getByRole('button', { name: /Tarefa 1/i });
+    expect(botaoFeita.getAttribute('data-atrasada')).toBeNull();
+
+    // Clicar em Distribuir no nó do objetivo
+    await user.click(
+      screen.getByRole('button', {
+        name: /^Distribuir$/i,
+      }),
+    );
+
+    expect(
+      screen
+        .getByRole('button', { name: /Tarefa 2/i })
+        .getAttribute('data-atrasada'),
+    ).toBeNull();
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(
+      salvo.tarefas.map(
+        (t: { id: string; dataPlanejada: string; status: string }) => [
+          t.id,
+          t.dataPlanejada,
+          t.status,
+        ],
+      ),
+    ).toEqual([
+      ['tar-feita', anteontem, 'feita'],
+      ['tar-atrasada', hoje, 'pendente'],
+      ['tar-sem-data-1', amanha, 'pendente'],
+    ]);
+  });
+
+  it('ao clicar em Distribuir num objetivo com prazo vencido no Mapa, abre o PainelObjetivo com aviso claro sem alterar datas', async () => {
+    const user = userEvent.setup();
+    const anteontem = dataDaquiADias(-2);
+    const ontem = dataDaquiADias(-1);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-vencido',
+            titulo: 'Meta Vencida',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo: ontem,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-20T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-1',
+            objetivoId: 'obj-vencido',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Tarefa 1',
+            dataPlanejada: anteontem,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: /^Distribuir$/i,
+      }),
+    );
+
+    const painel = screen.getByRole('complementary', {
+      name: /Detalhes do objetivo/i,
+    });
+    expect(within(painel).getByRole('alert').textContent).toMatch(
+      /O prazo de Meta Vencida já passou — atualize o prazo para replanejar/i,
+    );
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(salvo.tarefas[0].dataPlanejada).toBe(anteontem);
+  });
+});

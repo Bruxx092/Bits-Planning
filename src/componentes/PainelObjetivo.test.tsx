@@ -245,4 +245,41 @@ describe('PainelObjetivo (T08)', () => {
       screen.getByRole('button', { name: /Excluir objetivo/i }),
     );
   });
+
+  it('aciona Distribuir pelo painel e exibe feedback de sucesso ou erro de prazo vencido (T06)', async () => {
+    const user = userEvent.setup();
+    const aoDistribuir = vi
+      .fn()
+      .mockReturnValueOnce({ ok: false, motivo: 'PRAZO_INVALIDO' as const })
+      .mockReturnValueOnce({ ok: true });
+
+    render(
+      <PainelObjetivo
+        objetivo={criarObjetivo({ titulo: 'Estudar Sistemas' })}
+        progresso={PROGRESSO_PADRAO}
+        aoSalvar={vi.fn()}
+        aoDistribuir={aoDistribuir}
+        aoPausar={vi.fn()}
+        aoRetomar={vi.fn()}
+        aoConcluir={vi.fn()}
+        aoExcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    const botaoDistribuir = screen.getByRole('button', {
+      name: /^Distribuir$/i,
+    });
+    await user.click(botaoDistribuir);
+
+    expect(aoDistribuir).toHaveBeenCalledWith('obj-1');
+    expect(screen.getByRole('alert').textContent).toMatch(
+      /O prazo de Estudar Sistemas já passou/i,
+    );
+
+    await user.click(botaoDistribuir);
+    expect(screen.getByRole('status').textContent).toMatch(
+      /Tarefas distribuídas a partir de hoje/i,
+    );
+  });
 });
