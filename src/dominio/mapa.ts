@@ -95,3 +95,75 @@ export function organizarPorDia({
 
   return posicoes;
 }
+
+export type MotivoFalhaConexaoTarefa =
+  | 'TAREFA_CONCLUIDA'
+  | 'TAREFA_NAO_ENCONTRADA';
+
+export function extrairMotivoFalhaConexaoTarefa(
+  erro: unknown,
+): MotivoFalhaConexaoTarefa | null {
+  if (!(erro instanceof Error)) {
+    return null;
+  }
+  if (
+    erro.message === 'TAREFA_CONCLUIDA' ||
+    erro.message === 'TAREFA_NAO_ENCONTRADA'
+  ) {
+    return erro.message;
+  }
+  return null;
+}
+
+export function conectarTarefa(
+  tarefas: readonly Tarefa[],
+  tarefaId: string,
+  objetivoId: string,
+): Tarefa[] {
+  const alvo = tarefas.find((tarefa) => tarefa.id === tarefaId);
+  if (!alvo) {
+    throw new Error('TAREFA_NAO_ENCONTRADA');
+  }
+  if (alvo.objetivoId === objetivoId) {
+    return [...tarefas];
+  }
+  if (alvo.status === 'feita') {
+    throw new Error('TAREFA_CONCLUIDA');
+  }
+
+  return tarefas.map((tarefa) =>
+    tarefa.id === tarefaId
+      ? {
+          ...tarefa,
+          objetivoId,
+          dataPlanejada: null,
+        }
+      : tarefa,
+  );
+}
+
+export function desconectarTarefa(
+  tarefas: readonly Tarefa[],
+  tarefaId: string,
+): Tarefa[] {
+  const alvo = tarefas.find((tarefa) => tarefa.id === tarefaId);
+  if (!alvo) {
+    throw new Error('TAREFA_NAO_ENCONTRADA');
+  }
+  if (alvo.status === 'feita') {
+    throw new Error('TAREFA_CONCLUIDA');
+  }
+  if (alvo.objetivoId === null && alvo.dataPlanejada === null) {
+    return [...tarefas];
+  }
+
+  return tarefas.map((tarefa) =>
+    tarefa.id === tarefaId
+      ? {
+          ...tarefa,
+          objetivoId: null,
+          dataPlanejada: null,
+        }
+      : tarefa,
+  );
+}
