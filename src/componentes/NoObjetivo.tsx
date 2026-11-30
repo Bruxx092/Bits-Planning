@@ -135,7 +135,10 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
       <Handle
         type="source"
         position={Position.Right}
-        className="!h-2 !w-2 !border !border-border !bg-surface"
+        isConnectableStart
+        isConnectableEnd
+        aria-label={`Conectar tarefas ao objetivo ${objetivo.titulo}`}
+        className="!h-3 !w-3 !border !border-border !bg-surface transition-colors hover:!border-focus"
       />
     </div>
   );

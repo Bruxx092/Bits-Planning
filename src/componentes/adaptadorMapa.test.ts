@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { criarEstadoInicial } from '../dados/armazenamento';
 import { estadoReducer } from '../estado/reducer';
-import { construirElementosMapa } from './adaptadorMapa';
+import {
+  construirElementosMapa,
+  extrairTarefaIdDaAresta,
+  interpretarConexaoTarefaObjetivo,
+} from './adaptadorMapa';
 
 describe('construirElementosMapa', () => {
   it('deriva 25 nós (1 objetivo + 24 tarefas) e 24 arestas dos dados sem salvar nodes/edges no estado', () => {
@@ -83,5 +87,86 @@ describe('construirElementosMapa', () => {
         ['tar-3', false],
       ],
     );
+  });
+
+  it('renderiza tarefas soltas sem arestas e destaca a aresta selecionada', () => {
+    const comObjetivo = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-1',
+        titulo: 'Livro',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-01',
+        hoje: '2026-11-30',
+        criadoEm: '2026-11-30T10:00:00.000Z',
+        criarIdTarefa: () => 'tar-ligada',
+      },
+    });
+    const comSolta = estadoReducer(comObjetivo, {
+      type: 'CRIAR_TAREFA_LIVRE',
+      payload: {
+        idTarefa: 'tar-solta',
+        titulo: 'Ideia avulsa',
+        posicao: { x: 450, y: 210 },
+      },
+    });
+
+    const { nodes, edges } = construirElementosMapa({
+      estado: comSolta,
+      hoje: '2026-11-30',
+      posicoesArrasto: {},
+      objetivoSelecionadoId: null,
+      tarefaSelecionadaId: null,
+      arestaSelecionadaId: 'aresta:obj:obj-1->tar:tar-ligada',
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+
+    expect(nodes).toHaveLength(3);
+    expect(nodes.find((no) => no.id === 'tar:tar-solta')?.position).toEqual({
+      x: 450,
+      y: 210,
+    });
+    expect(edges).toHaveLength(1);
+    expect(edges[0]).toMatchObject({
+      id: 'aresta:obj:obj-1->tar:tar-ligada',
+      selected: true,
+      style: {
+        stroke: 'var(--focus)',
+      },
+    });
+  });
+});
+
+describe('interpretarConexaoTarefaObjetivo e extrairTarefaIdDaAresta', () => {
+  it('normaliza conexões em ambas as direções entre objetivo e tarefa', () => {
+    expect(interpretarConexaoTarefaObjetivo('obj:A', 'tar:1')).toEqual({
+      objetivoId: 'A',
+      tarefaId: '1',
+    });
+    expect(interpretarConexaoTarefaObjetivo('tar:1', 'obj:A')).toEqual({
+      objetivoId: 'A',
+      tarefaId: '1',
+    });
+  });
+
+  it('rejeita conexões entre objetivo-objetivo, tarefa-tarefa ou chaves inválidas', () => {
+    expect(interpretarConexaoTarefaObjetivo('obj:A', 'obj:B')).toBeNull();
+    expect(interpretarConexaoTarefaObjetivo('tar:1', 'tar:2')).toBeNull();
+    expect(interpretarConexaoTarefaObjetivo('obj:', 'tar:1')).toBeNull();
+    expect(interpretarConexaoTarefaObjetivo(null, 'tar:1')).toBeNull();
+  });
+
+  it('extrai o tarefaId a partir de uma aresta do canvas', () => {
+    expect(
+      extrairTarefaIdDaAresta({ source: 'obj:A', target: 'tar:42' }),
+    ).toBe('42');
+    expect(
+      extrairTarefaIdDaAresta({ source: 'tar:42', target: 'obj:A' }),
+    ).toBe('42');
+    expect(
+      extrairTarefaIdDaAresta({ source: 'obj:A', target: 'obj:B' }),
+    ).toBeNull();
   });
 });

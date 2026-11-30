@@ -862,3 +862,41 @@ describe('Atraso visual e Distribuir no Mapa (T06)', () => {
     expect(salvo.tarefas[0].dataPlanejada).toBe(anteontem);
   });
 });
+
+describe('Tarefas livres e conexões no Mapa (T26)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.location.hash = '#/';
+  });
+
+  it('cria tarefa solta pelo botão + Nova tarefa e pelo duplo clique no fundo do canvas próximo ao ponto clicado', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: /Nova tarefa/i }));
+
+    const painel = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    expect(painel).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Nova tarefa.*Solta/i })).toBeTruthy();
+
+    // Fechar painel e criar outra tarefa por duplo clique no fundo do canvas
+    await user.keyboard('{Escape}');
+    const pane = document.querySelector('.react-flow__pane');
+    expect(pane).not.toBeNull();
+    fireEvent.doubleClick(pane as Element, { clientX: 480, clientY: 260 });
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(salvo.tarefas).toHaveLength(2);
+    expect(salvo.tarefas[1]).toMatchObject({
+      objetivoId: null,
+      dataPlanejada: null,
+      status: 'pendente',
+    });
+    const posicaoSegunda = salvo.mapa.posicoes[`tar:${salvo.tarefas[1].id}`];
+    expect(posicaoSegunda).toEqual({ x: 480, y: 260 });
+  });
+});

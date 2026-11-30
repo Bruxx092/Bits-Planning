@@ -3,23 +3,33 @@ import { useSearchParams } from 'react-router-dom';
 import {
   Background,
   BackgroundVariant,
+  ConnectionMode,
   Controls,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  type Connection,
+  type Edge,
+  type IsValidConnection,
   type NodeTypes,
+  type OnConnect,
+  type OnEdgesChange,
+  type OnEdgesDelete,
   type OnNodeDrag,
   type OnNodesChange,
 } from '@xyflow/react';
-import { LayoutGrid, Map as IconeMapa, Plus } from 'lucide-react';
+import { LayoutGrid, Map as IconeMapa, Plus, X } from 'lucide-react';
 import {
   construirElementosMapa,
+  extrairTarefaIdDaAresta,
+  interpretarConexaoTarefaObjetivo,
   type NoMapa,
 } from '../componentes/adaptadorMapa';
 import {
   FormularioObjetivo,
   type DadosFormularioObjetivo,
 } from '../componentes/FormularioObjetivo';
+import { mensagemFalhaConexaoTarefa } from '../componentes/mensagensConexao';
 import { mensagemFalhaReplanejamento } from '../componentes/mensagensReplanejamento';
 import { NoObjetivo } from '../componentes/NoObjetivo';
 import { NoTarefa } from '../componentes/NoTarefa';
@@ -49,11 +59,14 @@ function CanvasMapa() {
     excluirObjetivo,
     concluirTarefa,
     reabrirTarefa,
+    criarTarefaLivre,
+    conectarTarefaAoObjetivo,
+    desconectarTarefaDoObjetivo,
     moverNo,
     organizarMapaPorDia,
     distribuirObjetivo,
   } = useAppEstado();
-  const { fitView } = useReactFlow();
+  const { fitView, screenToFlowPosition } = useReactFlow();
   const [searchParams, setSearchParams] = useSearchParams();
   const hoje = formatarDataLocal(new Date());
 
@@ -84,6 +97,12 @@ function CanvasMapa() {
   const [tarefaSelecionadaId, setTarefaSelecionadaId] = useState<string | null>(
     null,
   );
+  const [arestaSelecionadaId, setArestaSelecionadaId] = useState<string | null>(
+    null,
+  );
+  const [erroConexaoCanvas, setErroConexaoCanvas] = useState<string | null>(
+    null,
+  );
   const [posicoesArrasto, setPosicoesArrasto] = useState<
     Record<string, PosicaoMapa>
   >({});
@@ -91,14 +110,18 @@ function CanvasMapa() {
   const selecionarObjetivo = useCallback((objetivoId: string) => {
     setFormularioAberto(false);
     setTarefaSelecionadaId(null);
+    setArestaSelecionadaId(null);
     setErroDistribuicaoPainel(null);
+    setErroConexaoCanvas(null);
     setObjetivoSelecionadoId(objetivoId);
   }, []);
 
   const selecionarTarefa = useCallback((tarefaId: string) => {
     setFormularioAberto(false);
     setObjetivoSelecionadoId(null);
+    setArestaSelecionadaId(null);
     setErroDistribuicaoPainel(null);
+    setErroConexaoCanvas(null);
     setTarefaSelecionadaId(tarefaId);
   }, []);
 
@@ -145,6 +168,7 @@ function CanvasMapa() {
         posicoesArrasto,
         objetivoSelecionadoId,
         tarefaSelecionadaId,
+        arestaSelecionadaId,
         aoSelecionarObjetivo: selecionarObjetivo,
         aoSelecionarTarefa: selecionarTarefa,
         aoDistribuirObjetivo: aoDistribuirNoMapa,
@@ -155,6 +179,7 @@ function CanvasMapa() {
       posicoesArrasto,
       objetivoSelecionadoId,
       tarefaSelecionadaId,
+      arestaSelecionadaId,
       selecionarObjetivo,
       selecionarTarefa,
       aoDistribuirNoMapa,
@@ -218,11 +243,116 @@ function CanvasMapa() {
   const aoClicarFundo = useCallback(() => {
     setObjetivoSelecionadoId(null);
     setTarefaSelecionadaId(null);
+    setArestaSelecionadaId(null);
+    setErroConexaoCanvas(null);
   }, []);
+
+  const aoAlterarArestas = useCallback<OnEdgesChange<Edge>>((changes) => {
+    const selecoes = changes.getByType('select');
+    if (selecoes.length === 0) {
+      return;
+    }
+
+    setArestaSelecionadaId((atual) => {
+      let proxima = atual;
+      for (const selecao of selecoes) {
+        if (selecao.selected) {
+          proxima = selecao.id;
+        } else if (proxima === selecao.id) {
+          proxima = null;
+        }
+      }
+      return proxima;
+    });
+  }, []);
+
+  const ehConexaoValida = useCallback<IsValidConnection<Edge>>(
+    (conexao: Edge | Connection) =>
+      interpretarConexaoTarefaObjetivo(conexao.source, conexao.target) !== null,
+    [],
+  );
+
+  const aoConectarNoCanvas = useCallback<OnConnect>(
+    (conexao) => {
+      const interpretada = interpretarConexaoTarefaObjetivo(
+        conexao.source,
+        conexao.target,
+      );
+      if (!interpretada) {
+        return;
+      }
+
+      const resultado = conectarTarefaAoObjetivo(
+        interpretada.tarefaId,
+        interpretada.objetivoId,
+      );
+      if (!resultado.ok) {
+        setErroConexaoCanvas(mensagemFalhaConexaoTarefa(resultado.motivo));
+        return;
+      }
+
+      setErroConexaoCanvas(null);
+    },
+    [conectarTarefaAoObjetivo],
+  );
+
+  const aoExcluirArestas = useCallback<OnEdgesDelete<Edge>>(
+    (arestas) => {
+      for (const aresta of arestas) {
+        const tarefaId = extrairTarefaIdDaAresta(aresta);
+        if (!tarefaId) {
+          continue;
+        }
+
+        const resultado = desconectarTarefaDoObjetivo(tarefaId);
+        if (!resultado.ok) {
+          setErroConexaoCanvas(mensagemFalhaConexaoTarefa(resultado.motivo));
+          return;
+        }
+      }
+
+      setArestaSelecionadaId(null);
+      setErroConexaoCanvas(null);
+    },
+    [desconectarTarefaDoObjetivo],
+  );
+
+  const aoCriarTarefaLivre = useCallback(
+    (posicao?: PosicaoMapa) => {
+      const novaTarefaId = criarTarefaLivre({ posicao });
+      setFormularioAberto(false);
+      setObjetivoSelecionadoId(null);
+      setArestaSelecionadaId(null);
+      setErroDistribuicaoPainel(null);
+      setErroConexaoCanvas(null);
+      setTarefaSelecionadaId(novaTarefaId);
+    },
+    [criarTarefaLivre],
+  );
+
+  const aoDuploCliqueCanvas = useCallback(
+    (evento: React.MouseEvent<HTMLDivElement>) => {
+      if (
+        !(evento.target instanceof Element) ||
+        !evento.target.classList.contains('react-flow__pane')
+      ) {
+        return;
+      }
+
+      const posicao = screenToFlowPosition({
+        x: evento.clientX,
+        y: evento.clientY,
+      });
+      aoCriarTarefaLivre(posicao);
+    },
+    [aoCriarTarefaLivre, screenToFlowPosition],
+  );
 
   const abrirFormulario = useCallback(() => {
     setObjetivoSelecionadoId(null);
     setTarefaSelecionadaId(null);
+    setArestaSelecionadaId(null);
+    setErroConexaoCanvas(null);
     setFormularioAberto(true);
   }, []);
 
@@ -337,6 +467,15 @@ function CanvasMapa() {
 
             <button
               type="button"
+              onClick={() => aoCriarTarefaLivre()}
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
+            >
+              <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+              Nova tarefa
+            </button>
+
+            <button
+              type="button"
               onClick={aoOrganizarPorDia}
               disabled={mapaVazio}
               className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-50"
@@ -347,17 +486,42 @@ function CanvasMapa() {
           </div>
         </div>
 
-        <div className="h-full w-full">
+        {erroConexaoCanvas && (
+          <div className="pointer-events-none absolute inset-x-0 top-20 z-10 flex justify-center px-4">
+            <div
+              role="alert"
+              className="pointer-events-auto flex max-w-md items-center gap-3 rounded-row border border-late-border bg-late-bg px-4 py-2.5 text-sm font-medium text-late-text shadow-sm"
+            >
+              <span>{erroConexaoCanvas}</span>
+              <button
+                type="button"
+                onClick={() => setErroConexaoCanvas(null)}
+                aria-label="Fechar aviso"
+                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-pill text-late-text transition-colors hover:bg-surface/60"
+              >
+                <X size={16} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="h-full w-full" onDoubleClick={aoDuploCliqueCanvas}>
           <ReactFlow
             nodes={nodes}
             edges={edges}
             nodeTypes={nodeTypes}
             nodesFocusable={false}
             edgesFocusable={false}
+            connectionMode={ConnectionMode.Loose}
+            isValidConnection={ehConexaoValida}
+            onConnect={aoConectarNoCanvas}
             onNodesChange={aoAlterarNos}
+            onEdgesChange={aoAlterarArestas}
+            onEdgesDelete={aoExcluirArestas}
             onNodeDragStop={aoSoltarNo}
             onNodeClick={aoClicarNo}
             onPaneClick={aoClicarFundo}
+            zoomOnDoubleClick={false}
             fitView
             fitViewOptions={{ padding: 0.2 }}
             minZoom={0.2}

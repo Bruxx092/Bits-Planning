@@ -13,7 +13,10 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
       <Handle
         type="target"
         position={Position.Left}
-        className="!h-2 !w-2 !border !border-border !bg-surface"
+        isConnectableStart
+        isConnectableEnd
+        aria-label={`Conectar tarefa ${tarefa.titulo} a um objetivo`}
+        className="!h-3 !w-3 !border !border-border !bg-surface transition-colors hover:!border-focus"
       />
 
       <button
@@ -40,9 +43,11 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
 
         <div className="mt-1.5 flex items-center justify-between gap-2">
           <span className="truncate text-xs text-text-2 tabular-nums">
-            {tarefa.dataPlanejada
-              ? formatarDataExibicao(tarefa.dataPlanejada)
-              : 'Sem data'}
+            {tarefa.objetivoId === null
+              ? 'Solta'
+              : tarefa.dataPlanejada
+                ? formatarDataExibicao(tarefa.dataPlanejada)
+                : 'Sem data'}
           </span>
 
           {feita && (
