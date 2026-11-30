@@ -2,11 +2,18 @@ import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { carregarEstado, salvarEstado } from '../dados/armazenamento';
 import { formatarDataLocal } from '../dominio/datas';
+import {
+  extrairMotivoFalhaReplanejamento,
+  replanejar,
+  replanejarAtrasadas,
+} from '../dominio/tarefas';
 import type { PosicaoMapa } from '../dominio/tipos';
 import {
   AppContext,
   type EntradaCriarObjetivo,
   type EntradaEditarObjetivo,
+  type ResultadoDistribuicaoObjetivo,
+  type ResultadoReplanejarAtrasadas,
 } from './contexto';
 import { estadoReducer } from './reducer';
 
@@ -109,6 +116,49 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     dispatch({ type: 'ORGANIZAR_POR_DIA' });
   }, []);
 
+  const distribuirObjetivo = useCallback(
+    (objetivoId: string): ResultadoDistribuicaoObjetivo => {
+      const objetivo = estado.objetivos.find((item) => item.id === objetivoId);
+      if (!objetivo) {
+        return { ok: true };
+      }
+
+      const hoje = formatarDataLocal(new Date());
+      try {
+        replanejar(objetivo, estado.tarefas, hoje);
+      } catch (erro) {
+        const motivo = extrairMotivoFalhaReplanejamento(erro);
+        if (motivo !== null) {
+          return { ok: false, motivo };
+        }
+        throw erro;
+      }
+
+      dispatch({
+        type: 'DISTRIBUIR_OBJETIVO',
+        payload: { objetivoId, hoje },
+      });
+      return { ok: true };
+    },
+    [estado.objetivos, estado.tarefas],
+  );
+
+  const replanejarTarefasAtrasadas = useCallback((): ResultadoReplanejarAtrasadas => {
+    const hoje = formatarDataLocal(new Date());
+    const resultado = replanejarAtrasadas(estado.objetivos, estado.tarefas, hoje);
+    if (resultado.replanejados.length > 0) {
+      dispatch({
+        type: 'REPLANEJAR_ATRASADAS',
+        payload: { hoje },
+      });
+    }
+
+    return {
+      replanejados: resultado.replanejados,
+      falhas: resultado.falhas,
+    };
+  }, [estado.objetivos, estado.tarefas]);
+
   const valor = useMemo(
     () => ({
       estado,
@@ -122,6 +172,8 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       reabrirTarefa,
       moverNo,
       organizarMapaPorDia,
+      distribuirObjetivo,
+      replanejarTarefasAtrasadas,
     }),
     [
       estado,
@@ -135,6 +187,8 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       reabrirTarefa,
       moverNo,
       organizarMapaPorDia,
+      distribuirObjetivo,
+      replanejarTarefasAtrasadas,
     ],
   );
 

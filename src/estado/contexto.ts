@@ -1,11 +1,24 @@
 import { createContext, useContext } from 'react';
 import type {
+  FalhaReplanejamento,
+  MotivoFalhaReplanejamento,
+} from '../dominio/tarefas';
+import type {
   DataLocal,
   DiaDaSemana,
   EstadoApp,
   PosicaoMapa,
 } from '../dominio/tipos';
 import type { PlanoInicialObjetivo } from './reducer';
+
+export type ResultadoDistribuicaoObjetivo =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly motivo: MotivoFalhaReplanejamento };
+
+export interface ResultadoReplanejarAtrasadas {
+  readonly replanejados: readonly string[];
+  readonly falhas: readonly FalhaReplanejamento[];
+}
 
 export interface EntradaCriarObjetivo {
   readonly titulo: string;
@@ -33,6 +46,10 @@ export interface ValorAppContext {
   readonly reabrirTarefa: (tarefaId: string) => void;
   readonly moverNo: (chaveNo: string, posicao: PosicaoMapa) => void;
   readonly organizarMapaPorDia: () => void;
+  readonly distribuirObjetivo: (
+    objetivoId: string,
+  ) => ResultadoDistribuicaoObjetivo;
+  readonly replanejarTarefasAtrasadas: () => ResultadoReplanejarAtrasadas;
 }
 
 export const AppContext = createContext<ValorAppContext | null>(null);

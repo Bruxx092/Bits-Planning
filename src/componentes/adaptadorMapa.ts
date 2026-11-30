@@ -5,7 +5,9 @@ import {
   organizarPorDia,
 } from '../dominio/mapa';
 import { progressoDoObjetivo, type Progresso } from '../dominio/progresso';
+import { tarefaEstaAtrasada } from '../dominio/tarefas';
 import type {
+  DataLocal,
   EstadoApp,
   Objetivo,
   PosicaoMapa,
@@ -15,12 +17,15 @@ import type {
 export interface DadosNoObjetivo extends Record<string, unknown> {
   readonly objetivo: Objetivo;
   readonly progresso: Progresso;
+  readonly temPendentes: boolean;
   readonly selecionado: boolean;
   readonly aoSelecionar: (objetivoId: string) => void;
+  readonly aoDistribuir: (objetivoId: string) => void;
 }
 
 export interface DadosNoTarefa extends Record<string, unknown> {
   readonly tarefa: Tarefa;
+  readonly atrasada: boolean;
   readonly selecionada: boolean;
   readonly aoSelecionar: (tarefaId: string) => void;
 }
@@ -31,11 +36,13 @@ export type NoMapa = NoObjetivoFlow | NoTarefaFlow;
 
 export interface EntradaElementosMapa {
   readonly estado: EstadoApp;
+  readonly hoje: DataLocal;
   readonly posicoesArrasto: Readonly<Record<string, PosicaoMapa>>;
   readonly objetivoSelecionadoId: string | null;
   readonly tarefaSelecionadaId: string | null;
   readonly aoSelecionarObjetivo: (objetivoId: string) => void;
   readonly aoSelecionarTarefa: (tarefaId: string) => void;
+  readonly aoDistribuirObjetivo: (objetivoId: string) => void;
 }
 
 export interface ElementosMapa {
@@ -45,11 +52,13 @@ export interface ElementosMapa {
 
 export function construirElementosMapa({
   estado,
+  hoje,
   posicoesArrasto,
   objetivoSelecionadoId,
   tarefaSelecionadaId,
   aoSelecionarObjetivo,
   aoSelecionarTarefa,
+  aoDistribuirObjetivo,
 }: EntradaElementosMapa): ElementosMapa {
   const posicoesFallback = organizarPorDia({
     objetivos: estado.objetivos,
@@ -77,12 +86,14 @@ export function construirElementosMapa({
       position,
       selected: selecionado,
       initialWidth: 260,
-      initialHeight: 118,
+      initialHeight: 168,
       data: {
         objetivo,
         progresso,
+        temPendentes: progresso.total > progresso.feitos,
         selecionado,
         aoSelecionar: aoSelecionarObjetivo,
+        aoDistribuir: aoDistribuirObjetivo,
       },
     });
   }
@@ -105,6 +116,7 @@ export function construirElementosMapa({
       initialHeight: 72,
       data: {
         tarefa,
+        atrasada: tarefaEstaAtrasada(tarefa, hoje),
         selecionada,
         aoSelecionar: aoSelecionarTarefa,
       },

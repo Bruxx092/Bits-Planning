@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Background,
   BackgroundVariant,
@@ -19,6 +20,7 @@ import {
   FormularioObjetivo,
   type DadosFormularioObjetivo,
 } from '../componentes/FormularioObjetivo';
+import { mensagemFalhaReplanejamento } from '../componentes/mensagensReplanejamento';
 import { NoObjetivo } from '../componentes/NoObjetivo';
 import { NoTarefa } from '../componentes/NoTarefa';
 import {
@@ -26,6 +28,7 @@ import {
   type DadosEdicaoObjetivo,
 } from '../componentes/PainelObjetivo';
 import { PainelTarefa } from '../componentes/PainelTarefa';
+import { formatarDataLocal } from '../dominio/datas';
 import { progressoDoObjetivo } from '../dominio/progresso';
 import type { PosicaoMapa } from '../dominio/tipos';
 import { useAppEstado } from '../estado/contexto';
@@ -48,13 +51,36 @@ function CanvasMapa() {
     reabrirTarefa,
     moverNo,
     organizarMapaPorDia,
+    distribuirObjetivo,
   } = useAppEstado();
   const { fitView } = useReactFlow();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const hoje = formatarDataLocal(new Date());
 
   const [formularioAberto, setFormularioAberto] = useState(false);
   const [objetivoSelecionadoId, setObjetivoSelecionadoId] = useState<
     string | null
+  >(() => {
+    const objetivoDaUrl = searchParams.get('objetivo');
+    if (
+      objetivoDaUrl &&
+      estado.objetivos.some((objetivo) => objetivo.id === objetivoDaUrl)
+    ) {
+      return objetivoDaUrl;
+    }
+    return null;
+  });
+  const [erroDistribuicaoPainel, setErroDistribuicaoPainel] = useState<
+    string | null
   >(null);
+
+  useEffect(() => {
+    if (searchParams.has('objetivo')) {
+      const proximos = new URLSearchParams(searchParams);
+      proximos.delete('objetivo');
+      setSearchParams(proximos, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
   const [tarefaSelecionadaId, setTarefaSelecionadaId] = useState<string | null>(
     null,
   );
@@ -65,32 +91,73 @@ function CanvasMapa() {
   const selecionarObjetivo = useCallback((objetivoId: string) => {
     setFormularioAberto(false);
     setTarefaSelecionadaId(null);
+    setErroDistribuicaoPainel(null);
     setObjetivoSelecionadoId(objetivoId);
   }, []);
 
   const selecionarTarefa = useCallback((tarefaId: string) => {
     setFormularioAberto(false);
     setObjetivoSelecionadoId(null);
+    setErroDistribuicaoPainel(null);
     setTarefaSelecionadaId(tarefaId);
   }, []);
+
+  const aoDistribuirNoMapa = useCallback(
+    (objetivoId: string) => {
+      const resultado = distribuirObjetivo(objetivoId);
+      if (resultado.ok) {
+        setPosicoesArrasto({});
+        setErroDistribuicaoPainel(null);
+        return;
+      }
+
+      const objetivo = estado.objetivos.find((item) => item.id === objetivoId);
+      setFormularioAberto(false);
+      setTarefaSelecionadaId(null);
+      setObjetivoSelecionadoId(objetivoId);
+      setErroDistribuicaoPainel(
+        mensagemFalhaReplanejamento(
+          objetivo?.titulo ?? 'este objetivo',
+          resultado.motivo,
+        ),
+      );
+    },
+    [distribuirObjetivo, estado.objetivos],
+  );
+
+  const aoDistribuirNoPainel = useCallback(
+    (objetivoId: string) => {
+      const resultado = distribuirObjetivo(objetivoId);
+      if (resultado.ok) {
+        setPosicoesArrasto({});
+        setErroDistribuicaoPainel(null);
+      }
+      return resultado;
+    },
+    [distribuirObjetivo],
+  );
 
   const { nodes, edges } = useMemo(
     () =>
       construirElementosMapa({
         estado,
+        hoje,
         posicoesArrasto,
         objetivoSelecionadoId,
         tarefaSelecionadaId,
         aoSelecionarObjetivo: selecionarObjetivo,
         aoSelecionarTarefa: selecionarTarefa,
+        aoDistribuirObjetivo: aoDistribuirNoMapa,
       }),
     [
       estado,
+      hoje,
       posicoesArrasto,
       objetivoSelecionadoId,
       tarefaSelecionadaId,
       selecionarObjetivo,
       selecionarTarefa,
+      aoDistribuirNoMapa,
     ],
   );
 
@@ -165,6 +232,7 @@ function CanvasMapa() {
 
   const fecharPainelObjetivo = useCallback(() => {
     setObjetivoSelecionadoId(null);
+    setErroDistribuicaoPainel(null);
   }, []);
 
   const fecharPainelTarefa = useCallback(() => {
@@ -213,6 +281,7 @@ function CanvasMapa() {
       if (!objetivoSelecionadoId) {
         return;
       }
+      setErroDistribuicaoPainel(null);
       editarObjetivo({
         objetivoId: objetivoSelecionadoId,
         ...dados,
@@ -343,7 +412,9 @@ function CanvasMapa() {
             key={objetivoSelecionado.id}
             objetivo={objetivoSelecionado}
             progresso={progressoObjetivoSelecionado}
+            erroExterno={erroDistribuicaoPainel}
             aoSalvar={aoSalvarObjetivo}
+            aoDistribuir={aoDistribuirNoPainel}
             aoPausar={pausarObjetivo}
             aoRetomar={retomarObjetivo}
             aoConcluir={concluirObjetivo}

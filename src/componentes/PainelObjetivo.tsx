@@ -4,12 +4,15 @@ import {
   Circle,
   PauseCircle,
   PlayCircle,
+  RefreshCw,
   RotateCcw,
   Trash2,
   X,
 } from 'lucide-react';
 import type { Progresso } from '../dominio/progresso';
 import type { DataLocal, DiaDaSemana, Objetivo } from '../dominio/tipos';
+import type { ResultadoDistribuicaoObjetivo } from '../estado/contexto';
+import { mensagemFalhaReplanejamento } from './mensagensReplanejamento';
 
 export interface DadosEdicaoObjetivo {
   readonly titulo: string;
@@ -20,7 +23,9 @@ export interface DadosEdicaoObjetivo {
 interface PainelObjetivoProps {
   readonly objetivo: Objetivo;
   readonly progresso: Progresso;
+  readonly erroExterno?: string | null;
   readonly aoSalvar: (dados: DadosEdicaoObjetivo) => void;
+  readonly aoDistribuir?: (objetivoId: string) => ResultadoDistribuicaoObjetivo;
   readonly aoPausar: (objetivoId: string) => void;
   readonly aoRetomar: (objetivoId: string) => void;
   readonly aoConcluir: (objetivoId: string) => void;
@@ -57,7 +62,9 @@ function mesmosDias(
 export function PainelObjetivo({
   objetivo,
   progresso,
+  erroExterno = null,
   aoSalvar,
+  aoDistribuir,
   aoPausar,
   aoRetomar,
   aoConcluir,
@@ -176,6 +183,23 @@ export function PainelObjetivo({
 
   const pausado = objetivo.status === 'pausado';
   const concluido = objetivo.status === 'concluido';
+  const temPendentes = progresso.total > progresso.feitos;
+  const erroExibido = erro ?? erroExterno;
+
+  function aoClicarDistribuir() {
+    if (!aoDistribuir) {
+      return;
+    }
+
+    const resultado = aoDistribuir(objetivo.id);
+    if (resultado.ok) {
+      setErro(null);
+      setAviso('Tarefas distribuídas a partir de hoje.');
+    } else {
+      setAviso(null);
+      setErro(mensagemFalhaReplanejamento(objetivo.titulo, resultado.motivo));
+    }
+  }
 
   return (
     <aside
@@ -321,12 +345,12 @@ export function PainelObjetivo({
             </div>
           </fieldset>
 
-          {erro && (
+          {erroExibido && (
             <p
               role="alert"
               className="rounded-row border border-late-border bg-late-bg px-3.5 py-2.5 text-xs font-medium text-late-text"
             >
-              {erro}
+              {erroExibido}
             </p>
           )}
 
@@ -351,6 +375,18 @@ export function PainelObjetivo({
           aria-label="Ações de status do objetivo"
           className="flex flex-col gap-2.5 border-t-[length:var(--hairline)] border-border pt-4"
         >
+          {aoDistribuir && (
+            <button
+              type="button"
+              disabled={!temPendentes}
+              onClick={aoClicarDistribuir}
+              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <RefreshCw size={16} strokeWidth={1.5} aria-hidden="true" />
+              Distribuir
+            </button>
+          )}
+
           {pausado ? (
             <button
               type="button"

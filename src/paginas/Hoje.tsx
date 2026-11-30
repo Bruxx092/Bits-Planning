@@ -1,15 +1,39 @@
 import { useMemo, useState } from 'react';
-import { CalendarCheck2, CheckCircle2, Circle, Map as IconeMapa } from 'lucide-react';
+import {
+  ArrowUpRight,
+  CalendarCheck2,
+  CheckCircle2,
+  Circle,
+  Clock,
+  Map as IconeMapa,
+  RefreshCw,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { mensagemFalhaReplanejamento } from '../componentes/mensagensReplanejamento';
 import { PainelTarefa } from '../componentes/PainelTarefa';
 import { formatarDataExibicao, formatarDataLocal } from '../dominio/datas';
 import { progressoDoObjetivo } from '../dominio/progresso';
-import { listarTarefasDeHoje } from '../dominio/tarefas';
+import {
+  listarTarefasAtrasadas,
+  listarTarefasDeHoje,
+  type FalhaReplanejamento,
+} from '../dominio/tarefas';
 import { useAppEstado } from '../estado/contexto';
 
 export function Hoje() {
-  const { estado, concluirTarefa, reabrirTarefa } = useAppEstado();
+  const {
+    estado,
+    concluirTarefa,
+    reabrirTarefa,
+    replanejarTarefasAtrasadas,
+  } = useAppEstado();
   const [tarefaSelecionadaId, setTarefaSelecionadaId] = useState<string | null>(
+    null,
+  );
+  const [falhasReplanejamento, setFalhasReplanejamento] = useState<
+    readonly FalhaReplanejamento[]
+  >([]);
+  const [avisoReplanejamento, setAvisoReplanejamento] = useState<string | null>(
     null,
   );
 
@@ -25,10 +49,33 @@ export function Hoje() {
     [estado.objetivos, estado.tarefas, hoje],
   );
 
+  const tarefasAtrasadas = useMemo(
+    () => listarTarefasAtrasadas(estado.objetivos, estado.tarefas, hoje),
+    [estado.objetivos, estado.tarefas, hoje],
+  );
+
   const progresso = useMemo(
     () => progressoDoObjetivo(tarefasDeHoje),
     [tarefasDeHoje],
   );
+
+  function aoReplanejarAtrasadas() {
+    const resultado = replanejarTarefasAtrasadas();
+    setFalhasReplanejamento(resultado.falhas);
+
+    if (resultado.replanejados.length > 0 && resultado.falhas.length === 0) {
+      setAvisoReplanejamento('Tarefas replanejadas a partir de hoje.');
+    } else if (
+      resultado.replanejados.length > 0 &&
+      resultado.falhas.length > 0
+    ) {
+      setAvisoReplanejamento(
+        'Os objetivos com prazo válido foram replanejados a partir de hoje.',
+      );
+    } else {
+      setAvisoReplanejamento(null);
+    }
+  }
 
   const tarefaSelecionada = useMemo(
     () =>
@@ -76,6 +123,140 @@ export function Hoje() {
             </span>
           </p>
         </div>
+
+        {avisoReplanejamento && (
+          <p
+            role="status"
+            className="rounded-row border-[length:var(--hairline)] border-border bg-surface px-4 py-3 text-sm text-text-2"
+          >
+            {avisoReplanejamento}
+          </p>
+        )}
+
+        {falhasReplanejamento.length > 0 && (
+          <div
+            role="alert"
+            className="flex flex-col gap-2.5 rounded-card border border-late-border bg-late-bg p-4"
+          >
+            {falhasReplanejamento.map((falha) => (
+              <div
+                key={falha.objetivoId}
+                className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <p className="text-sm font-medium text-late-text">
+                  {mensagemFalhaReplanejamento(
+                    falha.objetivoTitulo,
+                    falha.motivo,
+                  )}
+                </p>
+                <Link
+                  to={`/?objetivo=${encodeURIComponent(falha.objetivoId)}`}
+                  aria-label={`Atualizar prazo de ${falha.objetivoTitulo}`}
+                  className="inline-flex min-h-[44px] w-fit shrink-0 items-center gap-1.5 rounded-pill border border-late-border bg-surface px-3.5 text-xs font-medium text-late-text transition-colors hover:bg-fill-subtle"
+                >
+                  <span>Atualizar prazo</span>
+                  <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" />
+                </Link>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {tarefasAtrasadas.length > 0 && (
+          <section
+            aria-labelledby="titulo-dias-anteriores"
+            className="flex flex-col gap-3 rounded-card border-[length:var(--hairline)] border-border bg-surface p-4 sm:p-5"
+          >
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <h3
+                  id="titulo-dias-anteriores"
+                  className="text-base font-semibold tracking-[-0.015em] text-text"
+                >
+                  De dias anteriores
+                </h3>
+                <p className="mt-0.5 text-xs text-text-2">
+                  Ficaram pendentes em datas anteriores. Você pode concluí-las ou
+                  redistribuir a partir de hoje.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={aoReplanejarAtrasadas}
+                className="inline-flex min-h-[44px] w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-pill bg-btn-primary-bg px-4 text-sm font-medium text-btn-primary-text transition-opacity hover:opacity-90 sm:w-auto"
+              >
+                <RefreshCw size={15} strokeWidth={1.5} aria-hidden="true" />
+                Replanejar
+              </button>
+            </div>
+
+            <ul
+              aria-label="Tarefas de dias anteriores"
+              className="flex flex-col gap-2"
+            >
+              {tarefasAtrasadas.map((tarefa) => {
+                const objetivo = tarefa.objetivoId
+                  ? (objetivosPorId.get(tarefa.objetivoId) ?? null)
+                  : null;
+                const selecionada = tarefa.id === tarefaSelecionadaId;
+
+                return (
+                  <li
+                    key={tarefa.id}
+                    className={`flex flex-wrap items-center gap-2 rounded-row border bg-canvas px-2.5 py-2 transition-shadow sm:flex-nowrap ${
+                      selecionada
+                        ? 'border-focus shadow-[0_0_0_3px_var(--focus-halo)]'
+                        : 'border-dashed border-late-border'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => concluirTarefa(tarefa.id)}
+                      aria-label={`Concluir ${tarefa.titulo}`}
+                      aria-pressed={false}
+                      className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill transition-colors hover:bg-fill-subtle"
+                    >
+                      <Circle
+                        size={20}
+                        strokeWidth={1.5}
+                        className="text-text-2"
+                        aria-hidden="true"
+                      />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setTarefaSelecionadaId(tarefa.id)}
+                      className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer flex-col justify-center rounded-row px-1.5 py-1 text-left transition-colors hover:bg-fill-subtle/50"
+                    >
+                      <span className="truncate text-sm font-medium leading-snug text-text">
+                        {tarefa.titulo}
+                      </span>
+                      {objetivo && (
+                        <span className="truncate text-xs text-text-2">
+                          {objetivo.titulo}
+                        </span>
+                      )}
+                    </button>
+
+                    {tarefa.dataPlanejada && (
+                      <span className="mr-1.5 inline-flex shrink-0 items-center gap-[5px] rounded-pill border border-late-border bg-late-bg px-[10px] py-[3px] text-xs font-medium text-late-text tabular-nums">
+                        <Clock
+                          size={14}
+                          strokeWidth={1.5}
+                          className="shrink-0 text-late-icon"
+                          aria-hidden="true"
+                        />
+                        {formatarDataExibicao(tarefa.dataPlanejada)}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
 
         {tarefasDeHoje.length === 0 ? (
           <section className="rounded-card border-[length:var(--hairline)] border-border bg-surface p-6 text-center">
