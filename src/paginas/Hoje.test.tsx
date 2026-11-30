@@ -255,3 +255,228 @@ describe('Navegação e tela Hoje (T07)', () => {
     );
   });
 });
+
+describe('Replanejar atrasos na tela Hoje (T06)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.location.hash = '#/hoje';
+  });
+
+  it('exibe tarefas pendentes anteriores em "De dias anteriores" e replaneja a partir de hoje preservando feitas', async () => {
+    const user = userEvent.setup();
+    const ontem = dataDaquiADias(-1);
+    const anteontem = dataDaquiADias(-2);
+    const hoje = dataDaquiADias(0);
+    const amanha = dataDaquiADias(1);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Arquitetura Limpa',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 3,
+            tarefasPorUnidade: 1,
+            prazo: amanha,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-25T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-feita',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Tarefa 1',
+            dataPlanejada: anteontem,
+            status: 'feita',
+            concluidaEm: '2026-11-28T10:00:00.000Z',
+          },
+          {
+            id: 'tar-atrasada',
+            objetivoId: 'obj-1',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Tarefa 2',
+            dataPlanejada: ontem,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'tar-amanha',
+            objetivoId: 'obj-1',
+            unidade: 3,
+            parte: 1,
+            titulo: 'Tarefa 3',
+            dataPlanejada: amanha,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    const secaoAtrasadas = screen.getByRole('region', {
+      name: /De dias anteriores/i,
+    });
+    expect(within(secaoAtrasadas).getByText('Tarefa 2')).toBeTruthy();
+    expect(within(secaoAtrasadas).queryByText('Tarefa 1')).toBeNull();
+
+    await user.click(
+      within(secaoAtrasadas).getByRole('button', { name: /^Replanejar$/i }),
+    );
+
+    expect(
+      screen.queryByRole('region', { name: /De dias anteriores/i }),
+    ).toBeNull();
+    const listaHoje = screen.getByRole('list', { name: /Tarefas de hoje/i });
+    expect(within(listaHoje).getByText('Tarefa 2')).toBeTruthy();
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(
+      salvo.tarefas.map(
+        (t: { id: string; dataPlanejada: string; status: string }) => [
+          t.id,
+          t.dataPlanejada,
+          t.status,
+        ],
+      ),
+    ).toEqual([
+      ['tar-feita', anteontem, 'feita'],
+      ['tar-atrasada', hoje, 'pendente'],
+      ['tar-amanha', amanha, 'pendente'],
+    ]);
+  });
+
+  it('replaneja objetivos válidos e exibe aviso claro com atalho para o objetivo vencido sem despejar tarefas em hoje', async () => {
+    const user = userEvent.setup();
+    const ontem = dataDaquiADias(-1);
+    const anteontem = dataDaquiADias(-2);
+    const hoje = dataDaquiADias(0);
+    const amanha = dataDaquiADias(1);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-valido',
+            titulo: 'Livro de Arquitetura',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: amanha,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-25T10:00:00.000Z',
+          },
+          {
+            id: 'obj-vencido',
+            titulo: 'Projeto Vencido',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo: ontem,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-20T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-valida-1',
+            objetivoId: 'obj-valido',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Ler capítulo 1',
+            dataPlanejada: ontem,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'tar-valida-2',
+            objetivoId: 'obj-valido',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Ler capítulo 2',
+            dataPlanejada: amanha,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'tar-vencida-1',
+            objetivoId: 'obj-vencido',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Tarefa vencida',
+            dataPlanejada: anteontem,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: /^Replanejar$/i }));
+
+    // Objetivo válido foi replanejado para hoje
+    const listaHoje = screen.getByRole('list', { name: /Tarefas de hoje/i });
+    expect(within(listaHoje).getByText('Ler capítulo 1')).toBeTruthy();
+    expect(within(listaHoje).queryByText('Tarefa vencida')).toBeNull();
+
+    // Aviso claro com atalho para o objetivo vencido
+    const alerta = screen.getByRole('alert');
+    expect(alerta.textContent).toMatch(
+      /O prazo de Projeto Vencido já passou — atualize o prazo para replanejar/i,
+    );
+
+    const atalho = within(alerta).getByRole('link', {
+      name: /Atualizar prazo de Projeto Vencido/i,
+    });
+    await user.click(atalho);
+
+    // Abre o Mapa já com o PainelObjetivo do objetivo vencido pronto para editar
+    const painelObjetivo = screen.getByRole('complementary', {
+      name: /Detalhes do objetivo/i,
+    });
+    expect(
+      (
+        within(painelObjetivo).getByLabelText(
+          /Título do objetivo/i,
+        ) as HTMLInputElement
+      ).value,
+    ).toBe('Projeto Vencido');
+
+    // Confirma que a tarefa vencida não foi despejada em hoje
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    const tarefaVencidaSalva = salvo.tarefas.find(
+      (t: { id: string }) => t.id === 'tar-vencida-1',
+    );
+    expect(tarefaVencidaSalva.dataPlanejada).toBe(anteontem);
+    const tarefaValidaSalva = salvo.tarefas.find(
+      (t: { id: string }) => t.id === 'tar-valida-1',
+    );
+    expect(tarefaValidaSalva.dataPlanejada).toBe(hoje);
+  });
+});
