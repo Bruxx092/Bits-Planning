@@ -480,3 +480,209 @@ describe('Replanejar atrasos na tela Hoje (T06)', () => {
     expect(tarefaValidaSalva.dataPlanejada).toBe(hoje);
   });
 });
+
+describe('Prioridade, próxima melhor tarefa e sobrecarga em Hoje (#10)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.location.hash = '#/hoje';
+  });
+
+  it('ordena tarefas de hoje pelo ranking, destaca a próxima melhor tarefa com motivo e permite concluir outra livremente sem alterar dataPlanejada', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const prazo6Dias = dataDaquiADias(5);
+    const prazo3Dias = dataDaquiADias(2);
+
+    // A: imp 5, 12 tarefas em 6 dias ativos -> ritmo 2, media, pont 60
+    // B: imp 2, 9 tarefas em 3 dias ativos -> ritmo 3, alta, pont 40
+    // B é salvo antes de A para garantir que a ordenação vem do ranking
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-b',
+            titulo: 'Inglês',
+            importancia: 2,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 9,
+            tarefasPorUnidade: 1,
+            prazo: prazo3Dias,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:00:00.000Z',
+          },
+          {
+            id: 'obj-a',
+            titulo: 'Arquitetura',
+            importancia: 5,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 12,
+            tarefasPorUnidade: 1,
+            prazo: prazo6Dias,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:05:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'b-1',
+            objetivoId: 'obj-b',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Inglês 1',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          ...Array.from({ length: 8 }, (_, i) => ({
+            id: `b-${i + 2}`,
+            objetivoId: 'obj-b',
+            unidade: i + 2,
+            parte: 1,
+            titulo: `Inglês ${i + 2}`,
+            dataPlanejada: prazo3Dias,
+            status: 'pendente',
+            concluidaEm: null,
+          })),
+          {
+            id: 'a-1',
+            objetivoId: 'obj-a',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Arquitetura 1',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          ...Array.from({ length: 11 }, (_, i) => ({
+            id: `a-${i + 2}`,
+            objetivoId: 'obj-a',
+            unidade: i + 2,
+            parte: 1,
+            titulo: `Arquitetura ${i + 2}`,
+            dataPlanejada: prazo6Dias,
+            status: 'pendente',
+            concluidaEm: null,
+          })),
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    // Destaque da próxima melhor tarefa no topo com motivo em frase clara
+    const destaque = screen.getByRole('region', {
+      name: /Próxima melhor tarefa/i,
+    });
+    expect(destaque.textContent).toMatch(/Arquitetura 1/i);
+    expect(destaque.textContent).toMatch(
+      /importância 5, precisa de 2 tarefas por dia/i,
+    );
+
+    // Lista de hoje ordenada pelo ranking: Arquitetura 1 antes de Inglês 1
+    const listaHoje = screen.getByRole('list', { name: /Tarefas de hoje/i });
+    const itens = within(listaHoje).getAllByRole('listitem');
+    expect(itens[0]?.textContent).toMatch(/Arquitetura 1/i);
+    expect(itens[1]?.textContent).toMatch(/Inglês 1/i);
+
+    // Tudo é sugestão: pode concluir Inglês 1 livremente sem bloqueio
+    await user.click(screen.getByRole('button', { name: /Concluir Inglês 1/i }));
+    expect(screen.getByText(/Tarefas feitas hoje:/i).textContent).toContain(
+      '1 de 2',
+    );
+
+    // dataPlanejada não foi alterada automaticamente
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(
+      salvo.tarefas.find((t: { id: string }) => t.id === 'a-1')?.dataPlanejada,
+    ).toBe(hoje);
+    expect(
+      salvo.tarefas.find((t: { id: string }) => t.id === 'b-1')?.dataPlanejada,
+    ).toBe(hoje);
+  });
+
+  it('exibe aviso de sobrecarga listando o objetivo adiado e sugestões quando o orçamento não cobre todos', () => {
+    const hoje = dataDaquiADias(0);
+    const prazo3Dias = dataDaquiADias(2);
+
+    // Capacidade 4; A (imp 5) precisa de 3; B (imp 2) precisa de 3 -> B adiado com 2
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-a',
+            titulo: 'Projeto Principal',
+            importancia: 5,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 9,
+            tarefasPorUnidade: 1,
+            prazo: prazo3Dias,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:00:00.000Z',
+          },
+          {
+            id: 'obj-b',
+            titulo: 'Curso Complementar',
+            importancia: 2,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 9,
+            tarefasPorUnidade: 1,
+            prazo: prazo3Dias,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:05:00.000Z',
+          },
+        ],
+        tarefas: [
+          ...Array.from({ length: 9 }, (_, i) => ({
+            id: `a-${i + 1}`,
+            objetivoId: 'obj-a',
+            unidade: i + 1,
+            parte: 1,
+            titulo: `P ${i + 1}`,
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          })),
+          ...Array.from({ length: 9 }, (_, i) => ({
+            id: `b-${i + 1}`,
+            objetivoId: 'obj-b',
+            unidade: i + 1,
+            parte: 1,
+            titulo: `C ${i + 1}`,
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          })),
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 4 },
+      }),
+    );
+
+    render(<App />);
+
+    const alertaSobrecarga = screen.getByRole('alert', {
+      name: /Aviso de sobrecarga/i,
+    });
+    expect(alertaSobrecarga.textContent).toMatch(/Curso Complementar/i);
+    expect(alertaSobrecarga.textContent).toMatch(/2 tarefas adiadas/i);
+    expect(alertaSobrecarga.textContent).toMatch(
+      /pausar.*estender.*reduzir/i,
+    );
+  });
+});
