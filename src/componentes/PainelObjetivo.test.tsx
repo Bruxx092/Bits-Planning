@@ -310,12 +310,78 @@ describe('PainelObjetivo (T08)', () => {
     await user.click(screen.getByRole('radio', { name: /Importância 5/i }));
     await user.click(screen.getByRole('button', { name: /Salvar alterações/i }));
 
-    expect(aoSalvar).toHaveBeenCalledWith({
-      titulo: 'Fundamentos de Arquitetura',
-      importancia: 5,
-      prazo: '2026-12-10',
-      diasAtivos: [1, 2, 3, 4, 5],
-    });
+    expect(aoSalvar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        titulo: 'Fundamentos de Arquitetura',
+        importancia: 5,
+        prazo: '2026-12-10',
+        diasAtivos: [1, 2, 3, 4, 5],
+      }),
+    );
     expect(screen.getByRole('status').textContent).toMatch(/Alterações salvas/i);
+  });
+
+  it('exibe tarefas restantes, ritmo necessario e seletor de meta principal bloqueando ciclos (#11)', async () => {
+    const user = userEvent.setup();
+    const aoSalvar = vi.fn();
+
+    const carreira = criarObjetivo({
+      id: 'carreira',
+      titulo: 'Carreira',
+      paiId: null,
+    });
+    const objetivoA = criarObjetivo({
+      id: 'A',
+      titulo: 'Objetivo A',
+      paiId: 'carreira',
+    });
+    const objetivoB = criarObjetivo({
+      id: 'B',
+      titulo: 'Objetivo B',
+      paiId: null,
+    });
+
+    render(
+      <PainelObjetivo
+        objetivo={carreira}
+        objetivos={[carreira, objetivoA, objetivoB]}
+        progresso={{ feitos: 4, total: 16, percentual: 25 }}
+        ritmo={{
+          tarefasRestantes: 12,
+          diasAtivosRestantes: 6,
+          prazoVencido: false,
+          ritmo: 2,
+        }}
+        aoSalvar={aoSalvar}
+        aoPausar={vi.fn()}
+        aoRetomar={vi.fn()}
+        aoConcluir={vi.fn()}
+        aoExcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/12 tarefas restantes/i)).toBeTruthy();
+    expect(screen.getByText(/2 tarefas\/dia/i)).toBeTruthy();
+
+    const selectMeta = screen.getByLabelText(/Meta principal/i);
+    const opcoes = Array.from(
+      (selectMeta as HTMLSelectElement).options,
+    ).map((opt) => opt.value);
+
+    // Nao pode escolher a si mesmo ('carreira') nem seu filho ('A'), mas pode escolher 'B' ou '' (nenhuma)
+    expect(opcoes).toContain('');
+    expect(opcoes).toContain('B');
+    expect(opcoes).not.toContain('carreira');
+    expect(opcoes).not.toContain('A');
+
+    await user.selectOptions(selectMeta, 'B');
+    await user.click(screen.getByRole('button', { name: /Salvar alterações/i }));
+
+    expect(aoSalvar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paiId: 'B',
+      }),
+    );
   });
 });

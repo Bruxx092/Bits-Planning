@@ -3,7 +3,11 @@ import { criarEstadoInicial } from '../dados/armazenamento';
 import { estadoReducer } from '../estado/reducer';
 import {
   construirElementosMapa,
+  extrairFilhoIdDaArestaHierarquia,
   extrairTarefaIdDaAresta,
+  HANDLE_META_ENTRADA,
+  HANDLE_OBJETIVO_SAIDA,
+  interpretarConexaoHierarquia,
   interpretarConexaoTarefaObjetivo,
 } from './adaptadorMapa';
 
@@ -202,6 +206,128 @@ describe('construirElementosMapa', () => {
 
     const noObj = nodes.find((no) => no.id === 'obj:obj-alta');
     expect(noObj?.type === 'objetivo' && noObj.data.urgencia).toBe('alta');
+  });
+
+  it('deriva aresta meta -> objetivo, progresso agregado, tarefas restantes e ritmo necessario (#11)', () => {
+    let seq = 0;
+    const comMeta = estadoReducer(criarEstadoInicial(6), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'carreira',
+        titulo: 'Carreira',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-06',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T09:00:00.000Z',
+      },
+    });
+    const comA = estadoReducer(comMeta, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'A',
+        titulo: 'Objetivo A',
+        paiId: 'carreira',
+        plano: { modo: 'quantidade', quantidadeTarefas: 12 },
+        prazo: '2026-12-06',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T09:05:00.000Z',
+        criarIdTarefa: () => `tar-a-${++seq}`,
+      },
+    });
+    const comB = estadoReducer(comA, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'B',
+        titulo: 'Objetivo B',
+        paiId: 'carreira',
+        plano: { modo: 'quantidade', quantidadeTarefas: 4 },
+        prazo: '2026-12-06',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T09:10:00.000Z',
+        criarIdTarefa: () => `tar-b-${++seq}`,
+      },
+    });
+    const comFeitas = estadoReducer(comB, {
+      type: 'CONCLUIR_TAREFAS',
+      payload: {
+        tarefaIds: ['tar-b-13', 'tar-b-14', 'tar-b-15', 'tar-b-16'],
+        concluidaEm: '2026-12-01T11:00:00.000Z',
+      },
+    });
+
+    const { nodes, edges } = construirElementosMapa({
+      estado: comFeitas,
+      hoje: '2026-12-01',
+      posicoesArrasto: {},
+      nosSelecionados: new Set(),
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+
+    const noCarreira = nodes.find((no) => no.id === 'obj:carreira');
+    const noA = nodes.find((no) => no.id === 'obj:A');
+    expect(noCarreira?.type === 'objetivo' && noCarreira.data.progresso).toEqual(
+      { feitos: 4, total: 16, percentual: 25 },
+    );
+    expect(
+      noCarreira?.type === 'objetivo' && noCarreira.data.tarefasRestantes,
+    ).toBe(12);
+    expect(noCarreira?.type === 'objetivo' && noCarreira.data.ritmo.ritmo).toBe(
+      2,
+    );
+    expect(
+      noCarreira?.type === 'objetivo' && noCarreira.data.quantidadeFilhos,
+    ).toBe(2);
+    expect(noA?.type === 'objetivo' && noA.data.ritmo.ritmo).toBe(2);
+
+    const arestasHierarquia = edges.filter(
+      (aresta) =>
+        aresta.source === 'obj:carreira' &&
+        (aresta.target === 'obj:A' || aresta.target === 'obj:B'),
+    );
+    expect(arestasHierarquia).toHaveLength(2);
+  });
+});
+
+describe('interpretarConexaoHierarquia e extrairFilhoIdDaArestaHierarquia', () => {
+  it('interpreta direcao objetivo -> meta e meta -> objetivo pelos handles e extrai filho da aresta', () => {
+    expect(
+      interpretarConexaoHierarquia(
+        'obj:A',
+        'obj:carreira',
+        HANDLE_META_ENTRADA,
+        HANDLE_OBJETIVO_SAIDA,
+      ),
+    ).toEqual({ filhoId: 'A', paiId: 'carreira' });
+
+    expect(
+      interpretarConexaoHierarquia(
+        'obj:carreira',
+        'obj:A',
+        HANDLE_OBJETIVO_SAIDA,
+        HANDLE_META_ENTRADA,
+      ),
+    ).toEqual({ filhoId: 'A', paiId: 'carreira' });
+
+    expect(interpretarConexaoHierarquia('obj:A', 'obj:carreira')).toEqual({
+      filhoId: 'A',
+      paiId: 'carreira',
+    });
+
+    expect(interpretarConexaoHierarquia('obj:A', 'tar:1')).toBeNull();
+    expect(
+      extrairFilhoIdDaArestaHierarquia({
+        source: 'obj:carreira',
+        target: 'obj:A',
+      }),
+    ).toBe('A');
+    expect(
+      extrairFilhoIdDaArestaHierarquia({
+        source: 'obj:A',
+        target: 'tar:1',
+      }),
+    ).toBeNull();
   });
 });
 

@@ -1,5 +1,10 @@
 import type { Edge, Node } from '@xyflow/react';
 import {
+  progressoAgregado,
+  ritmoNecessario,
+  type ResultadoRitmoNecessario,
+} from '../dominio/hierarquia';
+import {
   chaveNoObjetivo,
   chaveNoTarefa,
   organizarPorDia,
@@ -9,7 +14,7 @@ import {
   type NivelUrgencia,
   type ResultadoAlocacaoDia,
 } from '../dominio/prioridade';
-import { progressoDoObjetivo, type Progresso } from '../dominio/progresso';
+import type { Progresso } from '../dominio/progresso';
 import { tarefaEstaAtrasada } from '../dominio/tarefas';
 import type {
   DataLocal,
@@ -19,9 +24,15 @@ import type {
   Tarefa,
 } from '../dominio/tipos';
 
+export const HANDLE_META_ENTRADA = 'entrada-meta';
+export const HANDLE_OBJETIVO_SAIDA = 'saida-filhos';
+
 export interface DadosNoObjetivo extends Record<string, unknown> {
   readonly objetivo: Objetivo;
   readonly progresso: Progresso;
+  readonly tarefasRestantes: number;
+  readonly ritmo: ResultadoRitmoNecessario;
+  readonly quantidadeFilhos: number;
   readonly urgencia: NivelUrgencia | null;
   readonly temPendentes: boolean;
   readonly selecionado: boolean;
@@ -51,6 +62,11 @@ export type NoMapa = NoObjetivoFlow | NoTarefaFlow;
 export interface ConexaoTarefaObjetivo {
   readonly objetivoId: string;
   readonly tarefaId: string;
+}
+
+export interface ConexaoHierarquiaObjetivo {
+  readonly filhoId: string;
+  readonly paiId: string;
 }
 
 const PREFIXO_OBJETIVO = 'obj:';
@@ -86,6 +102,35 @@ export function interpretarConexaoTarefaObjetivo(
   return null;
 }
 
+export function interpretarConexaoHierarquia(
+  origem: string | null | undefined,
+  destino: string | null | undefined,
+  handleOrigem?: string | null,
+  handleDestino?: string | null,
+): ConexaoHierarquiaObjetivo | null {
+  const origemId = extrairIdComPrefixo(origem, PREFIXO_OBJETIVO);
+  const destinoId = extrairIdComPrefixo(destino, PREFIXO_OBJETIVO);
+  if (!origemId || !destinoId) {
+    return null;
+  }
+
+  if (
+    handleOrigem === HANDLE_OBJETIVO_SAIDA &&
+    handleDestino === HANDLE_META_ENTRADA
+  ) {
+    return { filhoId: destinoId, paiId: origemId };
+  }
+
+  if (
+    handleOrigem === HANDLE_META_ENTRADA &&
+    handleDestino === HANDLE_OBJETIVO_SAIDA
+  ) {
+    return { filhoId: origemId, paiId: destinoId };
+  }
+
+  return { filhoId: origemId, paiId: destinoId };
+}
+
 export function extrairTarefaIdDaAresta(
   aresta: Pick<Edge, 'source' | 'target'>,
 ): string | null {
@@ -94,6 +139,17 @@ export function extrairTarefaIdDaAresta(
     aresta.target,
   );
   return conexao?.tarefaId ?? null;
+}
+
+export function extrairFilhoIdDaArestaHierarquia(
+  aresta: Pick<Edge, 'source' | 'target'>,
+): string | null {
+  const paiId = extrairIdComPrefixo(aresta.source, PREFIXO_OBJETIVO);
+  const filhoId = extrairIdComPrefixo(aresta.target, PREFIXO_OBJETIVO);
+  if (!paiId || !filhoId) {
+    return null;
+  }
+  return filhoId;
 }
 
 export interface SelecaoClassificadaMapa {
@@ -176,15 +232,38 @@ export function construirElementosMapa({
     alocacao.itens.map((item) => [item.objetivoId, item.urgencia]),
   );
 
+  const idsObjetivos = new Set(estado.objetivos.map((objetivo) => objetivo.id));
+  const quantidadeFilhosPorPai = new Map<string, number>();
+  for (const objetivo of estado.objetivos) {
+    if (objetivo.paiId !== null && idsObjetivos.has(objetivo.paiId)) {
+      quantidadeFilhosPorPai.set(
+        objetivo.paiId,
+        (quantidadeFilhosPorPai.get(objetivo.paiId) ?? 0) + 1,
+      );
+    }
+  }
+
   const nodes: NoMapa[] = [];
   const edges: Edge[] = [];
 
   for (const objetivo of estado.objetivos) {
     const chave = chaveNoObjetivo(objetivo.id);
-    const tarefasDoObjetivo = estado.tarefas.filter(
-      (tarefa) => tarefa.objetivoId === objetivo.id,
+    const temPendentesDiretas = estado.tarefas.some(
+      (tarefa) =>
+        tarefa.objetivoId === objetivo.id && tarefa.status === 'pendente',
     );
-    const progresso = progressoDoObjetivo(tarefasDoObjetivo);
+    const progresso = progressoAgregado(
+      objetivo.id,
+      estado.objetivos,
+      estado.tarefas,
+    );
+    const tarefasRestantes = Math.max(0, progresso.total - progresso.feitos);
+    const ritmo = ritmoNecessario({
+      tarefasRestantes,
+      prazo: objetivo.prazo,
+      diasAtivos: objetivo.diasAtivos,
+      hoje,
+    });
     const position =
       posicoesArrasto[chave] ??
       estado.mapa.posicoes[chave] ??
@@ -197,18 +276,40 @@ export function construirElementosMapa({
       position,
       selected: selecionado,
       initialWidth: 260,
-      initialHeight: 192,
+      initialHeight: 224,
       data: {
         objetivo,
         progresso,
+        tarefasRestantes,
+        ritmo,
+        quantidadeFilhos: quantidadeFilhosPorPai.get(objetivo.id) ?? 0,
         urgencia: urgenciaPorObjetivo.get(objetivo.id) ?? null,
-        temPendentes: progresso.total > progresso.feitos,
+        temPendentes: temPendentesDiretas,
         selecionado,
         modoSelecaoMultipla,
         aoSelecionar: aoSelecionarObjetivo,
         aoDistribuir: aoDistribuirObjetivo,
       },
     });
+
+    if (objetivo.paiId !== null && idsObjetivos.has(objetivo.paiId)) {
+      const origem = chaveNoObjetivo(objetivo.paiId);
+      const idAresta = `aresta:${origem}->${chave}`;
+      const selecionadaAresta = idAresta === arestaSelecionadaId;
+      edges.push({
+        id: idAresta,
+        source: origem,
+        sourceHandle: HANDLE_OBJETIVO_SAIDA,
+        target: chave,
+        targetHandle: HANDLE_META_ENTRADA,
+        selected: selecionadaAresta,
+        interactionWidth: 20,
+        style: {
+          stroke: selecionadaAresta ? 'var(--focus)' : 'var(--border)',
+          strokeWidth: selecionadaAresta ? 2 : 1.5,
+        },
+      });
+    }
   }
 
   for (const tarefa of estado.tarefas) {
@@ -243,6 +344,7 @@ export function construirElementosMapa({
       edges.push({
         id: idAresta,
         source: origem,
+        sourceHandle: HANDLE_OBJETIVO_SAIDA,
         target: chave,
         selected: selecionadaAresta,
         interactionWidth: 20,

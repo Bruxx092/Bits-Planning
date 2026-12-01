@@ -9,6 +9,10 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import {
+  podeSerFilho,
+  type ResultadoRitmoNecessario,
+} from '../dominio/hierarquia';
 import type { Progresso } from '../dominio/progresso';
 import type {
   DataLocal,
@@ -17,10 +21,15 @@ import type {
   Objetivo,
 } from '../dominio/tipos';
 import type { ResultadoDistribuicaoObjetivo } from '../estado/contexto';
+import {
+  formatarRitmoNecessario,
+  formatarTarefasRestantes,
+} from './formatadoresHierarquia';
 import { mensagemFalhaReplanejamento } from './mensagensReplanejamento';
 
 export interface DadosEdicaoObjetivo {
   readonly titulo: string;
+  readonly paiId?: string | null;
   readonly importancia: ImportanciaObjetivo;
   readonly prazo: DataLocal;
   readonly diasAtivos: readonly DiaDaSemana[];
@@ -28,7 +37,11 @@ export interface DadosEdicaoObjetivo {
 
 interface PainelObjetivoProps {
   readonly objetivo: Objetivo;
+  readonly objetivos?: readonly Objetivo[];
   readonly progresso: Progresso;
+  readonly ritmo?: ResultadoRitmoNecessario;
+  readonly temPendentesProprias?: boolean;
+  readonly quantidadeFilhos?: number;
   readonly erroExterno?: string | null;
   readonly aoSalvar: (dados: DadosEdicaoObjetivo) => void;
   readonly aoDistribuir?: (objetivoId: string) => ResultadoDistribuicaoObjetivo;
@@ -69,7 +82,11 @@ function mesmosDias(
 
 export function PainelObjetivo({
   objetivo,
+  objetivos,
   progresso,
+  ritmo,
+  temPendentesProprias,
+  quantidadeFilhos = 0,
   erroExterno = null,
   aoSalvar,
   aoDistribuir,
@@ -80,6 +97,7 @@ export function PainelObjetivo({
   aoFechar,
 }: PainelObjetivoProps) {
   const [titulo, setTitulo] = useState(objetivo.titulo);
+  const [paiId, setPaiId] = useState(objetivo.paiId ?? '');
   const [importancia, setImportancia] = useState<ImportanciaObjetivo>(
     objetivo.importancia,
   );
@@ -90,6 +108,12 @@ export function PainelObjetivo({
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
+
+  const opcoesMetaPrincipal = objetivos
+    ? objetivos.filter((candidato) =>
+        podeSerFilho(objetivos, objetivo.id, candidato.id),
+      )
+    : [];
 
   const refTitulo = useRef<HTMLInputElement>(null);
   const refBotaoExcluir = useRef<HTMLButtonElement>(null);
@@ -173,12 +197,26 @@ export function PainelObjetivo({
       return;
     }
 
+    const proximoPaiId = paiId.length > 0 ? paiId : null;
+    if (
+      objetivos &&
+      proximoPaiId !== objetivo.paiId &&
+      !podeSerFilho(objetivos, objetivo.id, proximoPaiId)
+    ) {
+      setErro(
+        'Não é possível definir esta meta principal porque criaria um ciclo na hierarquia.',
+      );
+      setAviso(null);
+      return;
+    }
+
     const calendarioMudou =
       prazo !== objetivo.prazo || !mesmosDias(diasAtivos, objetivo.diasAtivos);
 
     setErro(null);
     aoSalvar({
       titulo: tituloLimpo,
+      ...(objetivos ? { paiId: proximoPaiId } : {}),
       importancia,
       prazo,
       diasAtivos,
@@ -195,7 +233,11 @@ export function PainelObjetivo({
 
   const pausado = objetivo.status === 'pausado';
   const concluido = objetivo.status === 'concluido';
-  const temPendentes = progresso.total > progresso.feitos;
+  const tarefasRestantes = Math.max(0, progresso.total - progresso.feitos);
+  const temPendentes =
+    temPendentesProprias !== undefined
+      ? temPendentesProprias
+      : tarefasRestantes > 0;
   const erroExibido = erro ?? erroExterno;
 
   function aoClicarDistribuir() {
@@ -286,6 +328,15 @@ export function PainelObjetivo({
               style={{ width: `${progresso.percentual}%` }}
             />
           </div>
+
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-text-2 tabular-nums">
+            <span>{formatarTarefasRestantes(tarefasRestantes)}</span>
+            {ritmo && (
+              <span className="font-medium text-text">
+                {formatarRitmoNecessario(ritmo)}
+              </span>
+            )}
+          </div>
         </div>
 
         <form onSubmit={aoEnviar} noValidate className="flex flex-col gap-4">
@@ -308,6 +359,33 @@ export function PainelObjetivo({
               className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text placeholder:text-text-3"
             />
           </div>
+
+          {objetivos && (
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="painel-objetivo-meta-principal"
+                className="text-sm font-medium text-text"
+              >
+                Meta principal
+              </label>
+              <select
+                id="painel-objetivo-meta-principal"
+                value={paiId}
+                onChange={(e) => {
+                  setPaiId(e.target.value);
+                  setErro(null);
+                }}
+                className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text"
+              >
+                <option value="">Nenhuma (meta raiz)</option>
+                {opcoesMetaPrincipal.map((candidato) => (
+                  <option key={candidato.id} value={candidato.id}>
+                    {candidato.titulo}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <fieldset className="flex flex-col gap-1.5 border-0 p-0">
             <legend className="mb-1.5 text-sm font-medium text-text">
@@ -485,9 +563,11 @@ export function PainelObjetivo({
           {confirmandoExclusao ? (
             <div className="flex flex-col gap-3 rounded-card border border-late-border bg-late-bg p-4">
               <p className="text-xs font-medium text-late-text">
-                {progresso.total > 0
+                {progresso.total > 0 && quantidadeFilhos === 0
                   ? `Excluir este objetivo e suas ${progresso.total} ${progresso.total === 1 ? 'tarefa vinculada' : 'tarefas vinculadas'}? Esta ação não pode ser desfeita.`
-                  : 'Excluir este objetivo? Esta ação não pode ser desfeita.'}
+                  : quantidadeFilhos > 0
+                    ? `Excluir esta meta? Os ${quantidadeFilhos} ${quantidadeFilhos === 1 ? 'objetivo filho ficará' : 'objetivos filhos ficarão'} sem meta principal. Esta ação não pode ser desfeita.`
+                    : 'Excluir este objetivo? Esta ação não pode ser desfeita.'}
               </p>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <button
