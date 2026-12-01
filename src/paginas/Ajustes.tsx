@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Gauge, Sparkles } from 'lucide-react';
+import { CheckCircle2, Gauge, Sparkles } from 'lucide-react';
 import { useAppEstado } from '../estado/contexto';
 
 function lerInteiroPositivo(texto: string): number | null {
@@ -127,9 +127,16 @@ export function Ajustes() {
                 {aviso && (
                   <p
                     role="status"
-                    className="rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 py-2.5 text-xs text-text-2"
+                    aria-live="polite"
+                    className="flex items-center gap-2 rounded-row border border-done-border bg-done-bg px-4 py-3 text-sm font-medium text-done-text"
                   >
-                    {aviso}
+                    <CheckCircle2
+                      size={16}
+                      strokeWidth={1.5}
+                      className="shrink-0 text-done-icon"
+                      aria-hidden="true"
+                    />
+                    <span>{aviso}</span>
                   </p>
                 )}
               </form>
