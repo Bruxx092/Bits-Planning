@@ -173,6 +173,36 @@ describe('construirElementosMapa', () => {
     expect(noTar1?.type === 'tarefa' && noTar1.data.selecionada).toBe(false);
     expect(noTar2?.type === 'tarefa' && noTar2.data.selecionada).toBe(true);
   });
+
+  it('deriva a urgencia de cada objetivo ativo no adaptador do Mapa conforme a capacidade diaria (#10)', () => {
+    let seq = 0;
+    const estado = estadoReducer(criarEstadoInicial(6), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-alta',
+        titulo: 'Objetivo Alta',
+        importancia: 4,
+        plano: { modo: 'quantidade', quantidadeTarefas: 9 },
+        prazo: '2026-12-03',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+        criarIdTarefa: () => `tar-${++seq}`,
+      },
+    });
+
+    const { nodes } = construirElementosMapa({
+      estado,
+      hoje: '2026-12-01',
+      posicoesArrasto: {},
+      nosSelecionados: new Set(),
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+
+    const noObj = nodes.find((no) => no.id === 'obj:obj-alta');
+    expect(noObj?.type === 'objetivo' && noObj.data.urgencia).toBe('alta');
+  });
 });
 
 describe('interpretarConexaoTarefaObjetivo e extrairTarefaIdDaAresta', () => {

@@ -4,6 +4,11 @@ import {
   chaveNoTarefa,
   organizarPorDia,
 } from '../dominio/mapa';
+import {
+  alocarTarefasDoDia,
+  type NivelUrgencia,
+  type ResultadoAlocacaoDia,
+} from '../dominio/prioridade';
 import { progressoDoObjetivo, type Progresso } from '../dominio/progresso';
 import { tarefaEstaAtrasada } from '../dominio/tarefas';
 import type {
@@ -17,6 +22,7 @@ import type {
 export interface DadosNoObjetivo extends Record<string, unknown> {
   readonly objetivo: Objetivo;
   readonly progresso: Progresso;
+  readonly urgencia: NivelUrgencia | null;
   readonly temPendentes: boolean;
   readonly selecionado: boolean;
   readonly modoSelecaoMultipla: boolean;
@@ -120,6 +126,7 @@ export function classificarNosSelecionados(
 export interface EntradaElementosMapa {
   readonly estado: EstadoApp;
   readonly hoje: DataLocal;
+  readonly alocacao?: ResultadoAlocacaoDia;
   readonly posicoesArrasto: Readonly<Record<string, PosicaoMapa>>;
   readonly nosSelecionados: ReadonlySet<string>;
   readonly modoSelecaoMultipla?: boolean;
@@ -143,6 +150,7 @@ export interface ElementosMapa {
 export function construirElementosMapa({
   estado,
   hoje,
+  alocacao: alocacaoInformada,
   posicoesArrasto,
   nosSelecionados,
   modoSelecaoMultipla = false,
@@ -155,6 +163,18 @@ export function construirElementosMapa({
     objetivos: estado.objetivos,
     tarefas: estado.tarefas,
   });
+
+  const alocacao =
+    alocacaoInformada ??
+    alocarTarefasDoDia({
+      objetivos: estado.objetivos,
+      tarefas: estado.tarefas,
+      hoje,
+      capacidadeDiaria: estado.configuracoes.limiteDiarioTarefas,
+    });
+  const urgenciaPorObjetivo = new Map<string, NivelUrgencia>(
+    alocacao.itens.map((item) => [item.objetivoId, item.urgencia]),
+  );
 
   const nodes: NoMapa[] = [];
   const edges: Edge[] = [];
@@ -177,10 +197,11 @@ export function construirElementosMapa({
       position,
       selected: selecionado,
       initialWidth: 260,
-      initialHeight: 168,
+      initialHeight: 192,
       data: {
         objetivo,
         progresso,
+        urgencia: urgenciaPorObjetivo.get(objetivo.id) ?? null,
         temPendentes: progresso.total > progresso.feitos,
         selecionado,
         modoSelecaoMultipla,

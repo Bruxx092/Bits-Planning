@@ -12,6 +12,7 @@ function criarEstadoComTarefaConcluida(
       {
         id: 'obj-1',
         titulo: 'Aprender TypeScript',
+        importancia: 3,
         nomeUnidade: 'Tarefa',
         primeiraUnidade: 1,
         ultimaUnidade: 1,
@@ -95,6 +96,7 @@ describe('estadoReducer — CRIAR_OBJETIVO (T04)', () => {
     expect(proximo.objetivos[0]).toEqual({
       id: 'obj-qtd',
       titulo: 'Estudar TypeScript',
+      importancia: 3,
       nomeUnidade: 'Tarefa',
       primeiraUnidade: 1,
       ultimaUnidade: 3,
@@ -357,6 +359,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
         {
           id: 'obj-1',
           titulo: 'Arquitetura',
+          importancia: 3,
           nomeUnidade: 'Tarefa',
           primeiraUnidade: 1,
           ultimaUnidade: 4,
@@ -456,6 +459,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
         {
           id: 'obj-valido',
           titulo: 'Válido',
+          importancia: 3,
           nomeUnidade: 'Tarefa',
           primeiraUnidade: 1,
           ultimaUnidade: 2,
@@ -468,6 +472,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
         {
           id: 'obj-vencido',
           titulo: 'Vencido',
+          importancia: 3,
           nomeUnidade: 'Tarefa',
           primeiraUnidade: 1,
           ultimaUnidade: 1,
@@ -925,5 +930,96 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
       'tar:tar-1',
     ]);
     expect(proximo.objetivos[0]?.status).toBe('concluido');
+  });
+});
+
+describe('estadoReducer — importância e capacidade diária (#10)', () => {
+  it('CRIAR_OBJETIVO usa importância padrão 3 quando omitida e salva o valor informado', () => {
+    const comPadrao = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-padrao',
+        titulo: 'Sem importância explícita',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-10',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+      },
+    });
+    expect(comPadrao.objetivos[0]?.importancia).toBe(3);
+
+    const comAlta = estadoReducer(comPadrao, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-alta',
+        titulo: 'Muito importante',
+        importancia: 5,
+        plano: { modo: 'livre' },
+        prazo: '2026-12-10',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:05:00.000Z',
+      },
+    });
+    expect(comAlta.objetivos[1]?.importancia).toBe(5);
+  });
+
+  it('EDITAR_OBJETIVO atualiza a importância do objetivo sem alterar tarefas', () => {
+    const inicial = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-1',
+        titulo: 'Objetivo 1',
+        importancia: 2,
+        plano: { modo: 'quantidade', quantidadeTarefas: 2 },
+        prazo: '2026-12-10',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+      },
+    });
+
+    const editado = estadoReducer(inicial, {
+      type: 'EDITAR_OBJETIVO',
+      payload: {
+        objetivoId: 'obj-1',
+        titulo: 'Objetivo 1',
+        importancia: 5,
+        prazo: '2026-12-10',
+        diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+      },
+    });
+
+    expect(editado.objetivos[0]?.importancia).toBe(5);
+    expect(editado.tarefas).toEqual(inicial.tarefas);
+  });
+
+  it('ATUALIZAR_LIMITE_DIARIO_TAREFAS atualiza para inteiro >= 1 e ignora valores inválidos', () => {
+    const inicial = criarEstadoInicial(6);
+
+    const atualizado = estadoReducer(inicial, {
+      type: 'ATUALIZAR_LIMITE_DIARIO_TAREFAS',
+      payload: { limiteDiarioTarefas: 4 },
+    });
+    expect(atualizado.configuracoes.limiteDiarioTarefas).toBe(4);
+
+    expect(
+      estadoReducer(atualizado, {
+        type: 'ATUALIZAR_LIMITE_DIARIO_TAREFAS',
+        payload: { limiteDiarioTarefas: 0 },
+      }),
+    ).toBe(atualizado);
+
+    expect(
+      estadoReducer(atualizado, {
+        type: 'ATUALIZAR_LIMITE_DIARIO_TAREFAS',
+        payload: { limiteDiarioTarefas: -3 },
+      }),
+    ).toBe(atualizado);
+
+    expect(
+      estadoReducer(atualizado, {
+        type: 'ATUALIZAR_LIMITE_DIARIO_TAREFAS',
+        payload: { limiteDiarioTarefas: 2.5 },
+      }),
+    ).toBe(atualizado);
   });
 });

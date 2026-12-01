@@ -1563,3 +1563,121 @@ describe('Seleção múltipla e ações em lote no Mapa (#29)', () => {
     ]);
   });
 });
+
+describe('Prioridade e PainelResumo no Mapa (#10)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.location.hash = '#/';
+  });
+
+  it('exibe selo de urgência/importância nos nós e abre o PainelResumo com ranking explicado, carga e sobrecarga', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const prazo3Dias = dataDaquiADias(2);
+
+    // Capacidade 4; A (imp 5) com 9 tarefas em 3 dias (ritmo 3 -> alta, pont 70);
+    // B (imp 2) com 9 tarefas em 3 dias (ritmo 3 -> alta, pont 40) -> sobrecarga (B adiado com 2)
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-b',
+            titulo: 'Inglês',
+            importancia: 2,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 9,
+            tarefasPorUnidade: 1,
+            prazo: prazo3Dias,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:00:00.000Z',
+          },
+          {
+            id: 'obj-a',
+            titulo: 'Arquitetura',
+            importancia: 5,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 9,
+            tarefasPorUnidade: 1,
+            prazo: prazo3Dias,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:05:00.000Z',
+          },
+        ],
+        tarefas: [
+          ...Array.from({ length: 9 }, (_, i) => ({
+            id: `a-${i + 1}`,
+            objetivoId: 'obj-a',
+            unidade: i + 1,
+            parte: 1,
+            titulo: `Arq ${i + 1}`,
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          })),
+          ...Array.from({ length: 9 }, (_, i) => ({
+            id: `b-${i + 1}`,
+            objetivoId: 'obj-b',
+            unidade: i + 1,
+            parte: 1,
+            titulo: `Ing ${i + 1}`,
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          })),
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 4 },
+      }),
+    );
+
+    render(<App />);
+
+    // Selo discreto no nó do objetivo
+    const noArquitetura = screen.getByRole('button', { name: /Arquitetura/i });
+    expect(within(noArquitetura).getByText(/Imp\. 5\/5/i)).toBeTruthy();
+    expect(within(noArquitetura).getByText(/Alta/i)).toBeTruthy();
+
+    // Abre PainelResumo pelo botão Resumo
+    const botaoResumo = screen.getByRole('button', { name: /Resumo/i });
+    await user.click(botaoResumo);
+
+    const painelResumo = screen.getByRole('complementary', {
+      name: /Resumo de prioridade/i,
+    });
+    expect(within(painelResumo).getByText(/4 de 4/i)).toBeTruthy();
+    expect(within(painelResumo).getByRole('alert').textContent).toMatch(
+      /Sobrecarga/i,
+    );
+    expect(within(painelResumo).getByRole('alert').textContent).toMatch(
+      /Inglês.*2 tarefas/i,
+    );
+
+    const listaRanking = within(painelResumo).getByRole('list', {
+      name: /Ranking de prioridade/i,
+    });
+    const itensRanking = within(listaRanking).getAllByRole('listitem');
+    expect(itensRanking).toHaveLength(2);
+    expect(itensRanking[0]?.textContent).toMatch(/Arquitetura/i);
+    expect(itensRanking[0]?.textContent).toMatch(
+      /importância 5, precisa de 3 tarefas por dia/i,
+    );
+    expect(itensRanking[1]?.textContent).toMatch(/Inglês/i);
+    expect(itensRanking[1]?.textContent).toMatch(
+      /importância 2, precisa de 3 tarefas por dia/i,
+    );
+
+    // Clicar em um objetivo no ranking abre o PainelObjetivo correspondente
+    await user.click(
+      within(itensRanking[0]!).getByRole('button', { name: /Arquitetura/i }),
+    );
+    expect(
+      screen.getByRole('complementary', { name: /Detalhes do objetivo/i }),
+    ).toBeTruthy();
+  });
+});

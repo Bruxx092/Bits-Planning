@@ -33,6 +33,7 @@ describe('armazenamento (localStorage)', () => {
         {
           id: 'obj-1',
           titulo: 'Aprender TypeScript',
+          importancia: 4,
           nomeUnidade: 'Tarefa',
           primeiraUnidade: 1,
           ultimaUnidade: 2,
@@ -86,5 +87,48 @@ describe('armazenamento (localStorage)', () => {
     expect(
       salvarEstado(criarEstadoInicial(), 'chave-teste', storageComErro),
     ).toBe(false);
+  });
+
+  it('aplica importancia padrao 3 ao carregar objetivos salvos sem o campo ou com valor invalido', () => {
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-legado',
+            titulo: 'Objetivo legado',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-10',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-24T12:00:00.000Z',
+          },
+          {
+            id: 'obj-invalido',
+            titulo: 'Importancia fora do intervalo',
+            importancia: 99,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-10',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-24T12:00:00.000Z',
+          },
+        ],
+        tarefas: [],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    const estado = carregarEstado();
+    expect(estado.objetivos[0]?.importancia).toBe(3);
+    expect(estado.objetivos[1]?.importancia).toBe(3);
   });
 });

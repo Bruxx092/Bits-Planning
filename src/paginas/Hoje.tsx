@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowUpRight,
   CalendarCheck2,
   CheckCircle2,
@@ -7,11 +8,18 @@ import {
   Clock,
   Map as IconeMapa,
   RefreshCw,
+  Sparkles,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { mensagemFalhaReplanejamento } from '../componentes/mensagensReplanejamento';
 import { PainelTarefa } from '../componentes/PainelTarefa';
+import { SeloUrgencia } from '../componentes/SeloUrgencia';
 import { formatarDataExibicao, formatarDataLocal } from '../dominio/datas';
+import {
+  alocarTarefasDoDia,
+  escolherProximaMelhorTarefa,
+  ordenarTarefasDeHojePorPrioridade,
+} from '../dominio/prioridade';
 import { progressoDoObjetivo } from '../dominio/progresso';
 import {
   listarTarefasAtrasadas,
@@ -47,9 +55,30 @@ export function Hoje() {
     [estado.objetivos],
   );
 
-  const tarefasDeHoje = useMemo(
-    () => listarTarefasDeHoje(estado.objetivos, estado.tarefas, hoje),
-    [estado.objetivos, estado.tarefas, hoje],
+  const alocacaoDia = useMemo(
+    () =>
+      alocarTarefasDoDia({
+        objetivos: estado.objetivos,
+        tarefas: estado.tarefas,
+        hoje,
+        capacidadeDiaria: estado.configuracoes.limiteDiarioTarefas,
+      }),
+    [
+      estado.objetivos,
+      estado.tarefas,
+      hoje,
+      estado.configuracoes.limiteDiarioTarefas,
+    ],
+  );
+
+  const tarefasDeHoje = useMemo(() => {
+    const brutas = listarTarefasDeHoje(estado.objetivos, estado.tarefas, hoje);
+    return ordenarTarefasDeHojePorPrioridade(brutas, alocacaoDia);
+  }, [estado.objetivos, estado.tarefas, hoje, alocacaoDia]);
+
+  const proximaMelhor = useMemo(
+    () => escolherProximaMelhorTarefa(tarefasDeHoje, alocacaoDia),
+    [tarefasDeHoje, alocacaoDia],
   );
 
   const tarefasAtrasadas = useMemo(
@@ -126,6 +155,129 @@ export function Hoje() {
             </span>
           </p>
         </div>
+
+        {alocacaoDia.sobrecarga && (
+          <section
+            role="alert"
+            aria-label="Aviso de sobrecarga"
+            className="flex flex-col gap-3 rounded-card border border-late-border bg-late-bg p-4 sm:p-5"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle
+                size={18}
+                strokeWidth={1.5}
+                className="mt-0.5 shrink-0 text-late-icon"
+                aria-hidden="true"
+              />
+              <div className="min-w-0 flex-1">
+                <h3 className="text-sm font-semibold tracking-[-0.015em] text-late-text">
+                  Sobrecarga hoje
+                </h3>
+                <p className="mt-1 text-xs text-late-text tabular-nums">
+                  Seu orçamento de {alocacaoDia.capacidadeDiaria}{' '}
+                  {alocacaoDia.capacidadeDiaria === 1 ? 'tarefa' : 'tarefas'}{' '}
+                  não cobre as {alocacaoDia.totalNecessarioHoje} tarefas
+                  necessárias hoje.
+                </p>
+              </div>
+            </div>
+
+            <ul className="flex flex-col gap-2">
+              {alocacaoDia.adiados.map((item) => (
+                <li
+                  key={item.objetivoId}
+                  className="flex flex-col gap-1.5 rounded-row border border-late-border/60 bg-surface/80 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <span className="text-xs font-medium text-late-text tabular-nums">
+                    {item.titulo} — {item.adiadas}{' '}
+                    {item.adiadas === 1 ? 'tarefa adiada' : 'tarefas adiadas'}
+                  </span>
+                  <Link
+                    to={`/?objetivo=${encodeURIComponent(item.objetivoId)}`}
+                    className="inline-flex min-h-[36px] w-fit items-center gap-1 text-xs font-medium text-late-text underline-offset-2 hover:underline"
+                  >
+                    <span>Ajustar no Mapa</span>
+                    <ArrowUpRight
+                      size={13}
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+
+            <p className="text-xs text-late-text">
+              Você pode pausar um objetivo, estender o prazo ou reduzir o escopo
+              (ou ajustar sua capacidade em{' '}
+              <Link
+                to="/ajustes"
+                className="font-medium underline underline-offset-2"
+              >
+                Ajustes
+              </Link>
+              ).
+            </p>
+          </section>
+        )}
+
+        {proximaMelhor && (
+          <section
+            aria-labelledby="titulo-proxima-melhor"
+            className="flex flex-col gap-3 rounded-card border-[length:var(--hairline)] border-border bg-surface p-4 sm:p-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Sparkles
+                  size={16}
+                  strokeWidth={1.5}
+                  className="shrink-0 text-priority-icon"
+                  aria-hidden="true"
+                />
+                <h3
+                  id="titulo-proxima-melhor"
+                  className="text-sm font-semibold tracking-[-0.015em] text-text"
+                >
+                  Próxima melhor tarefa
+                </h3>
+              </div>
+              <SeloUrgencia urgencia={proximaMelhor.item.urgencia} />
+            </div>
+
+            <div className="min-w-0">
+              <p className="text-base font-semibold tracking-[-0.015em] text-text">
+                {proximaMelhor.item.titulo} · {proximaMelhor.tarefa.titulo}
+              </p>
+              <p className="mt-1 text-xs text-text-2">
+                Motivo: {proximaMelhor.item.motivo}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="button"
+                aria-label={`Concluir sugestão: ${proximaMelhor.tarefa.titulo}`}
+                onClick={() => concluirTarefa(proximaMelhor.tarefa.id)}
+                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-pill bg-btn-primary-bg px-4 text-sm font-medium text-btn-primary-text transition-opacity hover:opacity-90"
+              >
+                <CheckCircle2 size={16} strokeWidth={1.5} aria-hidden="true" />
+                Concluir agora
+              </button>
+              <button
+                type="button"
+                onClick={() => setTarefaSelecionadaId(proximaMelhor.tarefa.id)}
+                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
+              >
+                Ver detalhes
+              </button>
+            </div>
+
+            <p className="text-xs text-text-2">
+              Sugestão pela prioridade do dia — você pode concluir qualquer
+              outra tarefa abaixo.
+            </p>
+          </section>
+        )}
 
         {avisoReplanejamento && (
           <p

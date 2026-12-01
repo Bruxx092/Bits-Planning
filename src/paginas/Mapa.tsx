@@ -22,6 +22,7 @@ import {
 import {
   CheckSquare,
   LayoutGrid,
+  ListOrdered,
   Map as IconeMapa,
   Plus,
   Unlink,
@@ -46,10 +47,12 @@ import {
   PainelObjetivo,
   type DadosEdicaoObjetivo,
 } from '../componentes/PainelObjetivo';
+import { PainelResumo } from '../componentes/PainelResumo';
 import { PainelSelecaoLote } from '../componentes/PainelSelecaoLote';
 import { PainelTarefa } from '../componentes/PainelTarefa';
 import { formatarDataLocal } from '../dominio/datas';
 import { chaveNoObjetivo, chaveNoTarefa } from '../dominio/mapa';
+import { alocarTarefasDoDia } from '../dominio/prioridade';
 import { progressoDoObjetivo } from '../dominio/progresso';
 import type { PosicaoMapa } from '../dominio/tipos';
 import { useAppEstado } from '../estado/contexto';
@@ -103,6 +106,7 @@ function CanvasMapa() {
   const hoje = formatarDataLocal(new Date());
 
   const [formularioAberto, setFormularioAberto] = useState(false);
+  const [resumoAberto, setResumoAberto] = useState(false);
   const [modoSelecaoMultipla, setModoSelecaoMultipla] = useState(false);
   const [nosSelecionados, setNosSelecionados] = useState<ReadonlySet<string>>(
     () => {
@@ -154,6 +158,7 @@ function CanvasMapa() {
 
   const alternarChaveSelecionada = useCallback((chaveNo: string) => {
     setFormularioAberto(false);
+    setResumoAberto(false);
     setArestaSelecionadaId(null);
     setErroDistribuicaoPainel(null);
     setErroConexaoCanvas(null);
@@ -176,6 +181,7 @@ function CanvasMapa() {
       }
 
       setFormularioAberto(false);
+      setResumoAberto(false);
       setArestaSelecionadaId(null);
       setErroDistribuicaoPainel(null);
       setErroConexaoCanvas(null);
@@ -209,6 +215,7 @@ function CanvasMapa() {
 
       const objetivo = estado.objetivos.find((item) => item.id === objetivoId);
       setFormularioAberto(false);
+      setResumoAberto(false);
       setModoSelecaoMultipla(false);
       setNosSelecionados(new Set([chaveNoObjetivo(objetivoId)]));
       setErroDistribuicaoPainel(
@@ -233,11 +240,28 @@ function CanvasMapa() {
     [distribuirObjetivo],
   );
 
+  const alocacaoDia = useMemo(
+    () =>
+      alocarTarefasDoDia({
+        objetivos: estado.objetivos,
+        tarefas: estado.tarefas,
+        hoje,
+        capacidadeDiaria: estado.configuracoes.limiteDiarioTarefas,
+      }),
+    [
+      estado.objetivos,
+      estado.tarefas,
+      hoje,
+      estado.configuracoes.limiteDiarioTarefas,
+    ],
+  );
+
   const { nodes, edges } = useMemo(
     () =>
       construirElementosMapa({
         estado,
         hoje,
+        alocacao: alocacaoDia,
         posicoesArrasto,
         nosSelecionados,
         modoSelecaoMultipla,
@@ -249,6 +273,7 @@ function CanvasMapa() {
     [
       estado,
       hoje,
+      alocacaoDia,
       posicoesArrasto,
       nosSelecionados,
       modoSelecaoMultipla,
@@ -285,6 +310,7 @@ function CanvasMapa() {
     if (alteracoesSelecao.length > 0) {
       if (alteracoesSelecao.some((mudanca) => mudanca.selected)) {
         setFormularioAberto(false);
+        setResumoAberto(false);
         setArestaSelecionadaId(null);
         setErroConexaoCanvas(null);
       }
@@ -458,6 +484,7 @@ function CanvasMapa() {
     (posicao?: PosicaoMapa) => {
       const novaTarefaId = criarTarefaLivre({ posicao });
       setFormularioAberto(false);
+      setResumoAberto(false);
       setModoSelecaoMultipla(false);
       setArestaSelecionadaId(null);
       setErroDistribuicaoPainel(null);
@@ -498,6 +525,7 @@ function CanvasMapa() {
 
   const abrirFormulario = useCallback(() => {
     setModoSelecaoMultipla(false);
+    setResumoAberto(false);
     setNosSelecionados(new Set());
     setArestaSelecionadaId(null);
     setErroConexaoCanvas(null);
@@ -506,6 +534,30 @@ function CanvasMapa() {
 
   const fecharFormulario = useCallback(() => {
     setFormularioAberto(false);
+  }, []);
+
+  const aoAlternarResumo = useCallback(() => {
+    setFormularioAberto(false);
+    setModoSelecaoMultipla(false);
+    setNosSelecionados(new Set());
+    setArestaSelecionadaId(null);
+    setErroDistribuicaoPainel(null);
+    setErroConexaoCanvas(null);
+    setResumoAberto((atual) => !atual);
+  }, []);
+
+  const fecharResumo = useCallback(() => {
+    setResumoAberto(false);
+  }, []);
+
+  const selecionarObjetivoDoResumo = useCallback((objetivoId: string) => {
+    setResumoAberto(false);
+    setFormularioAberto(false);
+    setModoSelecaoMultipla(false);
+    setArestaSelecionadaId(null);
+    setErroDistribuicaoPainel(null);
+    setErroConexaoCanvas(null);
+    setNosSelecionados(new Set([chaveNoObjetivo(objetivoId)]));
   }, []);
 
   const fecharPainelObjetivo = useCallback(() => {
@@ -528,6 +580,7 @@ function CanvasMapa() {
 
   const aoAlternarModoSelecao = useCallback(() => {
     setFormularioAberto(false);
+    setResumoAberto(false);
     setArestaSelecionadaId(null);
     setErroDistribuicaoPainel(null);
     setErroConexaoCanvas(null);
@@ -708,6 +761,26 @@ function CanvasMapa() {
               <CheckSquare size={16} strokeWidth={1.5} aria-hidden="true" />
               Selecionar vários
             </button>
+
+            <button
+              type="button"
+              aria-pressed={resumoAberto}
+              onClick={aoAlternarResumo}
+              className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill border px-4 text-sm font-medium transition-colors ${
+                resumoAberto
+                  ? 'border-focus bg-surface text-text shadow-[0_0_0_3px_var(--focus-halo)]'
+                  : 'border-[length:var(--hairline)] border-border bg-surface text-text hover:bg-fill-subtle'
+              }`}
+            >
+              <ListOrdered size={16} strokeWidth={1.5} aria-hidden="true" />
+              <span>Resumo</span>
+              {alocacaoDia.sobrecarga && (
+                <span
+                  aria-label="Com sobrecarga hoje"
+                  className="h-2 w-2 rounded-pill bg-late-icon"
+                />
+              )}
+            </button>
           </div>
         </div>
 
@@ -784,7 +857,7 @@ function CanvasMapa() {
           </ReactFlow>
         </div>
 
-        {mapaVazio && !formularioAberto && (
+        {mapaVazio && !formularioAberto && !resumoAberto && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
             <section className="pointer-events-auto w-full max-w-md rounded-card border-[length:var(--hairline)] border-border bg-surface p-6 text-center shadow-sm">
               <span
@@ -846,6 +919,14 @@ function CanvasMapa() {
             aoConcluir={concluirTarefa}
             aoReabrir={reabrirTarefa}
             aoFechar={fecharPainelTarefa}
+          />
+        )}
+
+        {resumoAberto && (
+          <PainelResumo
+            alocacao={alocacaoDia}
+            aoSelecionarObjetivo={selecionarObjetivoDoResumo}
+            aoFechar={fecharResumo}
           />
         )}
 

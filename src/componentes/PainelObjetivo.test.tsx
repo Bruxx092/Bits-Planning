@@ -9,6 +9,7 @@ function criarObjetivo(parcial: Partial<Objetivo> = {}): Objetivo {
   return {
     id: 'obj-1',
     titulo: 'Fundamentos de Arquitetura',
+    importancia: 3,
     nomeUnidade: 'Capítulo',
     primeiraUnidade: 4,
     ultimaUnidade: 27,
@@ -70,6 +71,7 @@ describe('PainelObjetivo (T08)', () => {
 
     expect(aoSalvar).toHaveBeenCalledWith({
       titulo: 'Arquitetura Limpa',
+      importancia: 3,
       prazo: '2026-12-10',
       diasAtivos: [1, 2, 3, 4, 5],
     });
@@ -83,6 +85,7 @@ describe('PainelObjetivo (T08)', () => {
 
     expect(aoSalvar).toHaveBeenLastCalledWith({
       titulo: 'Arquitetura Limpa',
+      importancia: 3,
       prazo: '2026-12-20',
       diasAtivos: [1, 2, 3, 4, 5, 6],
     });
@@ -281,5 +284,37 @@ describe('PainelObjetivo (T08)', () => {
     expect(screen.getByRole('status').textContent).toMatch(
       /Tarefas distribuídas a partir de hoje/i,
     );
+  });
+
+  it('permite editar a importância do objetivo (1 a 5) e salvar sem pedir redistribuição (#10)', async () => {
+    const user = userEvent.setup();
+    const aoSalvar = vi.fn();
+
+    render(
+      <PainelObjetivo
+        objetivo={criarObjetivo({ importancia: 2 })}
+        progresso={PROGRESSO_PADRAO}
+        aoSalvar={aoSalvar}
+        aoPausar={vi.fn()}
+        aoRetomar={vi.fn()}
+        aoConcluir={vi.fn()}
+        aoExcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    const imp2 = screen.getByRole('radio', { name: /Importância 2/i });
+    expect((imp2 as HTMLInputElement).checked).toBe(true);
+
+    await user.click(screen.getByRole('radio', { name: /Importância 5/i }));
+    await user.click(screen.getByRole('button', { name: /Salvar alterações/i }));
+
+    expect(aoSalvar).toHaveBeenCalledWith({
+      titulo: 'Fundamentos de Arquitetura',
+      importancia: 5,
+      prazo: '2026-12-10',
+      diasAtivos: [1, 2, 3, 4, 5],
+    });
+    expect(screen.getByRole('status').textContent).toMatch(/Alterações salvas/i);
   });
 });

@@ -249,3 +249,35 @@ describe('FormularioObjetivo — dias ativos e erros de distribuição (T03)', (
     expect(aoCriar).not.toHaveBeenCalled();
   });
 });
+
+describe('FormularioObjetivo — importância (#10)', () => {
+  it('inicia com importância 3 e envia a importância escolhida ao criar o objetivo', async () => {
+    const user = userEvent.setup();
+    const aoCriar = vi.fn();
+
+    render(
+      <FormularioObjetivo
+        hoje="2026-12-01"
+        aoCriar={aoCriar}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    const imp3 = screen.getByRole('radio', { name: /Importância 3/i });
+    expect((imp3 as HTMLInputElement).checked).toBe(true);
+
+    await user.type(
+      screen.getByLabelText(/Título do objetivo/i),
+      'TCC prioritário',
+    );
+    await user.click(screen.getByRole('radio', { name: /Importância 5/i }));
+    await user.click(screen.getByRole('button', { name: /Criar objetivo/i }));
+
+    expect(aoCriar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        titulo: 'TCC prioritário',
+        importancia: 5,
+      }),
+    );
+  });
+});

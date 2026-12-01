@@ -48,6 +48,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       payload: {
         idObjetivo: crypto.randomUUID(),
         titulo: entrada.titulo,
+        importancia: entrada.importancia,
         plano: entrada.plano,
         prazo: entrada.prazo,
         diasAtivos: entrada.diasAtivos,
@@ -328,6 +329,16 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     };
   }, [estado.objetivos, estado.tarefas]);
 
+  const atualizarLimiteDiarioTarefas = useCallback(
+    (limiteDiarioTarefas: number) => {
+      dispatch({
+        type: 'ATUALIZAR_LIMITE_DIARIO_TAREFAS',
+        payload: { limiteDiarioTarefas },
+      });
+    },
+    [],
+  );
+
   const valor = useMemo(
     () => ({
       estado,
@@ -352,6 +363,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       organizarMapaPorDia,
       distribuirObjetivo,
       replanejarTarefasAtrasadas,
+      atualizarLimiteDiarioTarefas,
     }),
     [
       estado,
@@ -376,6 +388,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       organizarMapaPorDia,
       distribuirObjetivo,
       replanejarTarefasAtrasadas,
+      atualizarLimiteDiarioTarefas,
     ],
   );
 

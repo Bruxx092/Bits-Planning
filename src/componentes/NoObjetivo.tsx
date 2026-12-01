@@ -2,17 +2,20 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import {
   Calendar,
   CheckCircle2,
+  Flag,
   PauseCircle,
   RefreshCw,
   Target,
 } from 'lucide-react';
 import { formatarDataExibicao } from '../dominio/datas';
 import type { NoObjetivoFlow } from './adaptadorMapa';
+import { SeloUrgencia } from './SeloUrgencia';
 
 export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
   const {
     objetivo,
     progresso,
+    urgencia,
     temPendentes,
     selecionado,
     modoSelecaoMultipla,
@@ -117,6 +120,21 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
                     />
                     Pausado
                   </span>
+                </div>
+              )}
+
+              {!concluido && !pausado && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-[5px] rounded-pill border border-border bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text-2 tabular-nums">
+                    <Flag
+                      size={13}
+                      strokeWidth={1.5}
+                      className="shrink-0 text-text-2"
+                      aria-hidden="true"
+                    />
+                    <span>Imp. {objetivo.importancia}/5</span>
+                  </span>
+                  {urgencia !== null && <SeloUrgencia urgencia={urgencia} />}
                 </div>
               )}
             </div>

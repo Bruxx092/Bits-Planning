@@ -1,4 +1,5 @@
 import { ambiente } from '../config/ambiente';
+import { normalizarImportancia } from '../dominio/prioridade';
 import type {
   EstadoApp,
   Objetivo,
@@ -80,9 +81,19 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
       ? limiteSalvo
       : fallback.configuracoes.limiteDiarioTarefas;
 
+  const objetivosNormalizados: Objetivo[] = dados.objetivos
+    .filter(
+      (item): item is Record<string, unknown> =>
+        typeof item === 'object' && item !== null,
+    )
+    .map((item) => ({
+      ...(item as unknown as Objetivo),
+      importancia: normalizarImportancia(item.importancia),
+    }));
+
   return {
     versao: 1,
-    objetivos: dados.objetivos as Objetivo[],
+    objetivos: objetivosNormalizados,
     tarefas: dados.tarefas as Tarefa[],
     mapa: {
       posicoes: sanitizarPosicoes(mapaBruto.posicoes),
