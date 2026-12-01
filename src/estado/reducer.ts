@@ -8,6 +8,7 @@ import {
   extrairMotivoFalhaConexaoTarefa,
   organizarPorDia,
 } from '../dominio/mapa';
+import { normalizarImportancia } from '../dominio/prioridade';
 import { todasTarefasConcluidas } from '../dominio/progresso';
 import {
   extrairMotivoFalhaReplanejamento,
@@ -19,6 +20,7 @@ import type {
   DataLocal,
   DiaDaSemana,
   EstadoApp,
+  ImportanciaObjetivo,
   Objetivo,
   PosicaoMapa,
   StatusObjetivo,
@@ -46,6 +48,7 @@ export type PlanoInicialObjetivo =
 export interface PayloadCriarObjetivo {
   readonly idObjetivo: string;
   readonly titulo: string;
+  readonly importancia?: ImportanciaObjetivo;
   readonly plano: PlanoInicialObjetivo;
   readonly prazo: DataLocal;
   readonly diasAtivos?: readonly DiaDaSemana[];
@@ -64,6 +67,7 @@ export type AcaoApp =
       readonly payload: {
         readonly objetivoId: string;
         readonly titulo: string;
+        readonly importancia?: ImportanciaObjetivo;
         readonly prazo: DataLocal;
         readonly diasAtivos: readonly DiaDaSemana[];
       };
@@ -187,6 +191,12 @@ export type AcaoApp =
       readonly payload: {
         readonly tarefaIds: readonly string[];
       };
+    }
+  | {
+      readonly type: 'ATUALIZAR_LIMITE_DIARIO_TAREFAS';
+      readonly payload: {
+        readonly limiteDiarioTarefas: number;
+      };
     };
 
 function camposDeUnidadeDoPlano(
@@ -304,6 +314,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       const {
         idObjetivo,
         titulo,
+        importancia,
         plano,
         prazo,
         diasAtivos,
@@ -315,6 +326,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       const novoObjetivo: Objetivo = {
         id: idObjetivo,
         titulo: titulo.trim(),
+        importancia: normalizarImportancia(importancia),
         ...camposDeUnidadeDoPlano(plano),
         prazo,
         diasAtivos: normalizarDiasAtivos(diasAtivos),
@@ -344,7 +356,8 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
     }
 
     case 'EDITAR_OBJETIVO': {
-      const { objetivoId, titulo, prazo, diasAtivos } = acao.payload;
+      const { objetivoId, titulo, importancia, prazo, diasAtivos } =
+        acao.payload;
       const tituloLimpo = titulo.trim();
       const diasNormalizados = normalizarDiasAtivos(diasAtivos);
       if (
@@ -369,6 +382,10 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
             ? {
                 ...objetivo,
                 titulo: tituloLimpo,
+                importancia:
+                  importancia !== undefined
+                    ? normalizarImportancia(importancia)
+                    : objetivo.importancia,
                 prazo,
                 diasAtivos: diasNormalizados,
               }
@@ -914,6 +931,25 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         tarefas: novasTarefas,
         mapa: {
           posicoes: novasPosicoes,
+        },
+      };
+    }
+
+    case 'ATUALIZAR_LIMITE_DIARIO_TAREFAS': {
+      const { limiteDiarioTarefas } = acao.payload;
+      if (
+        !Number.isSafeInteger(limiteDiarioTarefas) ||
+        limiteDiarioTarefas < 1 ||
+        limiteDiarioTarefas === estado.configuracoes.limiteDiarioTarefas
+      ) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        configuracoes: {
+          ...estado.configuracoes,
+          limiteDiarioTarefas,
         },
       };
     }

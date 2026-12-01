@@ -8,6 +8,7 @@ import type {
   DataLocal,
   DiaDaSemana,
   EstadoApp,
+  ImportanciaObjetivo,
   PosicaoMapa,
 } from '../dominio/tipos';
 import type { PlanoInicialObjetivo } from './reducer';
@@ -32,6 +33,7 @@ export interface ResultadoReplanejarAtrasadas {
 
 export interface EntradaCriarObjetivo {
   readonly titulo: string;
+  readonly importancia?: ImportanciaObjetivo;
   readonly plano: PlanoInicialObjetivo;
   readonly prazo: DataLocal;
   readonly diasAtivos?: readonly DiaDaSemana[];
@@ -40,6 +42,7 @@ export interface EntradaCriarObjetivo {
 export interface EntradaEditarObjetivo {
   readonly objetivoId: string;
   readonly titulo: string;
+  readonly importancia?: ImportanciaObjetivo;
   readonly prazo: DataLocal;
   readonly diasAtivos: readonly DiaDaSemana[];
 }
@@ -79,6 +82,7 @@ export interface ValorAppContext {
     objetivoId: string,
   ) => ResultadoDistribuicaoObjetivo;
   readonly replanejarTarefasAtrasadas: () => ResultadoReplanejarAtrasadas;
+  readonly atualizarLimiteDiarioTarefas: (limiteDiarioTarefas: number) => void;
 }
 
 export const AppContext = createContext<ValorAppContext | null>(null);
