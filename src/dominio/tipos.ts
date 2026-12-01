@@ -9,9 +9,12 @@ export interface PosicaoMapa {
 
 export type StatusObjetivo = 'ativo' | 'pausado' | 'concluido';
 
+export type ImportanciaObjetivo = 1 | 2 | 3 | 4 | 5;
+
 export interface Objetivo {
   readonly id: string;
   readonly titulo: string;
+  readonly importancia: ImportanciaObjetivo;
   readonly nomeUnidade: string | null;
   readonly primeiraUnidade: number | null;
   readonly ultimaUnidade: number | null;
