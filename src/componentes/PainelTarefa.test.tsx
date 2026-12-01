@@ -8,6 +8,7 @@ function criarObjetivo(id: string, titulo: string): Objetivo {
   return {
     id,
     titulo,
+    importancia: 3,
     nomeUnidade: 'Tarefa',
     primeiraUnidade: 1,
     ultimaUnidade: 2,

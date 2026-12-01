@@ -1,9 +1,41 @@
+import { useState, type FormEvent } from 'react';
 import { Gauge, Sparkles } from 'lucide-react';
 import { useAppEstado } from '../estado/contexto';
 
+function lerInteiroPositivo(texto: string): number | null {
+  const limpo = texto.trim();
+  if (!/^\d+$/.test(limpo)) {
+    return null;
+  }
+
+  const numero = Number(limpo);
+  return Number.isSafeInteger(numero) && numero >= 1 ? numero : null;
+}
+
 export function Ajustes() {
-  const { estado } = useAppEstado();
+  const { estado, atualizarLimiteDiarioTarefas } = useAppEstado();
   const { limiteDiarioTarefas } = estado.configuracoes;
+  const [limiteTexto, setLimiteTexto] = useState(String(limiteDiarioTarefas));
+  const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  function aoSalvarCapacidade(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+
+    const novoLimite = lerInteiroPositivo(limiteTexto);
+    if (novoLimite === null) {
+      setAviso(null);
+      setErro('Informe um número inteiro de pelo menos 1 tarefa por dia.');
+      return;
+    }
+
+    setErro(null);
+    atualizarLimiteDiarioTarefas(novoLimite);
+    setLimiteTexto(String(novoLimite));
+    setAviso(
+      `Capacidade diária atualizada para ${novoLimite} ${novoLimite === 1 ? 'tarefa' : 'tarefas'} por dia.`,
+    );
+  }
 
   return (
     <main className="flex-1 overflow-x-hidden overflow-y-auto bg-canvas">
@@ -35,17 +67,72 @@ export function Ajustes() {
               >
                 Capacidade diária
               </h3>
-              <p className="mt-1 text-sm text-text-2 tabular-nums">
-                Atual:{' '}
-                <strong className="font-medium text-text">
-                  {limiteDiarioTarefas}{' '}
-                  {limiteDiarioTarefas === 1 ? 'tarefa' : 'tarefas'} por dia
-                </strong>
+              <p className="mt-1 text-sm text-text-2">
+                Usada para calcular a urgência dos objetivos, sugerir o orçamento
+                do dia e avisar quando houver sobrecarga.
               </p>
-              <p className="mt-1.5 text-xs text-text-2">
-                A edição da capacidade diária entra junto com a priorização e o
-                orçamento diário.
-              </p>
+
+              <form
+                onSubmit={aoSalvarCapacidade}
+                noValidate
+                className="mt-4 flex flex-col gap-3"
+              >
+                <div className="flex flex-col gap-1.5 sm:flex-row sm:items-end sm:gap-3">
+                  <div className="flex flex-1 flex-col gap-1.5">
+                    <label
+                      htmlFor="ajustes-limite-diario"
+                      className="text-sm font-medium text-text"
+                    >
+                      Capacidade diária (tarefas por dia)
+                    </label>
+                    <input
+                      id="ajustes-limite-diario"
+                      type="number"
+                      min={1}
+                      step={1}
+                      value={limiteTexto}
+                      onChange={(e) => {
+                        setLimiteTexto(e.target.value);
+                        setErro(null);
+                      }}
+                      className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text tabular-nums"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-pill bg-btn-primary-bg px-5 text-sm font-medium text-btn-primary-text transition-opacity hover:opacity-90"
+                  >
+                    Salvar capacidade
+                  </button>
+                </div>
+
+                <p className="text-xs text-text-2 tabular-nums">
+                  Atual:{' '}
+                  <strong className="font-medium text-text">
+                    {limiteDiarioTarefas}{' '}
+                    {limiteDiarioTarefas === 1 ? 'tarefa' : 'tarefas'} por dia
+                  </strong>
+                </p>
+
+                {erro && (
+                  <p
+                    role="alert"
+                    className="rounded-row border border-late-border bg-late-bg px-3.5 py-2.5 text-xs font-medium text-late-text"
+                  >
+                    {erro}
+                  </p>
+                )}
+
+                {aviso && (
+                  <p
+                    role="status"
+                    className="rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 py-2.5 text-xs text-text-2"
+                  >
+                    {aviso}
+                  </p>
+                )}
+              </form>
             </div>
           </div>
         </section>

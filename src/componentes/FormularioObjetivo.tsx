@@ -2,7 +2,12 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { X } from 'lucide-react';
 import { formatarDataLocal } from '../dominio/datas';
 import { distribuirTarefas } from '../dominio/distribuicao';
-import type { DataLocal, DiaDaSemana } from '../dominio/tipos';
+import { IMPORTANCIA_PADRAO } from '../dominio/prioridade';
+import type {
+  DataLocal,
+  DiaDaSemana,
+  ImportanciaObjetivo,
+} from '../dominio/tipos';
 import type { EntradaCriarObjetivo } from '../estado/contexto';
 import type { PlanoInicialObjetivo } from '../estado/reducer';
 
@@ -31,6 +36,7 @@ const DIAS_DA_SEMANA: readonly {
 ];
 
 const TODOS_OS_DIAS: readonly DiaDaSemana[] = [0, 1, 2, 3, 4, 5, 6];
+const NIVEIS_IMPORTANCIA: readonly ImportanciaObjetivo[] = [1, 2, 3, 4, 5];
 
 const OPCOES_MODO: readonly {
   readonly valor: ModoCriacao;
@@ -182,6 +188,8 @@ export function FormularioObjetivo({
   const hoje = hojeProp ?? formatarDataLocal(new Date());
 
   const [titulo, setTitulo] = useState('');
+  const [importancia, setImportancia] =
+    useState<ImportanciaObjetivo>(IMPORTANCIA_PADRAO);
   const [modo, setModo] = useState<ModoCriacao>('quantidade');
   const [quantidadeTexto, setQuantidadeTexto] = useState('12');
   const [nomeUnidade, setNomeUnidade] = useState('Capítulo');
@@ -275,6 +283,7 @@ export function FormularioObjetivo({
     setErro(null);
     aoCriar({
       titulo: tituloLimpo,
+      importancia,
       plano: resultadoPlano.plano,
       prazo,
       diasAtivos,
@@ -322,6 +331,41 @@ export function FormularioObjetivo({
             className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text placeholder:text-text-3"
           />
         </div>
+
+        <fieldset className="flex flex-col gap-1.5 border-0 p-0">
+          <legend className="mb-1.5 text-sm font-medium text-text">
+            Importância
+          </legend>
+          <div className="grid grid-cols-5 gap-1.5">
+            {NIVEIS_IMPORTANCIA.map((nivel) => {
+              const selecionado = importancia === nivel;
+              return (
+                <label
+                  key={nivel}
+                  className={`flex min-h-[44px] cursor-pointer items-center justify-center rounded-row border text-sm font-medium tabular-nums transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${
+                    selecionado
+                      ? 'border-btn-primary-bg bg-btn-primary-bg text-btn-primary-text'
+                      : 'border-border bg-canvas text-text-2 hover:bg-fill-subtle hover:text-text'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="objetivo-importancia"
+                    value={nivel}
+                    checked={selecionado}
+                    onChange={() => setImportancia(nivel)}
+                    aria-label={`Importância ${nivel}`}
+                    className="sr-only"
+                  />
+                  <span aria-hidden="true">{nivel}</span>
+                </label>
+              );
+            })}
+          </div>
+          <p className="text-xs text-text-2">
+            De 1 (menor) a 5 (máxima). Ajuda a ordenar suas tarefas do dia.
+          </p>
+        </fieldset>
 
         <fieldset className="flex flex-col gap-2 border-0 p-0">
           <legend className="mb-1.5 text-sm font-medium text-text">
