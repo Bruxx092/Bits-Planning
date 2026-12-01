@@ -4,10 +4,15 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Objetivo, Tarefa } from '../dominio/tipos';
 import { PainelTarefa } from './PainelTarefa';
 
-function criarObjetivo(id: string, titulo: string): Objetivo {
+function criarObjetivo(
+  id: string,
+  titulo: string,
+  paiId: string | null = null,
+): Objetivo {
   return {
     id,
     titulo,
+    paiId,
     importancia: 3,
     nomeUnidade: 'Tarefa',
     primeiraUnidade: 1,

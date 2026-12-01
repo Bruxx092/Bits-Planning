@@ -14,6 +14,7 @@ export type ImportanciaObjetivo = 1 | 2 | 3 | 4 | 5;
 export interface Objetivo {
   readonly id: string;
   readonly titulo: string;
+  readonly paiId: string | null;
   readonly importancia: ImportanciaObjetivo;
   readonly nomeUnidade: string | null;
   readonly primeiraUnidade: number | null;

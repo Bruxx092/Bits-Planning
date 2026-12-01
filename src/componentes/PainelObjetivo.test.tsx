@@ -9,6 +9,7 @@ function criarObjetivo(parcial: Partial<Objetivo> = {}): Objetivo {
   return {
     id: 'obj-1',
     titulo: 'Fundamentos de Arquitetura',
+    paiId: null,
     importancia: 3,
     nomeUnidade: 'Capítulo',
     primeiraUnidade: 4,

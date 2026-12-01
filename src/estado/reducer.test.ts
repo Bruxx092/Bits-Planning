@@ -12,6 +12,7 @@ function criarEstadoComTarefaConcluida(
       {
         id: 'obj-1',
         titulo: 'Aprender TypeScript',
+        paiId: null,
         importancia: 3,
         nomeUnidade: 'Tarefa',
         primeiraUnidade: 1,
@@ -96,6 +97,7 @@ describe('estadoReducer — CRIAR_OBJETIVO (T04)', () => {
     expect(proximo.objetivos[0]).toEqual({
       id: 'obj-qtd',
       titulo: 'Estudar TypeScript',
+      paiId: null,
       importancia: 3,
       nomeUnidade: 'Tarefa',
       primeiraUnidade: 1,
@@ -359,6 +361,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
         {
           id: 'obj-1',
           titulo: 'Arquitetura',
+          paiId: null,
           importancia: 3,
           nomeUnidade: 'Tarefa',
           primeiraUnidade: 1,
@@ -459,6 +462,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
         {
           id: 'obj-valido',
           titulo: 'Válido',
+          paiId: null,
           importancia: 3,
           nomeUnidade: 'Tarefa',
           primeiraUnidade: 1,
@@ -472,6 +476,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
         {
           id: 'obj-vencido',
           titulo: 'Vencido',
+          paiId: null,
           importancia: 3,
           nomeUnidade: 'Tarefa',
           primeiraUnidade: 1,
@@ -1021,5 +1026,152 @@ describe('estadoReducer — importância e capacidade diária (#10)', () => {
         payload: { limiteDiarioTarefas: 2.5 },
       }),
     ).toBe(atualizado);
+  });
+});
+
+describe('estadoReducer — hierarquia de metas (#11)', () => {
+  it('CRIAR_OBJETIVO define paiId null por padrao, aceita meta pai valida e posiciona hierarquia', () => {
+    const comMeta = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'carreira',
+        titulo: 'Carreira',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-20',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+      },
+    });
+    expect(comMeta.objetivos[0]?.paiId).toBeNull();
+
+    const comFilho = estadoReducer(comMeta, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-a',
+        titulo: 'Objetivo A',
+        paiId: 'carreira',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-15',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:05:00.000Z',
+      },
+    });
+    expect(comFilho.objetivos[1]?.paiId).toBe('carreira');
+
+    const comPaiInexistente = estadoReducer(comFilho, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-b',
+        titulo: 'Objetivo B',
+        paiId: 'nao-existe',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-15',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:10:00.000Z',
+      },
+    });
+    expect(comPaiInexistente.objetivos[2]?.paiId).toBeNull();
+  });
+
+  it('DEFINIR_PAI_OBJETIVO e EDITAR_OBJETIVO atualizam paiId valido e bloqueiam ciclos e auto-referencia', () => {
+    const comMeta = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'carreira',
+        titulo: 'Carreira',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-20',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+      },
+    });
+    const comA = estadoReducer(comMeta, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'A',
+        titulo: 'Objetivo A',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-15',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:05:00.000Z',
+      },
+    });
+
+    const ligado = estadoReducer(comA, {
+      type: 'DEFINIR_PAI_OBJETIVO',
+      payload: { objetivoId: 'A', paiId: 'carreira' },
+    });
+    expect(ligado.objetivos.find((o) => o.id === 'A')?.paiId).toBe('carreira');
+
+    // Recusa ciclo: Carreira sob A
+    expect(
+      estadoReducer(ligado, {
+        type: 'DEFINIR_PAI_OBJETIVO',
+        payload: { objetivoId: 'carreira', paiId: 'A' },
+      }),
+    ).toBe(ligado);
+
+    // Recusa auto-referencia: A sob A
+    expect(
+      estadoReducer(ligado, {
+        type: 'DEFINIR_PAI_OBJETIVO',
+        payload: { objetivoId: 'A', paiId: 'A' },
+      }),
+    ).toBe(ligado);
+
+    // Recusa ciclo via EDITAR_OBJETIVO
+    expect(
+      estadoReducer(ligado, {
+        type: 'EDITAR_OBJETIVO',
+        payload: {
+          objetivoId: 'carreira',
+          titulo: 'Carreira',
+          paiId: 'A',
+          prazo: '2026-12-20',
+          diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+        },
+      }),
+    ).toBe(ligado);
+
+    // Permite desvincular (paiId: null)
+    const desligado = estadoReducer(ligado, {
+      type: 'DEFINIR_PAI_OBJETIVO',
+      payload: { objetivoId: 'A', paiId: null },
+    });
+    expect(desligado.objetivos.find((o) => o.id === 'A')?.paiId).toBeNull();
+  });
+
+  it('EXCLUIR_OBJETIVO solta os objetivos filhos (paiId volta para null)', () => {
+    const comMeta = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'carreira',
+        titulo: 'Carreira',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-20',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+      },
+    });
+    const comA = estadoReducer(comMeta, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'A',
+        titulo: 'Objetivo A',
+        paiId: 'carreira',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-15',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:05:00.000Z',
+      },
+    });
+
+    const aposExcluir = estadoReducer(comA, {
+      type: 'EXCLUIR_OBJETIVO',
+      payload: { objetivoId: 'carreira' },
+    });
+
+    expect(aposExcluir.objetivos.map((o) => o.id)).toEqual(['A']);
+    expect(aposExcluir.objetivos[0]?.paiId).toBeNull();
   });
 });

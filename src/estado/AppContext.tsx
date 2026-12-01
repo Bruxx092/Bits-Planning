@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { carregarEstado, salvarEstado } from '../dados/armazenamento';
 import { formatarDataLocal } from '../dominio/datas';
+import { podeSerFilho } from '../dominio/hierarquia';
 import {
   conectarTarefa,
   conectarTarefas,
@@ -22,6 +23,7 @@ import {
   type EntradaEditarObjetivo,
   type ResultadoConexaoTarefa,
   type ResultadoDistribuicaoObjetivo,
+  type ResultadoHierarquiaObjetivo,
   type ResultadoReplanejarAtrasadas,
 } from './contexto';
 import { estadoReducer } from './reducer';
@@ -48,6 +50,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       payload: {
         idObjetivo: crypto.randomUUID(),
         titulo: entrada.titulo,
+        paiId: entrada.paiId,
         importancia: entrada.importancia,
         plano: entrada.plano,
         prazo: entrada.prazo,
@@ -64,6 +67,30 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       payload: entrada,
     });
   }, []);
+
+  const definirPaiObjetivo = useCallback(
+    (
+      objetivoId: string,
+      paiId: string | null,
+    ): ResultadoHierarquiaObjetivo => {
+      const existe = estado.objetivos.some(
+        (objetivo) => objetivo.id === objetivoId,
+      );
+      if (!existe) {
+        return { ok: false, motivo: 'OBJETIVO_NAO_ENCONTRADO' };
+      }
+      if (!podeSerFilho(estado.objetivos, objetivoId, paiId)) {
+        return { ok: false, motivo: 'CICLO_HIERARQUIA' };
+      }
+
+      dispatch({
+        type: 'DEFINIR_PAI_OBJETIVO',
+        payload: { objetivoId, paiId },
+      });
+      return { ok: true };
+    },
+    [estado.objetivos],
+  );
 
   const pausarObjetivo = useCallback((objetivoId: string) => {
     dispatch({
@@ -344,6 +371,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       estado,
       criarObjetivo,
       editarObjetivo,
+      definirPaiObjetivo,
       pausarObjetivo,
       retomarObjetivo,
       concluirObjetivo,
@@ -369,6 +397,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       estado,
       criarObjetivo,
       editarObjetivo,
+      definirPaiObjetivo,
       pausarObjetivo,
       retomarObjetivo,
       concluirObjetivo,

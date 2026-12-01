@@ -1,4 +1,5 @@
-import { diaDaSemanaLocal, listarDatasNoIntervalo } from './datas';
+import { diaDaSemanaLocal } from './datas';
+import { contarDiasAtivosRestantes } from './hierarquia';
 import type {
   DataLocal,
   ImportanciaObjetivo,
@@ -107,20 +108,6 @@ export interface ResultadoAlocacaoDia {
   readonly sobrecarga: boolean;
   readonly itens: readonly ItemAlocacaoObjetivo[];
   readonly adiados: readonly ItemAlocacaoObjetivo[];
-}
-
-function contarDiasAtivosRestantes(
-  objetivo: Objetivo,
-  hoje: DataLocal,
-): number {
-  if (objetivo.prazo < hoje) {
-    return 0;
-  }
-
-  const conjuntoDias = new Set(objetivo.diasAtivos);
-  return listarDatasNoIntervalo(hoje, objetivo.prazo).filter((data) =>
-    conjuntoDias.has(diaDaSemanaLocal(data)),
-  ).length;
 }
 
 function formatarRitmoPorDia(ritmo: number): string {

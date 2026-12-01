@@ -12,10 +12,15 @@ import {
 import { progressoDoObjetivo } from './progresso';
 import type { Objetivo, StatusTarefa, Tarefa } from './tipos';
 
-function criarObjetivo(id: string, titulo: string): Objetivo {
+function criarObjetivo(
+  id: string,
+  titulo: string,
+  paiId: string | null = null,
+): Objetivo {
   return {
     id,
     titulo,
+    paiId,
     importancia: 3,
     nomeUnidade: 'Tarefa',
     primeiraUnidade: 1,
@@ -109,6 +114,69 @@ describe('organizarPorDia', () => {
 
     expect(posicoes['tar:solta-1']).toEqual({ x: 320, y: 0 });
     expect(posicoes['tar:solta-2']).toEqual({ x: 320, y: 90 });
+  });
+
+  it('posiciona Meta Carreira pai de A e B em (-320, 0), A em (0, 0) e B em (0, 240)', () => {
+    const objetivos = [
+      criarObjetivo('carreira', 'Carreira', null),
+      criarObjetivo('A', 'Objetivo A', 'carreira'),
+      criarObjetivo('B', 'Objetivo B', 'carreira'),
+    ];
+    const tarefas = [
+      criarTarefa('a1', 'A', '2026-11-24'),
+      criarTarefa('a2', 'A', '2026-11-24'),
+      criarTarefa('a3', 'A', '2026-11-25'),
+      criarTarefa('b1', 'B', '2026-11-24'),
+    ];
+
+    const posicoes = organizarPorDia({ objetivos, tarefas });
+
+    expect(posicoes[chaveNoObjetivo('carreira')]).toEqual({ x: -320, y: 0 });
+    expect(posicoes[chaveNoObjetivo('A')]).toEqual({ x: 0, y: 0 });
+    expect(posicoes[chaveNoTarefa('a1')]).toEqual({ x: 320, y: 0 });
+    expect(posicoes[chaveNoTarefa('a2')]).toEqual({ x: 320, y: 90 });
+    expect(posicoes[chaveNoTarefa('a3')]).toEqual({ x: 540, y: 0 });
+    expect(posicoes[chaveNoObjetivo('B')]).toEqual({ x: 0, y: 240 });
+    expect(posicoes[chaveNoTarefa('b1')]).toEqual({ x: 320, y: 240 });
+  });
+
+  it('posiciona hierarquia de 3 niveis em x = -640, -320 e 0 alinhada ao primeiro filho', () => {
+    const objetivos = [
+      criarObjetivo('vida', 'Vida', null),
+      criarObjetivo('carreira', 'Carreira', 'vida'),
+      criarObjetivo('A', 'Objetivo A', 'carreira'),
+      criarObjetivo('B', 'Objetivo B', 'carreira'),
+    ];
+    const tarefas = [
+      criarTarefa('a1', 'A', '2026-11-24'),
+      criarTarefa('a2', 'A', '2026-11-24'),
+      criarTarefa('b1', 'B', '2026-11-24'),
+    ];
+
+    const posicoes = organizarPorDia({ objetivos, tarefas });
+
+    expect(posicoes[chaveNoObjetivo('vida')]).toEqual({ x: -640, y: 0 });
+    expect(posicoes[chaveNoObjetivo('carreira')]).toEqual({ x: -320, y: 0 });
+    expect(posicoes[chaveNoObjetivo('A')]).toEqual({ x: 0, y: 0 });
+    expect(posicoes[chaveNoObjetivo('B')]).toEqual({ x: 0, y: 240 });
+  });
+
+  it('evita sobreposicao quando meta pai possui tarefas proprias e objetivos filhos', () => {
+    const objetivos = [
+      criarObjetivo('carreira', 'Carreira', null),
+      criarObjetivo('A', 'Objetivo A', 'carreira'),
+    ];
+    const tarefas = [
+      criarTarefa('c1', 'carreira', '2026-11-24'),
+      criarTarefa('a1', 'A', '2026-11-24'),
+    ];
+
+    const posicoes = organizarPorDia({ objetivos, tarefas });
+
+    expect(posicoes[chaveNoObjetivo('carreira')]).toEqual({ x: -320, y: 0 });
+    expect(posicoes[chaveNoTarefa('c1')]).toEqual({ x: 320, y: 0 });
+    expect(posicoes[chaveNoObjetivo('A')]).toEqual({ x: 0, y: 150 });
+    expect(posicoes[chaveNoTarefa('a1')]).toEqual({ x: 320, y: 150 });
   });
 });
 

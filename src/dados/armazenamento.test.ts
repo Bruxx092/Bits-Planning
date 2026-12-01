@@ -33,6 +33,7 @@ describe('armazenamento (localStorage)', () => {
         {
           id: 'obj-1',
           titulo: 'Aprender TypeScript',
+          paiId: null,
           importancia: 4,
           nomeUnidade: 'Tarefa',
           primeiraUnidade: 1,
@@ -130,5 +131,68 @@ describe('armazenamento (localStorage)', () => {
     const estado = carregarEstado();
     expect(estado.objetivos[0]?.importancia).toBe(3);
     expect(estado.objetivos[1]?.importancia).toBe(3);
+    expect(estado.objetivos[0]?.paiId).toBeNull();
+    expect(estado.objetivos[1]?.paiId).toBeNull();
+  });
+
+  it('preserva paiId valido e normaliza paiId invalido, auto-referencia ou ciclo para null ao carregar', () => {
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'meta',
+            titulo: 'Carreira',
+            paiId: 'inexistente',
+            importancia: 5,
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-30',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+          {
+            id: 'filho',
+            titulo: 'Objetivo A',
+            paiId: 'meta',
+            importancia: 3,
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-20',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:01:00.000Z',
+          },
+          {
+            id: 'auto',
+            titulo: 'Auto referencia',
+            paiId: 'auto',
+            importancia: 3,
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-20',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:02:00.000Z',
+          },
+        ],
+        tarefas: [],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    const estado = carregarEstado();
+    expect(estado.objetivos.find((o) => o.id === 'meta')?.paiId).toBeNull();
+    expect(estado.objetivos.find((o) => o.id === 'filho')?.paiId).toBe('meta');
+    expect(estado.objetivos.find((o) => o.id === 'auto')?.paiId).toBeNull();
   });
 });

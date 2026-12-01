@@ -1,3 +1,4 @@
+import { podeSerFilho } from '../dominio/hierarquia';
 import {
   chaveNoObjetivo,
   chaveNoTarefa,
@@ -48,6 +49,7 @@ export type PlanoInicialObjetivo =
 export interface PayloadCriarObjetivo {
   readonly idObjetivo: string;
   readonly titulo: string;
+  readonly paiId?: string | null;
   readonly importancia?: ImportanciaObjetivo;
   readonly plano: PlanoInicialObjetivo;
   readonly prazo: DataLocal;
@@ -67,9 +69,17 @@ export type AcaoApp =
       readonly payload: {
         readonly objetivoId: string;
         readonly titulo: string;
+        readonly paiId?: string | null;
         readonly importancia?: ImportanciaObjetivo;
         readonly prazo: DataLocal;
         readonly diasAtivos: readonly DiaDaSemana[];
+      };
+    }
+  | {
+      readonly type: 'DEFINIR_PAI_OBJETIVO';
+      readonly payload: {
+        readonly objetivoId: string;
+        readonly paiId: string | null;
       };
     }
   | {
@@ -314,6 +324,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       const {
         idObjetivo,
         titulo,
+        paiId,
         importancia,
         plano,
         prazo,
@@ -323,9 +334,15 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         criarIdTarefa,
       } = acao.payload;
 
+      const paiNormalizado =
+        paiId && podeSerFilho(estado.objetivos, idObjetivo, paiId)
+          ? paiId
+          : null;
+
       const novoObjetivo: Objetivo = {
         id: idObjetivo,
         titulo: titulo.trim(),
+        paiId: paiNormalizado,
         importancia: normalizarImportancia(importancia),
         ...camposDeUnidadeDoPlano(plano),
         prazo,
@@ -356,7 +373,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
     }
 
     case 'EDITAR_OBJETIVO': {
-      const { objetivoId, titulo, importancia, prazo, diasAtivos } =
+      const { objetivoId, titulo, paiId, importancia, prazo, diasAtivos } =
         acao.payload;
       const tituloLimpo = titulo.trim();
       const diasNormalizados = normalizarDiasAtivos(diasAtivos);
@@ -368,10 +385,18 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         return estado;
       }
 
-      const existe = estado.objetivos.some(
+      const alvo = estado.objetivos.find(
         (objetivo) => objetivo.id === objetivoId,
       );
-      if (!existe) {
+      if (!alvo) {
+        return estado;
+      }
+
+      const proximoPaiId = paiId !== undefined ? paiId : alvo.paiId;
+      if (
+        proximoPaiId !== alvo.paiId &&
+        !podeSerFilho(estado.objetivos, objetivoId, proximoPaiId)
+      ) {
         return estado;
       }
 
@@ -382,6 +407,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
             ? {
                 ...objetivo,
                 titulo: tituloLimpo,
+                paiId: proximoPaiId,
                 importancia:
                   importancia !== undefined
                     ? normalizarImportancia(importancia)
@@ -390,6 +416,27 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
                 diasAtivos: diasNormalizados,
               }
             : objetivo,
+        ),
+      };
+    }
+
+    case 'DEFINIR_PAI_OBJETIVO': {
+      const { objetivoId, paiId } = acao.payload;
+      const alvo = estado.objetivos.find(
+        (objetivo) => objetivo.id === objetivoId,
+      );
+      if (!alvo || alvo.paiId === paiId) {
+        return estado;
+      }
+
+      if (!podeSerFilho(estado.objetivos, objetivoId, paiId)) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        objetivos: estado.objetivos.map((objetivo) =>
+          objetivo.id === objetivoId ? { ...objetivo, paiId } : objetivo,
         ),
       };
     }
@@ -434,9 +481,13 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
 
       return {
         ...estado,
-        objetivos: estado.objetivos.filter(
-          (objetivo) => objetivo.id !== objetivoId,
-        ),
+        objetivos: estado.objetivos
+          .filter((objetivo) => objetivo.id !== objetivoId)
+          .map((objetivo) =>
+            objetivo.paiId === objetivoId
+              ? { ...objetivo, paiId: null }
+              : objetivo,
+          ),
         tarefas: novasTarefas,
         mapa: {
           posicoes: novasPosicoes,

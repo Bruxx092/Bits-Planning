@@ -1,4 +1,5 @@
 import { ambiente } from '../config/ambiente';
+import { podeSerFilho } from '../dominio/hierarquia';
 import { normalizarImportancia } from '../dominio/prioridade';
 import type {
   EstadoApp,
@@ -81,15 +82,35 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
       ? limiteSalvo
       : fallback.configuracoes.limiteDiarioTarefas;
 
-  const objetivosNormalizados: Objetivo[] = dados.objetivos
+  const objetivosBase: Objetivo[] = dados.objetivos
     .filter(
       (item): item is Record<string, unknown> =>
         typeof item === 'object' && item !== null,
     )
     .map((item) => ({
       ...(item as unknown as Objetivo),
+      paiId:
+        typeof item.paiId === 'string' && item.paiId.trim().length > 0
+          ? item.paiId
+          : null,
       importancia: normalizarImportancia(item.importancia),
     }));
+
+  const objetivosNormalizados: Objetivo[] = [];
+  for (const objetivo of objetivosBase) {
+    const candidatos = [
+      ...objetivosNormalizados,
+      ...objetivosBase.slice(objetivosNormalizados.length),
+    ];
+    const paiValido =
+      objetivo.paiId !== null &&
+      podeSerFilho(candidatos, objetivo.id, objetivo.paiId)
+        ? objetivo.paiId
+        : null;
+    objetivosNormalizados.push(
+      paiValido === objetivo.paiId ? objetivo : { ...objetivo, paiId: null },
+    );
+  }
 
   return {
     versao: 1,
