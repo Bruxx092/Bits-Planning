@@ -681,3 +681,249 @@ describe('estadoReducer — tarefas livres e conexões (T26)', () => {
     );
   });
 });
+
+describe('estadoReducer — ações em lote no Mapa (#29)', () => {
+  it('MOVER_NOS salva várias novas posições de uma só vez preservando nós não movidos', () => {
+    const inicial = criarEstadoComTarefaConcluida('ativo');
+
+    const proximo = estadoReducer(inicial, {
+      type: 'MOVER_NOS',
+      payload: {
+        posicoes: {
+          'obj:obj-1': { x: 120, y: 80 },
+          'tar:tar-1': { x: 440, y: 110 },
+        },
+      },
+    });
+
+    expect(proximo.mapa.posicoes).toEqual({
+      'obj:obj-1': { x: 120, y: 80 },
+      'tar:tar-1': { x: 440, y: 110 },
+    });
+  });
+
+  it('CONECTAR_TAREFAS vincula múltiplas tarefas, reabre objetivo concluído e recusa atomicamente se alguma concluída trocar de objetivo', () => {
+    const base = criarEstadoComTarefaConcluida('concluido');
+    const comExtras: EstadoApp = {
+      ...base,
+      objetivos: [
+        ...base.objetivos,
+        {
+          ...base.objetivos[0],
+          id: 'obj-2',
+          titulo: 'Objetivo 2',
+          status: 'ativo',
+        },
+      ],
+      tarefas: [
+        ...base.tarefas,
+        {
+          id: 'tar-solta',
+          objetivoId: null,
+          unidade: null,
+          parte: null,
+          titulo: 'Solta',
+          dataPlanejada: null,
+          status: 'pendente',
+          concluidaEm: null,
+        },
+        {
+          id: 'tar-de-obj2',
+          objetivoId: 'obj-2',
+          unidade: 1,
+          parte: 1,
+          titulo: 'De Obj 2',
+          dataPlanejada: '2026-12-01',
+          status: 'pendente',
+          concluidaEm: null,
+        },
+      ],
+    };
+
+    const conectadas = estadoReducer(comExtras, {
+      type: 'CONECTAR_TAREFAS',
+      payload: {
+        tarefaIds: ['tar-solta', 'tar-de-obj2'],
+        objetivoId: 'obj-1',
+      },
+    });
+
+    expect(conectadas.tarefas.find((t) => t.id === 'tar-solta')).toMatchObject({
+      objetivoId: 'obj-1',
+      dataPlanejada: null,
+    });
+    expect(
+      conectadas.tarefas.find((t) => t.id === 'tar-de-obj2'),
+    ).toMatchObject({
+      objetivoId: 'obj-1',
+      dataPlanejada: null,
+    });
+    expect(
+      conectadas.objetivos.find((o) => o.id === 'obj-1')?.status,
+    ).toBe('ativo');
+
+    // Recusa atômica ao tentar mover tar-1 (feita em obj-1) junto com tar-solta para obj-2
+    const recusado = estadoReducer(comExtras, {
+      type: 'CONECTAR_TAREFAS',
+      payload: {
+        tarefaIds: ['tar-solta', 'tar-1'],
+        objetivoId: 'obj-2',
+      },
+    });
+    expect(recusado).toBe(comExtras);
+  });
+
+  it('DESCONECTAR_TAREFAS desliga várias tarefas pendentes e recusa atomicamente se alguma estiver feita', () => {
+    const base = criarEstadoComTarefaConcluida('ativo');
+    const inicial: EstadoApp = {
+      ...base,
+      tarefas: [
+        ...base.tarefas,
+        {
+          id: 'tar-p1',
+          objetivoId: 'obj-1',
+          unidade: null,
+          parte: null,
+          titulo: 'P1',
+          dataPlanejada: '2026-12-01',
+          status: 'pendente',
+          concluidaEm: null,
+        },
+        {
+          id: 'tar-p2',
+          objetivoId: 'obj-1',
+          unidade: null,
+          parte: null,
+          titulo: 'P2',
+          dataPlanejada: '2026-12-02',
+          status: 'pendente',
+          concluidaEm: null,
+        },
+      ],
+    };
+
+    const desligadas = estadoReducer(inicial, {
+      type: 'DESCONECTAR_TAREFAS',
+      payload: { tarefaIds: ['tar-p1', 'tar-p2'] },
+    });
+    expect(desligadas.tarefas.find((t) => t.id === 'tar-p1')).toMatchObject({
+      objetivoId: null,
+      dataPlanejada: null,
+    });
+    expect(desligadas.tarefas.find((t) => t.id === 'tar-p2')).toMatchObject({
+      objetivoId: null,
+      dataPlanejada: null,
+    });
+
+    const recusado = estadoReducer(inicial, {
+      type: 'DESCONECTAR_TAREFAS',
+      payload: { tarefaIds: ['tar-p1', 'tar-1'] },
+    });
+    expect(recusado).toBe(inicial);
+  });
+
+  it('CONCLUIR_TAREFAS conclui tarefas pendentes em lote e marca objetivos completos como concluídos', () => {
+    let seq = 0;
+    const comObj1 = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-1',
+        titulo: 'Objetivo 1',
+        plano: { modo: 'quantidade', quantidadeTarefas: 2 },
+        prazo: '2026-12-05',
+        hoje: '2026-11-30',
+        criadoEm: '2026-11-30T10:00:00.000Z',
+        criarIdTarefa: () => `tar-${++seq}`,
+      },
+    });
+    const comObj2 = estadoReducer(comObj1, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-2',
+        titulo: 'Objetivo 2',
+        plano: { modo: 'quantidade', quantidadeTarefas: 2 },
+        prazo: '2026-12-05',
+        hoje: '2026-11-30',
+        criadoEm: '2026-11-30T10:05:00.000Z',
+        criarIdTarefa: () => `tar-${++seq}`,
+      },
+    });
+    const comSolta = estadoReducer(comObj2, {
+      type: 'CRIAR_TAREFA_LIVRE',
+      payload: { idTarefa: 'tar-solta', titulo: 'Avulsa' },
+    });
+
+    const proximo = estadoReducer(comSolta, {
+      type: 'CONCLUIR_TAREFAS',
+      payload: {
+        tarefaIds: ['tar-1', 'tar-2', 'tar-3', 'tar-solta'],
+        concluidaEm: '2026-11-30T18:00:00.000Z',
+      },
+    });
+
+    expect(
+      proximo.tarefas.map((t) => [t.id, t.status, t.concluidaEm !== null]),
+    ).toEqual([
+      ['tar-1', 'feita', true],
+      ['tar-2', 'feita', true],
+      ['tar-3', 'feita', true],
+      ['tar-4', 'pendente', false],
+      ['tar-solta', 'feita', true],
+    ]);
+    expect(proximo.objetivos.find((o) => o.id === 'obj-1')?.status).toBe(
+      'concluido',
+    );
+    expect(proximo.objetivos.find((o) => o.id === 'obj-2')?.status).toBe(
+      'ativo',
+    );
+  });
+
+  it('EXCLUIR_TAREFAS remove tarefas e suas posições no mapa e atualiza objetivo para concluído se restarem só feitas', () => {
+    const base = criarEstadoComTarefaConcluida('ativo');
+    const inicial: EstadoApp = {
+      ...base,
+      tarefas: [
+        ...base.tarefas,
+        {
+          id: 'tar-pendente',
+          objetivoId: 'obj-1',
+          unidade: 2,
+          parte: 1,
+          titulo: 'Pendente',
+          dataPlanejada: '2026-12-01',
+          status: 'pendente',
+          concluidaEm: null,
+        },
+        {
+          id: 'tar-solta',
+          objetivoId: null,
+          unidade: null,
+          parte: null,
+          titulo: 'Solta',
+          dataPlanejada: null,
+          status: 'pendente',
+          concluidaEm: null,
+        },
+      ],
+      mapa: {
+        posicoes: {
+          ...base.mapa.posicoes,
+          'tar:tar-pendente': { x: 540, y: 0 },
+          'tar:tar-solta': { x: 320, y: 150 },
+        },
+      },
+    };
+
+    const proximo = estadoReducer(inicial, {
+      type: 'EXCLUIR_TAREFAS',
+      payload: { tarefaIds: ['tar-pendente', 'tar-solta'] },
+    });
+
+    expect(proximo.tarefas.map((t) => t.id)).toEqual(['tar-1']);
+    expect(Object.keys(proximo.mapa.posicoes).sort()).toEqual([
+      'obj:obj-1',
+      'tar:tar-1',
+    ]);
+    expect(proximo.objetivos[0]?.status).toBe('concluido');
+  });
+});

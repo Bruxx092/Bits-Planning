@@ -3,7 +3,9 @@ import {
   chaveNoObjetivo,
   chaveNoTarefa,
   conectarTarefa,
+  conectarTarefas,
   desconectarTarefa,
+  desconectarTarefas,
   extrairMotivoFalhaConexaoTarefa,
   organizarPorDia,
 } from './mapa';
@@ -203,5 +205,78 @@ describe('desconectarTarefa', () => {
     expect(extrairMotivoFalhaConexaoTarefa(erroCapturado)).toBe(
       'TAREFA_CONCLUIDA',
     );
+  });
+});
+
+describe('conectarTarefas (em lote)', () => {
+  it('vincula várias tarefas pendentes a um objetivo limpando dataPlanejada ao trocar vínculo e preservando já vinculadas', () => {
+    const tarefas = [
+      criarTarefa('solta-1', null, null, 'pendente'),
+      criarTarefa('outro-obj', 'A', '2026-11-28', 'pendente'),
+      criarTarefa('ja-no-alvo', 'B', '2026-11-29', 'pendente'),
+      criarTarefa('nao-selecionada', 'A', '2026-11-30', 'pendente'),
+    ];
+
+    const atualizadas = conectarTarefas(
+      tarefas,
+      ['solta-1', 'outro-obj', 'ja-no-alvo'],
+      'B',
+    );
+
+    expect(atualizadas.find((t) => t.id === 'solta-1')).toMatchObject({
+      objetivoId: 'B',
+      dataPlanejada: null,
+    });
+    expect(atualizadas.find((t) => t.id === 'outro-obj')).toMatchObject({
+      objetivoId: 'B',
+      dataPlanejada: null,
+    });
+    expect(atualizadas.find((t) => t.id === 'ja-no-alvo')).toMatchObject({
+      objetivoId: 'B',
+      dataPlanejada: '2026-11-29',
+    });
+    expect(atualizadas.find((t) => t.id === 'nao-selecionada')).toMatchObject({
+      objetivoId: 'A',
+      dataPlanejada: '2026-11-30',
+    });
+    expect(tarefas[0]?.objetivoId).toBeNull();
+  });
+
+  it('recusa o lote atomicamente se houver tarefa concluída trocando de objetivo', () => {
+    const tarefas = [
+      criarTarefa('pendente-1', null, null, 'pendente'),
+      criarTarefa('feita-1', 'A', '2026-11-28', 'feita'),
+    ];
+
+    expect(() =>
+      conectarTarefas(tarefas, ['pendente-1', 'feita-1'], 'B'),
+    ).toThrow('TAREFA_CONCLUIDA');
+    expect(tarefas[0]?.objetivoId).toBeNull();
+  });
+});
+
+describe('desconectarTarefas (em lote)', () => {
+  it('devolve várias tarefas pendentes para soltas e recusa atomicamente se alguma estiver concluída', () => {
+    const tarefas = [
+      criarTarefa('p1', 'A', '2026-11-28', 'pendente'),
+      criarTarefa('p2', 'B', '2026-11-29', 'pendente'),
+      criarTarefa('feita-1', 'A', '2026-11-27', 'feita'),
+    ];
+
+    const atualizadas = desconectarTarefas(tarefas, ['p1', 'p2']);
+    expect(atualizadas.find((t) => t.id === 'p1')).toMatchObject({
+      objetivoId: null,
+      dataPlanejada: null,
+    });
+    expect(atualizadas.find((t) => t.id === 'p2')).toMatchObject({
+      objetivoId: null,
+      dataPlanejada: null,
+    });
+    expect(atualizadas.find((t) => t.id === 'feita-1')).toEqual(tarefas[2]);
+
+    expect(() => desconectarTarefas(tarefas, ['p1', 'feita-1'])).toThrow(
+      'TAREFA_CONCLUIDA',
+    );
+    expect(tarefas[0]?.objetivoId).toBe('A');
   });
 });

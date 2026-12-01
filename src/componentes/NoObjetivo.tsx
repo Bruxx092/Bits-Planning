@@ -15,6 +15,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
     progresso,
     temPendentes,
     selecionado,
+    modoSelecaoMultipla,
     aoSelecionar,
     aoDistribuir,
   } = data;
@@ -36,7 +37,15 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
       >
         <button
           type="button"
-          onClick={() => aoSelecionar(objetivo.id)}
+          aria-pressed={modoSelecaoMultipla ? ativo : undefined}
+          data-selecionado={ativo ? 'true' : undefined}
+          onClick={(evento) => {
+            evento.stopPropagation();
+            aoSelecionar(
+              objetivo.id,
+              evento.ctrlKey || evento.metaKey || evento.shiftKey,
+            );
+          }}
           data-status={objetivo.status}
           className="block w-full cursor-pointer rounded-t-card p-4 text-left focus-visible:shadow-none focus-visible:outline-none"
         >

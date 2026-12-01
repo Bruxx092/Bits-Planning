@@ -27,8 +27,7 @@ describe('construirElementosMapa', () => {
       estado,
       hoje: '2026-11-24',
       posicoesArrasto: {},
-      objetivoSelecionadoId: null,
-      tarefaSelecionadaId: null,
+      nosSelecionados: new Set(),
       aoSelecionarObjetivo: () => {},
       aoSelecionarTarefa: () => {},
       aoDistribuirObjetivo: () => {},
@@ -72,8 +71,7 @@ describe('construirElementosMapa', () => {
       estado,
       hoje: '2026-11-26',
       posicoesArrasto: {},
-      objetivoSelecionadoId: null,
-      tarefaSelecionadaId: null,
+      nosSelecionados: new Set(),
       aoSelecionarObjetivo: () => {},
       aoSelecionarTarefa: () => {},
       aoDistribuirObjetivo: () => {},
@@ -115,8 +113,7 @@ describe('construirElementosMapa', () => {
       estado: comSolta,
       hoje: '2026-11-30',
       posicoesArrasto: {},
-      objetivoSelecionadoId: null,
-      tarefaSelecionadaId: null,
+      nosSelecionados: new Set(),
       arestaSelecionadaId: 'aresta:obj:obj-1->tar:tar-ligada',
       aoSelecionarObjetivo: () => {},
       aoSelecionarTarefa: () => {},
@@ -136,6 +133,45 @@ describe('construirElementosMapa', () => {
         stroke: 'var(--focus)',
       },
     });
+  });
+
+  it('destaca múltiplos objetivos e tarefas simultaneamente quando informados em nosSelecionados', () => {
+    let seq = 0;
+    const comObjetivo = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-1',
+        titulo: 'Objetivo 1',
+        plano: { modo: 'quantidade', quantidadeTarefas: 2 },
+        prazo: '2026-12-02',
+        hoje: '2026-11-30',
+        criadoEm: '2026-11-30T10:00:00.000Z',
+        criarIdTarefa: () => `tar-${++seq}`,
+      },
+    });
+
+    const { nodes } = construirElementosMapa({
+      estado: comObjetivo,
+      hoje: '2026-11-30',
+      posicoesArrasto: {},
+      nosSelecionados: new Set(['obj:obj-1', 'tar:tar-2']),
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+
+    const selecionados = nodes
+      .filter((no) => no.selected)
+      .map((no) => no.id)
+      .sort();
+    expect(selecionados).toEqual(['obj:obj-1', 'tar:tar-2']);
+
+    const noObj = nodes.find((no) => no.id === 'obj:obj-1');
+    const noTar1 = nodes.find((no) => no.id === 'tar:tar-1');
+    const noTar2 = nodes.find((no) => no.id === 'tar:tar-2');
+    expect(noObj?.type === 'objetivo' && noObj.data.selecionado).toBe(true);
+    expect(noTar1?.type === 'tarefa' && noTar1.data.selecionada).toBe(false);
+    expect(noTar2?.type === 'tarefa' && noTar2.data.selecionada).toBe(true);
   });
 });
 

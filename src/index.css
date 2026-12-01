@@ -225,6 +225,12 @@
     --xy-controls-button-color-default: var(--text);
     --xy-controls-button-color-hover-default: var(--text);
     --xy-controls-button-border-color-default: var(--border);
+    --xy-selection-background-color-default: color-mix(
+      in srgb,
+      var(--focus-halo) 45%,
+      transparent
+    );
+    --xy-selection-border-default: 1px dashed var(--focus);
   }
 
   .react-flow__controls {

@@ -9,3 +9,13 @@ export function mensagemFalhaConexaoTarefa(
 
   return 'Não foi possível localizar esta tarefa.';
 }
+
+export function mensagemFalhaConexaoTarefasLote(
+  motivo: MotivoFalhaConexaoTarefa,
+): string {
+  if (motivo === 'TAREFA_CONCLUIDA') {
+    return 'Há tarefas concluídas na seleção. Reabra-as antes de alterar ou desligar o vínculo em lote.';
+  }
+
+  return 'Não foi possível localizar uma das tarefas selecionadas.';
+}
