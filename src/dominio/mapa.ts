@@ -167,3 +167,26 @@ export function desconectarTarefa(
       : tarefa,
   );
 }
+
+export function conectarTarefas(
+  tarefas: readonly Tarefa[],
+  tarefaIds: readonly string[],
+  objetivoId: string,
+): Tarefa[] {
+  let resultado: Tarefa[] = [...tarefas];
+  for (const tarefaId of new Set(tarefaIds)) {
+    resultado = conectarTarefa(resultado, tarefaId, objetivoId);
+  }
+  return resultado;
+}
+
+export function desconectarTarefas(
+  tarefas: readonly Tarefa[],
+  tarefaIds: readonly string[],
+): Tarefa[] {
+  let resultado: Tarefa[] = [...tarefas];
+  for (const tarefaId of new Set(tarefaIds)) {
+    resultado = desconectarTarefa(resultado, tarefaId);
+  }
+  return resultado;
+}
