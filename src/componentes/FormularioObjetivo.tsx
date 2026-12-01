@@ -7,6 +7,7 @@ import type {
   DataLocal,
   DiaDaSemana,
   ImportanciaObjetivo,
+  Objetivo,
 } from '../dominio/tipos';
 import type { EntradaCriarObjetivo } from '../estado/contexto';
 import type { PlanoInicialObjetivo } from '../estado/reducer';
@@ -17,6 +18,7 @@ type ModoCriacao = PlanoInicialObjetivo['modo'];
 
 interface FormularioObjetivoProps {
   readonly hoje?: DataLocal;
+  readonly objetivos?: readonly Objetivo[];
   readonly aoCriar: (dados: DadosFormularioObjetivo) => void;
   readonly aoFechar: () => void;
 }
@@ -182,12 +184,14 @@ function validarPlanoInicial(campos: {
 
 export function FormularioObjetivo({
   hoje: hojeProp,
+  objetivos = [],
   aoCriar,
   aoFechar,
 }: FormularioObjetivoProps) {
   const hoje = hojeProp ?? formatarDataLocal(new Date());
 
   const [titulo, setTitulo] = useState('');
+  const [paiId, setPaiId] = useState('');
   const [importancia, setImportancia] =
     useState<ImportanciaObjetivo>(IMPORTANCIA_PADRAO);
   const [modo, setModo] = useState<ModoCriacao>('quantidade');
@@ -283,6 +287,7 @@ export function FormularioObjetivo({
     setErro(null);
     aoCriar({
       titulo: tituloLimpo,
+      paiId: paiId.length > 0 ? paiId : null,
       importancia,
       plano: resultadoPlano.plano,
       prazo,
@@ -331,6 +336,33 @@ export function FormularioObjetivo({
             className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text placeholder:text-text-3"
           />
         </div>
+
+        {objetivos.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="objetivo-meta-principal"
+              className="text-sm font-medium text-text"
+            >
+              Meta principal
+            </label>
+            <select
+              id="objetivo-meta-principal"
+              value={paiId}
+              onChange={(e) => setPaiId(e.target.value)}
+              className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text"
+            >
+              <option value="">Nenhuma (meta raiz)</option>
+              {objetivos.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.titulo}
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-text-2">
+              Opcional: vincula este objetivo a uma meta maior no Mapa.
+            </p>
+          </div>
+        )}
 
         <fieldset className="flex flex-col gap-1.5 border-0 p-0">
           <legend className="mb-1.5 text-sm font-medium text-text">

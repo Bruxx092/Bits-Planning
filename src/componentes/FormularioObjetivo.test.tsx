@@ -281,3 +281,48 @@ describe('FormularioObjetivo — importância (#10)', () => {
     );
   });
 });
+
+describe('FormularioObjetivo — meta principal (#11)', () => {
+  it('permite escolher uma meta principal existente ao criar objetivo', async () => {
+    const user = userEvent.setup();
+    const aoCriar = vi.fn();
+
+    render(
+      <FormularioObjetivo
+        hoje="2026-12-01"
+        objetivos={[
+          {
+            id: 'carreira',
+            titulo: 'Carreira',
+            paiId: null,
+            importancia: 4,
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-30',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T08:00:00.000Z',
+          },
+        ]}
+        aoCriar={aoCriar}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    await user.type(screen.getByLabelText(/Título do objetivo/i), 'Estudar SQL');
+    await user.selectOptions(
+      screen.getByLabelText(/Meta principal/i),
+      'carreira',
+    );
+    await user.click(screen.getByRole('button', { name: /Criar objetivo/i }));
+
+    expect(aoCriar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        titulo: 'Estudar SQL',
+        paiId: 'carreira',
+      }),
+    );
+  });
+});

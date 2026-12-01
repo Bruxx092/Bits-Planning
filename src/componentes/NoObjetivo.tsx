@@ -3,18 +3,30 @@ import {
   Calendar,
   CheckCircle2,
   Flag,
+  Layers,
   PauseCircle,
   RefreshCw,
   Target,
 } from 'lucide-react';
 import { formatarDataExibicao } from '../dominio/datas';
-import type { NoObjetivoFlow } from './adaptadorMapa';
+import {
+  HANDLE_META_ENTRADA,
+  HANDLE_OBJETIVO_SAIDA,
+  type NoObjetivoFlow,
+} from './adaptadorMapa';
+import {
+  formatarRitmoNecessario,
+  formatarTarefasRestantes,
+} from './formatadoresHierarquia';
 import { SeloUrgencia } from './SeloUrgencia';
 
 export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
   const {
     objetivo,
     progresso,
+    tarefasRestantes,
+    ritmo,
+    quantidadeFilhos,
     urgencia,
     temPendentes,
     selecionado,
@@ -25,10 +37,21 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
   const concluido = objetivo.status === 'concluido';
   const pausado = objetivo.status === 'pausado';
   const ativo = selecionado || selected;
+  const ehMeta = quantidadeFilhos > 0;
   const idTitulo = `no-objetivo-titulo-${objetivo.id}`;
 
   return (
     <div className="relative">
+      <Handle
+        id={HANDLE_META_ENTRADA}
+        type="target"
+        position={Position.Left}
+        isConnectableStart
+        isConnectableEnd
+        aria-label={`Conectar objetivo ${objetivo.titulo} a uma meta principal`}
+        className="!h-3 !w-3 !border !border-border !bg-surface transition-colors hover:!border-focus"
+      />
+
       <div
         className={`w-[260px] rounded-card border bg-surface transition-shadow has-[>button:focus-visible]:border-focus has-[>button:focus-visible]:shadow-[0_0_0_3px_var(--focus-halo)] ${
           ativo
@@ -58,7 +81,11 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
                 className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-pill bg-fill-subtle text-text-2"
                 aria-hidden="true"
               >
-                <Target size={16} strokeWidth={1.5} />
+                {ehMeta ? (
+                  <Layers size={16} strokeWidth={1.5} />
+                ) : (
+                  <Target size={16} strokeWidth={1.5} />
+                )}
               </span>
 
               <div className="min-w-0 flex-1">
@@ -95,6 +122,15 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
                 />
               </div>
 
+              <div className="mt-2 flex items-center justify-between gap-2 text-xs text-text-2 tabular-nums">
+                <span className="truncate">
+                  {formatarTarefasRestantes(tarefasRestantes)}
+                </span>
+                <span className="shrink-0 font-medium text-text">
+                  {formatarRitmoNecessario(ritmo)}
+                </span>
+              </div>
+
               {concluido && (
                 <div className="mt-2.5">
                   <span className="inline-flex items-center gap-[5px] rounded-pill border border-done-border bg-done-bg px-[10px] py-[3px] text-xs font-medium text-done-text">
@@ -125,6 +161,20 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
 
               {!concluido && !pausado && (
                 <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                  {ehMeta && (
+                    <span className="inline-flex items-center gap-[5px] rounded-pill border border-border bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text-2 tabular-nums">
+                      <Layers
+                        size={13}
+                        strokeWidth={1.5}
+                        className="shrink-0 text-text-2"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {quantidadeFilhos}{' '}
+                        {quantidadeFilhos === 1 ? 'objetivo' : 'objetivos'}
+                      </span>
+                    </span>
+                  )}
                   <span className="inline-flex items-center gap-[5px] rounded-pill border border-border bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text-2 tabular-nums">
                     <Flag
                       size={13}
@@ -160,11 +210,12 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
       </div>
 
       <Handle
+        id={HANDLE_OBJETIVO_SAIDA}
         type="source"
         position={Position.Right}
         isConnectableStart
         isConnectableEnd
-        aria-label={`Conectar tarefas ao objetivo ${objetivo.titulo}`}
+        aria-label={`Conectar filhos ou tarefas ao objetivo ${objetivo.titulo}`}
         className="!h-3 !w-3 !border !border-border !bg-surface transition-colors hover:!border-focus"
       />
     </div>

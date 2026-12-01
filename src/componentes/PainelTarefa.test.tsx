@@ -4,10 +4,15 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Objetivo, Tarefa } from '../dominio/tipos';
 import { PainelTarefa } from './PainelTarefa';
 
-function criarObjetivo(id: string, titulo: string): Objetivo {
+function criarObjetivo(
+  id: string,
+  titulo: string,
+  paiId: string | null = null,
+): Objetivo {
   return {
     id,
     titulo,
+    paiId,
     importancia: 3,
     nomeUnidade: 'Tarefa',
     primeiraUnidade: 1,
@@ -129,5 +134,38 @@ describe('PainelTarefa (T26)', () => {
       /Reabra a tarefa antes de alterar ou desligar/i,
     );
     expect(selectObjetivo.value).toBe('obj-a');
+  });
+
+  it('exibe quanto a tarefa contribui para o objetivo e para a meta principal (#11)', () => {
+    const objetivoA = criarObjetivo('obj-a', 'Objetivo A', 'carreira');
+
+    render(
+      <PainelTarefa
+        tarefa={criarTarefa({ objetivoId: 'obj-a', titulo: 'Capítulo 4' })}
+        objetivo={objetivoA}
+        contribuicoes={[
+          {
+            objetivoId: 'obj-a',
+            titulo: 'Objetivo A',
+            percentual: 4.2,
+            totalTarefas: 24,
+            nivel: 0,
+          },
+          {
+            objetivoId: 'carreira',
+            titulo: 'Carreira',
+            percentual: 2.5,
+            totalTarefas: 40,
+            nivel: 1,
+          },
+        ]}
+        aoConcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText(/Esta tarefa vale 4,2% do objetivo e 2,5% da meta/i),
+    ).toBeTruthy();
   });
 });

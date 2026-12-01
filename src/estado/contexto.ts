@@ -31,8 +31,17 @@ export interface ResultadoReplanejarAtrasadas {
   readonly falhas: readonly FalhaReplanejamento[];
 }
 
+export type MotivoFalhaHierarquiaObjetivo =
+  | 'CICLO_HIERARQUIA'
+  | 'OBJETIVO_NAO_ENCONTRADO';
+
+export type ResultadoHierarquiaObjetivo =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly motivo: MotivoFalhaHierarquiaObjetivo };
+
 export interface EntradaCriarObjetivo {
   readonly titulo: string;
+  readonly paiId?: string | null;
   readonly importancia?: ImportanciaObjetivo;
   readonly plano: PlanoInicialObjetivo;
   readonly prazo: DataLocal;
@@ -42,6 +51,7 @@ export interface EntradaCriarObjetivo {
 export interface EntradaEditarObjetivo {
   readonly objetivoId: string;
   readonly titulo: string;
+  readonly paiId?: string | null;
   readonly importancia?: ImportanciaObjetivo;
   readonly prazo: DataLocal;
   readonly diasAtivos: readonly DiaDaSemana[];
@@ -51,6 +61,10 @@ export interface ValorAppContext {
   readonly estado: EstadoApp;
   readonly criarObjetivo: (entrada: EntradaCriarObjetivo) => void;
   readonly editarObjetivo: (entrada: EntradaEditarObjetivo) => void;
+  readonly definirPaiObjetivo: (
+    objetivoId: string,
+    paiId: string | null,
+  ) => ResultadoHierarquiaObjetivo;
   readonly pausarObjetivo: (objetivoId: string) => void;
   readonly retomarObjetivo: (objetivoId: string) => void;
   readonly concluirObjetivo: (objetivoId: string) => void;

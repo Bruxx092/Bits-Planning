@@ -1,6 +1,7 @@
 import type { Objetivo, PosicaoMapa, Tarefa } from './tipos';
 
 const X_OBJETIVO = 0;
+const X_PASSO_META = 320;
 const X_PRIMEIRA_COLUNA_TAREFAS = 320;
 const LARGURA_COLUNA_TAREFAS = 220;
 const ALTURA_LINHA_TAREFA = 90;
@@ -67,28 +68,104 @@ export function organizarPorDia({
   tarefas,
 }: EntradaOrganizarPorDia): Record<string, PosicaoMapa> {
   const posicoes: Record<string, PosicaoMapa> = {};
-  const idsObjetivos = new Set(objetivos.map((objetivo) => objetivo.id));
-  let faixaY = 0;
+  const porId = new Map<string, Objetivo>(
+    objetivos.map((objetivo) => [objetivo.id, objetivo]),
+  );
+  const filhosPorPai = new Map<string, Objetivo[]>();
 
   for (const objetivo of objetivos) {
-    posicoes[chaveNoObjetivo(objetivo.id)] = { x: X_OBJETIVO, y: faixaY };
-
-    const tarefasDoObjetivo = tarefas.filter(
-      (tarefa) => tarefa.objetivoId === objetivo.id,
-    );
-    const maiorColuna = posicionarTarefasNaFaixa(
-      tarefasDoObjetivo,
-      faixaY,
-      posicoes,
-    );
-
-    faixaY += ALTURA_LINHA_TAREFA * Math.max(1, maiorColuna) + ESPACAMENTO_FAIXAS;
+    if (
+      objetivo.paiId !== null &&
+      objetivo.paiId !== objetivo.id &&
+      porId.has(objetivo.paiId)
+    ) {
+      const lista = filhosPorPai.get(objetivo.paiId) ?? [];
+      lista.push(objetivo);
+      filhosPorPai.set(objetivo.paiId, lista);
+    }
   }
 
-  const tarefasSoltas = tarefas.filter(
-    (tarefa) =>
-      tarefa.objetivoId === null || !idsObjetivos.has(tarefa.objetivoId),
+  const tarefasPorObjetivo = new Map<string, Tarefa[]>();
+  const tarefasSoltas: Tarefa[] = [];
+  for (const tarefa of tarefas) {
+    if (tarefa.objetivoId === null || !porId.has(tarefa.objetivoId)) {
+      tarefasSoltas.push(tarefa);
+      continue;
+    }
+    const lista = tarefasPorObjetivo.get(tarefa.objetivoId) ?? [];
+    lista.push(tarefa);
+    tarefasPorObjetivo.set(tarefa.objetivoId, lista);
+  }
+
+  const visitados = new Set<string>();
+  let faixaY = 0;
+
+  function posicionarSubarvore(objetivo: Objetivo): number {
+    visitados.add(objetivo.id);
+    const filhos = (filhosPorPai.get(objetivo.id) ?? []).filter(
+      (filho) => !visitados.has(filho.id),
+    );
+    const tarefasDoObjetivo = tarefasPorObjetivo.get(objetivo.id) ?? [];
+    const inicioY = faixaY;
+
+    if (filhos.length === 0) {
+      posicoes[chaveNoObjetivo(objetivo.id)] = { x: X_OBJETIVO, y: inicioY };
+      const maiorColuna = posicionarTarefasNaFaixa(
+        tarefasDoObjetivo,
+        inicioY,
+        posicoes,
+      );
+      faixaY +=
+        ALTURA_LINHA_TAREFA * Math.max(1, maiorColuna) + ESPACAMENTO_FAIXAS;
+      return 0;
+    }
+
+    if (tarefasDoObjetivo.length > 0) {
+      const maiorColuna = posicionarTarefasNaFaixa(
+        tarefasDoObjetivo,
+        inicioY,
+        posicoes,
+      );
+      faixaY +=
+        ALTURA_LINHA_TAREFA * Math.max(1, maiorColuna) + ESPACAMENTO_FAIXAS;
+    }
+
+    let maiorAlturaFilho = 0;
+    for (const filho of filhos) {
+      if (visitados.has(filho.id)) {
+        continue;
+      }
+      const alturaFilho = posicionarSubarvore(filho);
+      maiorAlturaFilho = Math.max(maiorAlturaFilho, alturaFilho);
+    }
+
+    const altura = maiorAlturaFilho + 1;
+    posicoes[chaveNoObjetivo(objetivo.id)] = {
+      x: X_OBJETIVO - X_PASSO_META * altura,
+      y: inicioY,
+    };
+    return altura;
+  }
+
+  const raizes = objetivos.filter(
+    (objetivo) =>
+      objetivo.paiId === null ||
+      objetivo.paiId === objetivo.id ||
+      !porId.has(objetivo.paiId),
   );
+
+  for (const raiz of raizes) {
+    if (!visitados.has(raiz.id)) {
+      posicionarSubarvore(raiz);
+    }
+  }
+
+  for (const objetivo of objetivos) {
+    if (!visitados.has(objetivo.id)) {
+      posicionarSubarvore(objetivo);
+    }
+  }
+
   if (tarefasSoltas.length > 0) {
     posicionarTarefasNaFaixa(tarefasSoltas, faixaY, posicoes);
   }

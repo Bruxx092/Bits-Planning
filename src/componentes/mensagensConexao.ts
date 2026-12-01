@@ -1,4 +1,5 @@
 import type { MotivoFalhaConexaoTarefa } from '../dominio/mapa';
+import type { MotivoFalhaHierarquiaObjetivo } from '../estado/contexto';
 
 export function mensagemFalhaConexaoTarefa(
   motivo: MotivoFalhaConexaoTarefa,
@@ -18,4 +19,14 @@ export function mensagemFalhaConexaoTarefasLote(
   }
 
   return 'Não foi possível localizar uma das tarefas selecionadas.';
+}
+
+export function mensagemFalhaHierarquiaObjetivo(
+  motivo: MotivoFalhaHierarquiaObjetivo,
+): string {
+  if (motivo === 'CICLO_HIERARQUIA') {
+    return 'Não é possível definir esta meta principal porque criaria um ciclo na hierarquia.';
+  }
+
+  return 'Não foi possível localizar este objetivo.';
 }

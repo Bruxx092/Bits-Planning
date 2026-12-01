@@ -1681,3 +1681,153 @@ describe('Prioridade e PainelResumo no Mapa (#10)', () => {
     ).toBeTruthy();
   });
 });
+
+describe('Hierarquia e visão global no Mapa (#11)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.location.hash = '#/';
+  });
+
+  it('exibe progresso agregado (40% = 16/40), tarefas restantes, ritmo, lista hierárquica no Resumo e recalcula ao pausar filho', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const prazo6Dias = dataDaquiADias(5);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'carreira',
+            titulo: 'Carreira',
+            paiId: null,
+            importancia: 5,
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: prazo6Dias,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:00:00.000Z',
+          },
+          {
+            id: 'obj-a',
+            titulo: 'Objetivo A',
+            paiId: 'carreira',
+            importancia: 4,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 24,
+            tarefasPorUnidade: 1,
+            prazo: prazo6Dias,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:05:00.000Z',
+          },
+          {
+            id: 'obj-b',
+            titulo: 'Objetivo B',
+            paiId: 'carreira',
+            importancia: 3,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 16,
+            tarefasPorUnidade: 1,
+            prazo: prazo6Dias,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:10:00.000Z',
+          },
+        ],
+        tarefas: [
+          ...Array.from({ length: 24 }, (_, i) => ({
+            id: `a-${i + 1}`,
+            objetivoId: 'obj-a',
+            unidade: i + 1,
+            parte: 1,
+            titulo: `Tarefa A ${i + 1}`,
+            dataPlanejada: hoje,
+            status: i < 6 ? 'feita' : 'pendente',
+            concluidaEm: i < 6 ? '2026-12-01T09:30:00.000Z' : null,
+          })),
+          ...Array.from({ length: 16 }, (_, i) => ({
+            id: `b-${i + 1}`,
+            objetivoId: 'obj-b',
+            unidade: i + 1,
+            parte: 1,
+            titulo: `Tarefa B ${i + 1}`,
+            dataPlanejada: hoje,
+            status: i < 10 ? 'feita' : 'pendente',
+            concluidaEm: i < 10 ? '2026-12-01T09:30:00.000Z' : null,
+          })),
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    // Meta Carreira exibe 40% (16/40), 24 tarefas restantes e ritmo 4 tarefas/dia
+    const noCarreira = screen.getByRole('button', { name: /Carreira/i });
+    expect(within(noCarreira).getByText('16/40 tarefas')).toBeTruthy();
+    expect(within(noCarreira).getByText('40%')).toBeTruthy();
+    expect(within(noCarreira).getByText(/24 tarefas restantes/i)).toBeTruthy();
+    expect(within(noCarreira).getByText(/4 tarefas\/dia/i)).toBeTruthy();
+
+    // Abre PainelTarefa em uma tarefa de A e confere contribuição (4,2% e 2,5%)
+    fireEvent.click(screen.getByRole('button', { name: /Tarefa A 7/i }));
+    const painelTarefa = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    expect(
+      within(painelTarefa).getByText(
+        /Esta tarefa vale 4,2% do objetivo e 2,5% da meta/i,
+      ),
+    ).toBeTruthy();
+    await user.keyboard('{Escape}');
+
+    // Abre PainelResumo e confere total global e lista hierárquica navegável por teclado
+    await user.click(screen.getByRole('button', { name: /Resumo/i }));
+    const painelResumo = screen.getByRole('complementary', {
+      name: /Resumo de prioridade/i,
+    });
+    expect(within(painelResumo).getByText(/24 tarefas restantes/i)).toBeTruthy();
+
+    const listaHierarquica = within(painelResumo).getByRole('list', {
+      name: /Lista hierárquica de metas e objetivos/i,
+    });
+    const botoesHierarquia = within(listaHierarquica).getAllByRole('button');
+    expect(botoesHierarquia.map((b) => b.textContent)).toEqual([
+      expect.stringMatching(/Carreira.*40%/i),
+      expect.stringMatching(/Objetivo A.*25%/i),
+      expect.stringMatching(/Objetivo B.*63%/i),
+    ]);
+
+    // Navega com setas e seleciona Objetivo B pelo teclado na lista hierárquica
+    botoesHierarquia[0]!.focus();
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+
+    const painelObjetivo = screen.getByRole('complementary', {
+      name: /Detalhes do objetivo/i,
+    });
+    await user.click(
+      within(painelObjetivo).getByRole('button', { name: /Pausar objetivo/i }),
+    );
+    await user.keyboard('{Escape}');
+
+    // Carreira recalcula imediatamente para 6/24 (25%) sem salvar percentual no JSON
+    const noCarreiraAtualizado = screen.getByRole('button', {
+      name: /Carreira/i,
+    });
+    expect(within(noCarreiraAtualizado).getByText('6/24 tarefas')).toBeTruthy();
+    expect(within(noCarreiraAtualizado).getByText('25%')).toBeTruthy();
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect('percentual' in salvo.objetivos[0]).toBe(false);
+  });
+});

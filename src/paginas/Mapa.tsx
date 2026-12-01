@@ -31,7 +31,9 @@ import {
 import {
   classificarNosSelecionados,
   construirElementosMapa,
+  extrairFilhoIdDaArestaHierarquia,
   extrairTarefaIdDaAresta,
+  interpretarConexaoHierarquia,
   interpretarConexaoTarefaObjetivo,
   type NoMapa,
 } from '../componentes/adaptadorMapa';
@@ -39,7 +41,10 @@ import {
   FormularioObjetivo,
   type DadosFormularioObjetivo,
 } from '../componentes/FormularioObjetivo';
-import { mensagemFalhaConexaoTarefa } from '../componentes/mensagensConexao';
+import {
+  mensagemFalhaConexaoTarefa,
+  mensagemFalhaHierarquiaObjetivo,
+} from '../componentes/mensagensConexao';
 import { mensagemFalhaReplanejamento } from '../componentes/mensagensReplanejamento';
 import { NoObjetivo } from '../componentes/NoObjetivo';
 import { NoTarefa } from '../componentes/NoTarefa';
@@ -51,9 +56,13 @@ import { PainelResumo } from '../componentes/PainelResumo';
 import { PainelSelecaoLote } from '../componentes/PainelSelecaoLote';
 import { PainelTarefa } from '../componentes/PainelTarefa';
 import { formatarDataLocal } from '../dominio/datas';
+import {
+  contribuicaoDaTarefa,
+  progressoAgregado,
+  ritmoNecessario,
+} from '../dominio/hierarquia';
 import { chaveNoObjetivo, chaveNoTarefa } from '../dominio/mapa';
 import { alocarTarefasDoDia } from '../dominio/prioridade';
-import { progressoDoObjetivo } from '../dominio/progresso';
 import type { PosicaoMapa } from '../dominio/tipos';
 import { useAppEstado } from '../estado/contexto';
 
@@ -83,6 +92,7 @@ function CanvasMapa() {
     estado,
     criarObjetivo,
     editarObjetivo,
+    definirPaiObjetivo,
     pausarObjetivo,
     retomarObjetivo,
     concluirObjetivo,
@@ -419,53 +429,82 @@ function CanvasMapa() {
 
   const ehConexaoValida = useCallback<IsValidConnection<Edge>>(
     (conexao: Edge | Connection) =>
-      interpretarConexaoTarefaObjetivo(conexao.source, conexao.target) !== null,
+      interpretarConexaoTarefaObjetivo(conexao.source, conexao.target) !==
+        null ||
+      interpretarConexaoHierarquia(
+        conexao.source,
+        conexao.target,
+        conexao.sourceHandle,
+        conexao.targetHandle,
+      ) !== null,
     [],
   );
 
   const aoConectarNoCanvas = useCallback<OnConnect>(
     (conexao) => {
-      const interpretada = interpretarConexaoTarefaObjetivo(
+      const interpretadaTarefa = interpretarConexaoTarefaObjetivo(
         conexao.source,
         conexao.target,
       );
-      if (!interpretada) {
+      if (interpretadaTarefa) {
+        const resultado = conectarTarefaAoObjetivo(
+          interpretadaTarefa.tarefaId,
+          interpretadaTarefa.objetivoId,
+        );
+        if (!resultado.ok) {
+          setErroConexaoCanvas(mensagemFalhaConexaoTarefa(resultado.motivo));
+          return;
+        }
+
+        setErroConexaoCanvas(null);
         return;
       }
 
-      const resultado = conectarTarefaAoObjetivo(
-        interpretada.tarefaId,
-        interpretada.objetivoId,
+      const interpretadaHierarquia = interpretarConexaoHierarquia(
+        conexao.source,
+        conexao.target,
+        conexao.sourceHandle,
+        conexao.targetHandle,
       );
-      if (!resultado.ok) {
-        setErroConexaoCanvas(mensagemFalhaConexaoTarefa(resultado.motivo));
-        return;
-      }
+      if (interpretadaHierarquia) {
+        const resultado = definirPaiObjetivo(
+          interpretadaHierarquia.filhoId,
+          interpretadaHierarquia.paiId,
+        );
+        if (!resultado.ok) {
+          setErroConexaoCanvas(mensagemFalhaHierarquiaObjetivo(resultado.motivo));
+          return;
+        }
 
-      setErroConexaoCanvas(null);
+        setErroConexaoCanvas(null);
+      }
     },
-    [conectarTarefaAoObjetivo],
+    [conectarTarefaAoObjetivo, definirPaiObjetivo],
   );
 
   const aoExcluirArestas = useCallback<OnEdgesDelete<Edge>>(
     (arestas) => {
       for (const aresta of arestas) {
         const tarefaId = extrairTarefaIdDaAresta(aresta);
-        if (!tarefaId) {
+        if (tarefaId) {
+          const resultado = desconectarTarefaDoObjetivo(tarefaId);
+          if (!resultado.ok) {
+            setErroConexaoCanvas(mensagemFalhaConexaoTarefa(resultado.motivo));
+            return;
+          }
           continue;
         }
 
-        const resultado = desconectarTarefaDoObjetivo(tarefaId);
-        if (!resultado.ok) {
-          setErroConexaoCanvas(mensagemFalhaConexaoTarefa(resultado.motivo));
-          return;
+        const filhoId = extrairFilhoIdDaArestaHierarquia(aresta);
+        if (filhoId) {
+          definirPaiObjetivo(filhoId, null);
         }
       }
 
       setArestaSelecionadaId(null);
       setErroConexaoCanvas(null);
     },
-    [desconectarTarefaDoObjetivo],
+    [desconectarTarefaDoObjetivo, definirPaiObjetivo],
   );
 
   const aoDesligarArestaSelecionada = useCallback(() => {
@@ -550,15 +589,22 @@ function CanvasMapa() {
     setResumoAberto(false);
   }, []);
 
-  const selecionarObjetivoDoResumo = useCallback((objetivoId: string) => {
-    setResumoAberto(false);
-    setFormularioAberto(false);
-    setModoSelecaoMultipla(false);
-    setArestaSelecionadaId(null);
-    setErroDistribuicaoPainel(null);
-    setErroConexaoCanvas(null);
-    setNosSelecionados(new Set([chaveNoObjetivo(objetivoId)]));
-  }, []);
+  const selecionarObjetivoDoResumo = useCallback(
+    (objetivoId: string) => {
+      const chave = chaveNoObjetivo(objetivoId);
+      setResumoAberto(false);
+      setFormularioAberto(false);
+      setModoSelecaoMultipla(false);
+      setArestaSelecionadaId(null);
+      setErroDistribuicaoPainel(null);
+      setErroConexaoCanvas(null);
+      setNosSelecionados(new Set([chave]));
+      requestAnimationFrame(() => {
+        void fitView({ nodes: [{ id: chave }], padding: 0.5, duration: 250 });
+      });
+    },
+    [fitView],
+  );
 
   const fecharPainelObjetivo = useCallback(() => {
     setNosSelecionados(new Set());
@@ -646,11 +692,47 @@ function CanvasMapa() {
     if (!objetivoSelecionado) {
       return null;
     }
-    const tarefasDoObjetivo = estado.tarefas.filter(
-      (tarefa) => tarefa.objetivoId === objetivoSelecionado.id,
+    return progressoAgregado(
+      objetivoSelecionado.id,
+      estado.objetivos,
+      estado.tarefas,
     );
-    return progressoDoObjetivo(tarefasDoObjetivo);
+  }, [estado.objetivos, estado.tarefas, objetivoSelecionado]);
+
+  const ritmoObjetivoSelecionado = useMemo(() => {
+    if (!objetivoSelecionado || !progressoObjetivoSelecionado) {
+      return undefined;
+    }
+    return ritmoNecessario({
+      tarefasRestantes: Math.max(
+        0,
+        progressoObjetivoSelecionado.total - progressoObjetivoSelecionado.feitos,
+      ),
+      prazo: objetivoSelecionado.prazo,
+      diasAtivos: objetivoSelecionado.diasAtivos,
+      hoje,
+    });
+  }, [hoje, objetivoSelecionado, progressoObjetivoSelecionado]);
+
+  const temPendentesPropriasObjetivoSelecionado = useMemo(() => {
+    if (!objetivoSelecionado) {
+      return false;
+    }
+    return estado.tarefas.some(
+      (tarefa) =>
+        tarefa.objetivoId === objetivoSelecionado.id &&
+        tarefa.status === 'pendente',
+    );
   }, [estado.tarefas, objetivoSelecionado]);
+
+  const quantidadeFilhosObjetivoSelecionado = useMemo(() => {
+    if (!objetivoSelecionado) {
+      return 0;
+    }
+    return estado.objetivos.filter(
+      (objetivo) => objetivo.paiId === objetivoSelecionado.id,
+    ).length;
+  }, [estado.objetivos, objetivoSelecionado]);
 
   const aoSalvarObjetivo = useCallback(
     (dados: DadosEdicaoObjetivo) => {
@@ -707,6 +789,18 @@ function CanvasMapa() {
           ) ?? null)
         : null,
     [estado.objetivos, tarefaSelecionada],
+  );
+
+  const contribuicoesTarefaSelecionada = useMemo(
+    () =>
+      tarefaSelecionada
+        ? contribuicaoDaTarefa(
+            tarefaSelecionada.id,
+            estado.objetivos,
+            estado.tarefas,
+          )
+        : [],
+    [estado.objetivos, estado.tarefas, tarefaSelecionada],
   );
 
   const mapaVazio = estado.objetivos.length === 0 && estado.tarefas.length === 0;
@@ -886,6 +980,7 @@ function CanvasMapa() {
 
         {formularioAberto && (
           <FormularioObjetivo
+            objetivos={estado.objetivos}
             aoCriar={aoCriarObjetivo}
             aoFechar={fecharFormulario}
           />
@@ -895,7 +990,11 @@ function CanvasMapa() {
           <PainelObjetivo
             key={objetivoSelecionado.id}
             objetivo={objetivoSelecionado}
+            objetivos={estado.objetivos}
             progresso={progressoObjetivoSelecionado}
+            ritmo={ritmoObjetivoSelecionado}
+            temPendentesProprias={temPendentesPropriasObjetivoSelecionado}
+            quantidadeFilhos={quantidadeFilhosObjetivoSelecionado}
             erroExterno={erroDistribuicaoPainel}
             aoSalvar={aoSalvarObjetivo}
             aoDistribuir={aoDistribuirNoPainel}
@@ -913,6 +1012,7 @@ function CanvasMapa() {
             tarefa={tarefaSelecionada}
             objetivo={objetivoDaTarefa}
             objetivos={estado.objetivos}
+            contribuicoes={contribuicoesTarefaSelecionada}
             aoEditarTitulo={editarTituloTarefa}
             aoConectar={conectarTarefaAoObjetivo}
             aoDesconectar={desconectarTarefaDoObjetivo}
@@ -925,6 +1025,8 @@ function CanvasMapa() {
         {resumoAberto && (
           <PainelResumo
             alocacao={alocacaoDia}
+            objetivos={estado.objetivos}
+            tarefas={estado.tarefas}
             aoSelecionarObjetivo={selecionarObjetivoDoResumo}
             aoFechar={fecharResumo}
           />
