@@ -19,7 +19,11 @@ export interface DadosNoObjetivo extends Record<string, unknown> {
   readonly progresso: Progresso;
   readonly temPendentes: boolean;
   readonly selecionado: boolean;
-  readonly aoSelecionar: (objetivoId: string) => void;
+  readonly modoSelecaoMultipla: boolean;
+  readonly aoSelecionar: (
+    objetivoId: string,
+    alternarMultiplo: boolean,
+  ) => void;
   readonly aoDistribuir: (objetivoId: string) => void;
 }
 
@@ -27,7 +31,11 @@ export interface DadosNoTarefa extends Record<string, unknown> {
   readonly tarefa: Tarefa;
   readonly atrasada: boolean;
   readonly selecionada: boolean;
-  readonly aoSelecionar: (tarefaId: string) => void;
+  readonly modoSelecaoMultipla: boolean;
+  readonly aoSelecionar: (
+    tarefaId: string,
+    alternarMultiplo: boolean,
+  ) => void;
 }
 
 export type NoObjetivoFlow = Node<DadosNoObjetivo, 'objetivo'>;
@@ -82,15 +90,48 @@ export function extrairTarefaIdDaAresta(
   return conexao?.tarefaId ?? null;
 }
 
+export interface SelecaoClassificadaMapa {
+  readonly objetivoIds: readonly string[];
+  readonly tarefaIds: readonly string[];
+}
+
+export function classificarNosSelecionados(
+  nosSelecionados: ReadonlySet<string>,
+): SelecaoClassificadaMapa {
+  const objetivoIds: string[] = [];
+  const tarefaIds: string[] = [];
+
+  for (const chave of nosSelecionados) {
+    const objetivoId = extrairIdComPrefixo(chave, PREFIXO_OBJETIVO);
+    if (objetivoId) {
+      objetivoIds.push(objetivoId);
+      continue;
+    }
+
+    const tarefaId = extrairIdComPrefixo(chave, PREFIXO_TAREFA);
+    if (tarefaId) {
+      tarefaIds.push(tarefaId);
+    }
+  }
+
+  return { objetivoIds, tarefaIds };
+}
+
 export interface EntradaElementosMapa {
   readonly estado: EstadoApp;
   readonly hoje: DataLocal;
   readonly posicoesArrasto: Readonly<Record<string, PosicaoMapa>>;
-  readonly objetivoSelecionadoId: string | null;
-  readonly tarefaSelecionadaId: string | null;
+  readonly nosSelecionados: ReadonlySet<string>;
+  readonly modoSelecaoMultipla?: boolean;
   readonly arestaSelecionadaId?: string | null;
-  readonly aoSelecionarObjetivo: (objetivoId: string) => void;
-  readonly aoSelecionarTarefa: (tarefaId: string) => void;
+  readonly aoSelecionarObjetivo: (
+    objetivoId: string,
+    alternarMultiplo: boolean,
+  ) => void;
+  readonly aoSelecionarTarefa: (
+    tarefaId: string,
+    alternarMultiplo: boolean,
+  ) => void;
   readonly aoDistribuirObjetivo: (objetivoId: string) => void;
 }
 
@@ -103,8 +144,8 @@ export function construirElementosMapa({
   estado,
   hoje,
   posicoesArrasto,
-  objetivoSelecionadoId,
-  tarefaSelecionadaId,
+  nosSelecionados,
+  modoSelecaoMultipla = false,
   arestaSelecionadaId = null,
   aoSelecionarObjetivo,
   aoSelecionarTarefa,
@@ -128,7 +169,7 @@ export function construirElementosMapa({
       posicoesArrasto[chave] ??
       estado.mapa.posicoes[chave] ??
       posicoesFallback[chave] ?? { x: 0, y: 0 };
-    const selecionado = objetivo.id === objetivoSelecionadoId;
+    const selecionado = nosSelecionados.has(chave);
 
     nodes.push({
       id: chave,
@@ -142,6 +183,7 @@ export function construirElementosMapa({
         progresso,
         temPendentes: progresso.total > progresso.feitos,
         selecionado,
+        modoSelecaoMultipla,
         aoSelecionar: aoSelecionarObjetivo,
         aoDistribuir: aoDistribuirObjetivo,
       },
@@ -155,7 +197,7 @@ export function construirElementosMapa({
       estado.mapa.posicoes[chave] ??
       posicoesFallback[chave] ?? { x: 320, y: 0 };
 
-    const selecionada = tarefa.id === tarefaSelecionadaId;
+    const selecionada = nosSelecionados.has(chave);
 
     nodes.push({
       id: chave,
@@ -168,6 +210,7 @@ export function construirElementosMapa({
         tarefa,
         atrasada: tarefaEstaAtrasada(tarefa, hoje),
         selecionada,
+        modoSelecaoMultipla,
         aoSelecionar: aoSelecionarTarefa,
       },
     });

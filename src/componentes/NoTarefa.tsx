@@ -4,7 +4,8 @@ import { formatarDataExibicao } from '../dominio/datas';
 import type { NoTarefaFlow } from './adaptadorMapa';
 
 export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
-  const { tarefa, atrasada, selecionada, aoSelecionar } = data;
+  const { tarefa, atrasada, selecionada, modoSelecaoMultipla, aoSelecionar } =
+    data;
   const feita = tarefa.status === 'feita';
   const ativo = selecionada || selected;
 
@@ -21,7 +22,15 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
 
       <button
         type="button"
-        onClick={() => aoSelecionar(tarefa.id)}
+        aria-pressed={modoSelecaoMultipla ? ativo : undefined}
+        data-selecionado={ativo ? 'true' : undefined}
+        onClick={(evento) => {
+          evento.stopPropagation();
+          aoSelecionar(
+            tarefa.id,
+            evento.ctrlKey || evento.metaKey || evento.shiftKey,
+          );
+        }}
         data-atrasada={atrasada ? 'true' : undefined}
         className={`block w-[196px] cursor-pointer rounded-row border bg-surface px-3.5 py-2.5 text-left transition-shadow focus-visible:border-focus focus-visible:shadow-[0_0_0_3px_var(--focus-halo)] focus-visible:outline-none ${
           ativo
