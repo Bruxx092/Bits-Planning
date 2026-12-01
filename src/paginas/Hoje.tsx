@@ -11,10 +11,12 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { formatarFraseContribuicao } from '../componentes/formatadoresHierarquia';
 import { mensagemFalhaReplanejamento } from '../componentes/mensagensReplanejamento';
 import { PainelTarefa } from '../componentes/PainelTarefa';
 import { SeloUrgencia } from '../componentes/SeloUrgencia';
 import { formatarDataExibicao, formatarDataLocal } from '../dominio/datas';
+import { contribuicaoDaTarefa } from '../dominio/hierarquia';
 import {
   alocarTarefasDoDia,
   escolherProximaMelhorTarefa,
@@ -124,6 +126,18 @@ export function Hoje() {
         ? (objetivosPorId.get(tarefaSelecionada.objetivoId) ?? null)
         : null,
     [objetivosPorId, tarefaSelecionada],
+  );
+
+  const contribuicoesTarefaSelecionada = useMemo(
+    () =>
+      tarefaSelecionada
+        ? contribuicaoDaTarefa(
+            tarefaSelecionada.id,
+            estado.objetivos,
+            estado.tarefas,
+          )
+        : [],
+    [estado.objetivos, estado.tarefas, tarefaSelecionada],
   );
 
   return (
@@ -354,6 +368,13 @@ export function Hoje() {
                 const objetivo = tarefa.objetivoId
                   ? (objetivosPorId.get(tarefa.objetivoId) ?? null)
                   : null;
+                const fraseContribuicao = formatarFraseContribuicao(
+                  contribuicaoDaTarefa(
+                    tarefa.id,
+                    estado.objetivos,
+                    estado.tarefas,
+                  ),
+                );
                 const selecionada = tarefa.id === tarefaSelecionadaId;
 
                 return (
@@ -391,6 +412,11 @@ export function Hoje() {
                       {objetivo && (
                         <span className="truncate text-xs text-text-2">
                           {objetivo.titulo}
+                        </span>
+                      )}
+                      {fraseContribuicao && (
+                        <span className="mt-0.5 text-xs text-text-2 tabular-nums">
+                          {fraseContribuicao}
                         </span>
                       )}
                     </button>
@@ -443,6 +469,13 @@ export function Hoje() {
               const objetivo = tarefa.objetivoId
                 ? (objetivosPorId.get(tarefa.objetivoId) ?? null)
                 : null;
+              const fraseContribuicao = formatarFraseContribuicao(
+                contribuicaoDaTarefa(
+                  tarefa.id,
+                  estado.objetivos,
+                  estado.tarefas,
+                ),
+              );
               const selecionada = tarefa.id === tarefaSelecionadaId;
 
               return (
@@ -503,6 +536,11 @@ export function Hoje() {
                         {objetivo.titulo}
                       </span>
                     )}
+                    {fraseContribuicao && (
+                      <span className="mt-0.5 text-xs text-text-2 tabular-nums">
+                        {fraseContribuicao}
+                      </span>
+                    )}
                   </button>
 
                   {feita && (
@@ -530,6 +568,7 @@ export function Hoje() {
           tarefa={tarefaSelecionada}
           objetivo={objetivoDaTarefa}
           objetivos={estado.objetivos}
+          contribuicoes={contribuicoesTarefaSelecionada}
           aoEditarTitulo={editarTituloTarefa}
           aoConectar={conectarTarefaAoObjetivo}
           aoDesconectar={desconectarTarefaDoObjetivo}

@@ -56,7 +56,11 @@ import { PainelResumo } from '../componentes/PainelResumo';
 import { PainelSelecaoLote } from '../componentes/PainelSelecaoLote';
 import { PainelTarefa } from '../componentes/PainelTarefa';
 import { formatarDataLocal } from '../dominio/datas';
-import { progressoAgregado, ritmoNecessario } from '../dominio/hierarquia';
+import {
+  contribuicaoDaTarefa,
+  progressoAgregado,
+  ritmoNecessario,
+} from '../dominio/hierarquia';
 import { chaveNoObjetivo, chaveNoTarefa } from '../dominio/mapa';
 import { alocarTarefasDoDia } from '../dominio/prioridade';
 import type { PosicaoMapa } from '../dominio/tipos';
@@ -585,15 +589,22 @@ function CanvasMapa() {
     setResumoAberto(false);
   }, []);
 
-  const selecionarObjetivoDoResumo = useCallback((objetivoId: string) => {
-    setResumoAberto(false);
-    setFormularioAberto(false);
-    setModoSelecaoMultipla(false);
-    setArestaSelecionadaId(null);
-    setErroDistribuicaoPainel(null);
-    setErroConexaoCanvas(null);
-    setNosSelecionados(new Set([chaveNoObjetivo(objetivoId)]));
-  }, []);
+  const selecionarObjetivoDoResumo = useCallback(
+    (objetivoId: string) => {
+      const chave = chaveNoObjetivo(objetivoId);
+      setResumoAberto(false);
+      setFormularioAberto(false);
+      setModoSelecaoMultipla(false);
+      setArestaSelecionadaId(null);
+      setErroDistribuicaoPainel(null);
+      setErroConexaoCanvas(null);
+      setNosSelecionados(new Set([chave]));
+      requestAnimationFrame(() => {
+        void fitView({ nodes: [{ id: chave }], padding: 0.5, duration: 250 });
+      });
+    },
+    [fitView],
+  );
 
   const fecharPainelObjetivo = useCallback(() => {
     setNosSelecionados(new Set());
@@ -778,6 +789,18 @@ function CanvasMapa() {
           ) ?? null)
         : null,
     [estado.objetivos, tarefaSelecionada],
+  );
+
+  const contribuicoesTarefaSelecionada = useMemo(
+    () =>
+      tarefaSelecionada
+        ? contribuicaoDaTarefa(
+            tarefaSelecionada.id,
+            estado.objetivos,
+            estado.tarefas,
+          )
+        : [],
+    [estado.objetivos, estado.tarefas, tarefaSelecionada],
   );
 
   const mapaVazio = estado.objetivos.length === 0 && estado.tarefas.length === 0;
@@ -989,6 +1012,7 @@ function CanvasMapa() {
             tarefa={tarefaSelecionada}
             objetivo={objetivoDaTarefa}
             objetivos={estado.objetivos}
+            contribuicoes={contribuicoesTarefaSelecionada}
             aoEditarTitulo={editarTituloTarefa}
             aoConectar={conectarTarefaAoObjetivo}
             aoDesconectar={desconectarTarefaDoObjetivo}
@@ -1001,6 +1025,8 @@ function CanvasMapa() {
         {resumoAberto && (
           <PainelResumo
             alocacao={alocacaoDia}
+            objetivos={estado.objetivos}
+            tarefas={estado.tarefas}
             aoSelecionarObjetivo={selecionarObjetivoDoResumo}
             aoFechar={fecharResumo}
           />

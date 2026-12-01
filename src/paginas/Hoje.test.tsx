@@ -686,3 +686,112 @@ describe('Prioridade, próxima melhor tarefa e sobrecarga em Hoje (#10)', () => 
     );
   });
 });
+
+describe('Hierarquia e contribuição em Hoje (#11)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.location.hash = '#/hoje';
+  });
+
+  it('exibe quanto cada tarefa vale para o objetivo (4,2%) e para a meta principal (2,5%) na lista e no PainelTarefa', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const prazo = dataDaquiADias(10);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'carreira',
+            titulo: 'Carreira',
+            paiId: null,
+            importancia: 5,
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:00:00.000Z',
+          },
+          {
+            id: 'obj-a',
+            titulo: 'Objetivo A',
+            paiId: 'carreira',
+            importancia: 4,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 24,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:05:00.000Z',
+          },
+          {
+            id: 'obj-b',
+            titulo: 'Objetivo B',
+            paiId: 'carreira',
+            importancia: 3,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 16,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:10:00.000Z',
+          },
+        ],
+        tarefas: [
+          ...Array.from({ length: 24 }, (_, i) => ({
+            id: `a-${i + 1}`,
+            objetivoId: 'obj-a',
+            unidade: i + 1,
+            parte: 1,
+            titulo: `Tarefa A ${i + 1}`,
+            dataPlanejada: i === 0 ? hoje : prazo,
+            status: i < 6 && i > 0 ? 'feita' : 'pendente',
+            concluidaEm: i < 6 && i > 0 ? '2026-12-01T09:30:00.000Z' : null,
+          })),
+          ...Array.from({ length: 16 }, (_, i) => ({
+            id: `b-${i + 1}`,
+            objetivoId: 'obj-b',
+            unidade: i + 1,
+            parte: 1,
+            titulo: `Tarefa B ${i + 1}`,
+            dataPlanejada: prazo,
+            status: i < 10 ? 'feita' : 'pendente',
+            concluidaEm: i < 10 ? '2026-12-01T09:30:00.000Z' : null,
+          })),
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    const listaHoje = screen.getByRole('list', { name: /Tarefas de hoje/i });
+    expect(
+      within(listaHoje).getByText(
+        /Esta tarefa vale 4,2% do objetivo e 2,5% da meta/i,
+      ),
+    ).toBeTruthy();
+
+    await user.click(
+      within(listaHoje).getByRole('button', { name: /^Tarefa A 1/i }),
+    );
+    const painelTarefa = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    expect(
+      within(painelTarefa).getByText(
+        /Esta tarefa vale 4,2% do objetivo e 2,5% da meta/i,
+      ),
+    ).toBeTruthy();
+  });
+});

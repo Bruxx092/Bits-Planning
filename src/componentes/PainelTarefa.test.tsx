@@ -135,4 +135,37 @@ describe('PainelTarefa (T26)', () => {
     );
     expect(selectObjetivo.value).toBe('obj-a');
   });
+
+  it('exibe quanto a tarefa contribui para o objetivo e para a meta principal (#11)', () => {
+    const objetivoA = criarObjetivo('obj-a', 'Objetivo A', 'carreira');
+
+    render(
+      <PainelTarefa
+        tarefa={criarTarefa({ objetivoId: 'obj-a', titulo: 'Capítulo 4' })}
+        objetivo={objetivoA}
+        contribuicoes={[
+          {
+            objetivoId: 'obj-a',
+            titulo: 'Objetivo A',
+            percentual: 4.2,
+            totalTarefas: 24,
+            nivel: 0,
+          },
+          {
+            objetivoId: 'carreira',
+            titulo: 'Carreira',
+            percentual: 2.5,
+            totalTarefas: 40,
+            nivel: 1,
+          },
+        ]}
+        aoConcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText(/Esta tarefa vale 4,2% do objetivo e 2,5% da meta/i),
+    ).toBeTruthy();
+  });
 });

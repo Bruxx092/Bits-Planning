@@ -6,18 +6,22 @@ import {
   Circle,
   RotateCcw,
   Target,
+  TrendingUp,
   Unlink,
   X,
 } from 'lucide-react';
 import { formatarDataExibicao } from '../dominio/datas';
+import type { ContribuicaoAncestral } from '../dominio/hierarquia';
 import type { Objetivo, Tarefa } from '../dominio/tipos';
 import type { ResultadoConexaoTarefa } from '../estado/contexto';
+import { formatarFraseContribuicao } from './formatadoresHierarquia';
 import { mensagemFalhaConexaoTarefa } from './mensagensConexao';
 
 interface PainelTarefaProps {
   readonly tarefa: Tarefa;
   readonly objetivo: Objetivo | null;
   readonly objetivos?: readonly Objetivo[];
+  readonly contribuicoes?: readonly ContribuicaoAncestral[];
   readonly aoEditarTitulo?: (tarefaId: string, titulo: string) => void;
   readonly aoConectar?: (
     tarefaId: string,
@@ -33,6 +37,7 @@ export function PainelTarefa({
   tarefa,
   objetivo,
   objetivos,
+  contribuicoes = [],
   aoEditarTitulo,
   aoConectar,
   aoDesconectar,
@@ -41,6 +46,7 @@ export function PainelTarefa({
   aoFechar,
 }: PainelTarefaProps) {
   const feita = tarefa.status === 'feita';
+  const fraseContribuicao = formatarFraseContribuicao(contribuicoes);
   const podeEditarVinculo = Boolean(objetivos && (aoConectar || aoDesconectar));
   const podeEditar = Boolean(aoEditarTitulo || podeEditarVinculo);
 
@@ -240,6 +246,21 @@ export function PainelTarefa({
                 : 'Sem data planejada'}
             </dd>
           </div>
+
+          {fraseContribuicao && (
+            <div className="flex items-start gap-2.5">
+              <TrendingUp
+                size={15}
+                strokeWidth={1.5}
+                className="mt-0.5 shrink-0 text-text-2"
+                aria-hidden="true"
+              />
+              <dt className="sr-only">Contribuição da tarefa</dt>
+              <dd className="text-xs leading-relaxed text-text-2 tabular-nums">
+                {fraseContribuicao}
+              </dd>
+            </div>
+          )}
         </dl>
 
         {podeEditar && (
