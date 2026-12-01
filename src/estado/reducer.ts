@@ -2,7 +2,9 @@ import {
   chaveNoObjetivo,
   chaveNoTarefa,
   conectarTarefa,
+  conectarTarefas,
   desconectarTarefa,
+  desconectarTarefas,
   extrairMotivoFalhaConexaoTarefa,
   organizarPorDia,
 } from '../dominio/mapa';
@@ -98,6 +100,13 @@ export type AcaoApp =
       };
     }
   | {
+      readonly type: 'CONCLUIR_TAREFAS';
+      readonly payload: {
+        readonly tarefaIds: readonly string[];
+        readonly concluidaEm: string;
+      };
+    }
+  | {
       readonly type: 'REABRIR_TAREFA';
       readonly payload: {
         readonly tarefaId: string;
@@ -108,6 +117,12 @@ export type AcaoApp =
       readonly payload: {
         readonly chaveNo: string;
         readonly posicao: PosicaoMapa;
+      };
+    }
+  | {
+      readonly type: 'MOVER_NOS';
+      readonly payload: {
+        readonly posicoes: Readonly<Record<string, PosicaoMapa>>;
       };
     }
   | {
@@ -149,9 +164,28 @@ export type AcaoApp =
       };
     }
   | {
+      readonly type: 'CONECTAR_TAREFAS';
+      readonly payload: {
+        readonly tarefaIds: readonly string[];
+        readonly objetivoId: string;
+      };
+    }
+  | {
       readonly type: 'DESCONECTAR_TAREFA';
       readonly payload: {
         readonly tarefaId: string;
+      };
+    }
+  | {
+      readonly type: 'DESCONECTAR_TAREFAS';
+      readonly payload: {
+        readonly tarefaIds: readonly string[];
+      };
+    }
+  | {
+      readonly type: 'EXCLUIR_TAREFAS';
+      readonly payload: {
+        readonly tarefaIds: readonly string[];
       };
     };
 
@@ -433,6 +467,61 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       };
     }
 
+    case 'CONCLUIR_TAREFAS': {
+      const { tarefaIds, concluidaEm } = acao.payload;
+      if (tarefaIds.length === 0) {
+        return estado;
+      }
+
+      const idsUnicos = new Set(tarefaIds);
+      const objetivosAfetados = new Set<string>();
+      let concluiuAlguma = false;
+
+      const novasTarefas = estado.tarefas.map((tarefa) => {
+        if (!idsUnicos.has(tarefa.id) || tarefa.status === 'feita') {
+          return tarefa;
+        }
+        concluiuAlguma = true;
+        if (tarefa.objetivoId !== null) {
+          objetivosAfetados.add(tarefa.objetivoId);
+        }
+        return {
+          ...tarefa,
+          status: 'feita' as const,
+          concluidaEm,
+        };
+      });
+
+      if (!concluiuAlguma) {
+        return estado;
+      }
+
+      const objetivosConcluidos = new Set<string>();
+      for (const objetivoId of objetivosAfetados) {
+        const tarefasDoObjetivo = novasTarefas.filter(
+          (tarefa) => tarefa.objetivoId === objetivoId,
+        );
+        if (todasTarefasConcluidas(tarefasDoObjetivo)) {
+          objetivosConcluidos.add(objetivoId);
+        }
+      }
+
+      const novosObjetivos =
+        objetivosConcluidos.size > 0
+          ? estado.objetivos.map((objetivo) =>
+              objetivosConcluidos.has(objetivo.id)
+                ? { ...objetivo, status: 'concluido' as const }
+                : objetivo,
+            )
+          : estado.objetivos;
+
+      return {
+        ...estado,
+        objetivos: novosObjetivos,
+        tarefas: novasTarefas,
+      };
+    }
+
     case 'REABRIR_TAREFA': {
       const { tarefaId } = acao.payload;
       const tarefaAlvo = estado.tarefas.find(
@@ -477,6 +566,23 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
           posicoes: {
             ...estado.mapa.posicoes,
             [chaveNo]: posicao,
+          },
+        },
+      };
+    }
+
+    case 'MOVER_NOS': {
+      const entradas = Object.entries(acao.payload.posicoes);
+      if (entradas.length === 0) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        mapa: {
+          posicoes: {
+            ...estado.mapa.posicoes,
+            ...acao.payload.posicoes,
           },
         },
       };
@@ -651,6 +757,53 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       };
     }
 
+    case 'CONECTAR_TAREFAS': {
+      const { tarefaIds, objetivoId } = acao.payload;
+      if (tarefaIds.length === 0) {
+        return estado;
+      }
+
+      const objetivoAlvo = estado.objetivos.find(
+        (objetivo) => objetivo.id === objetivoId,
+      );
+      if (!objetivoAlvo) {
+        return estado;
+      }
+
+      let novasTarefas: Tarefa[];
+      try {
+        novasTarefas = conectarTarefas(estado.tarefas, tarefaIds, objetivoId);
+      } catch (erro) {
+        if (extrairMotivoFalhaConexaoTarefa(erro) !== null) {
+          return estado;
+        }
+        throw erro;
+      }
+
+      const idsUnicos = new Set(tarefaIds);
+      const entrouPendente = estado.tarefas.some(
+        (tarefa) =>
+          idsUnicos.has(tarefa.id) &&
+          tarefa.status === 'pendente' &&
+          tarefa.objetivoId !== objetivoId,
+      );
+
+      const novosObjetivos =
+        entrouPendente && objetivoAlvo.status === 'concluido'
+          ? estado.objetivos.map((objetivo) =>
+              objetivo.id === objetivoId
+                ? { ...objetivo, status: 'ativo' as const }
+                : objetivo,
+            )
+          : estado.objetivos;
+
+      return {
+        ...estado,
+        objetivos: novosObjetivos,
+        tarefas: novasTarefas,
+      };
+    }
+
     case 'DESCONECTAR_TAREFA': {
       const { tarefaId } = acao.payload;
       const tarefaAlvo = estado.tarefas.find(
@@ -676,6 +829,92 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       return {
         ...estado,
         tarefas: novasTarefas,
+      };
+    }
+
+    case 'DESCONECTAR_TAREFAS': {
+      const { tarefaIds } = acao.payload;
+      if (tarefaIds.length === 0) {
+        return estado;
+      }
+
+      let novasTarefas: Tarefa[];
+      try {
+        novasTarefas = desconectarTarefas(estado.tarefas, tarefaIds);
+      } catch (erro) {
+        if (extrairMotivoFalhaConexaoTarefa(erro) !== null) {
+          return estado;
+        }
+        throw erro;
+      }
+
+      return {
+        ...estado,
+        tarefas: novasTarefas,
+      };
+    }
+
+    case 'EXCLUIR_TAREFAS': {
+      const { tarefaIds } = acao.payload;
+      if (tarefaIds.length === 0) {
+        return estado;
+      }
+
+      const idsParaExcluir = new Set(tarefaIds);
+      const chavesRemovidas = new Set<string>();
+      const objetivosAfetados = new Set<string>();
+      let excluiuAlguma = false;
+
+      const novasTarefas = estado.tarefas.filter((tarefa) => {
+        if (!idsParaExcluir.has(tarefa.id)) {
+          return true;
+        }
+        excluiuAlguma = true;
+        chavesRemovidas.add(chaveNoTarefa(tarefa.id));
+        if (tarefa.objetivoId !== null) {
+          objetivosAfetados.add(tarefa.objetivoId);
+        }
+        return false;
+      });
+
+      if (!excluiuAlguma) {
+        return estado;
+      }
+
+      const novasPosicoes: Record<string, PosicaoMapa> = {};
+      for (const [chave, posicao] of Object.entries(estado.mapa.posicoes)) {
+        if (!chavesRemovidas.has(chave)) {
+          novasPosicoes[chave] = posicao;
+        }
+      }
+
+      const objetivosConcluidos = new Set<string>();
+      for (const objetivoId of objetivosAfetados) {
+        const tarefasRestantes = novasTarefas.filter(
+          (tarefa) => tarefa.objetivoId === objetivoId,
+        );
+        if (todasTarefasConcluidas(tarefasRestantes)) {
+          objetivosConcluidos.add(objetivoId);
+        }
+      }
+
+      const novosObjetivos =
+        objetivosConcluidos.size > 0
+          ? estado.objetivos.map((objetivo) =>
+              objetivosConcluidos.has(objetivo.id) &&
+              objetivo.status === 'ativo'
+                ? { ...objetivo, status: 'concluido' as const }
+                : objetivo,
+            )
+          : estado.objetivos;
+
+      return {
+        ...estado,
+        objetivos: novosObjetivos,
+        tarefas: novasTarefas,
+        mapa: {
+          posicoes: novasPosicoes,
+        },
       };
     }
   }

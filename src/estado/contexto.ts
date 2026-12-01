@@ -53,6 +53,8 @@ export interface ValorAppContext {
   readonly concluirObjetivo: (objetivoId: string) => void;
   readonly excluirObjetivo: (objetivoId: string) => void;
   readonly concluirTarefa: (tarefaId: string) => void;
+  readonly concluirTarefas: (tarefaIds: readonly string[]) => void;
+  readonly excluirTarefas: (tarefaIds: readonly string[]) => void;
   readonly reabrirTarefa: (tarefaId: string) => void;
   readonly criarTarefaLivre: (entrada?: EntradaCriarTarefaLivre) => string;
   readonly editarTituloTarefa: (tarefaId: string, titulo: string) => void;
@@ -60,10 +62,18 @@ export interface ValorAppContext {
     tarefaId: string,
     objetivoId: string,
   ) => ResultadoConexaoTarefa;
+  readonly conectarTarefasAoObjetivo: (
+    tarefaIds: readonly string[],
+    objetivoId: string,
+  ) => ResultadoConexaoTarefa;
   readonly desconectarTarefaDoObjetivo: (
     tarefaId: string,
   ) => ResultadoConexaoTarefa;
+  readonly desconectarTarefasDoObjetivo: (
+    tarefaIds: readonly string[],
+  ) => ResultadoConexaoTarefa;
   readonly moverNo: (chaveNo: string, posicao: PosicaoMapa) => void;
+  readonly moverNos: (posicoes: Readonly<Record<string, PosicaoMapa>>) => void;
   readonly organizarMapaPorDia: () => void;
   readonly distribuirObjetivo: (
     objetivoId: string,

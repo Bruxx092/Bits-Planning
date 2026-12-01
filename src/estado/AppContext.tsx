@@ -4,7 +4,9 @@ import { carregarEstado, salvarEstado } from '../dados/armazenamento';
 import { formatarDataLocal } from '../dominio/datas';
 import {
   conectarTarefa,
+  conectarTarefas,
   desconectarTarefa,
+  desconectarTarefas,
   extrairMotivoFalhaConexaoTarefa,
 } from '../dominio/mapa';
 import {
@@ -100,6 +102,31 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     });
   }, []);
 
+  const concluirTarefas = useCallback((tarefaIds: readonly string[]) => {
+    if (tarefaIds.length === 0) {
+      return;
+    }
+    dispatch({
+      type: 'CONCLUIR_TAREFAS',
+      payload: {
+        tarefaIds,
+        concluidaEm: new Date().toISOString(),
+      },
+    });
+  }, []);
+
+  const excluirTarefas = useCallback((tarefaIds: readonly string[]) => {
+    if (tarefaIds.length === 0) {
+      return;
+    }
+    dispatch({
+      type: 'EXCLUIR_TAREFAS',
+      payload: {
+        tarefaIds,
+      },
+    });
+  }, []);
+
   const reabrirTarefa = useCallback((tarefaId: string) => {
     dispatch({
       type: 'REABRIR_TAREFA',
@@ -182,6 +209,56 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     [estado.tarefas],
   );
 
+  const conectarTarefasAoObjetivo = useCallback(
+    (
+      tarefaIds: readonly string[],
+      objetivoId: string,
+    ): ResultadoConexaoTarefa => {
+      try {
+        conectarTarefas(estado.tarefas, tarefaIds, objetivoId);
+      } catch (erro) {
+        const motivo = extrairMotivoFalhaConexaoTarefa(erro);
+        if (motivo !== null) {
+          return { ok: false, motivo };
+        }
+        throw erro;
+      }
+
+      dispatch({
+        type: 'CONECTAR_TAREFAS',
+        payload: {
+          tarefaIds,
+          objetivoId,
+        },
+      });
+      return { ok: true };
+    },
+    [estado.tarefas],
+  );
+
+  const desconectarTarefasDoObjetivo = useCallback(
+    (tarefaIds: readonly string[]): ResultadoConexaoTarefa => {
+      try {
+        desconectarTarefas(estado.tarefas, tarefaIds);
+      } catch (erro) {
+        const motivo = extrairMotivoFalhaConexaoTarefa(erro);
+        if (motivo !== null) {
+          return { ok: false, motivo };
+        }
+        throw erro;
+      }
+
+      dispatch({
+        type: 'DESCONECTAR_TAREFAS',
+        payload: {
+          tarefaIds,
+        },
+      });
+      return { ok: true };
+    },
+    [estado.tarefas],
+  );
+
   const moverNo = useCallback((chaveNo: string, posicao: PosicaoMapa) => {
     dispatch({
       type: 'MOVER_NO',
@@ -191,6 +268,18 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       },
     });
   }, []);
+
+  const moverNos = useCallback(
+    (posicoes: Readonly<Record<string, PosicaoMapa>>) => {
+      dispatch({
+        type: 'MOVER_NOS',
+        payload: {
+          posicoes,
+        },
+      });
+    },
+    [],
+  );
 
   const organizarMapaPorDia = useCallback(() => {
     dispatch({ type: 'ORGANIZAR_POR_DIA' });
@@ -249,12 +338,17 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       concluirObjetivo,
       excluirObjetivo,
       concluirTarefa,
+      concluirTarefas,
+      excluirTarefas,
       reabrirTarefa,
       criarTarefaLivre,
       editarTituloTarefa,
       conectarTarefaAoObjetivo,
+      conectarTarefasAoObjetivo,
       desconectarTarefaDoObjetivo,
+      desconectarTarefasDoObjetivo,
       moverNo,
+      moverNos,
       organizarMapaPorDia,
       distribuirObjetivo,
       replanejarTarefasAtrasadas,
@@ -268,12 +362,17 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       concluirObjetivo,
       excluirObjetivo,
       concluirTarefa,
+      concluirTarefas,
+      excluirTarefas,
       reabrirTarefa,
       criarTarefaLivre,
       editarTituloTarefa,
       conectarTarefaAoObjetivo,
+      conectarTarefasAoObjetivo,
       desconectarTarefaDoObjetivo,
+      desconectarTarefasDoObjetivo,
       moverNo,
+      moverNos,
       organizarMapaPorDia,
       distribuirObjetivo,
       replanejarTarefasAtrasadas,
