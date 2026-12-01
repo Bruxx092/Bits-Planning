@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Background,
@@ -7,6 +7,7 @@ import {
   Controls,
   ReactFlow,
   ReactFlowProvider,
+  SelectionMode,
   useReactFlow,
   type Connection,
   type Edge,
@@ -18,8 +19,16 @@ import {
   type OnNodeDrag,
   type OnNodesChange,
 } from '@xyflow/react';
-import { LayoutGrid, Map as IconeMapa, Plus, Unlink, X } from 'lucide-react';
 import {
+  CheckSquare,
+  LayoutGrid,
+  Map as IconeMapa,
+  Plus,
+  Unlink,
+  X,
+} from 'lucide-react';
+import {
+  classificarNosSelecionados,
   construirElementosMapa,
   extrairTarefaIdDaAresta,
   interpretarConexaoTarefaObjetivo,
@@ -37,8 +46,10 @@ import {
   PainelObjetivo,
   type DadosEdicaoObjetivo,
 } from '../componentes/PainelObjetivo';
+import { PainelSelecaoLote } from '../componentes/PainelSelecaoLote';
 import { PainelTarefa } from '../componentes/PainelTarefa';
 import { formatarDataLocal } from '../dominio/datas';
+import { chaveNoObjetivo, chaveNoTarefa } from '../dominio/mapa';
 import { progressoDoObjetivo } from '../dominio/progresso';
 import type { PosicaoMapa } from '../dominio/tipos';
 import { useAppEstado } from '../estado/contexto';
@@ -49,6 +60,7 @@ const nodeTypes: NodeTypes = {
 };
 
 const TECLAS_APAGAR_ARESTA = ['Backspace', 'Delete'];
+const TECLAS_SELECAO_MULTIPLA = ['Meta', 'Control'];
 
 function ehCampoEditavel(alvo: EventTarget | null): boolean {
   if (!(alvo instanceof HTMLElement)) {
@@ -73,12 +85,16 @@ function CanvasMapa() {
     concluirObjetivo,
     excluirObjetivo,
     concluirTarefa,
+    concluirTarefas,
+    excluirTarefas,
     reabrirTarefa,
     criarTarefaLivre,
     editarTituloTarefa,
     conectarTarefaAoObjetivo,
+    conectarTarefasAoObjetivo,
     desconectarTarefaDoObjetivo,
-    moverNo,
+    desconectarTarefasDoObjetivo,
+    moverNos,
     organizarMapaPorDia,
     distribuirObjetivo,
   } = useAppEstado();
@@ -87,18 +103,19 @@ function CanvasMapa() {
   const hoje = formatarDataLocal(new Date());
 
   const [formularioAberto, setFormularioAberto] = useState(false);
-  const [objetivoSelecionadoId, setObjetivoSelecionadoId] = useState<
-    string | null
-  >(() => {
-    const objetivoDaUrl = searchParams.get('objetivo');
-    if (
-      objetivoDaUrl &&
-      estado.objetivos.some((objetivo) => objetivo.id === objetivoDaUrl)
-    ) {
-      return objetivoDaUrl;
-    }
-    return null;
-  });
+  const [modoSelecaoMultipla, setModoSelecaoMultipla] = useState(false);
+  const [nosSelecionados, setNosSelecionados] = useState<ReadonlySet<string>>(
+    () => {
+      const objetivoDaUrl = searchParams.get('objetivo');
+      if (
+        objetivoDaUrl &&
+        estado.objetivos.some((objetivo) => objetivo.id === objetivoDaUrl)
+      ) {
+        return new Set([chaveNoObjetivo(objetivoDaUrl)]);
+      }
+      return new Set();
+    },
+  );
   const [erroDistribuicaoPainel, setErroDistribuicaoPainel] = useState<
     string | null
   >(null);
@@ -123,9 +140,7 @@ function CanvasMapa() {
     return () =>
       window.removeEventListener('keydown', impedirVoltarNoBackspace);
   }, []);
-  const [tarefaSelecionadaId, setTarefaSelecionadaId] = useState<string | null>(
-    null,
-  );
+
   const [arestaSelecionadaId, setArestaSelecionadaId] = useState<string | null>(
     null,
   );
@@ -135,24 +150,53 @@ function CanvasMapa() {
   const [posicoesArrasto, setPosicoesArrasto] = useState<
     Record<string, PosicaoMapa>
   >({});
+  const refArrastoRecente = useRef(false);
 
-  const selecionarObjetivo = useCallback((objetivoId: string) => {
+  const alternarChaveSelecionada = useCallback((chaveNo: string) => {
     setFormularioAberto(false);
-    setTarefaSelecionadaId(null);
     setArestaSelecionadaId(null);
     setErroDistribuicaoPainel(null);
     setErroConexaoCanvas(null);
-    setObjetivoSelecionadoId(objetivoId);
+    setNosSelecionados((atual) => {
+      const proximo = new Set(atual);
+      if (proximo.has(chaveNo)) {
+        proximo.delete(chaveNo);
+      } else {
+        proximo.add(chaveNo);
+      }
+      return proximo;
+    });
   }, []);
 
-  const selecionarTarefa = useCallback((tarefaId: string) => {
-    setFormularioAberto(false);
-    setObjetivoSelecionadoId(null);
-    setArestaSelecionadaId(null);
-    setErroDistribuicaoPainel(null);
-    setErroConexaoCanvas(null);
-    setTarefaSelecionadaId(tarefaId);
-  }, []);
+  const selecionarChave = useCallback(
+    (chaveNo: string, alternarMultiplo: boolean) => {
+      if (alternarMultiplo || modoSelecaoMultipla) {
+        alternarChaveSelecionada(chaveNo);
+        return;
+      }
+
+      setFormularioAberto(false);
+      setArestaSelecionadaId(null);
+      setErroDistribuicaoPainel(null);
+      setErroConexaoCanvas(null);
+      setNosSelecionados(new Set([chaveNo]));
+    },
+    [modoSelecaoMultipla, alternarChaveSelecionada],
+  );
+
+  const selecionarObjetivo = useCallback(
+    (objetivoId: string, alternarMultiplo: boolean) => {
+      selecionarChave(chaveNoObjetivo(objetivoId), alternarMultiplo);
+    },
+    [selecionarChave],
+  );
+
+  const selecionarTarefa = useCallback(
+    (tarefaId: string, alternarMultiplo: boolean) => {
+      selecionarChave(chaveNoTarefa(tarefaId), alternarMultiplo);
+    },
+    [selecionarChave],
+  );
 
   const aoDistribuirNoMapa = useCallback(
     (objetivoId: string) => {
@@ -165,8 +209,8 @@ function CanvasMapa() {
 
       const objetivo = estado.objetivos.find((item) => item.id === objetivoId);
       setFormularioAberto(false);
-      setTarefaSelecionadaId(null);
-      setObjetivoSelecionadoId(objetivoId);
+      setModoSelecaoMultipla(false);
+      setNosSelecionados(new Set([chaveNoObjetivo(objetivoId)]));
       setErroDistribuicaoPainel(
         mensagemFalhaReplanejamento(
           objetivo?.titulo ?? 'este objetivo',
@@ -195,8 +239,8 @@ function CanvasMapa() {
         estado,
         hoje,
         posicoesArrasto,
-        objetivoSelecionadoId,
-        tarefaSelecionadaId,
+        nosSelecionados,
+        modoSelecaoMultipla,
         arestaSelecionadaId,
         aoSelecionarObjetivo: selecionarObjetivo,
         aoSelecionarTarefa: selecionarTarefa,
@@ -206,8 +250,8 @@ function CanvasMapa() {
       estado,
       hoje,
       posicoesArrasto,
-      objetivoSelecionadoId,
-      tarefaSelecionadaId,
+      nosSelecionados,
+      modoSelecaoMultipla,
       arestaSelecionadaId,
       selecionarObjetivo,
       selecionarTarefa,
@@ -217,61 +261,113 @@ function CanvasMapa() {
 
   const aoAlterarNos = useCallback<OnNodesChange<NoMapa>>((changes) => {
     const alteracoesPosicao = changes.getByType('position');
-    if (alteracoesPosicao.length === 0) {
-      return;
+    if (alteracoesPosicao.length > 0) {
+      setPosicoesArrasto((atual) => {
+        let mudou = false;
+        const proximo = { ...atual };
+
+        for (const mudanca of alteracoesPosicao) {
+          if (mudanca.dragging && mudanca.position) {
+            refArrastoRecente.current = true;
+            proximo[mudanca.id] = mudanca.position;
+            mudou = true;
+          } else if (!mudanca.dragging && mudanca.id in proximo) {
+            delete proximo[mudanca.id];
+            mudou = true;
+          }
+        }
+
+        return mudou ? proximo : atual;
+      });
     }
 
-    setPosicoesArrasto((atual) => {
-      let mudou = false;
-      const proximo = { ...atual };
-
-      for (const mudanca of alteracoesPosicao) {
-        if (mudanca.dragging && mudanca.position) {
-          proximo[mudanca.id] = mudanca.position;
-          mudou = true;
-        } else if (!mudanca.dragging && mudanca.id in proximo) {
-          delete proximo[mudanca.id];
-          mudou = true;
-        }
+    const alteracoesSelecao = changes.getByType('select');
+    if (alteracoesSelecao.length > 0) {
+      if (alteracoesSelecao.some((mudanca) => mudanca.selected)) {
+        setFormularioAberto(false);
+        setArestaSelecionadaId(null);
+        setErroConexaoCanvas(null);
       }
 
-      return mudou ? proximo : atual;
-    });
+      setNosSelecionados((atual) => {
+        let mudou = false;
+        const proximo = new Set(atual);
+        for (const mudanca of alteracoesSelecao) {
+          if (mudanca.selected && !proximo.has(mudanca.id)) {
+            proximo.add(mudanca.id);
+            mudou = true;
+          } else if (!mudanca.selected && proximo.has(mudanca.id)) {
+            proximo.delete(mudanca.id);
+            mudou = true;
+          }
+        }
+        return mudou ? proximo : atual;
+      });
+    }
   }, []);
 
-  const aoSoltarNo = useCallback<OnNodeDrag<NoMapa>>(
-    (_evento, no) => {
+  const salvarPosicoesNos = useCallback(
+    (nosMovidos: readonly NoMapa[]) => {
+      if (refArrastoRecente.current) {
+        window.setTimeout(() => {
+          refArrastoRecente.current = false;
+        }, 0);
+      }
+
+      if (nosMovidos.length === 0) {
+        return;
+      }
+
+      const idsMovidos = new Set(nosMovidos.map((item) => item.id));
       setPosicoesArrasto((atual) => {
-        if (!(no.id in atual)) {
-          return atual;
-        }
+        let mudou = false;
         const proximo = { ...atual };
-        delete proximo[no.id];
-        return proximo;
+        for (const id of idsMovidos) {
+          if (id in proximo) {
+            delete proximo[id];
+            mudou = true;
+          }
+        }
+        return mudou ? proximo : atual;
       });
 
-      moverNo(no.id, {
-        x: Math.round(no.position.x),
-        y: Math.round(no.position.y),
-      });
+      const posicoesAtualizadas: Record<string, PosicaoMapa> = {};
+      for (const item of nosMovidos) {
+        posicoesAtualizadas[item.id] = {
+          x: Math.round(item.position.x),
+          y: Math.round(item.position.y),
+        };
+      }
+      moverNos(posicoesAtualizadas);
     },
-    [moverNo],
+    [moverNos],
+  );
+
+  const aoSoltarNo = useCallback<OnNodeDrag<NoMapa>>(
+    (_evento, no, nos) => {
+      salvarPosicoesNos(nos.length > 0 ? nos : [no]);
+    },
+    [salvarPosicoesNos],
+  );
+
+  const aoSoltarSelecao = useCallback(
+    (_evento: React.MouseEvent, nos: NoMapa[]) => {
+      salvarPosicoesNos(nos);
+    },
+    [salvarPosicoesNos],
   );
 
   const aoClicarNo = useCallback(
-    (_evento: React.MouseEvent, no: NoMapa) => {
-      if (no.type === 'tarefa') {
-        selecionarTarefa(no.data.tarefa.id);
-      } else if (no.type === 'objetivo') {
-        selecionarObjetivo(no.data.objetivo.id);
-      }
+    (evento: React.MouseEvent, no: NoMapa) => {
+      const alternarMultiplo =
+        evento.ctrlKey || evento.metaKey || evento.shiftKey;
+      selecionarChave(no.id, alternarMultiplo);
     },
-    [selecionarObjetivo, selecionarTarefa],
+    [selecionarChave],
   );
 
   const aoClicarFundo = useCallback(() => {
-    setObjetivoSelecionadoId(null);
-    setTarefaSelecionadaId(null);
+    setNosSelecionados(new Set());
     setArestaSelecionadaId(null);
     setErroConexaoCanvas(null);
   }, []);
@@ -362,13 +458,24 @@ function CanvasMapa() {
     (posicao?: PosicaoMapa) => {
       const novaTarefaId = criarTarefaLivre({ posicao });
       setFormularioAberto(false);
-      setObjetivoSelecionadoId(null);
+      setModoSelecaoMultipla(false);
       setArestaSelecionadaId(null);
       setErroDistribuicaoPainel(null);
       setErroConexaoCanvas(null);
-      setTarefaSelecionadaId(novaTarefaId);
+      setNosSelecionados(new Set([chaveNoTarefa(novaTarefaId)]));
     },
     [criarTarefaLivre],
+  );
+
+  const aoCapturarCliqueCanvas = useCallback(
+    (evento: React.MouseEvent<HTMLDivElement>) => {
+      if (!refArrastoRecente.current) {
+        return;
+      }
+      evento.stopPropagation();
+      evento.preventDefault();
+    },
+    [],
   );
 
   const aoDuploCliqueCanvas = useCallback(
@@ -390,8 +497,8 @@ function CanvasMapa() {
   );
 
   const abrirFormulario = useCallback(() => {
-    setObjetivoSelecionadoId(null);
-    setTarefaSelecionadaId(null);
+    setModoSelecaoMultipla(false);
+    setNosSelecionados(new Set());
     setArestaSelecionadaId(null);
     setErroConexaoCanvas(null);
     setFormularioAberto(true);
@@ -402,12 +509,35 @@ function CanvasMapa() {
   }, []);
 
   const fecharPainelObjetivo = useCallback(() => {
-    setObjetivoSelecionadoId(null);
+    setNosSelecionados(new Set());
     setErroDistribuicaoPainel(null);
   }, []);
 
   const fecharPainelTarefa = useCallback(() => {
-    setTarefaSelecionadaId(null);
+    setNosSelecionados(new Set());
+  }, []);
+
+  const limparSelecaoLote = useCallback(() => {
+    setNosSelecionados(new Set());
+  }, []);
+
+  const fecharPainelLote = useCallback(() => {
+    setModoSelecaoMultipla(false);
+    setNosSelecionados(new Set());
+  }, []);
+
+  const aoAlternarModoSelecao = useCallback(() => {
+    setFormularioAberto(false);
+    setArestaSelecionadaId(null);
+    setErroDistribuicaoPainel(null);
+    setErroConexaoCanvas(null);
+    setModoSelecaoMultipla((atual) => {
+      if (atual) {
+        setNosSelecionados(new Set());
+        return false;
+      }
+      return true;
+    });
   }, []);
 
   const aoCriarObjetivo = useCallback(
@@ -428,6 +558,28 @@ function CanvasMapa() {
       void fitView({ padding: 0.2, duration: 250 });
     });
   }, [organizarMapaPorDia, fitView]);
+
+  const selecaoClassificada = useMemo(
+    () => classificarNosSelecionados(nosSelecionados),
+    [nosSelecionados],
+  );
+
+  const mostrarPainelLote =
+    modoSelecaoMultipla || nosSelecionados.size >= 2;
+
+  const objetivoSelecionadoId =
+    !mostrarPainelLote &&
+    selecaoClassificada.objetivoIds.length === 1 &&
+    selecaoClassificada.tarefaIds.length === 0
+      ? (selecaoClassificada.objetivoIds[0] ?? null)
+      : null;
+
+  const tarefaSelecionadaId =
+    !mostrarPainelLote &&
+    selecaoClassificada.tarefaIds.length === 1 &&
+    selecaoClassificada.objetivoIds.length === 0
+      ? (selecaoClassificada.tarefaIds[0] ?? null)
+      : null;
 
   const objetivoSelecionado = useMemo(
     () =>
@@ -464,9 +616,26 @@ function CanvasMapa() {
   const aoExcluirObjetivo = useCallback(
     (objetivoId: string) => {
       excluirObjetivo(objetivoId);
-      setObjetivoSelecionadoId(null);
+      setNosSelecionados(new Set());
     },
     [excluirObjetivo],
+  );
+
+  const aoExcluirTarefasLote = useCallback(
+    (tarefaIds: readonly string[]) => {
+      excluirTarefas(tarefaIds);
+      const chavesRemovidas = new Set(tarefaIds.map(chaveNoTarefa));
+      setNosSelecionados((atual) => {
+        const proximo = new Set<string>();
+        for (const chave of atual) {
+          if (!chavesRemovidas.has(chave)) {
+            proximo.add(chave);
+          }
+        }
+        return proximo;
+      });
+    },
+    [excluirTarefas],
   );
 
   const tarefaSelecionada = useMemo(
@@ -524,6 +693,21 @@ function CanvasMapa() {
               <LayoutGrid size={16} strokeWidth={1.5} aria-hidden="true" />
               Organizar por dia
             </button>
+
+            <button
+              type="button"
+              aria-pressed={modoSelecaoMultipla}
+              onClick={aoAlternarModoSelecao}
+              disabled={mapaVazio}
+              className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill border px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                modoSelecaoMultipla
+                  ? 'border-focus bg-surface text-text shadow-[0_0_0_3px_var(--focus-halo)]'
+                  : 'border-[length:var(--hairline)] border-border bg-surface text-text hover:bg-fill-subtle'
+              }`}
+            >
+              <CheckSquare size={16} strokeWidth={1.5} aria-hidden="true" />
+              Selecionar vários
+            </button>
           </div>
         </div>
 
@@ -559,7 +743,11 @@ function CanvasMapa() {
           </div>
         )}
 
-        <div className="h-full w-full" onDoubleClick={aoDuploCliqueCanvas}>
+        <div
+          className="h-full w-full"
+          onClickCapture={aoCapturarCliqueCanvas}
+          onDoubleClick={aoDuploCliqueCanvas}
+        >
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -567,6 +755,9 @@ function CanvasMapa() {
             nodesFocusable={false}
             edgesFocusable={false}
             deleteKeyCode={TECLAS_APAGAR_ARESTA}
+            selectionKeyCode="Shift"
+            multiSelectionKeyCode={TECLAS_SELECAO_MULTIPLA}
+            selectionMode={SelectionMode.Partial}
             connectionMode={ConnectionMode.Loose}
             isValidConnection={ehConexaoValida}
             onConnect={aoConectarNoCanvas}
@@ -574,6 +765,7 @@ function CanvasMapa() {
             onEdgesChange={aoAlterarArestas}
             onEdgesDelete={aoExcluirArestas}
             onNodeDragStop={aoSoltarNo}
+            onSelectionDragStop={aoSoltarSelecao}
             onNodeClick={aoClicarNo}
             onPaneClick={aoClicarFundo}
             zoomOnDoubleClick={false}
@@ -654,6 +846,22 @@ function CanvasMapa() {
             aoConcluir={concluirTarefa}
             aoReabrir={reabrirTarefa}
             aoFechar={fecharPainelTarefa}
+          />
+        )}
+
+        {mostrarPainelLote && (
+          <PainelSelecaoLote
+            objetivos={estado.objetivos}
+            tarefas={estado.tarefas}
+            nosSelecionados={nosSelecionados}
+            focarAoAbrir={modoSelecaoMultipla}
+            aoAlternarChave={alternarChaveSelecionada}
+            aoLimparSelecao={limparSelecaoLote}
+            aoConectarTarefas={conectarTarefasAoObjetivo}
+            aoDesconectarTarefas={desconectarTarefasDoObjetivo}
+            aoConcluirTarefas={concluirTarefas}
+            aoExcluirTarefas={aoExcluirTarefasLote}
+            aoFechar={fecharPainelLote}
           />
         )}
     </main>

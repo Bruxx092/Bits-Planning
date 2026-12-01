@@ -1189,3 +1189,377 @@ describe('Tarefas livres e conexões no Mapa (T26)', () => {
     expect(eventoNoLink.defaultPrevented).toBe(true);
   });
 });
+
+describe('Seleção múltipla e ações em lote no Mapa (#29)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.location.hash = '#/';
+  });
+
+  it('seleciona múltiplas tarefas com Ctrl+clique, vincula em lote a um objetivo, desliga e conclui em lote atualizando status do objetivo', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const prazo = dataDaquiADias(5);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-a',
+            titulo: 'Objetivo A',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-28T10:00:00.000Z',
+          },
+          {
+            id: 'obj-b',
+            titulo: 'Objetivo B',
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-28T10:05:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-a1',
+            objetivoId: 'obj-a',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Tarefa A1',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'tar-solta-1',
+            objetivoId: null,
+            unidade: null,
+            parte: null,
+            titulo: 'Solta 1',
+            dataPlanejada: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'tar-solta-2',
+            objetivoId: null,
+            unidade: null,
+            parte: null,
+            titulo: 'Solta 2',
+            dataPlanejada: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    const btnA1 = screen.getByRole('button', { name: /Tarefa A1/i });
+    const btnSolta1 = screen.getByRole('button', { name: /Solta 1/i });
+    const btnSolta2 = screen.getByRole('button', { name: /Solta 2/i });
+
+    // Seleciona A1 e adiciona Solta 1 e Solta 2 com Ctrl+clique
+    fireEvent.click(btnA1);
+    fireEvent.click(btnSolta1, { ctrlKey: true });
+    fireEvent.click(btnSolta2, { ctrlKey: true });
+
+    expect(btnA1.getAttribute('data-selecionado')).toBe('true');
+    expect(btnSolta1.getAttribute('data-selecionado')).toBe('true');
+    expect(btnSolta2.getAttribute('data-selecionado')).toBe('true');
+
+    const painelLote = screen.getByRole('complementary', {
+      name: /Seleção em lote/i,
+    });
+    expect(within(painelLote).getByText(/3 tarefas selecionadas/i)).toBeTruthy();
+
+    // Vincular em lote ao Objetivo B (limpando dataPlanejada de A1 ao trocar)
+    await user.selectOptions(
+      within(painelLote).getByLabelText(/Vincular ao objetivo/i),
+      'obj-b',
+    );
+    await user.click(
+      within(painelLote).getByRole('button', { name: /Vincular selecionadas/i }),
+    );
+
+    const salvoVinculado = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(
+      salvoVinculado.tarefas.map(
+        (t: { id: string; objetivoId: string | null; dataPlanejada: string | null }) => [
+          t.id,
+          t.objetivoId,
+          t.dataPlanejada,
+        ],
+      ),
+    ).toEqual([
+      ['tar-a1', 'obj-b', null],
+      ['tar-solta-1', 'obj-b', null],
+      ['tar-solta-2', 'obj-b', null],
+    ]);
+
+    // Concluir as 3 tarefas em lote deve concluir o Objetivo B (3/3 = 100%)
+    await user.click(
+      within(painelLote).getByRole('button', { name: /Concluir selecionadas/i }),
+    );
+
+    const btnObjB = screen.getByRole('button', { name: /Objetivo B/i });
+    expect(btnObjB.getAttribute('data-status')).toBe('concluido');
+    expect(within(btnObjB).getByText('100%')).toBeTruthy();
+  });
+
+  it('permite seleção múltipla pelo botão acessível Selecionar vários, recusa desligar quando há tarefa concluída e fecha com Escape devolvendo foco', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const prazo = dataDaquiADias(4);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Objetivo 1',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 3,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-28T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-feita',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Tarefa Feita',
+            dataPlanejada: hoje,
+            status: 'feita',
+            concluidaEm: '2026-11-29T10:00:00.000Z',
+          },
+          {
+            id: 'tar-p1',
+            objetivoId: 'obj-1',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Tarefa P1',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'tar-p2',
+            objetivoId: 'obj-1',
+            unidade: 3,
+            parte: 1,
+            titulo: 'Tarefa P2',
+            dataPlanejada: prazo,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    const botaoSelecionarVarios = screen.getByRole('button', {
+      name: /Selecionar vários/i,
+    });
+    botaoSelecionarVarios.focus();
+    await user.keyboard('{Enter}');
+
+    const painel = screen.getByRole('complementary', {
+      name: /Seleção em lote/i,
+    });
+    expect(painel.contains(document.activeElement)).toBe(true);
+
+    // Seleciona uma feita e uma pendente pela lista acessível de checkboxes
+    await user.click(within(painel).getByLabelText(/Tarefa Feita/i));
+    await user.click(within(painel).getByLabelText(/Tarefa P1/i));
+
+    // Tentar desligar com tarefa feita deve recusar atomicamente com aviso claro
+    await user.click(
+      within(painel).getByRole('button', { name: /Desligar selecionadas/i }),
+    );
+    expect(within(painel).getByRole('alert').textContent).toMatch(
+      /Reabra-as antes de alterar ou desligar/i,
+    );
+
+    const salvoAposRecusa = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(
+      salvoAposRecusa.tarefas.map((t: { objetivoId: string | null }) => t.objetivoId),
+    ).toEqual(['obj-1', 'obj-1', 'obj-1']);
+
+    // Desmarca a feita, marca P2 e desliga ambas pendentes
+    await user.click(within(painel).getByLabelText(/Tarefa Feita/i));
+    await user.click(within(painel).getByLabelText(/Tarefa P2/i));
+    await user.click(
+      within(painel).getByRole('button', { name: /Desligar selecionadas/i }),
+    );
+
+    const salvoAposDesligar = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(
+      salvoAposDesligar.tarefas.map(
+        (t: { id: string; objetivoId: string | null; dataPlanejada: string | null }) => [
+          t.id,
+          t.objetivoId,
+          t.dataPlanejada,
+        ],
+      ),
+    ).toEqual([
+      ['tar-feita', 'obj-1', hoje],
+      ['tar-p1', null, null],
+      ['tar-p2', null, null],
+    ]);
+
+    // Selecionar também o objetivo exibe resumo misto e destaca no canvas
+    await user.click(within(painel).getByLabelText(/Objetivo 1/i));
+    expect(
+      within(painel).getByText(/2 tarefas selecionadas e 1 objetivo selecionado/i),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole('button', { name: /Objetivo 1/i })
+        .getAttribute('data-selecionado'),
+    ).toBe('true');
+
+    // Escape fecha o painel, limpa seleção e devolve foco ao botão Selecionar vários
+    await user.keyboard('{Escape}');
+    expect(
+      screen.queryByRole('complementary', { name: /Seleção em lote/i }),
+    ).toBeNull();
+    expect(document.activeElement).toBe(botaoSelecionarVarios);
+  });
+
+  it('exclui múltiplas tarefas selecionadas com confirmação explícita limpando posições no storage', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Objetivo 1',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: hoje,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-28T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-1',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Manter Feita',
+            dataPlanejada: hoje,
+            status: 'feita',
+            concluidaEm: '2026-11-29T10:00:00.000Z',
+          },
+          {
+            id: 'tar-2',
+            objetivoId: 'obj-1',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Apagar Pendente',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'tar-3',
+            objetivoId: null,
+            unidade: null,
+            parte: null,
+            titulo: 'Apagar Solta',
+            dataPlanejada: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: {
+          posicoes: {
+            'obj:obj-1': { x: 0, y: 0 },
+            'tar:tar-1': { x: 320, y: 0 },
+            'tar:tar-2': { x: 540, y: 0 },
+            'tar:tar-3': { x: 320, y: 150 },
+          },
+        },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: /Selecionar vários/i }));
+    const painel = screen.getByRole('complementary', {
+      name: /Seleção em lote/i,
+    });
+
+    await user.click(within(painel).getByLabelText(/Apagar Pendente/i));
+    await user.click(within(painel).getByLabelText(/Apagar Solta/i));
+
+    await user.click(
+      within(painel).getByRole('button', { name: /Excluir selecionadas/i }),
+    );
+    expect(document.activeElement).toBe(
+      within(painel).getByRole('button', { name: /Cancelar exclusão/i }),
+    );
+
+    await user.click(
+      within(painel).getByRole('button', { name: /Confirmar exclusão/i }),
+    );
+
+    expect(screen.queryByText('Apagar Pendente')).toBeNull();
+    expect(screen.queryByText('Apagar Solta')).toBeNull();
+    expect(screen.getByRole('button', { name: /Manter Feita/i })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /Objetivo 1/i }).getAttribute('data-status'),
+    ).toBe('concluido');
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(salvo.tarefas.map((t: { id: string }) => t.id)).toEqual(['tar-1']);
+    expect(Object.keys(salvo.mapa.posicoes).sort()).toEqual([
+      'obj:obj-1',
+      'tar:tar-1',
+    ]);
+  });
+});

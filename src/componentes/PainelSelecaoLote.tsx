@@ -1,0 +1,497 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Link2, Trash2, Unlink, X } from 'lucide-react';
+import { chaveNoObjetivo, chaveNoTarefa } from '../dominio/mapa';
+import type { Objetivo, Tarefa } from '../dominio/tipos';
+import type { ResultadoConexaoTarefa } from '../estado/contexto';
+import { mensagemFalhaConexaoTarefasLote } from './mensagensConexao';
+
+interface PainelSelecaoLoteProps {
+  readonly objetivos: readonly Objetivo[];
+  readonly tarefas: readonly Tarefa[];
+  readonly nosSelecionados: ReadonlySet<string>;
+  readonly focarAoAbrir: boolean;
+  readonly aoAlternarChave: (chaveNo: string) => void;
+  readonly aoLimparSelecao: () => void;
+  readonly aoConectarTarefas: (
+    tarefaIds: readonly string[],
+    objetivoId: string,
+  ) => ResultadoConexaoTarefa;
+  readonly aoDesconectarTarefas: (
+    tarefaIds: readonly string[],
+  ) => ResultadoConexaoTarefa;
+  readonly aoConcluirTarefas: (tarefaIds: readonly string[]) => void;
+  readonly aoExcluirTarefas: (tarefaIds: readonly string[]) => void;
+  readonly aoFechar: () => void;
+}
+
+function resumirSelecao(
+  qtdTarefas: number,
+  qtdObjetivos: number,
+): string {
+  if (qtdTarefas === 0 && qtdObjetivos === 0) {
+    return 'Nenhum item selecionado';
+  }
+
+  const partes: string[] = [];
+  if (qtdTarefas > 0) {
+    partes.push(
+      qtdTarefas === 1
+        ? '1 tarefa selecionada'
+        : `${qtdTarefas} tarefas selecionadas`,
+    );
+  }
+  if (qtdObjetivos > 0) {
+    partes.push(
+      qtdObjetivos === 1
+        ? '1 objetivo selecionado'
+        : `${qtdObjetivos} objetivos selecionados`,
+    );
+  }
+
+  return partes.join(' e ');
+}
+
+export function PainelSelecaoLote({
+  objetivos,
+  tarefas,
+  nosSelecionados,
+  focarAoAbrir,
+  aoAlternarChave,
+  aoLimparSelecao,
+  aoConectarTarefas,
+  aoDesconectarTarefas,
+  aoConcluirTarefas,
+  aoExcluirTarefas,
+  aoFechar,
+}: PainelSelecaoLoteProps) {
+  const [objetivoDestinoId, setObjetivoDestinoId] = useState(
+    objetivos[0]?.id ?? '',
+  );
+  const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
+
+  const objetivoDestinoValido = objetivos.some(
+    (item) => item.id === objetivoDestinoId,
+  )
+    ? objetivoDestinoId
+    : (objetivos[0]?.id ?? '');
+
+  const refBotaoFechar = useRef<HTMLButtonElement>(null);
+  const refBotaoExcluir = useRef<HTMLButtonElement>(null);
+  const refCancelarExclusao = useRef<HTMLButtonElement>(null);
+  const refEstavaConfirmando = useRef(false);
+  const refElementoAnterior = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!focarAoAbrir) {
+      return;
+    }
+    refElementoAnterior.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    refBotaoFechar.current?.focus();
+  }, [focarAoAbrir]);
+
+  useEffect(() => {
+    if (confirmandoExclusao) {
+      refEstavaConfirmando.current = true;
+      refCancelarExclusao.current?.focus();
+    } else if (refEstavaConfirmando.current) {
+      refEstavaConfirmando.current = false;
+      refBotaoExcluir.current?.focus();
+    }
+  }, [confirmandoExclusao]);
+
+  const fecharPainel = useCallback(() => {
+    const anterior = refElementoAnterior.current;
+    aoFechar();
+    if (anterior?.isConnected) {
+      anterior.focus();
+    }
+  }, [aoFechar]);
+
+  useEffect(() => {
+    function aoTeclar(evento: KeyboardEvent) {
+      if (evento.key !== 'Escape') {
+        return;
+      }
+      evento.preventDefault();
+      evento.stopPropagation();
+      fecharPainel();
+    }
+
+    window.addEventListener('keydown', aoTeclar, { capture: true });
+    return () =>
+      window.removeEventListener('keydown', aoTeclar, { capture: true });
+  }, [fecharPainel]);
+
+  const tarefasSelecionadas = useMemo(
+    () =>
+      tarefas.filter((tarefa) =>
+        nosSelecionados.has(chaveNoTarefa(tarefa.id)),
+      ),
+    [tarefas, nosSelecionados],
+  );
+
+  const objetivosSelecionados = useMemo(
+    () =>
+      objetivos.filter((objetivo) =>
+        nosSelecionados.has(chaveNoObjetivo(objetivo.id)),
+      ),
+    [objetivos, nosSelecionados],
+  );
+
+  const tarefasPendentesSelecionadas = useMemo(
+    () => tarefasSelecionadas.filter((tarefa) => tarefa.status === 'pendente'),
+    [tarefasSelecionadas],
+  );
+
+  const temTarefasVinculadas = useMemo(
+    () => tarefasSelecionadas.some((tarefa) => tarefa.objetivoId !== null),
+    [tarefasSelecionadas],
+  );
+
+  const objetivosPorId = useMemo(
+    () => new Map(objetivos.map((item) => [item.id, item.titulo])),
+    [objetivos],
+  );
+
+  function aoVincularLote() {
+    setErro(null);
+    setAviso(null);
+    if (tarefasSelecionadas.length === 0 || objetivoDestinoValido.length === 0) {
+      return;
+    }
+
+    const ids = tarefasSelecionadas.map((tarefa) => tarefa.id);
+    const resultado = aoConectarTarefas(ids, objetivoDestinoValido);
+    if (!resultado.ok) {
+      setErro(mensagemFalhaConexaoTarefasLote(resultado.motivo));
+      return;
+    }
+
+    const tituloDestino =
+      objetivosPorId.get(objetivoDestinoValido) ?? 'o objetivo';
+    setAviso(
+      `${ids.length} ${ids.length === 1 ? 'tarefa vinculada' : 'tarefas vinculadas'} a ${tituloDestino}. Use Distribuir no objetivo para agendar as datas.`,
+    );
+  }
+
+  function aoDesligarLote() {
+    setErro(null);
+    setAviso(null);
+    if (tarefasSelecionadas.length === 0) {
+      return;
+    }
+
+    const ids = tarefasSelecionadas.map((tarefa) => tarefa.id);
+    const resultado = aoDesconectarTarefas(ids);
+    if (!resultado.ok) {
+      setErro(mensagemFalhaConexaoTarefasLote(resultado.motivo));
+      return;
+    }
+
+    setAviso(
+      `${ids.length} ${ids.length === 1 ? 'tarefa desligada' : 'tarefas desligadas'} do objetivo.`,
+    );
+  }
+
+  function aoConcluirLote() {
+    setErro(null);
+    setAviso(null);
+    setConfirmandoExclusao(false);
+    if (tarefasPendentesSelecionadas.length === 0) {
+      return;
+    }
+
+    const ids = tarefasPendentesSelecionadas.map((tarefa) => tarefa.id);
+    aoConcluirTarefas(ids);
+    setAviso(
+      `${ids.length} ${ids.length === 1 ? 'tarefa concluída' : 'tarefas concluídas'}.`,
+    );
+  }
+
+  function aoConfirmarExclusaoLote() {
+    setErro(null);
+    setConfirmandoExclusao(false);
+    if (tarefasSelecionadas.length === 0) {
+      return;
+    }
+
+    const ids = tarefasSelecionadas.map((tarefa) => tarefa.id);
+    aoExcluirTarefas(ids);
+    setAviso(
+      `${ids.length} ${ids.length === 1 ? 'tarefa excluída' : 'tarefas excluídas'}.`,
+    );
+  }
+
+  const resumo = resumirSelecao(
+    tarefasSelecionadas.length,
+    objetivosSelecionados.length,
+  );
+
+  return (
+    <aside
+      aria-label="Seleção em lote"
+      className="absolute inset-y-0 right-0 z-20 flex w-full max-w-sm flex-col border-l-[length:var(--hairline)] border-border bg-surface shadow-sm"
+    >
+      <div className="flex items-center justify-between border-b-[length:var(--hairline)] border-border px-5 py-4">
+        <h2 className="text-base font-semibold tracking-[-0.015em] text-text">
+          Seleção em lote
+        </h2>
+        <button
+          ref={refBotaoFechar}
+          type="button"
+          onClick={fecharPainel}
+          aria-label="Fechar seleção em lote"
+          className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
+        >
+          <X size={18} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      </div>
+
+      <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
+        <div className="flex items-center justify-between gap-2 rounded-card border-[length:var(--hairline)] border-border bg-canvas px-4 py-3">
+          <p className="text-sm font-medium text-text tabular-nums">{resumo}</p>
+          {nosSelecionados.size > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setErro(null);
+                setAviso(null);
+                aoLimparSelecao();
+              }}
+              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center rounded-pill px-3 text-xs font-medium text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
+            >
+              Limpar seleção
+            </button>
+          )}
+        </div>
+
+        {erro && (
+          <p
+            role="alert"
+            className="rounded-row border border-late-border bg-late-bg px-3.5 py-2.5 text-sm font-medium text-late-text"
+          >
+            {erro}
+          </p>
+        )}
+
+        {aviso && (
+          <p
+            role="status"
+            className="rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 py-2.5 text-sm text-text-2"
+          >
+            {aviso}
+          </p>
+        )}
+
+        {tarefasSelecionadas.length > 0 && (
+          <section
+            aria-label="Ações em lote nas tarefas"
+            className="flex flex-col gap-3 rounded-card border-[length:var(--hairline)] border-border bg-canvas p-4"
+          >
+            {objetivos.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <label
+                  htmlFor="lote-objetivo-destino"
+                  className="text-xs font-medium text-text-2"
+                >
+                  Vincular ao objetivo
+                </label>
+                <select
+                  id="lote-objetivo-destino"
+                  value={objetivoDestinoValido}
+                  onChange={(evento) => {
+                    setObjetivoDestinoId(evento.target.value);
+                    setErro(null);
+                    setAviso(null);
+                  }}
+                  className="min-h-[44px] w-full rounded-row border-[length:var(--hairline)] border-border bg-surface px-3.5 text-sm text-text transition-shadow focus:border-focus focus:shadow-[0_0_0_3px_var(--focus-halo)] focus:outline-none"
+                >
+                  {objetivos.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.titulo}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={aoVincularLote}
+                  className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
+                >
+                  <Link2 size={15} strokeWidth={1.5} aria-hidden="true" />
+                  Vincular selecionadas
+                </button>
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={!temTarefasVinculadas}
+              onClick={aoDesligarLote}
+              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text-2 transition-colors hover:bg-fill-subtle hover:text-text disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Unlink size={15} strokeWidth={1.5} aria-hidden="true" />
+              Desligar selecionadas
+            </button>
+
+            <button
+              type="button"
+              disabled={tarefasPendentesSelecionadas.length === 0}
+              onClick={aoConcluirLote}
+              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill bg-btn-primary-bg px-4 text-sm font-medium text-btn-primary-text transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Check size={16} strokeWidth={1.5} aria-hidden="true" />
+              Concluir selecionadas
+            </button>
+
+            <div className="border-t-[length:var(--hairline)] border-border pt-3">
+              {confirmandoExclusao ? (
+                <div className="flex flex-col gap-3 rounded-card border border-late-border bg-late-bg p-3.5">
+                  <p className="text-xs font-medium text-late-text">
+                    {tarefasSelecionadas.length === 1
+                      ? 'Excluir 1 tarefa selecionada? Esta ação não pode ser desfeita.'
+                      : `Excluir ${tarefasSelecionadas.length} tarefas selecionadas? Esta ação não pode ser desfeita.`}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <button
+                      ref={refCancelarExclusao}
+                      type="button"
+                      onClick={() => setConfirmandoExclusao(false)}
+                      className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
+                    >
+                      Cancelar exclusão
+                    </button>
+                    <button
+                      type="button"
+                      onClick={aoConfirmarExclusaoLote}
+                      className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-pill border border-late-border bg-surface px-4 text-sm font-medium text-late-text transition-colors hover:bg-late-bg"
+                    >
+                      <Trash2 size={15} strokeWidth={1.5} aria-hidden="true" />
+                      Confirmar exclusão
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  ref={refBotaoExcluir}
+                  type="button"
+                  onClick={() => {
+                    setErro(null);
+                    setAviso(null);
+                    setConfirmandoExclusao(true);
+                  }}
+                  className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border border-late-border bg-surface px-4 text-sm font-medium text-late-text transition-colors hover:bg-late-bg"
+                >
+                  <Trash2 size={15} strokeWidth={1.5} aria-hidden="true" />
+                  Excluir selecionadas
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+
+        {tarefasSelecionadas.length === 0 && objetivosSelecionados.length > 0 && (
+          <p className="rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 py-2.5 text-sm text-text-2">
+            Arraste o grupo no Mapa para mover os objetivos juntos. Ações em
+            lote se aplicam às tarefas selecionadas.
+          </p>
+        )}
+
+        <section aria-label="Itens do Mapa" className="flex flex-col gap-3">
+          <h3 className="text-xs font-medium text-text-2">
+            Marcar itens pelo teclado ou lista
+          </h3>
+
+          {tarefas.length > 0 && (
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="mb-1 text-xs font-medium text-text-2">
+                Tarefas
+              </legend>
+              {tarefas.map((tarefa) => {
+                const chave = chaveNoTarefa(tarefa.id);
+                const marcada = nosSelecionados.has(chave);
+                const tituloObjetivo = tarefa.objetivoId
+                  ? objetivosPorId.get(tarefa.objetivoId)
+                  : null;
+                return (
+                  <label
+                    key={tarefa.id}
+                    className={`flex min-h-[44px] cursor-pointer items-center gap-3 rounded-row border px-3 py-2 text-sm transition-colors ${
+                      marcada
+                        ? 'border-focus bg-surface text-text'
+                        : 'border-border bg-canvas text-text hover:bg-fill-subtle'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={marcada}
+                      onChange={() => {
+                        setErro(null);
+                        setAviso(null);
+                        setConfirmandoExclusao(false);
+                        aoAlternarChave(chave);
+                      }}
+                      className="h-4 w-4 shrink-0 accent-focus"
+                    />
+                    <span className="min-w-0 flex-1 truncate font-medium">
+                      {tarefa.titulo}
+                    </span>
+                    <span className="shrink-0 text-xs text-text-2">
+                      {tarefa.status === 'feita'
+                        ? 'Concluída'
+                        : (tituloObjetivo ?? 'Solta')}
+                    </span>
+                  </label>
+                );
+              })}
+            </fieldset>
+          )}
+
+          {objetivos.length > 0 && (
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="mb-1 text-xs font-medium text-text-2">
+                Objetivos
+              </legend>
+              {objetivos.map((objetivo) => {
+                const chave = chaveNoObjetivo(objetivo.id);
+                const marcada = nosSelecionados.has(chave);
+                return (
+                  <label
+                    key={objetivo.id}
+                    className={`flex min-h-[44px] cursor-pointer items-center gap-3 rounded-row border px-3 py-2 text-sm transition-colors ${
+                      marcada
+                        ? 'border-focus bg-surface text-text'
+                        : 'border-border bg-canvas text-text hover:bg-fill-subtle'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={marcada}
+                      onChange={() => {
+                        setErro(null);
+                        setAviso(null);
+                        setConfirmandoExclusao(false);
+                        aoAlternarChave(chave);
+                      }}
+                      className="h-4 w-4 shrink-0 accent-focus"
+                    />
+                    <span className="min-w-0 flex-1 truncate font-medium">
+                      {objetivo.titulo}
+                    </span>
+                    <span className="shrink-0 text-xs text-text-2">
+                      Objetivo
+                    </span>
+                  </label>
+                );
+              })}
+            </fieldset>
+          )}
+        </section>
+      </div>
+    </aside>
+  );
+}
