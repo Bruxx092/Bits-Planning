@@ -15,6 +15,7 @@ function criarObjetivoBase(sobrescritas: Partial<Objetivo> = {}): Objetivo {
     titulo: 'Ler livro de arquitetura',
     paiId: null,
     importancia: 3,
+    recompensa: null,
     nomeUnidade: 'Tarefa',
     primeiraUnidade: 1,
     ultimaUnidade: 24,

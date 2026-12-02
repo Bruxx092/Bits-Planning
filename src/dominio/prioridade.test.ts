@@ -30,6 +30,7 @@ function criarObjetivoTeste(params: {
     titulo: params.titulo,
     paiId: null,
     importancia: params.importancia,
+    recompensa: null,
     nomeUnidade: 'Tarefa',
     primeiraUnidade: 1,
     ultimaUnidade: 1,

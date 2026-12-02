@@ -14,6 +14,7 @@ import {
   HANDLE_OBJETIVO_SAIDA,
   type NoObjetivoFlow,
 } from './adaptadorMapa';
+import { AnelDeProgresso } from './AnelDeProgresso';
 import {
   formatarRitmoNecessario,
   formatarTarefasRestantes,
@@ -31,6 +32,8 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
     temPendentes,
     selecionado,
     modoSelecaoMultipla,
+    marcoRecente,
+    modoAnimacao,
     aoSelecionar,
     aoDistribuir,
   } = data;
@@ -107,19 +110,29 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
                 <span className="text-text-2">
                   {progresso.feitos}/{progresso.total} tarefas
                 </span>
-                <span className="font-semibold text-text">
-                  {progresso.percentual}%
+                <span className="inline-flex items-center gap-1.5 font-semibold text-text">
+                  <AnelDeProgresso
+                    percentual={progresso.percentual}
+                    tamanho={20}
+                    espessura={2.5}
+                    animar={marcoRecente}
+                    modoAnimacao={modoAnimacao}
+                  />
+                  <span>{progresso.percentual}%</span>
                 </span>
               </div>
 
               <div
-                className="mt-1.5 h-1 w-full overflow-hidden rounded-pill bg-fill-subtle"
+                className="relative mt-1.5 h-1 w-full overflow-hidden rounded-pill bg-fill-subtle"
                 aria-hidden="true"
               >
                 <div
                   className="h-full rounded-pill bg-done-icon transition-all"
                   style={{ width: `${progresso.percentual}%` }}
                 />
+                {marcoRecente && modoAnimacao === 'normal' && (
+                  <div className="animacao-shimmer-barra pointer-events-none absolute inset-y-0 left-0 w-1/2" />
+                )}
               </div>
 
               <div className="mt-2 flex items-center justify-between gap-2 text-xs text-text-2 tabular-nums">

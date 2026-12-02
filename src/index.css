@@ -245,3 +245,258 @@
     box-shadow: none;
   }
 }
+
+@keyframes entrada-aviso-spring {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.95);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes entrada-celebracao-spring {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.92);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes check-traco-desenho {
+  0% {
+    stroke-dashoffset: 24;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes check-circulo-pop {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.4;
+  }
+  55% {
+    transform: scale(1.14);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes onda-expansiva {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+@keyframes anel-marco-pulso {
+  0% {
+    transform: scale(0.88);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes shimmer-deslize {
+  0% {
+    transform: translateX(-130%) skewX(-18deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+  80% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translateX(230%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes brilho-celebracao-pulso {
+  0% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  25% {
+    opacity: 0.95;
+    transform: scale(1.03);
+  }
+  55% {
+    opacity: 0.55;
+    transform: scale(0.99);
+  }
+  75% {
+    opacity: 0.85;
+    transform: scale(1.02);
+  }
+  100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+}
+
+@keyframes selo-conquista-pop {
+  0% {
+    transform: scale(0.6) rotate(-10deg);
+    opacity: 0;
+  }
+  55% {
+    transform: scale(1.15) rotate(4deg);
+    opacity: 1;
+  }
+  80% {
+    transform: scale(0.97) rotate(-2deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+@keyframes raio-burst-radial {
+  0% {
+    stroke-dashoffset: 14;
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  65% {
+    stroke-dashoffset: 0;
+    opacity: 0.95;
+  }
+  100% {
+    stroke-dashoffset: -14;
+    opacity: 0;
+  }
+}
+
+@keyframes metrica-cascata {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animacao-entrada-aviso {
+  animation: entrada-aviso-spring 0.45s cubic-bezier(0.22, 1.28, 0.36, 1) 1 both;
+}
+
+.animacao-entrada-celebracao {
+  animation: entrada-celebracao-spring 0.55s cubic-bezier(0.22, 1.22, 0.36, 1) 1
+    both;
+}
+
+.animacao-check-tarefa {
+  animation: check-circulo-pop 0.55s cubic-bezier(0.22, 1.3, 0.36, 1) 1 both;
+}
+
+.animacao-check-traco {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 0;
+  animation: check-traco-desenho 0.55s ease-out 0.1s 1 both;
+}
+
+.animacao-onda-check {
+  animation: onda-expansiva 0.8s ease-out 1 both;
+}
+
+.animacao-anel-marco {
+  animation: anel-marco-pulso 0.9s cubic-bezier(0.22, 1.25, 0.36, 1) 1 both;
+}
+
+.animacao-shimmer-barra {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.55),
+    transparent
+  );
+  animation: shimmer-deslize 1.1s ease-out 1 both;
+}
+
+.animacao-shimmer-card {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--done-icon) 18%, transparent),
+    transparent
+  );
+  animation: shimmer-deslize 1.6s ease-out 0.15s 1 both;
+}
+
+.animacao-brilho-celebracao {
+  background: var(--celebration-glow);
+  animation: brilho-celebracao-pulso 2.4s ease-out 1 both;
+}
+
+.brilho-celebracao-estatico {
+  background: var(--celebration-glow);
+  opacity: 0.45;
+}
+
+.animacao-selo-conquista {
+  animation: selo-conquista-pop 0.65s cubic-bezier(0.22, 1.28, 0.36, 1) 1 both;
+}
+
+.animacao-raio-burst {
+  stroke-dasharray: 14;
+  stroke-dashoffset: 14;
+  animation: raio-burst-radial 0.95s ease-out 0.12s 1 both;
+}
+
+.animacao-metrica-cascata {
+  animation: metrica-cascata 0.4s ease-out 1 both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animacao-entrada-aviso,
+  .animacao-entrada-celebracao,
+  .animacao-check-tarefa,
+  .animacao-check-traco,
+  .animacao-onda-check,
+  .animacao-anel-marco,
+  .animacao-shimmer-barra,
+  .animacao-shimmer-card,
+  .animacao-brilho-celebracao,
+  .animacao-selo-conquista,
+  .animacao-raio-burst,
+  .animacao-metrica-cascata {
+    animation: none !important;
+  }
+}

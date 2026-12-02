@@ -296,6 +296,7 @@ describe('FormularioObjetivo — meta principal (#11)', () => {
             titulo: 'Carreira',
             paiId: null,
             importancia: 4,
+            recompensa: null,
             nomeUnidade: null,
             primeiraUnidade: null,
             ultimaUnidade: null,
@@ -322,6 +323,36 @@ describe('FormularioObjetivo — meta principal (#11)', () => {
       expect.objectContaining({
         titulo: 'Estudar SQL',
         paiId: 'carreira',
+      }),
+    );
+  });
+
+  it('envia o texto opcional de recompensa ao criar objetivo (#12)', async () => {
+    const user = userEvent.setup();
+    const aoCriar = vi.fn();
+
+    render(
+      <FormularioObjetivo
+        hoje="2026-12-01"
+        aoCriar={aoCriar}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    await user.type(
+      screen.getByLabelText(/Título do objetivo/i),
+      'Terminar o livro',
+    );
+    await user.type(
+      screen.getByLabelText(/Recompensa/i),
+      'Ir ao cinema sem culpa',
+    );
+    await user.click(screen.getByRole('button', { name: /Criar objetivo/i }));
+
+    expect(aoCriar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        titulo: 'Terminar o livro',
+        recompensa: 'Ir ao cinema sem culpa',
       }),
     );
   });

@@ -37,6 +37,8 @@ import {
   interpretarConexaoTarefaObjetivo,
   type NoMapa,
 } from '../componentes/adaptadorMapa';
+import { Celebracao } from '../componentes/Celebracao';
+import { usePrefereMovimentoReduzido } from '../componentes/usePrefereMovimentoReduzido';
 import {
   FormularioObjetivo,
   type DadosFormularioObjetivo,
@@ -55,6 +57,7 @@ import {
 import { PainelResumo } from '../componentes/PainelResumo';
 import { PainelSelecaoLote } from '../componentes/PainelSelecaoLote';
 import { PainelTarefa } from '../componentes/PainelTarefa';
+import { resolverModoAnimacao } from '../dominio/conquistas';
 import { formatarDataLocal } from '../dominio/datas';
 import {
   contribuicaoDaTarefa,
@@ -90,6 +93,7 @@ function ehCampoEditavel(alvo: EventTarget | null): boolean {
 function CanvasMapa() {
   const {
     estado,
+    feedback,
     criarObjetivo,
     editarObjetivo,
     definirPaiObjetivo,
@@ -110,7 +114,20 @@ function CanvasMapa() {
     moverNos,
     organizarMapaPorDia,
     distribuirObjetivo,
+    salvarReflexaoConquista,
+    dispensarAvisoTarefa,
+    dispensarMarco,
+    dispensarCelebracao,
   } = useAppEstado();
+  const prefereMovimentoReduzido = usePrefereMovimentoReduzido();
+  const modoAnimacao = resolverModoAnimacao(
+    estado.configuracoes.animacoes,
+    prefereMovimentoReduzido,
+  );
+  const marcosRecentesIds = useMemo(
+    () => new Set(feedback.marcos.map((marco) => marco.objetivoId)),
+    [feedback.marcos],
+  );
   const { fitView, screenToFlowPosition } = useReactFlow();
   const [searchParams, setSearchParams] = useSearchParams();
   const hoje = formatarDataLocal(new Date());
@@ -276,6 +293,8 @@ function CanvasMapa() {
         nosSelecionados,
         modoSelecaoMultipla,
         arestaSelecionadaId,
+        marcosRecentesIds,
+        modoAnimacao,
         aoSelecionarObjetivo: selecionarObjetivo,
         aoSelecionarTarefa: selecionarTarefa,
         aoDistribuirObjetivo: aoDistribuirNoMapa,
@@ -288,6 +307,8 @@ function CanvasMapa() {
       nosSelecionados,
       modoSelecaoMultipla,
       arestaSelecionadaId,
+      marcosRecentesIds,
+      modoAnimacao,
       selecionarObjetivo,
       selecionarTarefa,
       aoDistribuirNoMapa,
@@ -995,6 +1016,8 @@ function CanvasMapa() {
             ritmo={ritmoObjetivoSelecionado}
             temPendentesProprias={temPendentesPropriasObjetivoSelecionado}
             quantidadeFilhos={quantidadeFilhosObjetivoSelecionado}
+            marcoRecente={marcosRecentesIds.has(objetivoSelecionado.id)}
+            modoAnimacao={modoAnimacao}
             erroExterno={erroDistribuicaoPainel}
             aoSalvar={aoSalvarObjetivo}
             aoDistribuir={aoDistribuirNoPainel}
@@ -1027,6 +1050,7 @@ function CanvasMapa() {
             alocacao={alocacaoDia}
             objetivos={estado.objetivos}
             tarefas={estado.tarefas}
+            conquistas={estado.conquistas}
             aoSelecionarObjetivo={selecionarObjetivoDoResumo}
             aoFechar={fecharResumo}
           />
@@ -1047,6 +1071,15 @@ function CanvasMapa() {
             aoFechar={fecharPainelLote}
           />
         )}
+
+        <Celebracao
+          feedback={feedback}
+          preferenciaAnimacoes={estado.configuracoes.animacoes}
+          aoDispensarTarefa={dispensarAvisoTarefa}
+          aoDispensarMarco={dispensarMarco}
+          aoDispensarCelebracao={dispensarCelebracao}
+          aoSalvarReflexao={salvarReflexaoConquista}
+        />
     </main>
   );
 }

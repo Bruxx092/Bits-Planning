@@ -20,8 +20,10 @@ describe('armazenamento (localStorage)', () => {
       objetivos: [],
       tarefas: [],
       mapa: { posicoes: {} },
+      conquistas: [],
       configuracoes: {
         limiteDiarioTarefas: ambiente.limiteDiarioTarefasPadrao,
+        animacoes: 'normal',
       },
     });
   });
@@ -35,6 +37,7 @@ describe('armazenamento (localStorage)', () => {
           titulo: 'Aprender TypeScript',
           paiId: null,
           importancia: 4,
+          recompensa: 'Sair para jantar',
           nomeUnidade: 'Tarefa',
           primeiraUnidade: 1,
           ultimaUnidade: 2,
@@ -50,6 +53,16 @@ describe('armazenamento (localStorage)', () => {
           'obj:obj-1': { x: 120, y: 45 },
         },
       },
+      conquistas: [
+        {
+          id: 'conq-1',
+          tipo: 'marco',
+          objetivoId: 'obj-1',
+          marco: 50,
+          em: '2026-11-28',
+          reflexao: null,
+        },
+      ],
     };
 
     const salvou = salvarEstado(estadoSalvo);
@@ -194,5 +207,96 @@ describe('armazenamento (localStorage)', () => {
     expect(estado.objetivos.find((o) => o.id === 'meta')?.paiId).toBeNull();
     expect(estado.objetivos.find((o) => o.id === 'filho')?.paiId).toBe('meta');
     expect(estado.objetivos.find((o) => o.id === 'auto')?.paiId).toBeNull();
+  });
+
+  it('migra dados legados sem recompensa, conquistas ou animacoes e sanitiza registros inválidos', () => {
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Sem recompensa',
+            paiId: null,
+            importancia: 3,
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-20',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+          {
+            id: 'obj-2',
+            titulo: 'Com recompensa',
+            paiId: null,
+            importancia: 3,
+            recompensa: '  Café especial  ',
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-20',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [],
+        mapa: { posicoes: {} },
+        conquistas: [
+          {
+            id: 'c-valida',
+            tipo: 'objetivo',
+            objetivoId: 'obj-1',
+            marco: 100,
+            em: '2026-12-02',
+            reflexao: 'Bom ritmo',
+          },
+          { id: 'c-invalida', tipo: 'errado', objetivoId: 'obj-1', marco: 99 },
+        ],
+        configuracoes: { limiteDiarioTarefas: 5, animacoes: 'invalido' },
+      }),
+    );
+
+    const estado = carregarEstado();
+    expect(estado.objetivos[0]?.recompensa).toBeNull();
+    expect(estado.objetivos[1]?.recompensa).toBe('Café especial');
+    expect(estado.conquistas).toEqual([
+      {
+        id: 'c-valida',
+        tipo: 'objetivo',
+        objetivoId: 'obj-1',
+        marco: 100,
+        em: '2026-12-02',
+        reflexao: 'Bom ritmo',
+      },
+    ]);
+    expect(estado.configuracoes.animacoes).toBe('normal');
+  });
+
+  it('usa animacoes reduzida como padrão quando prefers-reduced-motion está ativo no sistema', () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = (query: string) =>
+      ({
+        matches: query.includes('prefers-reduced-motion: reduce'),
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }) as MediaQueryList;
+
+    try {
+      const estado = carregarEstado();
+      expect(estado.configuracoes.animacoes).toBe('reduzida');
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
 });

@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { ResumoConquista } from '../dominio/conquistas';
 import type { MotivoFalhaConexaoTarefa } from '../dominio/mapa';
 import type {
   FalhaReplanejamento,
@@ -10,6 +11,7 @@ import type {
   EstadoApp,
   ImportanciaObjetivo,
   PosicaoMapa,
+  PreferenciaAnimacoes,
 } from '../dominio/tipos';
 import type { PlanoInicialObjetivo } from './reducer';
 
@@ -43,6 +45,7 @@ export interface EntradaCriarObjetivo {
   readonly titulo: string;
   readonly paiId?: string | null;
   readonly importancia?: ImportanciaObjetivo;
+  readonly recompensa?: string | null;
   readonly plano: PlanoInicialObjetivo;
   readonly prazo: DataLocal;
   readonly diasAtivos?: readonly DiaDaSemana[];
@@ -53,12 +56,44 @@ export interface EntradaEditarObjetivo {
   readonly titulo: string;
   readonly paiId?: string | null;
   readonly importancia?: ImportanciaObjetivo;
+  readonly recompensa?: string | null;
   readonly prazo: DataLocal;
   readonly diasAtivos: readonly DiaDaSemana[];
 }
 
+export interface FeedbackTarefaConcluida {
+  readonly id: string;
+  readonly quantidadeConcluida: number;
+  readonly feitasHoje: number;
+  readonly totalHoje: number;
+}
+
+export interface FeedbackMarcoAtingido {
+  readonly id: string;
+  readonly objetivoId: string;
+  readonly tituloObjetivo: string;
+  readonly marco: 25 | 50 | 75;
+  readonly percentualAtual: number;
+}
+
+export interface FeedbackCelebracaoObjetivo {
+  readonly conquistaId: string;
+  readonly objetivoId: string;
+  readonly tituloObjetivo: string;
+  readonly ehMeta: boolean;
+  readonly recompensa: string | null;
+  readonly resumo: ResumoConquista;
+}
+
+export interface FeedbackAtivo {
+  readonly avisoTarefa: FeedbackTarefaConcluida | null;
+  readonly marcos: readonly FeedbackMarcoAtingido[];
+  readonly celebracoes: readonly FeedbackCelebracaoObjetivo[];
+}
+
 export interface ValorAppContext {
   readonly estado: EstadoApp;
+  readonly feedback: FeedbackAtivo;
   readonly criarObjetivo: (entrada: EntradaCriarObjetivo) => void;
   readonly editarObjetivo: (entrada: EntradaEditarObjetivo) => void;
   readonly definirPaiObjetivo: (
@@ -97,6 +132,14 @@ export interface ValorAppContext {
   ) => ResultadoDistribuicaoObjetivo;
   readonly replanejarTarefasAtrasadas: () => ResultadoReplanejarAtrasadas;
   readonly atualizarLimiteDiarioTarefas: (limiteDiarioTarefas: number) => void;
+  readonly atualizarAnimacoes: (animacoes: PreferenciaAnimacoes) => void;
+  readonly salvarReflexaoConquista: (
+    conquistaId: string,
+    reflexao: string | null,
+  ) => void;
+  readonly dispensarAvisoTarefa: () => void;
+  readonly dispensarMarco: (id?: string) => void;
+  readonly dispensarCelebracao: (conquistaId?: string) => void;
 }
 
 export const AppContext = createContext<ValorAppContext | null>(null);

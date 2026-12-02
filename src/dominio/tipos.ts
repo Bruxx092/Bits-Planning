@@ -16,6 +16,7 @@ export interface Objetivo {
   readonly titulo: string;
   readonly paiId: string | null;
   readonly importancia: ImportanciaObjetivo;
+  readonly recompensa: string | null;
   readonly nomeUnidade: string | null;
   readonly primeiraUnidade: number | null;
   readonly ultimaUnidade: number | null;
@@ -39,8 +40,24 @@ export interface Tarefa {
   readonly concluidaEm: string | null;
 }
 
+export type MarcoConquista = 25 | 50 | 75 | 100;
+
+export type TipoConquista = 'marco' | 'objetivo';
+
+export interface Conquista {
+  readonly id: string;
+  readonly tipo: TipoConquista;
+  readonly objetivoId: string;
+  readonly marco: MarcoConquista;
+  readonly em: DataLocal;
+  readonly reflexao: string | null;
+}
+
+export type PreferenciaAnimacoes = 'normal' | 'reduzida' | 'desligada';
+
 export interface Configuracoes {
   readonly limiteDiarioTarefas: number;
+  readonly animacoes: PreferenciaAnimacoes;
 }
 
 export interface MapaEstado {
@@ -52,5 +69,6 @@ export interface EstadoApp {
   readonly objetivos: readonly Objetivo[];
   readonly tarefas: readonly Tarefa[];
   readonly mapa: MapaEstado;
+  readonly conquistas: readonly Conquista[];
   readonly configuracoes: Configuracoes;
 }

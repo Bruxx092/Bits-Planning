@@ -2,7 +2,10 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
+  Award,
+  CheckCircle2,
   CornerDownRight,
+  Flag,
   Gauge,
   Layers,
   ListOrdered,
@@ -10,13 +13,15 @@ import {
   X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { contarTarefasConcluidas } from '../dominio/conquistas';
+import { formatarDataExibicao } from '../dominio/datas';
 import {
   contarTarefasRestantesGlobal,
   listarHierarquiaObjetivos,
   progressoAgregado,
 } from '../dominio/hierarquia';
 import type { ResultadoAlocacaoDia } from '../dominio/prioridade';
-import type { Objetivo, Tarefa } from '../dominio/tipos';
+import type { Conquista, Objetivo, Tarefa } from '../dominio/tipos';
 import { formatarTarefasRestantes } from './formatadoresHierarquia';
 import { SeloUrgencia } from './SeloUrgencia';
 
@@ -24,6 +29,7 @@ interface PainelResumoProps {
   readonly alocacao: ResultadoAlocacaoDia;
   readonly objetivos: readonly Objetivo[];
   readonly tarefas: readonly Tarefa[];
+  readonly conquistas?: readonly Conquista[];
   readonly aoSelecionarObjetivo: (objetivoId: string) => void;
   readonly aoFechar: () => void;
 }
@@ -32,6 +38,7 @@ export function PainelResumo({
   alocacao,
   objetivos,
   tarefas,
+  conquistas = [],
   aoSelecionarObjetivo,
   aoFechar,
 }: PainelResumoProps) {
@@ -42,6 +49,31 @@ export function PainelResumo({
   const totalRestantesGlobal = useMemo(
     () => contarTarefasRestantesGlobal(objetivos, tarefas),
     [objetivos, tarefas],
+  );
+
+  const totalConcluidasAcumulado = useMemo(
+    () => contarTarefasConcluidas(tarefas),
+    [tarefas],
+  );
+
+  const objetivosPorId = useMemo(
+    () => new Map(objetivos.map((objetivo) => [objetivo.id, objetivo])),
+    [objetivos],
+  );
+
+  const idsComFilhos = useMemo(() => {
+    const ids = new Set<string>();
+    for (const objetivo of objetivos) {
+      if (objetivo.paiId !== null) {
+        ids.add(objetivo.paiId);
+      }
+    }
+    return ids;
+  }, [objetivos]);
+
+  const conquistasRecentes = useMemo(
+    () => [...conquistas].reverse(),
+    [conquistas],
   );
 
   const itensHierarquia = useMemo(
@@ -141,6 +173,20 @@ export function PainelResumo({
             {objetivos.length === 1 ? 'objetivo cadastrado' : 'objetivos cadastrados'}{' '}
             no Mapa.
           </p>
+          <div className="mt-2.5 flex items-center gap-1.5 border-t-[length:var(--hairline)] border-border pt-2.5 text-xs text-done-text tabular-nums">
+            <CheckCircle2
+              size={14}
+              strokeWidth={1.5}
+              className="shrink-0 text-done-icon"
+              aria-hidden="true"
+            />
+            <span className="font-medium">
+              Total acumulado: {totalConcluidasAcumulado}{' '}
+              {totalConcluidasAcumulado === 1
+                ? 'tarefa concluída'
+                : 'tarefas concluídas'}
+            </span>
+          </div>
         </section>
 
         <section
@@ -383,6 +429,91 @@ export function PainelResumo({
                 </li>
               ))}
             </ol>
+          )}
+        </section>
+
+        <section
+          aria-labelledby="resumo-conquistas-titulo"
+          className="flex flex-col gap-3"
+        >
+          <div className="flex items-baseline justify-between gap-2">
+            <h3
+              id="resumo-conquistas-titulo"
+              className="text-sm font-semibold tracking-[-0.015em] text-text"
+            >
+              Histórico de conquistas
+            </h3>
+            <span className="text-xs text-text-2 tabular-nums">
+              {conquistasRecentes.length}{' '}
+              {conquistasRecentes.length === 1 ? 'registro' : 'registros'}
+            </span>
+          </div>
+
+          {conquistasRecentes.length === 0 ? (
+            <p className="rounded-row border-[length:var(--hairline)] border-border bg-canvas px-4 py-4 text-xs text-text-2">
+              Nenhuma conquista registrada ainda. Conclua tarefas para atingir
+              marcos e fechar objetivos.
+            </p>
+          ) : (
+            <ul
+              aria-label="Histórico de conquistas"
+              className="flex flex-col gap-2"
+            >
+              {conquistasRecentes.map((conquista) => {
+                const objetivo = objetivosPorId.get(conquista.objetivoId);
+                const titulo = objetivo?.titulo ?? 'Objetivo';
+                const ehConclusao = conquista.tipo === 'objetivo';
+                const ehMeta = idsComFilhos.has(conquista.objetivoId);
+
+                return (
+                  <li key={conquista.id}>
+                    <button
+                      type="button"
+                      onClick={() => aoSelecionarObjetivo(conquista.objetivoId)}
+                      className="flex min-h-[44px] w-full cursor-pointer flex-col gap-1.5 rounded-row border-[length:var(--hairline)] border-border bg-canvas p-3 text-left transition-colors hover:bg-fill-subtle"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-[5px] rounded-pill border border-done-border bg-done-bg px-[10px] py-[2px] text-[11px] font-medium text-done-text tabular-nums">
+                          {ehConclusao ? (
+                            <Award
+                              size={12}
+                              strokeWidth={1.5}
+                              className="shrink-0 text-done-icon"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Flag
+                              size={12}
+                              strokeWidth={1.5}
+                              className="shrink-0 text-done-icon"
+                              aria-hidden="true"
+                            />
+                          )}
+                          {ehConclusao
+                            ? ehMeta
+                              ? 'Meta concluída'
+                              : 'Objetivo concluído'
+                            : `Marco ${conquista.marco}%`}
+                        </span>
+                        <span className="text-[11px] text-text-2 tabular-nums">
+                          {formatarDataExibicao(conquista.em)}
+                        </span>
+                      </div>
+
+                      <span className="truncate text-sm font-medium text-text">
+                        {titulo}
+                      </span>
+
+                      {conquista.reflexao && (
+                        <p className="text-xs text-text-2">
+                          “{conquista.reflexao}”
+                        </p>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </section>
       </div>
