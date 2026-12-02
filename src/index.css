@@ -245,3 +245,74 @@
     box-shadow: none;
   }
 }
+
+@keyframes check-tarefa-pulso {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.4;
+  }
+  55% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes anel-marco-pulso {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes brilho-celebracao-pulso {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  35% {
+    opacity: 0.9;
+    transform: scale(1.02);
+  }
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+}
+
+.animacao-check-tarefa {
+  animation: check-tarefa-pulso 0.6s ease-out 1 both;
+}
+
+.animacao-anel-marco {
+  animation: anel-marco-pulso 0.9s ease-out 1 both;
+}
+
+.animacao-brilho-celebracao {
+  background: var(--celebration-glow);
+  animation: brilho-celebracao-pulso 2.4s ease-out 1 both;
+}
+
+.brilho-celebracao-estatico {
+  background: var(--celebration-glow);
+  opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animacao-check-tarefa,
+  .animacao-anel-marco,
+  .animacao-brilho-celebracao {
+    animation: none !important;
+  }
+}
