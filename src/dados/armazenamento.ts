@@ -1,26 +1,48 @@
 import { ambiente } from '../config/ambiente';
+import { normalizarPreferenciaAnimacoes } from '../dominio/conquistas';
 import { podeSerFilho } from '../dominio/hierarquia';
 import { normalizarImportancia } from '../dominio/prioridade';
 import type {
+  Conquista,
   EstadoApp,
+  MarcoConquista,
   Objetivo,
   PosicaoMapa,
+  PreferenciaAnimacoes,
   Tarefa,
 } from '../dominio/tipos';
 
 type StorageLeitura = Pick<Storage, 'getItem'>;
 type StorageEscrita = Pick<Storage, 'setItem'>;
 
+export function detectarAnimacoesPadrao(): PreferenciaAnimacoes {
+  try {
+    if (
+      typeof globalThis.matchMedia === 'function' &&
+      globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return 'reduzida';
+    }
+  } catch {
+    // fallback seguro caso matchMedia não esteja disponível
+  }
+
+  return 'normal';
+}
+
 export function criarEstadoInicial(
   limiteDiarioTarefas: number = ambiente.limiteDiarioTarefasPadrao,
+  animacoes: PreferenciaAnimacoes = detectarAnimacoesPadrao(),
 ): EstadoApp {
   return {
     versao: 1,
     objetivos: [],
     tarefas: [],
     mapa: { posicoes: {} },
+    conquistas: [],
     configuracoes: {
       limiteDiarioTarefas,
+      animacoes,
     },
   };
 }
@@ -48,6 +70,58 @@ function sanitizarPosicoes(bruto: unknown): Record<string, PosicaoMapa> {
   }
 
   return posicoes;
+}
+
+function sanitizarTextoOpcional(bruto: unknown): string | null {
+  if (typeof bruto !== 'string') {
+    return null;
+  }
+  const limpo = bruto.trim();
+  return limpo.length > 0 ? limpo : null;
+}
+
+function ehMarcoValido(valor: unknown): valor is MarcoConquista {
+  return valor === 25 || valor === 50 || valor === 75 || valor === 100;
+}
+
+function sanitizarConquistas(bruto: unknown): Conquista[] {
+  if (!Array.isArray(bruto)) {
+    return [];
+  }
+
+  const conquistas: Conquista[] = [];
+  for (const item of bruto) {
+    if (typeof item !== 'object' || item === null) {
+      continue;
+    }
+    const registro = item as Record<string, unknown>;
+    const id = sanitizarTextoOpcional(registro.id);
+    const objetivoId = sanitizarTextoOpcional(registro.objetivoId);
+    const em = sanitizarTextoOpcional(registro.em);
+    const tipo = registro.tipo;
+    const marco = registro.marco;
+
+    if (
+      id === null ||
+      objetivoId === null ||
+      em === null ||
+      (tipo !== 'marco' && tipo !== 'objetivo') ||
+      !ehMarcoValido(marco)
+    ) {
+      continue;
+    }
+
+    conquistas.push({
+      id,
+      tipo,
+      objetivoId,
+      marco,
+      em,
+      reflexao: sanitizarTextoOpcional(registro.reflexao),
+    });
+  }
+
+  return conquistas;
 }
 
 export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
@@ -82,6 +156,11 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
       ? limiteSalvo
       : fallback.configuracoes.limiteDiarioTarefas;
 
+  const animacoes = normalizarPreferenciaAnimacoes(
+    configBruta.animacoes,
+    fallback.configuracoes.animacoes,
+  );
+
   const objetivosBase: Objetivo[] = dados.objetivos
     .filter(
       (item): item is Record<string, unknown> =>
@@ -94,6 +173,7 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
           ? item.paiId
           : null,
       importancia: normalizarImportancia(item.importancia),
+      recompensa: sanitizarTextoOpcional(item.recompensa),
     }));
 
   const objetivosNormalizados: Objetivo[] = [];
@@ -119,8 +199,10 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
     mapa: {
       posicoes: sanitizarPosicoes(mapaBruto.posicoes),
     },
+    conquistas: sanitizarConquistas(dados.conquistas),
     configuracoes: {
       limiteDiarioTarefas,
+      animacoes,
     },
   };
 }

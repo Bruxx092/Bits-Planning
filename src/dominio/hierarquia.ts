@@ -82,18 +82,30 @@ function coletarIdsSubarvore(
   return ids;
 }
 
+export function coletarTarefasSubarvore(
+  objetivoId: string,
+  objetivos: readonly Objetivo[],
+  tarefas: readonly Tarefa[],
+): Tarefa[] {
+  const idsSubarvore = coletarIdsSubarvore(objetivoId, objetivos);
+  if (idsSubarvore.size === 0) {
+    return [];
+  }
+
+  return tarefas.filter(
+    (tarefa) => tarefa.objetivoId !== null && idsSubarvore.has(tarefa.objetivoId),
+  );
+}
+
 export function progressoAgregado(
   objetivoId: string,
   objetivos: readonly Objetivo[],
   tarefas: readonly Tarefa[],
 ): Progresso {
-  const idsSubarvore = coletarIdsSubarvore(objetivoId, objetivos);
-  if (idsSubarvore.size === 0) {
-    return progressoDoObjetivo([]);
-  }
-
-  const tarefasSubarvore = tarefas.filter(
-    (tarefa) => tarefa.objetivoId !== null && idsSubarvore.has(tarefa.objetivoId),
+  const tarefasSubarvore = coletarTarefasSubarvore(
+    objetivoId,
+    objetivos,
+    tarefas,
   );
   return progressoDoObjetivo(tarefasSubarvore);
 }

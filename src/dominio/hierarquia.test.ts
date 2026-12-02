@@ -21,6 +21,7 @@ function criarObjetivo(
     titulo,
     paiId: null,
     importancia: 3,
+    recompensa: null,
     nomeUnidade: 'Tarefa',
     primeiraUnidade: 1,
     ultimaUnidade: 1,
