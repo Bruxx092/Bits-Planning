@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Award, CheckCircle2, Gift, X } from 'lucide-react';
+import { Award, Gift, X } from 'lucide-react';
 import { resolverModoAnimacao } from '../dominio/conquistas';
 import type { PreferenciaAnimacoes } from '../dominio/tipos';
 import type {
@@ -14,6 +14,8 @@ import { usePrefereMovimentoReduzido } from './usePrefereMovimentoReduzido';
 const TEMPO_AVISO_TAREFA_MS = 3500;
 const TEMPO_AVISO_MARCO_MS = 4500;
 const DURACAO_PULSO_CELEBRACAO_MS = 2500;
+
+const ANGULOS_RAIOS_BURST = [0, 45, 90, 135, 180, 225, 270, 315] as const;
 
 function formatarNumeroBr(valor: number): string {
   return Number.isInteger(valor)
@@ -34,6 +36,84 @@ function formatarMensagemTarefa(aviso: FeedbackTarefaConcluida): string {
   }
 
   return 'Tarefa concluída';
+}
+
+function IconeCheckAnimado({ animar }: { readonly animar: boolean }) {
+  return (
+    <span
+      className="relative inline-flex h-5 w-5 shrink-0 items-center justify-center"
+      aria-hidden="true"
+    >
+      {animar && (
+        <span className="animacao-onda-check pointer-events-none absolute inset-0 rounded-pill border border-done-icon" />
+      )}
+      <svg
+        width={18}
+        height={18}
+        viewBox="0 0 24 24"
+        fill="none"
+        className={`text-done-icon ${animar ? 'animacao-check-tarefa' : ''}`}
+      >
+        <circle
+          cx="12"
+          cy="12"
+          r="9.5"
+          stroke="currentColor"
+          strokeWidth="1.75"
+        />
+        <path
+          d="M8 12.4 10.8 15.2 16.2 9.4"
+          stroke="currentColor"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={animar ? 'animacao-check-traco' : undefined}
+        />
+      </svg>
+    </span>
+  );
+}
+
+function SeloConquistaAnimado({ animar }: { readonly animar: boolean }) {
+  return (
+    <span
+      className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center"
+      aria-hidden="true"
+    >
+      {animar && (
+        <svg
+          width={64}
+          height={64}
+          viewBox="0 0 64 64"
+          className="pointer-events-none absolute -inset-3 overflow-visible"
+        >
+          {ANGULOS_RAIOS_BURST.map((angulo, indice) => (
+            <line
+              key={angulo}
+              x1="32"
+              y1="9"
+              x2="32"
+              y2="2"
+              stroke={
+                indice % 2 === 0 ? 'var(--done-icon)' : 'var(--priority-icon)'
+              }
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              transform={`rotate(${angulo} 32 32)`}
+              className="animacao-raio-burst"
+            />
+          ))}
+        </svg>
+      )}
+      <span
+        className={`inline-flex h-10 w-10 items-center justify-center rounded-pill border border-done-border bg-done-bg text-done-icon ${
+          animar ? 'animacao-selo-conquista' : ''
+        }`}
+      >
+        <Award size={19} strokeWidth={1.5} />
+      </span>
+    </span>
+  );
 }
 
 interface CartaoCelebracaoProps {
@@ -78,16 +158,19 @@ function CartaoCelebracao({
   }
 
   const idCampoReflexao = `celebracao-reflexao-${item.conquistaId}`;
-  const mostrarBrilhoAnimado = modoAnimacao === 'normal' && pulsando;
+  const animacaoAtiva = modoAnimacao === 'normal';
+  const mostrarBrilhoAnimado = animacaoAtiva && pulsando;
   const mostrarBrilhoEstatico =
-    modoAnimacao === 'reduzida' || (modoAnimacao === 'normal' && !pulsando);
+    modoAnimacao === 'reduzida' || (animacaoAtiva && !pulsando);
 
   return (
     <section
       role="region"
       aria-label={`Celebração de ${item.tituloObjetivo}`}
       data-animacao={modoAnimacao}
-      className="pointer-events-auto relative w-full max-w-sm"
+      className={`pointer-events-auto relative w-full max-w-sm ${
+        animacaoAtiva ? 'animacao-entrada-celebracao' : ''
+      }`}
     >
       {mostrarBrilhoAnimado && (
         <div
@@ -102,15 +185,17 @@ function CartaoCelebracao({
         />
       )}
 
-      <div className="relative flex flex-col gap-3.5 rounded-card border border-done-border bg-surface p-4 shadow-sm">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex items-start gap-2.5">
-            <span
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-pill border border-done-border bg-done-bg text-done-icon"
-              aria-hidden="true"
-            >
-              <Award size={18} strokeWidth={1.5} />
-            </span>
+      <div className="relative flex flex-col gap-3.5 overflow-hidden rounded-card border border-done-border bg-surface p-4 shadow-md">
+        {mostrarBrilhoAnimado && (
+          <div
+            aria-hidden="true"
+            className="animacao-shimmer-card pointer-events-none absolute inset-y-0 left-0 w-1/2"
+          />
+        )}
+
+        <div className="relative flex items-start justify-between gap-2">
+          <div className="flex items-start gap-3">
+            <SeloConquistaAnimado animar={animacaoAtiva} />
             <div className="min-w-0">
               <p className="text-xs font-medium text-done-text">
                 {item.ehMeta ? 'Meta concluída' : 'Objetivo concluído'}
@@ -131,21 +216,30 @@ function CartaoCelebracao({
           </button>
         </div>
 
-        <dl className="grid grid-cols-3 gap-2 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3 py-2.5 text-center tabular-nums">
-          <div>
+        <dl className="relative grid grid-cols-3 gap-2 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3 py-2.5 text-center tabular-nums">
+          <div
+            className={animacaoAtiva ? 'animacao-metrica-cascata' : undefined}
+            style={animacaoAtiva ? { animationDelay: '0.1s' } : undefined}
+          >
             <dt className="text-[11px] text-text-2">Concluídas</dt>
             <dd className="mt-0.5 text-xs font-semibold text-text">
               {item.resumo.tarefas}{' '}
               {item.resumo.tarefas === 1 ? 'tarefa' : 'tarefas'}
             </dd>
           </div>
-          <div>
+          <div
+            className={animacaoAtiva ? 'animacao-metrica-cascata' : undefined}
+            style={animacaoAtiva ? { animationDelay: '0.18s' } : undefined}
+          >
             <dt className="text-[11px] text-text-2">Dias ativos</dt>
             <dd className="mt-0.5 text-xs font-semibold text-text">
               {item.resumo.dias} {item.resumo.dias === 1 ? 'dia' : 'dias'}
             </dd>
           </div>
-          <div>
+          <div
+            className={animacaoAtiva ? 'animacao-metrica-cascata' : undefined}
+            style={animacaoAtiva ? { animationDelay: '0.26s' } : undefined}
+          >
             <dt className="text-[11px] text-text-2">Ritmo médio</dt>
             <dd className="mt-0.5 text-xs font-semibold text-text">
               {formatarNumeroBr(item.resumo.ritmoMedio)}/dia
@@ -154,7 +248,7 @@ function CartaoCelebracao({
         </dl>
 
         {item.recompensa && (
-          <div className="flex items-start gap-2 rounded-row border border-done-border bg-done-bg px-3 py-2.5">
+          <div className="relative flex items-start gap-2 rounded-row border border-done-border bg-done-bg px-3 py-2.5">
             <Gift
               size={15}
               strokeWidth={1.5}
@@ -168,7 +262,7 @@ function CartaoCelebracao({
           </div>
         )}
 
-        <form onSubmit={aoEnviarReflexao} className="flex flex-col gap-2">
+        <form onSubmit={aoEnviarReflexao} className="relative flex flex-col gap-2">
           <label
             htmlFor={idCampoReflexao}
             className="text-xs font-medium text-text"
@@ -193,20 +287,20 @@ function CartaoCelebracao({
                 role="status"
                 className="text-xs font-medium text-done-text"
               >
-                Lembrança salva no histórico.
+                Lembrança salva em Mapa → Resumo.
               </span>
             ) : (
-              <span className="text-[11px] text-text-2">Opcional</span>
+              <span className="text-[11px] text-text-2">
+                Salva no Histórico de conquistas
+              </span>
             )}
 
-            <div className="flex items-center gap-2">
-              <button
-                type="submit"
-                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-pill bg-btn-primary-bg px-3.5 text-xs font-medium text-btn-primary-text transition-opacity hover:opacity-90"
-              >
-                Salvar lembrança
-              </button>
-            </div>
+            <button
+              type="submit"
+              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center rounded-pill bg-btn-primary-bg px-3.5 text-xs font-medium text-btn-primary-text transition-opacity hover:opacity-90"
+            >
+              Salvar lembrança
+            </button>
           </div>
         </form>
       </div>
@@ -235,12 +329,16 @@ function AvisoMarcoItem({
     };
   }, [marco.id, aoDispensar]);
 
+  const animacaoAtiva = modoAnimacao === 'normal';
+
   return (
     <div
       role="status"
       aria-live="polite"
       data-animacao={modoAnimacao}
-      className="pointer-events-auto flex items-center gap-2.5 rounded-card border border-done-border bg-surface px-3.5 py-2.5 shadow-sm"
+      className={`pointer-events-auto relative flex items-center gap-2.5 overflow-hidden rounded-card border border-done-border bg-surface px-3.5 py-2.5 shadow-md ${
+        animacaoAtiva ? 'animacao-entrada-aviso' : ''
+      }`}
     >
       <AnelDeProgresso
         percentual={marco.percentualAtual}
@@ -312,13 +410,22 @@ export function Celebracao({
     return null;
   }
 
+  const animacaoAtiva = modoAnimacao === 'normal';
+  const percentualHoje =
+    avisoTarefa && avisoTarefa.totalHoje > 0
+      ? Math.min(
+          100,
+          Math.round((avisoTarefa.feitasHoje / avisoTarefa.totalHoje) * 100),
+        )
+      : null;
+
   return (
     <div
       aria-label="Feedback de progresso"
-      className="pointer-events-none absolute right-4 bottom-4 left-4 z-30 flex flex-col items-end gap-2.5 sm:left-auto sm:max-w-sm"
+      className="pointer-events-none absolute right-4 bottom-4 left-4 z-30 flex flex-col items-start gap-2.5 sm:right-auto sm:max-w-sm"
     >
       {celebracoes.length > 0 && (
-        <div className="flex max-h-[75vh] w-full flex-col gap-3 overflow-y-auto p-1">
+        <div className="flex max-h-[75vh] w-full flex-col gap-3 overflow-y-auto p-2">
           {celebracoes.map((item) => (
             <CartaoCelebracao
               key={item.conquistaId}
@@ -346,27 +453,39 @@ export function Celebracao({
           role="status"
           aria-live="polite"
           data-animacao={modoAnimacao}
-          className="pointer-events-auto flex items-center gap-2 rounded-pill border border-done-border bg-done-bg py-1 pr-1.5 pl-3.5 shadow-sm"
+          className={`pointer-events-auto overflow-hidden rounded-card border border-done-border bg-surface shadow-md ${
+            animacaoAtiva ? 'animacao-entrada-aviso' : ''
+          }`}
         >
-          <CheckCircle2
-            size={16}
-            strokeWidth={1.5}
-            className={`shrink-0 text-done-icon ${
-              modoAnimacao === 'normal' ? 'animacao-check-tarefa' : ''
-            }`}
-            aria-hidden="true"
-          />
-          <span className="text-xs font-medium text-done-text tabular-nums">
-            {formatarMensagemTarefa(avisoTarefa)}
-          </span>
-          <button
-            type="button"
-            onClick={aoDispensarTarefa}
-            aria-label="Dispensar aviso de tarefa"
-            className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill text-done-text transition-colors hover:bg-surface/60"
-          >
-            <X size={14} strokeWidth={1.5} aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-2.5 bg-done-bg py-1 pr-1.5 pl-3.5">
+            <IconeCheckAnimado animar={animacaoAtiva} />
+            <div className="flex min-w-0 flex-col gap-1 py-1">
+              <span className="text-xs font-medium text-done-text tabular-nums">
+                {formatarMensagemTarefa(avisoTarefa)}
+              </span>
+              {percentualHoje !== null && (
+                <div
+                  className="h-1 w-28 overflow-hidden rounded-pill bg-surface/80"
+                  aria-hidden="true"
+                >
+                  <div
+                    className={`h-full rounded-pill bg-done-icon ${
+                      animacaoAtiva ? 'transition-all duration-700 ease-out' : ''
+                    }`}
+                    style={{ width: `${percentualHoje}%` }}
+                  />
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={aoDispensarTarefa}
+              aria-label="Dispensar aviso de tarefa"
+              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill text-done-text transition-colors hover:bg-surface/70"
+            >
+              <X size={14} strokeWidth={1.5} aria-hidden="true" />
+            </button>
+          </div>
         </div>
       )}
     </div>

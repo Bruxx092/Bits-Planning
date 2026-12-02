@@ -36,6 +36,12 @@ export function AnelDeProgresso({
       aria-label={ariaLabel}
       aria-hidden={ariaLabel ? undefined : true}
     >
+      {animar && permiteAnimacao && (
+        <span
+          aria-hidden="true"
+          className="animacao-onda-check pointer-events-none absolute inset-0 rounded-pill border border-done-icon"
+        />
+      )}
       <svg
         width={tamanho}
         height={tamanho}

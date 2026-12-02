@@ -335,7 +335,7 @@ export function PainelObjetivo({
           </div>
 
           <div
-            className="mt-3 h-1 w-full overflow-hidden rounded-pill bg-fill-subtle"
+            className="relative mt-3 h-1 w-full overflow-hidden rounded-pill bg-fill-subtle"
             role="progressbar"
             aria-valuenow={progresso.percentual}
             aria-valuemin={0}
@@ -346,6 +346,9 @@ export function PainelObjetivo({
               className="h-full rounded-pill bg-done-icon transition-all"
               style={{ width: `${progresso.percentual}%` }}
             />
+            {marcoRecente && modoAnimacao === 'normal' && (
+              <div className="animacao-shimmer-barra pointer-events-none absolute inset-y-0 left-0 w-1/2" />
+            )}
           </div>
 
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-text-2 tabular-nums">
