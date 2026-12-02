@@ -51,4 +51,29 @@ describe('Ajustes — capacidade diária (#10)', () => {
     );
     expect(carregarEstado().configuracoes.limiteDiarioTarefas).toBe(6);
   });
+
+  it('permite alterar a preferência de animações entre normal, reduzida e desligada e persiste', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <AppProvider>
+        <Ajustes />
+      </AppProvider>,
+    );
+
+    const opcaoNormal = screen.getByRole('radio', { name: /Normal/i });
+    const opcaoReduzida = screen.getByRole('radio', { name: /Reduzida/i });
+    const opcaoDesligada = screen.getByRole('radio', { name: /Desligada/i });
+
+    expect((opcaoNormal as HTMLInputElement).checked).toBe(true);
+
+    await user.click(opcaoReduzida);
+    expect((opcaoReduzida as HTMLInputElement).checked).toBe(true);
+    expect(carregarEstado().configuracoes.animacoes).toBe('reduzida');
+
+    await user.click(opcaoDesligada);
+    expect((opcaoDesligada as HTMLInputElement).checked).toBe(true);
+    expect(carregarEstado().configuracoes.animacoes).toBe('desligada');
+    expect(screen.getByRole('status').textContent).toMatch(/Animações/i);
+  });
 });

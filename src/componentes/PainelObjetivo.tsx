@@ -19,8 +19,10 @@ import type {
   DiaDaSemana,
   ImportanciaObjetivo,
   Objetivo,
+  PreferenciaAnimacoes,
 } from '../dominio/tipos';
 import type { ResultadoDistribuicaoObjetivo } from '../estado/contexto';
+import { AnelDeProgresso } from './AnelDeProgresso';
 import {
   formatarRitmoNecessario,
   formatarTarefasRestantes,
@@ -31,6 +33,7 @@ export interface DadosEdicaoObjetivo {
   readonly titulo: string;
   readonly paiId?: string | null;
   readonly importancia: ImportanciaObjetivo;
+  readonly recompensa?: string | null;
   readonly prazo: DataLocal;
   readonly diasAtivos: readonly DiaDaSemana[];
 }
@@ -42,6 +45,8 @@ interface PainelObjetivoProps {
   readonly ritmo?: ResultadoRitmoNecessario;
   readonly temPendentesProprias?: boolean;
   readonly quantidadeFilhos?: number;
+  readonly marcoRecente?: boolean;
+  readonly modoAnimacao?: PreferenciaAnimacoes;
   readonly erroExterno?: string | null;
   readonly aoSalvar: (dados: DadosEdicaoObjetivo) => void;
   readonly aoDistribuir?: (objetivoId: string) => ResultadoDistribuicaoObjetivo;
@@ -87,6 +92,8 @@ export function PainelObjetivo({
   ritmo,
   temPendentesProprias,
   quantidadeFilhos = 0,
+  marcoRecente = false,
+  modoAnimacao = 'normal',
   erroExterno = null,
   aoSalvar,
   aoDistribuir,
@@ -101,6 +108,7 @@ export function PainelObjetivo({
   const [importancia, setImportancia] = useState<ImportanciaObjetivo>(
     objetivo.importancia,
   );
+  const [recompensa, setRecompensa] = useState(objetivo.recompensa ?? '');
   const [prazo, setPrazo] = useState<DataLocal>(objetivo.prazo);
   const [diasAtivos, setDiasAtivos] = useState<DiaDaSemana[]>(() =>
     Array.from(new Set(objetivo.diasAtivos)).sort((a, b) => a - b),
@@ -213,11 +221,13 @@ export function PainelObjetivo({
     const calendarioMudou =
       prazo !== objetivo.prazo || !mesmosDias(diasAtivos, objetivo.diasAtivos);
 
+    const recompensaLimpa = recompensa.trim();
     setErro(null);
     aoSalvar({
       titulo: tituloLimpo,
       ...(objetivos ? { paiId: proximoPaiId } : {}),
       importancia,
+      recompensa: recompensaLimpa.length > 0 ? recompensaLimpa : null,
       prazo,
       diasAtivos,
     });
@@ -309,10 +319,19 @@ export function PainelObjetivo({
               </span>
             )}
 
-            <span className="text-xs text-text-2 tabular-nums">
-              {progresso.feitos}/{progresso.total} tarefas ({progresso.percentual}
-              %)
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-text-2 tabular-nums">
+                {progresso.feitos}/{progresso.total} tarefas (
+                {progresso.percentual}%)
+              </span>
+              <AnelDeProgresso
+                percentual={progresso.percentual}
+                tamanho={28}
+                espessura={3}
+                animar={marcoRecente}
+                modoAnimacao={modoAnimacao}
+              />
+            </div>
           </div>
 
           <div
@@ -472,6 +491,26 @@ export function PainelObjetivo({
               })}
             </div>
           </fieldset>
+
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="painel-objetivo-recompensa"
+              className="text-sm font-medium text-text"
+            >
+              Recompensa (opcional)
+            </label>
+            <input
+              id="painel-objetivo-recompensa"
+              type="text"
+              value={recompensa}
+              onChange={(e) => {
+                setRecompensa(e.target.value);
+                setErro(null);
+              }}
+              placeholder="Quando eu terminar, eu..."
+              className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text placeholder:text-text-3"
+            />
+          </div>
 
           {erroExibido && (
             <p

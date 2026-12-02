@@ -1830,4 +1830,110 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     );
     expect('percentual' in salvo.objetivos[0]).toBe(false);
   });
+
+  it('celebra conclusão no Mapa, salva reflexão em conquistas e exibe histórico + total acumulado no Resumo (#12)', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const prazo = dataDaquiADias(5);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Livro de Testes',
+            paiId: null,
+            importancia: 4,
+            recompensa: 'Tarde jogando sem culpa',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-1',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Tarefa 1',
+            dataPlanejada: hoje,
+            status: 'feita',
+            concluidaEm: '2026-12-01T10:00:00.000Z',
+          },
+          {
+            id: 'tar-2',
+            objetivoId: 'obj-1',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Tarefa 2',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        conquistas: [],
+        configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal' },
+      }),
+    );
+
+    const { unmount } = render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Tarefa 2\b/i }));
+    const painelTarefa = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    await user.click(
+      within(painelTarefa).getByRole('button', { name: /Concluir tarefa/i }),
+    );
+
+    const celebracao = screen.getByRole('region', {
+      name: /Celebração de Livro de Testes/i,
+    });
+    expect(within(celebracao).getByText(/Tarde jogando sem culpa/i)).toBeTruthy();
+
+    await user.type(
+      within(celebracao).getByLabelText(/O que quero lembrar desta conquista/i),
+      'Estudar 1 capítulo por dia manteve a calma.',
+    );
+    await user.click(
+      within(celebracao).getByRole('button', { name: /Salvar lembrança/i }),
+    );
+    await user.click(
+      within(celebracao).getByRole('button', {
+        name: /Dispensar celebração/i,
+      }),
+    );
+
+    // Abre Resumo e verifica total acumulado de tarefas concluídas e histórico de conquistas
+    await user.click(screen.getByRole('button', { name: /Resumo/i }));
+    const painelResumo = screen.getByRole('complementary', {
+      name: /Resumo de prioridade/i,
+    });
+    expect(
+      within(painelResumo).getByText(/2 tarefas concluídas/i),
+    ).toBeTruthy();
+    const historico = within(painelResumo).getByRole('list', {
+      name: /Histórico de conquistas/i,
+    });
+    expect(within(historico).getByText('Livro de Testes')).toBeTruthy();
+    expect(
+      within(historico).getByText(
+        /Estudar 1 capítulo por dia manteve a calma\./i,
+      ),
+    ).toBeTruthy();
+
+    // Recarregar não repete celebração
+    unmount();
+    render(<App />);
+    expect(screen.queryByRole('region', { name: /Celebração de/i })).toBeNull();
+  });
 });

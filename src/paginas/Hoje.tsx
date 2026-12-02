@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { Celebracao } from '../componentes/Celebracao';
 import { formatarFraseContribuicao } from '../componentes/formatadoresHierarquia';
 import { mensagemFalhaReplanejamento } from '../componentes/mensagensReplanejamento';
 import { PainelTarefa } from '../componentes/PainelTarefa';
@@ -33,12 +34,17 @@ import { useAppEstado } from '../estado/contexto';
 export function Hoje() {
   const {
     estado,
+    feedback,
     concluirTarefa,
     reabrirTarefa,
     editarTituloTarefa,
     conectarTarefaAoObjetivo,
     desconectarTarefaDoObjetivo,
     replanejarTarefasAtrasadas,
+    salvarReflexaoConquista,
+    dispensarAvisoTarefa,
+    dispensarMarco,
+    dispensarCelebracao,
   } = useAppEstado();
   const [tarefaSelecionadaId, setTarefaSelecionadaId] = useState<string | null>(
     null,
@@ -577,6 +583,15 @@ export function Hoje() {
           aoFechar={() => setTarefaSelecionadaId(null)}
         />
       )}
+
+      <Celebracao
+        feedback={feedback}
+        preferenciaAnimacoes={estado.configuracoes.animacoes}
+        aoDispensarTarefa={dispensarAvisoTarefa}
+        aoDispensarMarco={dispensarMarco}
+        aoDispensarCelebracao={dispensarCelebracao}
+        aoSalvarReflexao={salvarReflexaoConquista}
+      />
     </main>
   );
 }

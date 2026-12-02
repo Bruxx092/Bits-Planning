@@ -794,4 +794,154 @@ describe('Hierarquia e contribuição em Hoje (#11)', () => {
       ),
     ).toBeTruthy();
   });
+
+  it('dispara feedback de tarefa, marco e celebração dupla (filho + meta pai) em Hoje sem repetir ao recarregar (#12)', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const prazo = dataDaquiADias(4);
+    window.location.hash = '#/hoje';
+
+    // Meta Carreira (10 tarefas no total: 8 feitas, 2 pendentes hoje no filho A -> 80% -> 90% -> 100%)
+    // Filho A tem 4 tarefas: 2 feitas, 2 pendentes hoje (50% -> 75% [marco!] -> 100% [objetivo + meta!])
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'meta-carreira',
+            titulo: 'Carreira',
+            paiId: null,
+            importancia: 5,
+            recompensa: 'Viagem de fim de semana',
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:00:00.000Z',
+          },
+          {
+            id: 'obj-a',
+            titulo: 'Arquitetura',
+            paiId: 'meta-carreira',
+            importancia: 4,
+            recompensa: 'Jantar especial',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 4,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:05:00.000Z',
+          },
+          {
+            id: 'obj-b',
+            titulo: 'Portfolio',
+            paiId: 'meta-carreira',
+            importancia: 3,
+            recompensa: null,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 6,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'concluido',
+            criadoEm: '2026-12-01T09:10:00.000Z',
+          },
+        ],
+        tarefas: [
+          ...Array.from({ length: 6 }, (_, i) => ({
+            id: `b-${i + 1}`,
+            objetivoId: 'obj-b',
+            unidade: i + 1,
+            parte: 1,
+            titulo: `Portfolio ${i + 1}`,
+            dataPlanejada: dataDaquiADias(-1),
+            status: 'feita',
+            concluidaEm: '2026-12-01T10:00:00.000Z',
+          })),
+          {
+            id: 'a-1',
+            objetivoId: 'obj-a',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Arquitetura 1',
+            dataPlanejada: dataDaquiADias(-1),
+            status: 'feita',
+            concluidaEm: '2026-12-01T11:00:00.000Z',
+          },
+          {
+            id: 'a-2',
+            objetivoId: 'obj-a',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Arquitetura 2',
+            dataPlanejada: dataDaquiADias(-1),
+            status: 'feita',
+            concluidaEm: '2026-12-01T12:00:00.000Z',
+          },
+          {
+            id: 'a-3',
+            objetivoId: 'obj-a',
+            unidade: 3,
+            parte: 1,
+            titulo: 'Arquitetura 3',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'a-4',
+            objetivoId: 'obj-a',
+            unidade: 4,
+            parte: 1,
+            titulo: 'Arquitetura 4',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        conquistas: [],
+        configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal' },
+      }),
+    );
+
+    const { unmount } = render(<App />);
+
+    // Ao abrir sem transição, nenhuma celebração ou aviso aparece
+    expect(screen.queryByRole('region', { name: /Celebração de/i })).toBeNull();
+    expect(screen.queryByText(/Tarefa 1 de 2 hoje/i)).toBeNull();
+
+    // Conclui Arquitetura 3 -> "Tarefa 1 de 2 hoje" e marco de 75% em Arquitetura
+    await user.click(
+      screen.getByRole('button', { name: /^Concluir Arquitetura 3$/i }),
+    );
+    expect(screen.getByText(/Tarefa 1 de 2 hoje/i)).toBeTruthy();
+    expect(screen.getByText(/Marco de 75% atingido/i)).toBeTruthy();
+
+    // Conclui Arquitetura 4 -> 100% em Arquitetura e 90% -> 100% em Carreira
+    await user.click(
+      screen.getByRole('button', { name: /^Concluir Arquitetura 4$/i }),
+    );
+    expect(
+      screen.getByRole('region', { name: /Celebração de Arquitetura/i }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('region', { name: /Celebração de Carreira/i }),
+    ).toBeTruthy();
+    expect(screen.getByText(/Jantar especial/i)).toBeTruthy();
+    expect(screen.getByText(/Viagem de fim de semana/i)).toBeTruthy();
+
+    // Recarregar o app sem mudar progresso não repete nenhuma celebração
+    unmount();
+    render(<App />);
+    expect(screen.queryByRole('region', { name: /Celebração de/i })).toBeNull();
+    expect(screen.queryByText(/Marco de 75% atingido/i)).toBeNull();
+  });
 });

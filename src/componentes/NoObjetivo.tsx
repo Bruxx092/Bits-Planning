@@ -14,6 +14,7 @@ import {
   HANDLE_OBJETIVO_SAIDA,
   type NoObjetivoFlow,
 } from './adaptadorMapa';
+import { AnelDeProgresso } from './AnelDeProgresso';
 import {
   formatarRitmoNecessario,
   formatarTarefasRestantes,
@@ -31,6 +32,8 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
     temPendentes,
     selecionado,
     modoSelecaoMultipla,
+    marcoRecente,
+    modoAnimacao,
     aoSelecionar,
     aoDistribuir,
   } = data;
@@ -107,8 +110,15 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
                 <span className="text-text-2">
                   {progresso.feitos}/{progresso.total} tarefas
                 </span>
-                <span className="font-semibold text-text">
-                  {progresso.percentual}%
+                <span className="inline-flex items-center gap-1.5 font-semibold text-text">
+                  <AnelDeProgresso
+                    percentual={progresso.percentual}
+                    tamanho={20}
+                    espessura={2.5}
+                    animar={marcoRecente}
+                    modoAnimacao={modoAnimacao}
+                  />
+                  <span>{progresso.percentual}%</span>
                 </span>
               </div>
 

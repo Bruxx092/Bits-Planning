@@ -11,6 +11,7 @@ function criarObjetivo(parcial: Partial<Objetivo> = {}): Objetivo {
     titulo: 'Fundamentos de Arquitetura',
     paiId: null,
     importancia: 3,
+    recompensa: null,
     nomeUnidade: 'Capítulo',
     primeiraUnidade: 4,
     ultimaUnidade: 27,
@@ -73,6 +74,7 @@ describe('PainelObjetivo (T08)', () => {
     expect(aoSalvar).toHaveBeenCalledWith({
       titulo: 'Arquitetura Limpa',
       importancia: 3,
+      recompensa: null,
       prazo: '2026-12-10',
       diasAtivos: [1, 2, 3, 4, 5],
     });
@@ -87,6 +89,7 @@ describe('PainelObjetivo (T08)', () => {
     expect(aoSalvar).toHaveBeenLastCalledWith({
       titulo: 'Arquitetura Limpa',
       importancia: 3,
+      recompensa: null,
       prazo: '2026-12-20',
       diasAtivos: [1, 2, 3, 4, 5, 6],
     });
@@ -381,6 +384,37 @@ describe('PainelObjetivo (T08)', () => {
     expect(aoSalvar).toHaveBeenCalledWith(
       expect.objectContaining({
         paiId: 'B',
+      }),
+    );
+  });
+
+  it('permite editar e salvar a recompensa opcional do objetivo (#12)', async () => {
+    const user = userEvent.setup();
+    const aoSalvar = vi.fn();
+
+    render(
+      <PainelObjetivo
+        objetivo={criarObjetivo({ recompensa: 'Café especial' })}
+        progresso={PROGRESSO_PADRAO}
+        aoSalvar={aoSalvar}
+        aoPausar={vi.fn()}
+        aoRetomar={vi.fn()}
+        aoConcluir={vi.fn()}
+        aoExcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    const campoRecompensa = screen.getByLabelText(/Recompensa/i);
+    expect((campoRecompensa as HTMLInputElement).value).toBe('Café especial');
+
+    await user.clear(campoRecompensa);
+    await user.type(campoRecompensa, 'Passar o domingo descansando');
+    await user.click(screen.getByRole('button', { name: /Salvar alterações/i }));
+
+    expect(aoSalvar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recompensa: 'Passar o domingo descansando',
       }),
     );
   });

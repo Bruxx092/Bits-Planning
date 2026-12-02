@@ -21,6 +21,7 @@ import type {
   EstadoApp,
   Objetivo,
   PosicaoMapa,
+  PreferenciaAnimacoes,
   Tarefa,
 } from '../dominio/tipos';
 
@@ -37,6 +38,8 @@ export interface DadosNoObjetivo extends Record<string, unknown> {
   readonly temPendentes: boolean;
   readonly selecionado: boolean;
   readonly modoSelecaoMultipla: boolean;
+  readonly marcoRecente: boolean;
+  readonly modoAnimacao: PreferenciaAnimacoes;
   readonly aoSelecionar: (
     objetivoId: string,
     alternarMultiplo: boolean,
@@ -187,6 +190,8 @@ export interface EntradaElementosMapa {
   readonly nosSelecionados: ReadonlySet<string>;
   readonly modoSelecaoMultipla?: boolean;
   readonly arestaSelecionadaId?: string | null;
+  readonly marcosRecentesIds?: ReadonlySet<string>;
+  readonly modoAnimacao?: PreferenciaAnimacoes;
   readonly aoSelecionarObjetivo: (
     objetivoId: string,
     alternarMultiplo: boolean,
@@ -211,6 +216,8 @@ export function construirElementosMapa({
   nosSelecionados,
   modoSelecaoMultipla = false,
   arestaSelecionadaId = null,
+  marcosRecentesIds,
+  modoAnimacao = 'normal',
   aoSelecionarObjetivo,
   aoSelecionarTarefa,
   aoDistribuirObjetivo,
@@ -287,6 +294,8 @@ export function construirElementosMapa({
         temPendentes: temPendentesDiretas,
         selecionado,
         modoSelecaoMultipla,
+        marcoRecente: marcosRecentesIds?.has(objetivo.id) ?? false,
+        modoAnimacao,
         aoSelecionar: aoSelecionarObjetivo,
         aoDistribuir: aoDistribuirObjetivo,
       },

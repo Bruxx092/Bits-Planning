@@ -194,6 +194,7 @@ export function FormularioObjetivo({
   const [paiId, setPaiId] = useState('');
   const [importancia, setImportancia] =
     useState<ImportanciaObjetivo>(IMPORTANCIA_PADRAO);
+  const [recompensa, setRecompensa] = useState('');
   const [modo, setModo] = useState<ModoCriacao>('quantidade');
   const [quantidadeTexto, setQuantidadeTexto] = useState('12');
   const [nomeUnidade, setNomeUnidade] = useState('Capítulo');
@@ -284,11 +285,13 @@ export function FormularioObjetivo({
       return;
     }
 
+    const recompensaLimpa = recompensa.trim();
     setErro(null);
     aoCriar({
       titulo: tituloLimpo,
       paiId: paiId.length > 0 ? paiId : null,
       importancia,
+      recompensa: recompensaLimpa.length > 0 ? recompensaLimpa : null,
       plano: resultadoPlano.plano,
       prazo,
       diasAtivos,
@@ -588,6 +591,26 @@ export function FormularioObjetivo({
             As tarefas serão distribuídas apenas nos dias marcados até o prazo.
           </p>
         </fieldset>
+
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="objetivo-recompensa"
+            className="text-sm font-medium text-text"
+          >
+            Recompensa (opcional)
+          </label>
+          <input
+            id="objetivo-recompensa"
+            type="text"
+            value={recompensa}
+            onChange={(e) => setRecompensa(e.target.value)}
+            placeholder="Quando eu terminar, eu..."
+            className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text placeholder:text-text-3"
+          />
+          <p className="text-xs text-text-2">
+            Aparece na celebração ao concluir este objetivo ou meta.
+          </p>
+        </div>
 
         {erro && (
           <p
