@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { carregarEstado, salvarEstado } from '../dados/armazenamento';
+import { resumoDaConquistaDoObjetivo } from '../dominio/conquistas';
 import { formatarDataLocal } from '../dominio/datas';
-import { podeSerFilho } from '../dominio/hierarquia';
+import { podeSerFilho, progressoAgregado } from '../dominio/hierarquia';
 import {
   conectarTarefa,
   conectarTarefas,
@@ -10,29 +11,250 @@ import {
   desconectarTarefas,
   extrairMotivoFalhaConexaoTarefa,
 } from '../dominio/mapa';
+import { progressoDoObjetivo } from '../dominio/progresso';
 import {
   extrairMotivoFalhaReplanejamento,
+  listarTarefasDeHoje,
   replanejar,
   replanejarAtrasadas,
 } from '../dominio/tarefas';
-import type { PosicaoMapa } from '../dominio/tipos';
+import type {
+  EstadoApp,
+  PosicaoMapa,
+  PreferenciaAnimacoes,
+} from '../dominio/tipos';
 import {
   AppContext,
   type EntradaCriarObjetivo,
   type EntradaCriarTarefaLivre,
   type EntradaEditarObjetivo,
+  type FeedbackAtivo,
+  type FeedbackCelebracaoObjetivo,
+  type FeedbackMarcoAtingido,
   type ResultadoConexaoTarefa,
   type ResultadoDistribuicaoObjetivo,
   type ResultadoHierarquiaObjetivo,
   type ResultadoReplanejarAtrasadas,
 } from './contexto';
-import { estadoReducer } from './reducer';
+import { estadoReducer, type AcaoApp } from './reducer';
+
+const FEEDBACK_VAZIO: FeedbackAtivo = {
+  avisoTarefa: null,
+  marcos: [],
+  celebracoes: [],
+};
+
+interface EstadoProvider {
+  readonly estado: EstadoApp;
+  readonly feedback: FeedbackAtivo;
+}
+
+type AcaoProvider =
+  | { readonly kind: 'APP'; readonly acao: AcaoApp; readonly eventoId?: string }
+  | { readonly kind: 'DISPENSAR_AVISO_TAREFA' }
+  | { readonly kind: 'DISPENSAR_MARCO'; readonly id?: string }
+  | { readonly kind: 'DISPENSAR_CELEBRACAO'; readonly conquistaId?: string };
+
+function calcularFeedbackTransicao(
+  anterior: EstadoProvider,
+  proximoEstado: EstadoApp,
+  acao: AcaoApp,
+  eventoId: string,
+): FeedbackAtivo {
+  const novasConquistas = proximoEstado.conquistas.slice(
+    anterior.estado.conquistas.length,
+  );
+
+  let avisoTarefa = anterior.feedback.avisoTarefa;
+  if (acao.type === 'CONCLUIR_TAREFA' || acao.type === 'CONCLUIR_TAREFAS') {
+    const feitasAntes = anterior.estado.tarefas.filter(
+      (tarefa) => tarefa.status === 'feita',
+    ).length;
+    const feitasDepois = proximoEstado.tarefas.filter(
+      (tarefa) => tarefa.status === 'feita',
+    ).length;
+    const quantidadeConcluida = Math.max(1, feitasDepois - feitasAntes);
+    const hoje = acao.payload.hoje ?? formatarDataLocal(new Date());
+    const tarefasDeHoje = listarTarefasDeHoje(
+      proximoEstado.objetivos,
+      proximoEstado.tarefas,
+      hoje,
+    );
+    const progressoHoje = progressoDoObjetivo(tarefasDeHoje);
+
+    avisoTarefa = {
+      id: eventoId,
+      quantidadeConcluida,
+      feitasHoje: progressoHoje.feitos,
+      totalHoje: progressoHoje.total,
+    };
+  }
+
+  let marcos: readonly FeedbackMarcoAtingido[] = anterior.feedback.marcos;
+  let celebracoes: readonly FeedbackCelebracaoObjetivo[] =
+    anterior.feedback.celebracoes;
+
+  if (novasConquistas.length > 0) {
+    const objetivosPorId = new Map(
+      proximoEstado.objetivos.map((objetivo) => [objetivo.id, objetivo]),
+    );
+    const proximosMarcos = [...marcos];
+    const proximasCelebracoes = [...celebracoes];
+
+    for (const conquista of novasConquistas) {
+      const objetivo = objetivosPorId.get(conquista.objetivoId);
+      if (!objetivo) {
+        continue;
+      }
+
+      if (conquista.tipo === 'marco' && conquista.marco !== 100) {
+        const progresso = progressoAgregado(
+          objetivo.id,
+          proximoEstado.objetivos,
+          proximoEstado.tarefas,
+        );
+        const indiceExistente = proximosMarcos.findIndex(
+          (item) => item.objetivoId === objetivo.id,
+        );
+        const novoMarco: FeedbackMarcoAtingido = {
+          id: conquista.id,
+          objetivoId: objetivo.id,
+          tituloObjetivo: objetivo.titulo,
+          marco: conquista.marco,
+          percentualAtual: progresso.percentual,
+        };
+        if (indiceExistente >= 0) {
+          proximosMarcos[indiceExistente] = novoMarco;
+        } else {
+          proximosMarcos.push(novoMarco);
+        }
+      } else if (conquista.tipo === 'objetivo') {
+        const jaNaFila = proximasCelebracoes.some(
+          (item) => item.conquistaId === conquista.id,
+        );
+        if (!jaNaFila) {
+          const ehMeta = proximoEstado.objetivos.some(
+            (item) => item.paiId === objetivo.id,
+          );
+          proximasCelebracoes.push({
+            conquistaId: conquista.id,
+            objetivoId: objetivo.id,
+            tituloObjetivo: objetivo.titulo,
+            ehMeta,
+            recompensa: objetivo.recompensa,
+            resumo: resumoDaConquistaDoObjetivo(
+              objetivo.id,
+              proximoEstado.objetivos,
+              proximoEstado.tarefas,
+            ),
+          });
+        }
+      }
+    }
+
+    marcos = proximosMarcos;
+    celebracoes = proximasCelebracoes;
+  }
+
+  if (acao.type === 'EXCLUIR_OBJETIVO') {
+    const idRemovido = acao.payload.objetivoId;
+    marcos = marcos.filter((item) => item.objetivoId !== idRemovido);
+    celebracoes = celebracoes.filter((item) => item.objetivoId !== idRemovido);
+  }
+
+  return {
+    avisoTarefa,
+    marcos,
+    celebracoes,
+  };
+}
+
+function providerReducer(
+  atual: EstadoProvider,
+  acao: AcaoProvider,
+): EstadoProvider {
+  switch (acao.kind) {
+    case 'DISPENSAR_AVISO_TAREFA':
+      if (atual.feedback.avisoTarefa === null) {
+        return atual;
+      }
+      return {
+        ...atual,
+        feedback: {
+          ...atual.feedback,
+          avisoTarefa: null,
+        },
+      };
+
+    case 'DISPENSAR_MARCO': {
+      const proximosMarcos = acao.id
+        ? atual.feedback.marcos.filter((item) => item.id !== acao.id)
+        : [];
+      if (proximosMarcos.length === atual.feedback.marcos.length) {
+        return atual;
+      }
+      return {
+        ...atual,
+        feedback: {
+          ...atual.feedback,
+          marcos: proximosMarcos,
+        },
+      };
+    }
+
+    case 'DISPENSAR_CELEBRACAO': {
+      const proximasCelebracoes = acao.conquistaId
+        ? atual.feedback.celebracoes.filter(
+            (item) => item.conquistaId !== acao.conquistaId,
+          )
+        : [];
+      if (proximasCelebracoes.length === atual.feedback.celebracoes.length) {
+        return atual;
+      }
+      return {
+        ...atual,
+        feedback: {
+          ...atual.feedback,
+          celebracoes: proximasCelebracoes,
+        },
+      };
+    }
+
+    case 'APP': {
+      const proximoEstado = estadoReducer(atual.estado, acao.acao);
+      if (proximoEstado === atual.estado) {
+        return atual;
+      }
+
+      const proximoFeedback = calcularFeedbackTransicao(
+        atual,
+        proximoEstado,
+        acao.acao,
+        acao.eventoId ?? 'evento-feedback',
+      );
+
+      return {
+        estado: proximoEstado,
+        feedback: proximoFeedback,
+      };
+    }
+  }
+}
 
 export function AppProvider({ children }: { readonly children: ReactNode }) {
-  const [estado, dispatch] = useReducer(estadoReducer, undefined, () =>
-    carregarEstado(),
+  const [{ estado, feedback }, dispatchProvider] = useReducer(
+    providerReducer,
+    undefined,
+    () => ({
+      estado: carregarEstado(),
+      feedback: FEEDBACK_VAZIO,
+    }),
   );
   const estadoAnteriorRef = useRef(estado);
+
+  const dispatch = useCallback((acao: AcaoApp, eventoId?: string) => {
+    dispatchProvider({ kind: 'APP', acao, eventoId });
+  }, []);
 
   useEffect(() => {
     if (estadoAnteriorRef.current === estado) {
@@ -43,30 +265,37 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     salvarEstado(estado);
   }, [estado]);
 
-  const criarObjetivo = useCallback((entrada: EntradaCriarObjetivo) => {
-    const agora = new Date();
-    dispatch({
-      type: 'CRIAR_OBJETIVO',
-      payload: {
-        idObjetivo: crypto.randomUUID(),
-        titulo: entrada.titulo,
-        paiId: entrada.paiId,
-        importancia: entrada.importancia,
-        plano: entrada.plano,
-        prazo: entrada.prazo,
-        diasAtivos: entrada.diasAtivos,
-        hoje: formatarDataLocal(agora),
-        criadoEm: agora.toISOString(),
-      },
-    });
-  }, []);
+  const criarObjetivo = useCallback(
+    (entrada: EntradaCriarObjetivo) => {
+      const agora = new Date();
+      dispatch({
+        type: 'CRIAR_OBJETIVO',
+        payload: {
+          idObjetivo: crypto.randomUUID(),
+          titulo: entrada.titulo,
+          paiId: entrada.paiId,
+          importancia: entrada.importancia,
+          recompensa: entrada.recompensa,
+          plano: entrada.plano,
+          prazo: entrada.prazo,
+          diasAtivos: entrada.diasAtivos,
+          hoje: formatarDataLocal(agora),
+          criadoEm: agora.toISOString(),
+        },
+      });
+    },
+    [dispatch],
+  );
 
-  const editarObjetivo = useCallback((entrada: EntradaEditarObjetivo) => {
-    dispatch({
-      type: 'EDITAR_OBJETIVO',
-      payload: entrada,
-    });
-  }, []);
+  const editarObjetivo = useCallback(
+    (entrada: EntradaEditarObjetivo) => {
+      dispatch({
+        type: 'EDITAR_OBJETIVO',
+        payload: entrada,
+      });
+    },
+    [dispatch],
+  );
 
   const definirPaiObjetivo = useCallback(
     (
@@ -89,80 +318,121 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       });
       return { ok: true };
     },
-    [estado.objetivos],
+    [dispatch, estado.objetivos],
   );
 
-  const pausarObjetivo = useCallback((objetivoId: string) => {
-    dispatch({
-      type: 'PAUSAR_OBJETIVO',
-      payload: { objetivoId },
-    });
-  }, []);
+  const pausarObjetivo = useCallback(
+    (objetivoId: string) => {
+      dispatch({
+        type: 'PAUSAR_OBJETIVO',
+        payload: { objetivoId },
+      });
+    },
+    [dispatch],
+  );
 
-  const retomarObjetivo = useCallback((objetivoId: string) => {
-    dispatch({
-      type: 'RETOMAR_OBJETIVO',
-      payload: { objetivoId },
-    });
-  }, []);
+  const retomarObjetivo = useCallback(
+    (objetivoId: string) => {
+      dispatch({
+        type: 'RETOMAR_OBJETIVO',
+        payload: { objetivoId },
+      });
+    },
+    [dispatch],
+  );
 
-  const concluirObjetivo = useCallback((objetivoId: string) => {
-    dispatch({
-      type: 'CONCLUIR_OBJETIVO',
-      payload: { objetivoId },
-    });
-  }, []);
+  const concluirObjetivo = useCallback(
+    (objetivoId: string) => {
+      const agora = new Date();
+      dispatch(
+        {
+          type: 'CONCLUIR_OBJETIVO',
+          payload: {
+            objetivoId,
+            hoje: formatarDataLocal(agora),
+          },
+        },
+        crypto.randomUUID(),
+      );
+    },
+    [dispatch],
+  );
 
-  const excluirObjetivo = useCallback((objetivoId: string) => {
-    dispatch({
-      type: 'EXCLUIR_OBJETIVO',
-      payload: { objetivoId },
-    });
-  }, []);
+  const excluirObjetivo = useCallback(
+    (objetivoId: string) => {
+      dispatch({
+        type: 'EXCLUIR_OBJETIVO',
+        payload: { objetivoId },
+      });
+    },
+    [dispatch],
+  );
 
-  const concluirTarefa = useCallback((tarefaId: string) => {
-    dispatch({
-      type: 'CONCLUIR_TAREFA',
-      payload: {
-        tarefaId,
-        concluidaEm: new Date().toISOString(),
-      },
-    });
-  }, []);
+  const concluirTarefa = useCallback(
+    (tarefaId: string) => {
+      const agora = new Date();
+      dispatch(
+        {
+          type: 'CONCLUIR_TAREFA',
+          payload: {
+            tarefaId,
+            concluidaEm: agora.toISOString(),
+            hoje: formatarDataLocal(agora),
+          },
+        },
+        crypto.randomUUID(),
+      );
+    },
+    [dispatch],
+  );
 
-  const concluirTarefas = useCallback((tarefaIds: readonly string[]) => {
-    if (tarefaIds.length === 0) {
-      return;
-    }
-    dispatch({
-      type: 'CONCLUIR_TAREFAS',
-      payload: {
-        tarefaIds,
-        concluidaEm: new Date().toISOString(),
-      },
-    });
-  }, []);
+  const concluirTarefas = useCallback(
+    (tarefaIds: readonly string[]) => {
+      if (tarefaIds.length === 0) {
+        return;
+      }
+      const agora = new Date();
+      dispatch(
+        {
+          type: 'CONCLUIR_TAREFAS',
+          payload: {
+            tarefaIds,
+            concluidaEm: agora.toISOString(),
+            hoje: formatarDataLocal(agora),
+          },
+        },
+        crypto.randomUUID(),
+      );
+    },
+    [dispatch],
+  );
 
-  const excluirTarefas = useCallback((tarefaIds: readonly string[]) => {
-    if (tarefaIds.length === 0) {
-      return;
-    }
-    dispatch({
-      type: 'EXCLUIR_TAREFAS',
-      payload: {
-        tarefaIds,
-      },
-    });
-  }, []);
+  const excluirTarefas = useCallback(
+    (tarefaIds: readonly string[]) => {
+      if (tarefaIds.length === 0) {
+        return;
+      }
+      dispatch({
+        type: 'EXCLUIR_TAREFAS',
+        payload: {
+          tarefaIds,
+        },
+      });
+    },
+    [dispatch],
+  );
 
-  const reabrirTarefa = useCallback((tarefaId: string) => {
-    dispatch({
-      type: 'REABRIR_TAREFA',
-      payload: {
-        tarefaId,
-      },
-    });
-  }, []);
+  const reabrirTarefa = useCallback(
+    (tarefaId: string) => {
+      dispatch({
+        type: 'REABRIR_TAREFA',
+        payload: {
+          tarefaId,
+        },
+      });
+    },
+    [dispatch],
+  );
 
   const criarTarefaLivre = useCallback(
     (entrada?: EntradaCriarTarefaLivre): string => {
@@ -177,18 +447,21 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       });
       return idTarefa;
     },
-    [],
+    [dispatch],
   );
 
-  const editarTituloTarefa = useCallback((tarefaId: string, titulo: string) => {
-    dispatch({
-      type: 'EDITAR_TITULO_TAREFA',
-      payload: {
-        tarefaId,
-        titulo,
-      },
-    });
-  }, []);
+  const editarTituloTarefa = useCallback(
+    (tarefaId: string, titulo: string) => {
+      dispatch({
+        type: 'EDITAR_TITULO_TAREFA',
+        payload: {
+          tarefaId,
+          titulo,
+        },
+      });
+    },
+    [dispatch],
+  );
 
   const conectarTarefaAoObjetivo = useCallback(
     (tarefaId: string, objetivoId: string): ResultadoConexaoTarefa => {
@@ -211,7 +484,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       });
       return { ok: true };
     },
-    [estado.tarefas],
+    [dispatch, estado.tarefas],
   );
 
   const desconectarTarefaDoObjetivo = useCallback(
@@ -234,7 +507,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       });
       return { ok: true };
     },
-    [estado.tarefas],
+    [dispatch, estado.tarefas],
   );
 
   const conectarTarefasAoObjetivo = useCallback(
@@ -261,7 +534,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       });
       return { ok: true };
     },
-    [estado.tarefas],
+    [dispatch, estado.tarefas],
   );
 
   const desconectarTarefasDoObjetivo = useCallback(
@@ -284,18 +557,21 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       });
       return { ok: true };
     },
-    [estado.tarefas],
+    [dispatch, estado.tarefas],
   );
 
-  const moverNo = useCallback((chaveNo: string, posicao: PosicaoMapa) => {
-    dispatch({
-      type: 'MOVER_NO',
-      payload: {
-        chaveNo,
-        posicao,
-      },
-    });
-  }, []);
+  const moverNo = useCallback(
+    (chaveNo: string, posicao: PosicaoMapa) => {
+      dispatch({
+        type: 'MOVER_NO',
+        payload: {
+          chaveNo,
+          posicao,
+        },
+      });
+    },
+    [dispatch],
+  );
 
   const moverNos = useCallback(
     (posicoes: Readonly<Record<string, PosicaoMapa>>) => {
@@ -306,12 +582,12 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
         },
       });
     },
-    [],
+    [dispatch],
   );
 
   const organizarMapaPorDia = useCallback(() => {
     dispatch({ type: 'ORGANIZAR_POR_DIA' });
-  }, []);
+  }, [dispatch]);
 
   const distribuirObjetivo = useCallback(
     (objetivoId: string): ResultadoDistribuicaoObjetivo => {
@@ -337,7 +613,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       });
       return { ok: true };
     },
-    [estado.objetivos, estado.tarefas],
+    [dispatch, estado.objetivos, estado.tarefas],
   );
 
   const replanejarTarefasAtrasadas = useCallback((): ResultadoReplanejarAtrasadas => {
@@ -354,7 +630,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       replanejados: resultado.replanejados,
       falhas: resultado.falhas,
     };
-  }, [estado.objetivos, estado.tarefas]);
+  }, [dispatch, estado.objetivos, estado.tarefas]);
 
   const atualizarLimiteDiarioTarefas = useCallback(
     (limiteDiarioTarefas: number) => {
@@ -363,12 +639,45 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
         payload: { limiteDiarioTarefas },
       });
     },
-    [],
+    [dispatch],
   );
+
+  const atualizarAnimacoes = useCallback(
+    (animacoes: PreferenciaAnimacoes) => {
+      dispatch({
+        type: 'ATUALIZAR_ANIMACOES',
+        payload: { animacoes },
+      });
+    },
+    [dispatch],
+  );
+
+  const salvarReflexaoConquista = useCallback(
+    (conquistaId: string, reflexao: string | null) => {
+      dispatch({
+        type: 'SALVAR_REFLEXAO_CONQUISTA',
+        payload: { conquistaId, reflexao },
+      });
+    },
+    [dispatch],
+  );
+
+  const dispensarAvisoTarefa = useCallback(() => {
+    dispatchProvider({ kind: 'DISPENSAR_AVISO_TAREFA' });
+  }, []);
+
+  const dispensarMarco = useCallback((id?: string) => {
+    dispatchProvider({ kind: 'DISPENSAR_MARCO', id });
+  }, []);
+
+  const dispensarCelebracao = useCallback((conquistaId?: string) => {
+    dispatchProvider({ kind: 'DISPENSAR_CELEBRACAO', conquistaId });
+  }, []);
 
   const valor = useMemo(
     () => ({
       estado,
+      feedback,
       criarObjetivo,
       editarObjetivo,
       definirPaiObjetivo,
@@ -392,9 +701,15 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       distribuirObjetivo,
       replanejarTarefasAtrasadas,
       atualizarLimiteDiarioTarefas,
+      atualizarAnimacoes,
+      salvarReflexaoConquista,
+      dispensarAvisoTarefa,
+      dispensarMarco,
+      dispensarCelebracao,
     }),
     [
       estado,
+      feedback,
       criarObjetivo,
       editarObjetivo,
       definirPaiObjetivo,
@@ -418,6 +733,11 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       distribuirObjetivo,
       replanejarTarefasAtrasadas,
       atualizarLimiteDiarioTarefas,
+      atualizarAnimacoes,
+      salvarReflexaoConquista,
+      dispensarAvisoTarefa,
+      dispensarMarco,
+      dispensarCelebracao,
     ],
   );
 

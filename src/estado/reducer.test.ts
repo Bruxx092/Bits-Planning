@@ -14,6 +14,7 @@ function criarEstadoComTarefaConcluida(
         titulo: 'Aprender TypeScript',
         paiId: null,
         importancia: 3,
+        recompensa: null,
         nomeUnidade: 'Tarefa',
         primeiraUnidade: 1,
         ultimaUnidade: 1,
@@ -42,8 +43,10 @@ function criarEstadoComTarefaConcluida(
         'tar:tar-1': { x: 320, y: 0 },
       },
     },
+    conquistas: [],
     configuracoes: {
       limiteDiarioTarefas: 6,
+      animacoes: 'normal',
     },
   };
 }
@@ -99,6 +102,7 @@ describe('estadoReducer — CRIAR_OBJETIVO (T04)', () => {
       titulo: 'Estudar TypeScript',
       paiId: null,
       importancia: 3,
+      recompensa: null,
       nomeUnidade: 'Tarefa',
       primeiraUnidade: 1,
       ultimaUnidade: 3,
@@ -363,6 +367,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           titulo: 'Arquitetura',
           paiId: null,
           importancia: 3,
+          recompensa: null,
           nomeUnidade: 'Tarefa',
           primeiraUnidade: 1,
           ultimaUnidade: 4,
@@ -413,7 +418,8 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           'tar:tar-3': { x: 860, y: 50 },
         },
       },
-      configuracoes: { limiteDiarioTarefas: 6 },
+      conquistas: [],
+      configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal' },
     };
 
     const proximo = estadoReducer(inicial, {
@@ -464,6 +470,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           titulo: 'Válido',
           paiId: null,
           importancia: 3,
+          recompensa: null,
           nomeUnidade: 'Tarefa',
           primeiraUnidade: 1,
           ultimaUnidade: 2,
@@ -478,6 +485,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           titulo: 'Vencido',
           paiId: null,
           importancia: 3,
+          recompensa: null,
           nomeUnidade: 'Tarefa',
           primeiraUnidade: 1,
           ultimaUnidade: 1,
@@ -521,7 +529,8 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
         },
       ],
       mapa: { posicoes: {} },
-      configuracoes: { limiteDiarioTarefas: 6 },
+      conquistas: [],
+      configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal' },
     };
 
     const proximo = estadoReducer(inicial, {
@@ -1173,5 +1182,158 @@ describe('estadoReducer — hierarquia de metas (#11)', () => {
 
     expect(aposExcluir.objetivos.map((o) => o.id)).toEqual(['A']);
     expect(aposExcluir.objetivos[0]?.paiId).toBeNull();
+  });
+});
+
+describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => {
+  it('salva e edita recompensa opcional do objetivo e atualiza preferência de animações', () => {
+    const criado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-rec',
+        titulo: 'Concluir livro',
+        recompensa: '  Jantar no restaurante favorito  ',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-20',
+        hoje: '2026-12-02',
+        criadoEm: '2026-12-02T10:00:00.000Z',
+      },
+    });
+
+    expect(criado.objetivos[0]?.recompensa).toBe(
+      'Jantar no restaurante favorito',
+    );
+
+    const editado = estadoReducer(criado, {
+      type: 'EDITAR_OBJETIVO',
+      payload: {
+        objetivoId: 'obj-rec',
+        titulo: 'Concluir livro',
+        recompensa: 'Comprar fone novo',
+        prazo: '2026-12-20',
+        diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+      },
+    });
+    expect(editado.objetivos[0]?.recompensa).toBe('Comprar fone novo');
+
+    const semAnimacao = estadoReducer(editado, {
+      type: 'ATUALIZAR_ANIMACOES',
+      payload: { animacoes: 'desligada' },
+    });
+    expect(semAnimacao.configuracoes.animacoes).toBe('desligada');
+  });
+
+  it('registra marcos e conclui filho + meta pai registrando ambas conquistas sem repetir após reabrir', () => {
+    let seqTar = 0;
+    let seqConq = 0;
+
+    let estado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'meta-carreira',
+        titulo: 'Carreira',
+        recompensa: 'Fim de semana de descanso',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-20',
+        hoje: '2026-12-02',
+        criadoEm: '2026-12-02T10:00:00.000Z',
+      },
+    });
+
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-filho',
+        titulo: 'Curso de Arquitetura',
+        paiId: 'meta-carreira',
+        recompensa: 'Café especial',
+        plano: { modo: 'quantidade', quantidadeTarefas: 4 },
+        prazo: '2026-12-05',
+        hoje: '2026-12-02',
+        criadoEm: '2026-12-02T10:01:00.000Z',
+        criarIdTarefa: () => `tar-${++seqTar}`,
+      },
+    });
+
+    // Conclui 1 de 4 (25%) -> marco 25 para filho e meta
+    estado = estadoReducer(estado, {
+      type: 'CONCLUIR_TAREFA',
+      payload: {
+        tarefaId: 'tar-1',
+        concluidaEm: '2026-12-02T11:00:00.000Z',
+        hoje: '2026-12-02',
+        criarIdConquista: () => `conq-${++seqConq}`,
+      },
+    });
+    expect(
+      estado.conquistas.map((c) => ({
+        objetivoId: c.objetivoId,
+        tipo: c.tipo,
+        marco: c.marco,
+      })),
+    ).toEqual([
+      { objetivoId: 'obj-filho', tipo: 'marco', marco: 25 },
+      { objetivoId: 'meta-carreira', tipo: 'marco', marco: 25 },
+    ]);
+
+    // Conclui as outras 3 -> 100% para filho e meta
+    estado = estadoReducer(estado, {
+      type: 'CONCLUIR_TAREFAS',
+      payload: {
+        tarefaIds: ['tar-2', 'tar-3', 'tar-4'],
+        concluidaEm: '2026-12-02T15:00:00.000Z',
+        hoje: '2026-12-02',
+        criarIdConquista: () => `conq-${++seqConq}`,
+      },
+    });
+
+    expect(
+      estado.objetivos.find((o) => o.id === 'obj-filho')?.status,
+    ).toBe('concluido');
+    expect(
+      estado.objetivos.find((o) => o.id === 'meta-carreira')?.status,
+    ).toBe('concluido');
+
+    const conquistas100 = estado.conquistas.filter((c) => c.marco === 100);
+    expect(conquistas100.map((c) => c.objetivoId)).toEqual([
+      'obj-filho',
+      'meta-carreira',
+    ]);
+
+    // Salva reflexão na conquista da meta
+    const conquistaMeta = conquistas100.find(
+      (c) => c.objetivoId === 'meta-carreira',
+    );
+    estado = estadoReducer(estado, {
+      type: 'SALVAR_REFLEXAO_CONQUISTA',
+      payload: {
+        conquistaId: conquistaMeta?.id ?? '',
+        reflexao: 'Constância diária funcionou muito bem.',
+      },
+    });
+    expect(
+      estado.conquistas.find((c) => c.id === conquistaMeta?.id)?.reflexao,
+    ).toBe('Constância diária funcionou muito bem.');
+
+    // Reabrir tarefa reabre filho e meta, mas reconcluir NÃO duplica conquistas
+    const totalConquistasAntes = estado.conquistas.length;
+    estado = estadoReducer(estado, {
+      type: 'REABRIR_TAREFA',
+      payload: { tarefaId: 'tar-4' },
+    });
+    expect(
+      estado.objetivos.find((o) => o.id === 'meta-carreira')?.status,
+    ).toBe('ativo');
+
+    estado = estadoReducer(estado, {
+      type: 'CONCLUIR_TAREFA',
+      payload: {
+        tarefaId: 'tar-4',
+        concluidaEm: '2026-12-02T16:00:00.000Z',
+        hoje: '2026-12-02',
+        criarIdConquista: () => `conq-${++seqConq}`,
+      },
+    });
+    expect(estado.conquistas).toHaveLength(totalConquistasAntes);
   });
 });
