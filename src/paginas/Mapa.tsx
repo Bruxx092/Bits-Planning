@@ -777,6 +777,14 @@ function CanvasMapa() {
     [excluirObjetivo],
   );
 
+  const aoExcluirTarefaIndividual = useCallback(
+    (tarefaId: string) => {
+      excluirTarefas([tarefaId]);
+      setNosSelecionados(new Set());
+    },
+    [excluirTarefas],
+  );
+
   const aoExcluirTarefasLote = useCallback(
     (tarefaIds: readonly string[]) => {
       excluirTarefas(tarefaIds);
@@ -1041,6 +1049,7 @@ function CanvasMapa() {
             aoDesconectar={desconectarTarefaDoObjetivo}
             aoConcluir={concluirTarefa}
             aoReabrir={reabrirTarefa}
+            aoExcluir={aoExcluirTarefaIndividual}
             aoFechar={fecharPainelTarefa}
           />
         )}

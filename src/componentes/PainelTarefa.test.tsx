@@ -169,4 +169,45 @@ describe('PainelTarefa (T26)', () => {
       screen.getByText(/Esta tarefa vale 4,2% do objetivo e 2,5% da meta/i),
     ).toBeTruthy();
   });
+
+  it('exige confirmação explícita para excluir tarefa, cancela com Escape devolvendo foco e chama aoExcluir ao confirmar (#32)', async () => {
+    const user = userEvent.setup();
+    const aoExcluir = vi.fn();
+    const aoFechar = vi.fn();
+
+    render(
+      <PainelTarefa
+        tarefa={criarTarefa({ id: 'tar-9', titulo: 'Revisar PR' })}
+        objetivo={null}
+        aoConcluir={vi.fn()}
+        aoExcluir={aoExcluir}
+        aoFechar={aoFechar}
+      />,
+    );
+
+    const botaoExcluir = screen.getByRole('button', {
+      name: /Excluir tarefa/i,
+    });
+    await user.click(botaoExcluir);
+
+    const botaoCancelar = screen.getByRole('button', {
+      name: /Cancelar exclusão/i,
+    });
+    expect(document.activeElement).toBe(botaoCancelar);
+
+    // Escape cancela confirmação sem fechar o painel e devolve foco ao botão Excluir tarefa
+    await user.keyboard('{Escape}');
+    expect(aoFechar).not.toHaveBeenCalled();
+    expect(aoExcluir).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: /Excluir tarefa/i }),
+    );
+
+    // Confirmar chama aoExcluir com o id da tarefa
+    await user.click(screen.getByRole('button', { name: /Excluir tarefa/i }));
+    await user.click(
+      screen.getByRole('button', { name: /Confirmar exclusão/i }),
+    );
+    expect(aoExcluir).toHaveBeenCalledWith('tar-9');
+  });
 });

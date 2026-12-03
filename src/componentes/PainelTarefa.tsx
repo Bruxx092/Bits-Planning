@@ -6,6 +6,7 @@ import {
   Circle,
   RotateCcw,
   Target,
+  Trash2,
   TrendingUp,
   Unlink,
   X,
@@ -30,6 +31,7 @@ interface PainelTarefaProps {
   readonly aoDesconectar?: (tarefaId: string) => ResultadoConexaoTarefa;
   readonly aoConcluir: (tarefaId: string) => void;
   readonly aoReabrir?: (tarefaId: string) => void;
+  readonly aoExcluir?: (tarefaId: string) => void;
   readonly aoFechar: () => void;
 }
 
@@ -43,6 +45,7 @@ export function PainelTarefa({
   aoDesconectar,
   aoConcluir,
   aoReabrir,
+  aoExcluir,
   aoFechar,
 }: PainelTarefaProps) {
   const feita = tarefa.status === 'feita';
@@ -60,6 +63,7 @@ export function PainelTarefa({
   );
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
 
   if (tarefa.titulo !== tituloAnterior) {
     setTituloAnterior(tarefa.titulo);
@@ -73,6 +77,9 @@ export function PainelTarefa({
   const refTitulo = useRef<HTMLInputElement>(null);
   const refBotaoFechar = useRef<HTMLButtonElement>(null);
   const refBotaoAcao = useRef<HTMLButtonElement>(null);
+  const refBotaoExcluir = useRef<HTMLButtonElement>(null);
+  const refCancelarExclusao = useRef<HTMLButtonElement>(null);
+  const refEstavaConfirmando = useRef(false);
   const refElementoAnterior = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -86,6 +93,16 @@ export function PainelTarefa({
       refBotaoFechar.current
     )?.focus();
   }, []);
+
+  useEffect(() => {
+    if (confirmandoExclusao) {
+      refEstavaConfirmando.current = true;
+      refCancelarExclusao.current?.focus();
+    } else if (refEstavaConfirmando.current) {
+      refEstavaConfirmando.current = false;
+      refBotaoExcluir.current?.focus();
+    }
+  }, [confirmandoExclusao]);
 
   const fecharPainel = useCallback(() => {
     const anterior = refElementoAnterior.current;
@@ -102,13 +119,17 @@ export function PainelTarefa({
       }
       evento.preventDefault();
       evento.stopPropagation();
+      if (confirmandoExclusao) {
+        setConfirmandoExclusao(false);
+        return;
+      }
       fecharPainel();
     }
 
     window.addEventListener('keydown', aoTeclar, { capture: true });
     return () =>
       window.removeEventListener('keydown', aoTeclar, { capture: true });
-  }, [fecharPainel]);
+  }, [fecharPainel, confirmandoExclusao]);
 
   function aoSubmeter(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -380,6 +401,50 @@ export function PainelTarefa({
               <Check size={16} strokeWidth={1.5} aria-hidden="true" />
               Concluir tarefa
             </button>
+          )}
+
+          {aoExcluir && (
+            <section
+              aria-label="Excluir tarefa"
+              className="border-t-[length:var(--hairline)] border-border pt-3"
+            >
+              {confirmandoExclusao ? (
+                <div className="flex flex-col gap-3 rounded-card border border-late-border bg-late-bg p-3.5">
+                  <p className="text-xs font-medium text-late-text">
+                    Excluir a tarefa &ldquo;{tarefa.titulo}&rdquo;? Esta ação não
+                    pode ser desfeita.
+                  </p>
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <button
+                      ref={refCancelarExclusao}
+                      type="button"
+                      onClick={() => setConfirmandoExclusao(false)}
+                      className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
+                    >
+                      Cancelar exclusão
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => aoExcluir(tarefa.id)}
+                      className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-pill border border-late-border bg-surface px-4 text-sm font-medium text-late-text transition-colors hover:bg-late-bg"
+                    >
+                      <Trash2 size={15} strokeWidth={1.5} aria-hidden="true" />
+                      Confirmar exclusão
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  ref={refBotaoExcluir}
+                  type="button"
+                  onClick={() => setConfirmandoExclusao(true)}
+                  className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border border-late-border bg-surface px-4 text-sm font-medium text-late-text transition-colors hover:bg-late-bg"
+                >
+                  <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
+                  Excluir tarefa
+                </button>
+              )}
+            </section>
           )}
         </div>
       </div>
