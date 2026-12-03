@@ -79,7 +79,7 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
                 className="shrink-0 text-late-icon"
                 aria-hidden="true"
               />
-              De antes
+              Atrasada
             </span>
           )}
         </div>

@@ -765,7 +765,8 @@ describe('Atraso visual e Distribuir no Mapa (T06)', () => {
     const botaoAtrasada = screen.getByRole('button', { name: /Tarefa 2/i });
     expect(botaoAtrasada.getAttribute('data-atrasada')).toBe('true');
     expect(botaoAtrasada.className).toContain('border-dashed');
-    expect(within(botaoAtrasada).getByText('De antes')).toBeTruthy();
+    expect(within(botaoAtrasada).getByText('Atrasada')).toBeTruthy();
+    expect(within(botaoAtrasada).queryByText('De antes')).toBeNull();
 
     const botaoFeita = screen.getByRole('button', { name: /Tarefa 1/i });
     expect(botaoFeita.getAttribute('data-atrasada')).toBeNull();
