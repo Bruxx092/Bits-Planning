@@ -7,7 +7,6 @@ import {
   RefreshCw,
   RotateCcw,
   Trash2,
-  X,
 } from 'lucide-react';
 import {
   podeSerFilho,
@@ -28,6 +27,7 @@ import {
   formatarTarefasRestantes,
 } from './formatadoresHierarquia';
 import { mensagemFalhaReplanejamento } from './mensagensReplanejamento';
+import { PainelLateral } from './PainelLateral';
 
 export interface DadosEdicaoObjetivo {
   readonly titulo: string;
@@ -127,15 +127,6 @@ export function PainelObjetivo({
   const refBotaoExcluir = useRef<HTMLButtonElement>(null);
   const refCancelarExclusao = useRef<HTMLButtonElement>(null);
   const refEstavaConfirmando = useRef(false);
-  const refElementoAnterior = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    refElementoAnterior.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    refTitulo.current?.focus();
-  }, []);
 
   useEffect(() => {
     if (confirmandoExclusao) {
@@ -147,32 +138,13 @@ export function PainelObjetivo({
     }
   }, [confirmandoExclusao]);
 
-  const fecharPainel = useCallback(() => {
-    const anterior = refElementoAnterior.current;
-    aoFechar();
-    if (anterior?.isConnected) {
-      anterior.focus();
+  const aoPressionarEscape = useCallback(() => {
+    if (confirmandoExclusao) {
+      setConfirmandoExclusao(false);
+      return true;
     }
-  }, [aoFechar]);
-
-  useEffect(() => {
-    function aoTeclar(evento: KeyboardEvent) {
-      if (evento.key !== 'Escape') {
-        return;
-      }
-      evento.preventDefault();
-      evento.stopPropagation();
-      if (confirmandoExclusao) {
-        setConfirmandoExclusao(false);
-        return;
-      }
-      fecharPainel();
-    }
-
-    window.addEventListener('keydown', aoTeclar, { capture: true });
-    return () =>
-      window.removeEventListener('keydown', aoTeclar, { capture: true });
-  }, [fecharPainel, confirmandoExclusao]);
+    return false;
+  }, [confirmandoExclusao]);
 
   function alternarDiaAtivo(dia: DiaDaSemana) {
     setDiasAtivos((atual) =>
@@ -266,24 +238,14 @@ export function PainelObjetivo({
   }
 
   return (
-    <aside
-      aria-label="Detalhes do objetivo"
-      className="absolute inset-y-0 right-0 z-20 flex w-full max-w-sm flex-col border-l-[length:var(--hairline)] border-border bg-surface shadow-sm"
+    <PainelLateral
+      ariaLabel="Detalhes do objetivo"
+      titulo="Detalhes do objetivo"
+      rotuloFechar="Fechar painel do objetivo"
+      refFocoInicial={refTitulo}
+      aoPressionarEscape={aoPressionarEscape}
+      aoFechar={aoFechar}
     >
-      <div className="flex items-center justify-between border-b-[length:var(--hairline)] border-border px-5 py-4">
-        <h2 className="text-base font-semibold tracking-[-0.015em] text-text">
-          Detalhes do objetivo
-        </h2>
-        <button
-          type="button"
-          onClick={fecharPainel}
-          aria-label="Fechar painel do objetivo"
-          className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
-        >
-          <X size={18} strokeWidth={1.5} aria-hidden="true" />
-        </button>
-      </div>
-
       <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
         <div className="rounded-card border-[length:var(--hairline)] border-border bg-canvas p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -643,6 +605,6 @@ export function PainelObjetivo({
           )}
         </section>
       </div>
-    </aside>
+    </PainelLateral>
   );
 }

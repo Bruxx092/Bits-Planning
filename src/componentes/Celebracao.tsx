@@ -9,6 +9,7 @@ import type {
   FeedbackTarefaConcluida,
 } from '../estado/contexto';
 import { AnelDeProgresso } from './AnelDeProgresso';
+import { formatarNumeroUmaCasa } from './formatadoresHierarquia';
 import { usePrefereMovimentoReduzido } from './usePrefereMovimentoReduzido';
 
 const TEMPO_AVISO_TAREFA_MS = 3500;
@@ -16,12 +17,6 @@ const TEMPO_AVISO_MARCO_MS = 4500;
 const DURACAO_PULSO_CELEBRACAO_MS = 2500;
 
 const ANGULOS_RAIOS_BURST = [0, 45, 90, 135, 180, 225, 270, 315] as const;
-
-function formatarNumeroBr(valor: number): string {
-  return Number.isInteger(valor)
-    ? String(valor)
-    : valor.toFixed(1).replace('.', ',');
-}
 
 function formatarMensagemTarefa(aviso: FeedbackTarefaConcluida): string {
   if (aviso.quantidadeConcluida > 1) {
@@ -242,7 +237,7 @@ function CartaoCelebracao({
           >
             <dt className="text-[11px] text-text-2">Ritmo médio</dt>
             <dd className="mt-0.5 text-xs font-semibold text-text">
-              {formatarNumeroBr(item.resumo.ritmoMedio)}/dia
+              {formatarNumeroUmaCasa(item.resumo.ritmoMedio)}/dia
             </dd>
           </div>
         </dl>

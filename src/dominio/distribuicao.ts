@@ -1,7 +1,9 @@
-import { diaDaSemanaLocal, listarDatasNoIntervalo } from './datas';
+import {
+  diaDaSemanaLocal,
+  listarDatasNoIntervalo,
+  TODOS_OS_DIAS,
+} from './datas';
 import type { DataLocal, DiaDaSemana } from './tipos';
-
-const TODOS_OS_DIAS: readonly DiaDaSemana[] = [0, 1, 2, 3, 4, 5, 6];
 
 export interface ParametrosDistribuicao {
   readonly tarefasRestantes: number;

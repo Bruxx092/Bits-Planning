@@ -1542,6 +1542,18 @@ describe('Seleção múltipla e ações em lote no Mapa (#29)', () => {
       within(painel).getByRole('button', { name: /Cancelar exclusão/i }),
     );
 
+    // Escape cancela a confirmação sem fechar o painel em lote
+    await user.keyboard('{Escape}');
+    expect(
+      screen.getByRole('complementary', { name: /Seleção em lote/i }),
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(
+      within(painel).getByRole('button', { name: /Excluir selecionadas/i }),
+    );
+
+    await user.click(
+      within(painel).getByRole('button', { name: /Excluir selecionadas/i }),
+    );
     await user.click(
       within(painel).getByRole('button', { name: /Confirmar exclusão/i }),
     );
