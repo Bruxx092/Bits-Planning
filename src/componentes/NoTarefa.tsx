@@ -1,13 +1,25 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import { CheckCircle2, Clock } from 'lucide-react';
+import { CheckCircle2, Clock, Plus } from 'lucide-react';
 import { formatarDataExibicao } from '../dominio/datas';
 import type { NoTarefaFlow } from './adaptadorMapa';
 
 export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
-  const { tarefa, atrasada, selecionada, modoSelecaoMultipla, aoSelecionar } =
-    data;
+  const {
+    tarefa,
+    atrasada,
+    selecionada,
+    modoSelecaoMultipla,
+    ehUltimaDoObjetivo,
+    tituloObjetivo,
+    aoSelecionar,
+    aoAdicionarTarefaNoObjetivo,
+  } = data;
   const feita = tarefa.status === 'feita';
   const ativo = selecionada || selected;
+  const mostrarBotaoAdicionar =
+    ehUltimaDoObjetivo &&
+    tarefa.objetivoId !== null &&
+    aoAdicionarTarefaNoObjetivo !== undefined;
 
   return (
     <div className="relative">
@@ -84,6 +96,27 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
           )}
         </div>
       </button>
+
+      {mostrarBotaoAdicionar && tarefa.objetivoId !== null && (
+        <button
+          type="button"
+          aria-label="Adicionar tarefa ao objetivo"
+          aria-describedby={`no-objetivo-titulo-${tarefa.objetivoId}`}
+          title={`Adicionar tarefa em ${tituloObjetivo ?? 'este objetivo'}`}
+          onMouseDown={(evento) => {
+            evento.stopPropagation();
+          }}
+          onClick={(evento) => {
+            evento.stopPropagation();
+            if (tarefa.objetivoId !== null) {
+              aoAdicionarTarefaNoObjetivo(tarefa.objetivoId);
+            }
+          }}
+          className="nodrag nopan absolute top-1/2 -right-14 inline-flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] border-border bg-surface text-text-2 shadow-sm transition-colors hover:border-text-3 hover:bg-fill-subtle hover:text-text focus-visible:border-focus focus-visible:shadow-[0_0_0_3px_var(--focus-halo)] focus-visible:outline-none"
+        >
+          <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }

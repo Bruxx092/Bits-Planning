@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  calcularPosicaoNovaTarefaNoObjetivo,
   chaveNoObjetivo,
   chaveNoTarefa,
   conectarTarefa,
   conectarTarefas,
   desconectarTarefa,
   desconectarTarefas,
+  encontrarUltimaTarefaPorObjetivo,
   extrairMotivoFalhaConexaoTarefa,
   organizarPorDia,
 } from './mapa';
@@ -348,5 +350,62 @@ describe('desconectarTarefas (em lote)', () => {
       'TAREFA_CONCLUIDA',
     );
     expect(tarefas[0]?.objetivoId).toBe('A');
+  });
+
+  it('encontra a última tarefa (mais à direita) por objetivo e posiciona nova tarefa logo ao lado (#32)', () => {
+    const objetivoA = criarObjetivo('A', 'Objetivo A');
+    const objetivoLivre = criarObjetivo('L', 'Objetivo Livre');
+    const tarefas = [
+      criarTarefa('t1', 'A', '2026-11-24'),
+      criarTarefa('t2', 'A', '2026-11-24'),
+      criarTarefa('t3', 'A', '2026-11-25'),
+      criarTarefa('solta', null, null),
+    ];
+
+    const ultimas = encontrarUltimaTarefaPorObjetivo(
+      [objetivoA, objetivoLivre],
+      tarefas,
+      {},
+    );
+    expect(ultimas.get('A')).toBe('t3');
+    expect(ultimas.has('L')).toBe(false);
+
+    // Nova tarefa em A vai exatamente +220 à direita da t3 (540, 0) -> (760, 0)
+    expect(
+      calcularPosicaoNovaTarefaNoObjetivo('A', {
+        objetivos: [objetivoA, objetivoLivre],
+        tarefas,
+        posicoes: {},
+      }),
+    ).toEqual({ x: 760, y: 0 });
+
+    // Respeita posição customizada se t2 foi arrastada para a direita de t3
+    const posicoesCustom = {
+      'tar:t2': { x: 900, y: 120 },
+      'obj:L': { x: 50, y: 400 },
+    };
+    expect(
+      encontrarUltimaTarefaPorObjetivo(
+        [objetivoA, objetivoLivre],
+        tarefas,
+        posicoesCustom,
+      ).get('A'),
+    ).toBe('t2');
+    expect(
+      calcularPosicaoNovaTarefaNoObjetivo('A', {
+        objetivos: [objetivoA, objetivoLivre],
+        tarefas,
+        posicoes: posicoesCustom,
+      }),
+    ).toEqual({ x: 1120, y: 120 });
+
+    // Objetivo sem tarefas posiciona a primeira tarefa +320 à direita do próprio objetivo
+    expect(
+      calcularPosicaoNovaTarefaNoObjetivo('L', {
+        objetivos: [objetivoA, objetivoLivre],
+        tarefas,
+        posicoes: posicoesCustom,
+      }),
+    ).toEqual({ x: 370, y: 400 });
   });
 });

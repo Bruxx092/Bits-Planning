@@ -109,6 +109,10 @@ export interface ValorAppContext {
   readonly excluirTarefas: (tarefaIds: readonly string[]) => void;
   readonly reabrirTarefa: (tarefaId: string) => void;
   readonly criarTarefaLivre: (entrada?: EntradaCriarTarefaLivre) => string;
+  readonly criarTarefaNoObjetivo: (
+    objetivoId: string,
+    titulo?: string,
+  ) => string;
   readonly editarTituloTarefa: (tarefaId: string, titulo: string) => void;
   readonly conectarTarefaAoObjetivo: (
     tarefaId: string,

@@ -450,6 +450,22 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     [dispatch],
   );
 
+  const criarTarefaNoObjetivo = useCallback(
+    (objetivoId: string, titulo?: string): string => {
+      const idTarefa = crypto.randomUUID();
+      dispatch({
+        type: 'CRIAR_TAREFA_NO_OBJETIVO',
+        payload: {
+          idTarefa,
+          objetivoId,
+          titulo: titulo ?? 'Nova tarefa',
+        },
+      });
+      return idTarefa;
+    },
+    [dispatch],
+  );
+
   const editarTituloTarefa = useCallback(
     (tarefaId: string, titulo: string) => {
       dispatch({
@@ -690,6 +706,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       excluirTarefas,
       reabrirTarefa,
       criarTarefaLivre,
+      criarTarefaNoObjetivo,
       editarTituloTarefa,
       conectarTarefaAoObjetivo,
       conectarTarefasAoObjetivo,
@@ -722,6 +739,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       excluirTarefas,
       reabrirTarefa,
       criarTarefaLivre,
+      criarTarefaNoObjetivo,
       editarTituloTarefa,
       conectarTarefaAoObjetivo,
       conectarTarefasAoObjetivo,

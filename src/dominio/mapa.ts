@@ -267,3 +267,83 @@ export function desconectarTarefas(
   }
   return resultado;
 }
+
+export function encontrarUltimaTarefaPorObjetivo(
+  objetivos: readonly Objetivo[],
+  tarefas: readonly Tarefa[],
+  posicoes: Readonly<Record<string, PosicaoMapa>>,
+): Map<string, string> {
+  const posicoesFallback = organizarPorDia({ objetivos, tarefas });
+  const melhorPorObjetivo = new Map<
+    string,
+    { readonly tarefaId: string; readonly x: number; readonly y: number }
+  >();
+
+  for (const tarefa of tarefas) {
+    if (tarefa.objetivoId === null) {
+      continue;
+    }
+
+    const chave = chaveNoTarefa(tarefa.id);
+    const pos = posicoes[chave] ?? posicoesFallback[chave] ?? { x: 0, y: 0 };
+    const atual = melhorPorObjetivo.get(tarefa.objetivoId);
+
+    if (
+      !atual ||
+      pos.x > atual.x ||
+      (pos.x === atual.x && pos.y >= atual.y)
+    ) {
+      melhorPorObjetivo.set(tarefa.objetivoId, {
+        tarefaId: tarefa.id,
+        x: pos.x,
+        y: pos.y,
+      });
+    }
+  }
+
+  const resultado = new Map<string, string>();
+  for (const [objetivoId, item] of melhorPorObjetivo) {
+    resultado.set(objetivoId, item.tarefaId);
+  }
+  return resultado;
+}
+
+export interface EntradaPosicaoNovaTarefa {
+  readonly objetivos: readonly Objetivo[];
+  readonly tarefas: readonly Tarefa[];
+  readonly posicoes: Readonly<Record<string, PosicaoMapa>>;
+}
+
+export function calcularPosicaoNovaTarefaNoObjetivo(
+  objetivoId: string,
+  { objetivos, tarefas, posicoes }: EntradaPosicaoNovaTarefa,
+): PosicaoMapa {
+  const posicoesFallback = organizarPorDia({ objetivos, tarefas });
+  const ultimas = encontrarUltimaTarefaPorObjetivo(
+    objetivos,
+    tarefas,
+    posicoes,
+  );
+  const ultimaTarefaId = ultimas.get(objetivoId);
+
+  if (ultimaTarefaId) {
+    const chaveUltima = chaveNoTarefa(ultimaTarefaId);
+    const posUltima =
+      posicoes[chaveUltima] ??
+      posicoesFallback[chaveUltima] ?? { x: X_PRIMEIRA_COLUNA_TAREFAS, y: 0 };
+    return {
+      x: Math.round(posUltima.x + LARGURA_COLUNA_TAREFAS),
+      y: Math.round(posUltima.y),
+    };
+  }
+
+  const chaveObj = chaveNoObjetivo(objetivoId);
+  const posObj = posicoes[chaveObj] ?? posicoesFallback[chaveObj] ?? {
+    x: X_OBJETIVO,
+    y: 0,
+  };
+  return {
+    x: Math.round(posObj.x + X_PRIMEIRA_COLUNA_TAREFAS),
+    y: Math.round(posObj.y),
+  };
+}

@@ -5,6 +5,7 @@ import {
 import { formatarDataLocal } from '../dominio/datas';
 import { podeSerFilho, progressoAgregado } from '../dominio/hierarquia';
 import {
+  calcularPosicaoNovaTarefaNoObjetivo,
   chaveNoObjetivo,
   chaveNoTarefa,
   conectarTarefa,
@@ -176,6 +177,14 @@ export type AcaoApp =
         readonly idTarefa: string;
         readonly titulo: string;
         readonly posicao?: PosicaoMapa;
+      };
+    }
+  | {
+      readonly type: 'CRIAR_TAREFA_NO_OBJETIVO';
+      readonly payload: {
+        readonly idTarefa: string;
+        readonly objetivoId: string;
+        readonly titulo: string;
       };
     }
   | {
@@ -957,6 +966,53 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
 
       return {
         ...estado,
+        tarefas: novasTarefas,
+        mapa: {
+          posicoes: {
+            ...estado.mapa.posicoes,
+            [chave]: posicaoFinal,
+          },
+        },
+      };
+    }
+
+    case 'CRIAR_TAREFA_NO_OBJETIVO': {
+      const { idTarefa, objetivoId, titulo } = acao.payload;
+      const objetivoAlvo = estado.objetivos.find(
+        (objetivo) => objetivo.id === objetivoId,
+      );
+      if (!objetivoAlvo) {
+        return estado;
+      }
+
+      const tituloLimpo = titulo.trim();
+      const posicaoFinal = calcularPosicaoNovaTarefaNoObjetivo(objetivoId, {
+        objetivos: estado.objetivos,
+        tarefas: estado.tarefas,
+        posicoes: estado.mapa.posicoes,
+      });
+
+      const novaTarefa: Tarefa = {
+        id: idTarefa,
+        objetivoId,
+        unidade: null,
+        parte: null,
+        titulo: tituloLimpo.length > 0 ? tituloLimpo : 'Nova tarefa',
+        dataPlanejada: null,
+        status: 'pendente',
+        concluidaEm: null,
+      };
+      const novasTarefas = [...estado.tarefas, novaTarefa];
+      const novosObjetivos = reabrirObjetivosEAncestraisIncompletos(
+        estado.objetivos,
+        novasTarefas,
+        objetivoId,
+      );
+      const chave = chaveNoTarefa(idTarefa);
+
+      return {
+        ...estado,
+        objetivos: novosObjetivos,
         tarefas: novasTarefas,
         mapa: {
           posicoes: {

@@ -106,6 +106,7 @@ function CanvasMapa() {
     excluirTarefas,
     reabrirTarefa,
     criarTarefaLivre,
+    criarTarefaNoObjetivo,
     editarTituloTarefa,
     conectarTarefaAoObjetivo,
     conectarTarefasAoObjetivo,
@@ -267,6 +268,20 @@ function CanvasMapa() {
     [distribuirObjetivo],
   );
 
+  const aoCriarTarefaNoObjetivo = useCallback(
+    (objetivoId: string) => {
+      const novaTarefaId = criarTarefaNoObjetivo(objetivoId);
+      setFormularioAberto(false);
+      setResumoAberto(false);
+      setModoSelecaoMultipla(false);
+      setArestaSelecionadaId(null);
+      setErroDistribuicaoPainel(null);
+      setErroConexaoCanvas(null);
+      setNosSelecionados(new Set([chaveNoTarefa(novaTarefaId)]));
+    },
+    [criarTarefaNoObjetivo],
+  );
+
   const alocacaoDia = useMemo(
     () =>
       alocarTarefasDoDia({
@@ -298,6 +313,7 @@ function CanvasMapa() {
         aoSelecionarObjetivo: selecionarObjetivo,
         aoSelecionarTarefa: selecionarTarefa,
         aoDistribuirObjetivo: aoDistribuirNoMapa,
+        aoAdicionarTarefaNoObjetivo: aoCriarTarefaNoObjetivo,
       }),
     [
       estado,
@@ -312,6 +328,7 @@ function CanvasMapa() {
       selecionarObjetivo,
       selecionarTarefa,
       aoDistribuirNoMapa,
+      aoCriarTarefaNoObjetivo,
     ],
   );
 
@@ -1028,6 +1045,7 @@ function CanvasMapa() {
             modoAnimacao={modoAnimacao}
             erroExterno={erroDistribuicaoPainel}
             aoSalvar={aoSalvarObjetivo}
+            aoAdicionarTarefa={aoCriarTarefaNoObjetivo}
             aoDistribuir={aoDistribuirNoPainel}
             aoPausar={pausarObjetivo}
             aoRetomar={retomarObjetivo}

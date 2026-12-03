@@ -4,6 +4,7 @@ import {
   Circle,
   PauseCircle,
   PlayCircle,
+  Plus,
   RefreshCw,
   RotateCcw,
   Trash2,
@@ -49,6 +50,7 @@ interface PainelObjetivoProps {
   readonly modoAnimacao?: PreferenciaAnimacoes;
   readonly erroExterno?: string | null;
   readonly aoSalvar: (dados: DadosEdicaoObjetivo) => void;
+  readonly aoAdicionarTarefa?: (objetivoId: string) => void;
   readonly aoDistribuir?: (objetivoId: string) => ResultadoDistribuicaoObjetivo;
   readonly aoPausar: (objetivoId: string) => void;
   readonly aoRetomar: (objetivoId: string) => void;
@@ -96,6 +98,7 @@ export function PainelObjetivo({
   modoAnimacao = 'normal',
   erroExterno = null,
   aoSalvar,
+  aoAdicionarTarefa,
   aoDistribuir,
   aoPausar,
   aoRetomar,
@@ -545,6 +548,17 @@ export function PainelObjetivo({
           aria-label="Ações de status do objetivo"
           className="flex flex-col gap-2.5 border-t-[length:var(--hairline)] border-border pt-4"
         >
+          {aoAdicionarTarefa && (
+            <button
+              type="button"
+              onClick={() => aoAdicionarTarefa(objetivo.id)}
+              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
+            >
+              <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+              Adicionar tarefa
+            </button>
+          )}
+
           {aoDistribuir && (
             <button
               type="button"
