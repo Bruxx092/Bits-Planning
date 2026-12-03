@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -10,7 +10,6 @@ import {
   Layers,
   ListOrdered,
   Target,
-  X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { contarTarefasConcluidas } from '../dominio/conquistas';
@@ -23,6 +22,7 @@ import {
 import type { ResultadoAlocacaoDia } from '../dominio/prioridade';
 import type { Conquista, Objetivo, Tarefa } from '../dominio/tipos';
 import { formatarTarefasRestantes } from './formatadoresHierarquia';
+import { PainelLateral } from './PainelLateral';
 import { SeloUrgencia } from './SeloUrgencia';
 
 interface PainelResumoProps {
@@ -42,8 +42,6 @@ export function PainelResumo({
   aoSelecionarObjetivo,
   aoFechar,
 }: PainelResumoProps) {
-  const refFechar = useRef<HTMLButtonElement>(null);
-  const refElementoAnterior = useRef<HTMLElement | null>(null);
   const refsBotoesHierarquia = useRef<Array<HTMLButtonElement | null>>([]);
 
   const totalRestantesGlobal = useMemo(
@@ -85,37 +83,6 @@ export function PainelResumo({
     [objetivos, tarefas],
   );
 
-  useEffect(() => {
-    refElementoAnterior.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    refFechar.current?.focus();
-  }, []);
-
-  const fecharPainel = useCallback(() => {
-    const anterior = refElementoAnterior.current;
-    aoFechar();
-    if (anterior?.isConnected) {
-      anterior.focus();
-    }
-  }, [aoFechar]);
-
-  useEffect(() => {
-    function aoTeclar(evento: KeyboardEvent) {
-      if (evento.key !== 'Escape') {
-        return;
-      }
-      evento.preventDefault();
-      evento.stopPropagation();
-      fecharPainel();
-    }
-
-    window.addEventListener('keydown', aoTeclar, { capture: true });
-    return () =>
-      window.removeEventListener('keydown', aoTeclar, { capture: true });
-  }, [fecharPainel]);
-
   const percentualCarga =
     alocacao.capacidadeDiaria > 0
       ? Math.min(
@@ -125,33 +92,20 @@ export function PainelResumo({
       : 0;
 
   return (
-    <aside
-      aria-label="Resumo de prioridade"
-      className="absolute inset-y-0 right-0 z-20 flex w-full max-w-sm flex-col border-l-[length:var(--hairline)] border-border bg-surface shadow-sm"
+    <PainelLateral
+      ariaLabel="Resumo de prioridade"
+      titulo="Resumo"
+      rotuloFechar="Fechar resumo"
+      icone={
+        <ListOrdered
+          size={18}
+          strokeWidth={1.5}
+          className="text-text-2"
+          aria-hidden="true"
+        />
+      }
+      aoFechar={aoFechar}
     >
-      <div className="flex items-center justify-between border-b-[length:var(--hairline)] border-border px-5 py-4">
-        <div className="flex items-center gap-2">
-          <ListOrdered
-            size={18}
-            strokeWidth={1.5}
-            className="text-text-2"
-            aria-hidden="true"
-          />
-          <h2 className="text-base font-semibold tracking-[-0.015em] text-text">
-            Resumo
-          </h2>
-        </div>
-        <button
-          ref={refFechar}
-          type="button"
-          onClick={fecharPainel}
-          aria-label="Fechar resumo"
-          className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
-        >
-          <X size={18} strokeWidth={1.5} aria-hidden="true" />
-        </button>
-      </div>
-
       <div className="flex flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-5">
         <section
           aria-labelledby="resumo-visao-global"
@@ -517,6 +471,6 @@ export function PainelResumo({
           )}
         </section>
       </div>
-    </aside>
+    </PainelLateral>
   );
 }

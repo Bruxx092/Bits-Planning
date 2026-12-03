@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { X } from 'lucide-react';
+import { useRef, useState, type FormEvent } from 'react';
 import { formatarDataLocal } from '../dominio/datas';
 import { distribuirTarefas } from '../dominio/distribuicao';
 import { IMPORTANCIA_PADRAO } from '../dominio/prioridade';
@@ -11,6 +10,7 @@ import type {
 } from '../dominio/tipos';
 import type { EntradaCriarObjetivo } from '../estado/contexto';
 import type { PlanoInicialObjetivo } from '../estado/reducer';
+import { BotaoFecharPainel, PainelLateral } from './PainelLateral';
 
 export type DadosFormularioObjetivo = EntradaCriarObjetivo;
 
@@ -210,38 +210,6 @@ export function FormularioObjetivo({
   const [erro, setErro] = useState<string | null>(null);
 
   const refTitulo = useRef<HTMLInputElement>(null);
-  const refElementoAnterior = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    refElementoAnterior.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    refTitulo.current?.focus();
-  }, []);
-
-  const fecharFormulario = useCallback(() => {
-    const anterior = refElementoAnterior.current;
-    aoFechar();
-    if (anterior?.isConnected) {
-      anterior.focus();
-    }
-  }, [aoFechar]);
-
-  useEffect(() => {
-    function aoTeclar(evento: KeyboardEvent) {
-      if (evento.key !== 'Escape') {
-        return;
-      }
-      evento.preventDefault();
-      evento.stopPropagation();
-      fecharFormulario();
-    }
-
-    window.addEventListener('keydown', aoTeclar, { capture: true });
-    return () =>
-      window.removeEventListener('keydown', aoTeclar, { capture: true });
-  }, [fecharFormulario]);
 
   function aoAlterarModo(novoModo: ModoCriacao) {
     setModo(novoModo);
@@ -299,24 +267,13 @@ export function FormularioObjetivo({
   }
 
   return (
-    <aside
-      aria-label="Novo objetivo"
-      className="absolute inset-y-0 right-0 z-20 flex w-full max-w-sm flex-col border-l-[length:var(--hairline)] border-border bg-surface shadow-sm"
+    <PainelLateral
+      ariaLabel="Novo objetivo"
+      titulo="Novo objetivo"
+      rotuloFechar="Fechar formulário"
+      refFocoInicial={refTitulo}
+      aoFechar={aoFechar}
     >
-      <div className="flex items-center justify-between border-b-[length:var(--hairline)] border-border px-5 py-4">
-        <h2 className="text-base font-semibold tracking-[-0.015em] text-text">
-          Novo objetivo
-        </h2>
-        <button
-          type="button"
-          onClick={fecharFormulario}
-          aria-label="Fechar formulário"
-          className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
-        >
-          <X size={18} strokeWidth={1.5} aria-hidden="true" />
-        </button>
-      </div>
-
       <form
         onSubmit={aoEnviar}
         noValidate
@@ -622,13 +579,9 @@ export function FormularioObjetivo({
         )}
 
         <div className="mt-auto flex items-center justify-end gap-2.5 pt-2">
-          <button
-            type="button"
-            onClick={fecharFormulario}
-            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
-          >
+          <BotaoFecharPainel className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle">
             Cancelar
-          </button>
+          </BotaoFecharPainel>
           <button
             type="submit"
             className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-pill bg-btn-primary-bg px-5 text-sm font-medium text-btn-primary-text transition-opacity hover:opacity-90"
@@ -637,6 +590,6 @@ export function FormularioObjetivo({
           </button>
         </div>
       </form>
-    </aside>
+    </PainelLateral>
   );
 }
