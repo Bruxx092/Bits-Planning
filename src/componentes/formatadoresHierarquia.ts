@@ -3,7 +3,7 @@ import type {
   ResultadoRitmoNecessario,
 } from '../dominio/hierarquia';
 
-function formatarNumeroUmaCasa(valor: number): string {
+export function formatarNumeroUmaCasa(valor: number): string {
   const arredondado = Math.round(valor * 10) / 10;
   return Number.isInteger(arredondado)
     ? String(arredondado)

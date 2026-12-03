@@ -1,4 +1,4 @@
-import { formatarDataLocal } from './datas';
+import { extrairDataLocal } from './datas';
 import { coletarTarefasSubarvore, progressoAgregado } from './hierarquia';
 import type {
   Conquista,
@@ -36,14 +36,9 @@ export function marcosAtingidos(
 
 function extrairDataLocalDeConclusao(tarefa: Tarefa): DataLocal | null {
   if (tarefa.concluidaEm !== null) {
-    const texto = tarefa.concluidaEm.trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(texto)) {
-      return texto;
-    }
-
-    const data = new Date(texto);
-    if (!Number.isNaN(data.getTime())) {
-      return formatarDataLocal(data);
+    const dataLocal = extrairDataLocal(tarefa.concluidaEm);
+    if (dataLocal !== null) {
+      return dataLocal;
     }
   }
 

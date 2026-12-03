@@ -1,3 +1,4 @@
+import { indexarHierarquiaObjetivos } from './hierarquia';
 import type { Objetivo, PosicaoMapa, Tarefa } from './tipos';
 
 const X_OBJETIVO = 0;
@@ -68,22 +69,7 @@ export function organizarPorDia({
   tarefas,
 }: EntradaOrganizarPorDia): Record<string, PosicaoMapa> {
   const posicoes: Record<string, PosicaoMapa> = {};
-  const porId = new Map<string, Objetivo>(
-    objetivos.map((objetivo) => [objetivo.id, objetivo]),
-  );
-  const filhosPorPai = new Map<string, Objetivo[]>();
-
-  for (const objetivo of objetivos) {
-    if (
-      objetivo.paiId !== null &&
-      objetivo.paiId !== objetivo.id &&
-      porId.has(objetivo.paiId)
-    ) {
-      const lista = filhosPorPai.get(objetivo.paiId) ?? [];
-      lista.push(objetivo);
-      filhosPorPai.set(objetivo.paiId, lista);
-    }
-  }
+  const { porId, filhosPorPai, raizes } = indexarHierarquiaObjetivos(objetivos);
 
   const tarefasPorObjetivo = new Map<string, Tarefa[]>();
   const tarefasSoltas: Tarefa[] = [];
@@ -146,13 +132,6 @@ export function organizarPorDia({
     };
     return altura;
   }
-
-  const raizes = objetivos.filter(
-    (objetivo) =>
-      objetivo.paiId === null ||
-      objetivo.paiId === objetivo.id ||
-      !porId.has(objetivo.paiId),
-  );
 
   for (const raiz of raizes) {
     if (!visitados.has(raiz.id)) {

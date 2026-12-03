@@ -2,20 +2,17 @@ import {
   detectarNovasConquistas,
   normalizarPreferenciaAnimacoes,
 } from '../dominio/conquistas';
-import { formatarDataLocal } from '../dominio/datas';
+import { extrairDataLocal, TODOS_OS_DIAS } from '../dominio/datas';
 import { podeSerFilho, progressoAgregado } from '../dominio/hierarquia';
 import {
   chaveNoObjetivo,
   chaveNoTarefa,
-  conectarTarefa,
   conectarTarefas,
-  desconectarTarefa,
   desconectarTarefas,
   extrairMotivoFalhaConexaoTarefa,
   organizarPorDia,
 } from '../dominio/mapa';
 import { normalizarImportancia } from '../dominio/prioridade';
-import { todasTarefasConcluidas } from '../dominio/progresso';
 import {
   extrairMotivoFalhaReplanejamento,
   gerarTarefas,
@@ -34,8 +31,6 @@ import type {
   StatusObjetivo,
   Tarefa,
 } from '../dominio/tipos';
-
-const TODOS_OS_DIAS: readonly DiaDaSemana[] = [0, 1, 2, 3, 4, 5, 6];
 
 export type PlanoInicialObjetivo =
   | {
@@ -252,15 +247,158 @@ function extrairDataConclusao(
   if (hoje) {
     return hoje;
   }
-  const texto = concluidaEm.trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(texto)) {
-    return texto;
+  return extrairDataLocal(concluidaEm) ?? '1970-01-01';
+}
+
+function removerPosicoes(
+  posicoes: Readonly<Record<string, PosicaoMapa>>,
+  chavesRemovidas: ReadonlySet<string>,
+): Record<string, PosicaoMapa> {
+  const novasPosicoes: Record<string, PosicaoMapa> = {};
+  for (const [chave, posicao] of Object.entries(posicoes)) {
+    if (!chavesRemovidas.has(chave)) {
+      novasPosicoes[chave] = posicao;
+    }
   }
-  const data = new Date(texto);
-  if (!Number.isNaN(data.getTime())) {
-    return formatarDataLocal(data);
+  return novasPosicoes;
+}
+
+function concluirListaDeTarefas(
+  estado: EstadoApp,
+  tarefaIds: readonly string[],
+  concluidaEm: string,
+  hoje?: DataLocal,
+  criarIdConquista?: () => string,
+): EstadoApp {
+  if (tarefaIds.length === 0) {
+    return estado;
   }
-  return '1970-01-01';
+
+  const idsUnicos = new Set(tarefaIds);
+  const objetivosAfetados = new Set<string>();
+  let concluiuAlguma = false;
+
+  const novasTarefas = estado.tarefas.map((tarefa) => {
+    if (!idsUnicos.has(tarefa.id) || tarefa.status === 'feita') {
+      return tarefa;
+    }
+    concluiuAlguma = true;
+    if (tarefa.objetivoId !== null) {
+      objetivosAfetados.add(tarefa.objetivoId);
+    }
+    return {
+      ...tarefa,
+      status: 'feita' as const,
+      concluidaEm,
+    };
+  });
+
+  if (!concluiuAlguma) {
+    return estado;
+  }
+
+  const novosObjetivos = concluirObjetivosEAncestraisCompletos(
+    estado.objetivos,
+    novasTarefas,
+    objetivosAfetados,
+  );
+
+  const dataReferencia = extrairDataConclusao(concluidaEm, hoje);
+  const novasConquistas = anexarConquistasDaTransicao(
+    estado,
+    novosObjetivos,
+    novasTarefas,
+    dataReferencia,
+    criarIdConquista,
+  );
+
+  return {
+    ...estado,
+    objetivos: novosObjetivos,
+    tarefas: novasTarefas,
+    conquistas: novasConquistas,
+  };
+}
+
+function conectarListaDeTarefas(
+  estado: EstadoApp,
+  tarefaIds: readonly string[],
+  objetivoId: string,
+): EstadoApp {
+  if (tarefaIds.length === 0) {
+    return estado;
+  }
+
+  const objetivoAlvo = estado.objetivos.find(
+    (objetivo) => objetivo.id === objetivoId,
+  );
+  if (!objetivoAlvo) {
+    return estado;
+  }
+
+  const idsUnicos = new Set(tarefaIds);
+  const algumaMudaria = estado.tarefas.some(
+    (tarefa) => idsUnicos.has(tarefa.id) && tarefa.objetivoId !== objetivoId,
+  );
+  if (!algumaMudaria) {
+    return estado;
+  }
+
+  let novasTarefas: Tarefa[];
+  try {
+    novasTarefas = conectarTarefas(estado.tarefas, tarefaIds, objetivoId);
+  } catch (erro) {
+    if (extrairMotivoFalhaConexaoTarefa(erro) !== null) {
+      return estado;
+    }
+    throw erro;
+  }
+
+  const novosObjetivos = reabrirObjetivosEAncestraisIncompletos(
+    estado.objetivos,
+    novasTarefas,
+    objetivoId,
+  );
+
+  return {
+    ...estado,
+    objetivos: novosObjetivos,
+    tarefas: novasTarefas,
+  };
+}
+
+function desconectarListaDeTarefas(
+  estado: EstadoApp,
+  tarefaIds: readonly string[],
+): EstadoApp {
+  if (tarefaIds.length === 0) {
+    return estado;
+  }
+
+  const idsUnicos = new Set(tarefaIds);
+  const algumaMudaria = estado.tarefas.some(
+    (tarefa) =>
+      idsUnicos.has(tarefa.id) &&
+      (tarefa.objetivoId !== null || tarefa.dataPlanejada !== null),
+  );
+  if (!algumaMudaria) {
+    return estado;
+  }
+
+  let novasTarefas: Tarefa[];
+  try {
+    novasTarefas = desconectarTarefas(estado.tarefas, tarefaIds);
+  } catch (erro) {
+    if (extrairMotivoFalhaConexaoTarefa(erro) !== null) {
+      return estado;
+    }
+    throw erro;
+  }
+
+  return {
+    ...estado,
+    tarefas: novasTarefas,
+  };
 }
 
 function criarIdConquistaPadrao(): string {
@@ -672,12 +810,10 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         return true;
       });
 
-      const novasPosicoes: Record<string, PosicaoMapa> = {};
-      for (const [chave, posicao] of Object.entries(estado.mapa.posicoes)) {
-        if (!chavesRemovidas.has(chave)) {
-          novasPosicoes[chave] = posicao;
-        }
-      }
+      const novasPosicoes = removerPosicoes(
+        estado.mapa.posicoes,
+        chavesRemovidas,
+      );
 
       return {
         ...estado,
@@ -698,102 +834,23 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       };
     }
 
-    case 'CONCLUIR_TAREFA': {
-      const { tarefaId, concluidaEm, hoje, criarIdConquista } = acao.payload;
-      const tarefaAlvo = estado.tarefas.find(
-        (tarefa) => tarefa.id === tarefaId,
-      );
-      if (!tarefaAlvo || tarefaAlvo.status === 'feita') {
-        return estado;
-      }
-
-      const novasTarefas = estado.tarefas.map((tarefa) =>
-        tarefa.id === tarefaId
-          ? {
-              ...tarefa,
-              status: 'feita' as const,
-              concluidaEm,
-            }
-          : tarefa,
-      );
-
-      const novosObjetivos =
-        tarefaAlvo.objetivoId !== null
-          ? concluirObjetivosEAncestraisCompletos(
-              estado.objetivos,
-              novasTarefas,
-              new Set([tarefaAlvo.objetivoId]),
-            )
-          : estado.objetivos;
-
-      const dataReferencia = extrairDataConclusao(concluidaEm, hoje);
-      const novasConquistas = anexarConquistasDaTransicao(
+    case 'CONCLUIR_TAREFA':
+      return concluirListaDeTarefas(
         estado,
-        novosObjetivos,
-        novasTarefas,
-        dataReferencia,
-        criarIdConquista,
+        [acao.payload.tarefaId],
+        acao.payload.concluidaEm,
+        acao.payload.hoje,
+        acao.payload.criarIdConquista,
       );
 
-      return {
-        ...estado,
-        objetivos: novosObjetivos,
-        tarefas: novasTarefas,
-        conquistas: novasConquistas,
-      };
-    }
-
-    case 'CONCLUIR_TAREFAS': {
-      const { tarefaIds, concluidaEm, hoje, criarIdConquista } = acao.payload;
-      if (tarefaIds.length === 0) {
-        return estado;
-      }
-
-      const idsUnicos = new Set(tarefaIds);
-      const objetivosAfetados = new Set<string>();
-      let concluiuAlguma = false;
-
-      const novasTarefas = estado.tarefas.map((tarefa) => {
-        if (!idsUnicos.has(tarefa.id) || tarefa.status === 'feita') {
-          return tarefa;
-        }
-        concluiuAlguma = true;
-        if (tarefa.objetivoId !== null) {
-          objetivosAfetados.add(tarefa.objetivoId);
-        }
-        return {
-          ...tarefa,
-          status: 'feita' as const,
-          concluidaEm,
-        };
-      });
-
-      if (!concluiuAlguma) {
-        return estado;
-      }
-
-      const novosObjetivos = concluirObjetivosEAncestraisCompletos(
-        estado.objetivos,
-        novasTarefas,
-        objetivosAfetados,
-      );
-
-      const dataReferencia = extrairDataConclusao(concluidaEm, hoje);
-      const novasConquistas = anexarConquistasDaTransicao(
+    case 'CONCLUIR_TAREFAS':
+      return concluirListaDeTarefas(
         estado,
-        novosObjetivos,
-        novasTarefas,
-        dataReferencia,
-        criarIdConquista,
+        acao.payload.tarefaIds,
+        acao.payload.concluidaEm,
+        acao.payload.hoje,
+        acao.payload.criarIdConquista,
       );
-
-      return {
-        ...estado,
-        objetivos: novosObjetivos,
-        tarefas: novasTarefas,
-        conquistas: novasConquistas,
-      };
-    }
 
     case 'REABRIR_TAREFA': {
       const { tarefaId } = acao.payload;
@@ -987,144 +1044,25 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       };
     }
 
-    case 'CONECTAR_TAREFA': {
-      const { tarefaId, objetivoId } = acao.payload;
-      const objetivoAlvo = estado.objetivos.find(
-        (objetivo) => objetivo.id === objetivoId,
-      );
-      if (!objetivoAlvo) {
-        return estado;
-      }
-
-      const tarefaAlvo = estado.tarefas.find(
-        (tarefa) => tarefa.id === tarefaId,
-      );
-      if (!tarefaAlvo || tarefaAlvo.objetivoId === objetivoId) {
-        return estado;
-      }
-
-      let novasTarefas: Tarefa[];
-      try {
-        novasTarefas = conectarTarefa(estado.tarefas, tarefaId, objetivoId);
-      } catch (erro) {
-        if (extrairMotivoFalhaConexaoTarefa(erro) !== null) {
-          return estado;
-        }
-        throw erro;
-      }
-
-      const novosObjetivos =
-        tarefaAlvo.status === 'pendente' && objetivoAlvo.status === 'concluido'
-          ? estado.objetivos.map((objetivo) =>
-              objetivo.id === objetivoId
-                ? { ...objetivo, status: 'ativo' as const }
-                : objetivo,
-            )
-          : estado.objetivos;
-
-      return {
-        ...estado,
-        objetivos: novosObjetivos,
-        tarefas: novasTarefas,
-      };
-    }
-
-    case 'CONECTAR_TAREFAS': {
-      const { tarefaIds, objetivoId } = acao.payload;
-      if (tarefaIds.length === 0) {
-        return estado;
-      }
-
-      const objetivoAlvo = estado.objetivos.find(
-        (objetivo) => objetivo.id === objetivoId,
-      );
-      if (!objetivoAlvo) {
-        return estado;
-      }
-
-      let novasTarefas: Tarefa[];
-      try {
-        novasTarefas = conectarTarefas(estado.tarefas, tarefaIds, objetivoId);
-      } catch (erro) {
-        if (extrairMotivoFalhaConexaoTarefa(erro) !== null) {
-          return estado;
-        }
-        throw erro;
-      }
-
-      const idsUnicos = new Set(tarefaIds);
-      const entrouPendente = estado.tarefas.some(
-        (tarefa) =>
-          idsUnicos.has(tarefa.id) &&
-          tarefa.status === 'pendente' &&
-          tarefa.objetivoId !== objetivoId,
+    case 'CONECTAR_TAREFA':
+      return conectarListaDeTarefas(
+        estado,
+        [acao.payload.tarefaId],
+        acao.payload.objetivoId,
       );
 
-      const novosObjetivos =
-        entrouPendente && objetivoAlvo.status === 'concluido'
-          ? estado.objetivos.map((objetivo) =>
-              objetivo.id === objetivoId
-                ? { ...objetivo, status: 'ativo' as const }
-                : objetivo,
-            )
-          : estado.objetivos;
-
-      return {
-        ...estado,
-        objetivos: novosObjetivos,
-        tarefas: novasTarefas,
-      };
-    }
-
-    case 'DESCONECTAR_TAREFA': {
-      const { tarefaId } = acao.payload;
-      const tarefaAlvo = estado.tarefas.find(
-        (tarefa) => tarefa.id === tarefaId,
+    case 'CONECTAR_TAREFAS':
+      return conectarListaDeTarefas(
+        estado,
+        acao.payload.tarefaIds,
+        acao.payload.objetivoId,
       );
-      if (
-        !tarefaAlvo ||
-        (tarefaAlvo.objetivoId === null && tarefaAlvo.dataPlanejada === null)
-      ) {
-        return estado;
-      }
 
-      let novasTarefas: Tarefa[];
-      try {
-        novasTarefas = desconectarTarefa(estado.tarefas, tarefaId);
-      } catch (erro) {
-        if (extrairMotivoFalhaConexaoTarefa(erro) !== null) {
-          return estado;
-        }
-        throw erro;
-      }
+    case 'DESCONECTAR_TAREFA':
+      return desconectarListaDeTarefas(estado, [acao.payload.tarefaId]);
 
-      return {
-        ...estado,
-        tarefas: novasTarefas,
-      };
-    }
-
-    case 'DESCONECTAR_TAREFAS': {
-      const { tarefaIds } = acao.payload;
-      if (tarefaIds.length === 0) {
-        return estado;
-      }
-
-      let novasTarefas: Tarefa[];
-      try {
-        novasTarefas = desconectarTarefas(estado.tarefas, tarefaIds);
-      } catch (erro) {
-        if (extrairMotivoFalhaConexaoTarefa(erro) !== null) {
-          return estado;
-        }
-        throw erro;
-      }
-
-      return {
-        ...estado,
-        tarefas: novasTarefas,
-      };
-    }
+    case 'DESCONECTAR_TAREFAS':
+      return desconectarListaDeTarefas(estado, acao.payload.tarefaIds);
 
     case 'EXCLUIR_TAREFAS': {
       const { tarefaIds } = acao.payload;
@@ -1153,32 +1091,16 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         return estado;
       }
 
-      const novasPosicoes: Record<string, PosicaoMapa> = {};
-      for (const [chave, posicao] of Object.entries(estado.mapa.posicoes)) {
-        if (!chavesRemovidas.has(chave)) {
-          novasPosicoes[chave] = posicao;
-        }
-      }
+      const novasPosicoes = removerPosicoes(
+        estado.mapa.posicoes,
+        chavesRemovidas,
+      );
 
-      const objetivosConcluidos = new Set<string>();
-      for (const objetivoId of objetivosAfetados) {
-        const tarefasRestantes = novasTarefas.filter(
-          (tarefa) => tarefa.objetivoId === objetivoId,
-        );
-        if (todasTarefasConcluidas(tarefasRestantes)) {
-          objetivosConcluidos.add(objetivoId);
-        }
-      }
-
-      const novosObjetivos =
-        objetivosConcluidos.size > 0
-          ? estado.objetivos.map((objetivo) =>
-              objetivosConcluidos.has(objetivo.id) &&
-              objetivo.status === 'ativo'
-                ? { ...objetivo, status: 'concluido' as const }
-                : objetivo,
-            )
-          : estado.objetivos;
+      const novosObjetivos = concluirObjetivosEAncestraisCompletos(
+        estado.objetivos,
+        novasTarefas,
+        objetivosAfetados,
+      );
 
       return {
         ...estado,

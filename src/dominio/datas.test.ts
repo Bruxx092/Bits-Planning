@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   diaDaSemanaLocal,
+  extrairDataLocal,
   formatarDataExibicao,
   formatarDataLocal,
   listarDatasNoIntervalo,
+  TODOS_OS_DIAS,
 } from './datas';
 
 describe('datas locais', () => {
@@ -47,5 +49,15 @@ describe('datas locais', () => {
     expect(diaDaSemanaLocal('2026-11-24')).toBe(2); // terça
     expect(diaDaSemanaLocal('2026-11-26')).toBe(4); // quinta
     expect(diaDaSemanaLocal('2026-11-28')).toBe(6); // sábado
+  });
+
+  it('extrai DataLocal válida de strings YYYY-MM-DD ou ISO e retorna null para inválidas', () => {
+    expect(extrairDataLocal('2026-11-24')).toBe('2026-11-24');
+    expect(extrairDataLocal('  2026-11-24  ')).toBe('2026-11-24');
+    const localMeioDia = new Date(2026, 10, 24, 12, 0, 0).toISOString();
+    expect(extrairDataLocal(localMeioDia)).toBe('2026-11-24');
+    expect(extrairDataLocal('')).toBeNull();
+    expect(extrairDataLocal('data-invalida')).toBeNull();
+    expect(TODOS_OS_DIAS).toEqual([0, 1, 2, 3, 4, 5, 6]);
   });
 });

@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { formatarDataLocal } from '../dominio/datas';
+import { formatarDataLocal, TODOS_OS_DIAS } from '../dominio/datas';
 import { distribuirTarefas } from '../dominio/distribuicao';
 import { IMPORTANCIA_PADRAO } from '../dominio/prioridade';
 import type {
@@ -37,7 +37,6 @@ const DIAS_DA_SEMANA: readonly {
   { valor: 6, sigla: 'Sáb', nome: 'Sábado' },
 ];
 
-const TODOS_OS_DIAS: readonly DiaDaSemana[] = [0, 1, 2, 3, 4, 5, 6];
 const NIVEIS_IMPORTANCIA: readonly ImportanciaObjetivo[] = [1, 2, 3, 4, 5];
 
 const OPCOES_MODO: readonly {
