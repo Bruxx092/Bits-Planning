@@ -37,6 +37,7 @@ export interface DadosNoObjetivo extends Record<string, unknown> {
   readonly quantidadeFilhos: number;
   readonly urgencia: NivelUrgencia | null;
   readonly temPendentes: boolean;
+  readonly temTarefasDiretas: boolean;
   readonly selecionado: boolean;
   readonly modoSelecaoMultipla: boolean;
   readonly marcoRecente: boolean;
@@ -46,6 +47,7 @@ export interface DadosNoObjetivo extends Record<string, unknown> {
     alternarMultiplo: boolean,
   ) => void;
   readonly aoDistribuir: (objetivoId: string) => void;
+  readonly aoAdicionarTarefa?: (objetivoId: string) => void;
 }
 
 export interface DadosNoTarefa extends Record<string, unknown> {
@@ -310,12 +312,14 @@ export function construirElementosMapa({
         quantidadeFilhos: quantidadeFilhosPorPai.get(objetivo.id) ?? 0,
         urgencia: urgenciaPorObjetivo.get(objetivo.id) ?? null,
         temPendentes: temPendentesDiretas,
+        temTarefasDiretas: ultimaTarefaPorObjetivo.has(objetivo.id),
         selecionado,
         modoSelecaoMultipla,
         marcoRecente: marcosRecentesIds?.has(objetivo.id) ?? false,
         modoAnimacao,
         aoSelecionar: aoSelecionarObjetivo,
         aoDistribuir: aoDistribuirObjetivo,
+        aoAdicionarTarefa: aoAdicionarTarefaNoObjetivo,
       },
     });
 

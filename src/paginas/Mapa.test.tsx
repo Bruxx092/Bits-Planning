@@ -2016,16 +2016,22 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
 
     render(<App />);
 
-    // Existe apenas um botão + para Curso React (ao lado da última tarefa)
-    const botoesAdicionarCurso = screen.getAllByRole('button', {
+    // Existe um botão + ao lado da última tarefa de Curso React e um ao lado do objetivo vazio Ideias Soltas
+    const botoesAdicionar = screen.getAllByRole('button', {
       name: /Adicionar tarefa ao objetivo/i,
     });
-    expect(botoesAdicionarCurso).toHaveLength(1);
-    expect(botoesAdicionarCurso[0].getAttribute('title')).toBe(
-      'Adicionar tarefa em Curso React',
+    expect(botoesAdicionar).toHaveLength(2);
+    const botaoAdicionarCurso = botoesAdicionar.find(
+      (botao) => botao.getAttribute('title') === 'Adicionar tarefa em Curso React',
     );
+    const botaoAdicionarLivre = botoesAdicionar.find(
+      (botao) =>
+        botao.getAttribute('title') === 'Adicionar tarefa em Ideias Soltas',
+    );
+    expect(botaoAdicionarCurso).toBeTruthy();
+    expect(botaoAdicionarLivre).toBeTruthy();
 
-    await user.click(botoesAdicionarCurso[0]);
+    await user.click(botaoAdicionarCurso!);
 
     // Abre PainelTarefa já vinculado ao objetivo com foco no título
     const painelTarefa = screen.getByRole('complementary', {
@@ -2079,14 +2085,15 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
         ?.status,
     ).toBe('concluido');
 
-    // Equivalente acessível no PainelObjetivo para objetivo sem tarefas (modo livre)
-    fireEvent.click(screen.getByRole('button', { name: /Ideias Soltas/i }));
-    const painelObjetivo = screen.getByRole('complementary', {
-      name: /Detalhes do objetivo/i,
-    });
-    await user.click(
-      within(painelObjetivo).getByRole('button', { name: /Adicionar tarefa/i }),
-    );
+    // Clicar no botão + ao lado do objetivo vazio Ideias Soltas cria a 1ª tarefa já vinculada e move o + para ela
+    const botaoLivreCanvas = screen
+      .getAllByRole('button', { name: /Adicionar tarefa ao objetivo/i })
+      .find(
+        (botao) =>
+          botao.getAttribute('title') === 'Adicionar tarefa em Ideias Soltas',
+      );
+    expect(botaoLivreCanvas).toBeTruthy();
+    await user.click(botaoLivreCanvas!);
 
     const painelTarefaLivre = screen.getByRole('complementary', {
       name: /Detalhes da tarefa/i,
@@ -2096,6 +2103,33 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
         within(painelTarefaLivre).getByLabelText(
           /^Objetivo$/i,
         ) as HTMLSelectElement
+      ).value,
+    ).toBe('obj-livre');
+
+    // Continua existindo apenas 1 botão + para Ideias Soltas (agora na nova tarefa, não mais duplicado no objetivo)
+    expect(
+      screen
+        .getAllByRole('button', { name: /Adicionar tarefa ao objetivo/i })
+        .filter(
+          (botao) =>
+            botao.getAttribute('title') === 'Adicionar tarefa em Ideias Soltas',
+        ),
+    ).toHaveLength(1);
+
+    // Equivalente acessível no PainelObjetivo continua disponível
+    await user.keyboard('{Escape}');
+    fireEvent.click(screen.getByRole('button', { name: /Ideias Soltas/i }));
+    const painelObjetivo = screen.getByRole('complementary', {
+      name: /Detalhes do objetivo/i,
+    });
+    await user.click(
+      within(painelObjetivo).getByRole('button', { name: /Adicionar tarefa/i }),
+    );
+    expect(
+      (
+        within(
+          screen.getByRole('complementary', { name: /Detalhes da tarefa/i }),
+        ).getByLabelText(/^Objetivo$/i) as HTMLSelectElement
       ).value,
     ).toBe('obj-livre');
   });
