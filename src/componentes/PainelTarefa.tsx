@@ -9,7 +9,6 @@ import {
   Trash2,
   TrendingUp,
   Unlink,
-  X,
 } from 'lucide-react';
 import { formatarDataExibicao } from '../dominio/datas';
 import type { ContribuicaoAncestral } from '../dominio/hierarquia';
@@ -17,6 +16,7 @@ import type { Objetivo, Tarefa } from '../dominio/tipos';
 import type { ResultadoConexaoTarefa } from '../estado/contexto';
 import { formatarFraseContribuicao } from './formatadoresHierarquia';
 import { mensagemFalhaConexaoTarefa } from './mensagensConexao';
+import { PainelLateral } from './PainelLateral';
 
 interface PainelTarefaProps {
   readonly tarefa: Tarefa;
@@ -75,24 +75,10 @@ export function PainelTarefa({
   }
 
   const refTitulo = useRef<HTMLInputElement>(null);
-  const refBotaoFechar = useRef<HTMLButtonElement>(null);
   const refBotaoAcao = useRef<HTMLButtonElement>(null);
   const refBotaoExcluir = useRef<HTMLButtonElement>(null);
   const refCancelarExclusao = useRef<HTMLButtonElement>(null);
   const refEstavaConfirmando = useRef(false);
-  const refElementoAnterior = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    refElementoAnterior.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    (
-      refTitulo.current ??
-      refBotaoAcao.current ??
-      refBotaoFechar.current
-    )?.focus();
-  }, []);
 
   useEffect(() => {
     if (confirmandoExclusao) {
@@ -104,32 +90,13 @@ export function PainelTarefa({
     }
   }, [confirmandoExclusao]);
 
-  const fecharPainel = useCallback(() => {
-    const anterior = refElementoAnterior.current;
-    aoFechar();
-    if (anterior?.isConnected) {
-      anterior.focus();
+  const aoPressionarEscape = useCallback(() => {
+    if (confirmandoExclusao) {
+      setConfirmandoExclusao(false);
+      return true;
     }
-  }, [aoFechar]);
-
-  useEffect(() => {
-    function aoTeclar(evento: KeyboardEvent) {
-      if (evento.key !== 'Escape') {
-        return;
-      }
-      evento.preventDefault();
-      evento.stopPropagation();
-      if (confirmandoExclusao) {
-        setConfirmandoExclusao(false);
-        return;
-      }
-      fecharPainel();
-    }
-
-    window.addEventListener('keydown', aoTeclar, { capture: true });
-    return () =>
-      window.removeEventListener('keydown', aoTeclar, { capture: true });
-  }, [fecharPainel, confirmandoExclusao]);
+    return false;
+  }, [confirmandoExclusao]);
 
   function aoSubmeter(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -192,25 +159,14 @@ export function PainelTarefa({
   }
 
   return (
-    <aside
-      aria-label="Detalhes da tarefa"
-      className="absolute inset-y-0 right-0 z-20 flex w-full max-w-sm flex-col border-l-[length:var(--hairline)] border-border bg-surface shadow-sm"
+    <PainelLateral
+      ariaLabel="Detalhes da tarefa"
+      titulo="Detalhes da tarefa"
+      rotuloFechar="Fechar painel da tarefa"
+      refFocoInicial={podeEditar ? refTitulo : refBotaoAcao}
+      aoPressionarEscape={aoPressionarEscape}
+      aoFechar={aoFechar}
     >
-      <div className="flex items-center justify-between border-b-[length:var(--hairline)] border-border px-5 py-4">
-        <h2 className="text-base font-semibold tracking-[-0.015em] text-text">
-          Detalhes da tarefa
-        </h2>
-        <button
-          ref={refBotaoFechar}
-          type="button"
-          onClick={fecharPainel}
-          aria-label="Fechar painel da tarefa"
-          className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
-        >
-          <X size={18} strokeWidth={1.5} aria-hidden="true" />
-        </button>
-      </div>
-
       <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
         <div>
           <h3 className="text-base font-semibold tracking-[-0.015em] text-text">
@@ -448,6 +404,6 @@ export function PainelTarefa({
           )}
         </div>
       </div>
-    </aside>
+    </PainelLateral>
   );
 }

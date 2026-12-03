@@ -1337,6 +1337,77 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
     expect(estado.conquistas).toHaveLength(totalConquistasAntes);
   });
 
+  it('propaga reabertura ao conectar tarefa pendente em filho concluído e conclusão ao excluir última tarefa pendente', () => {
+    const base = criarEstadoInicial();
+    let estado = estadoReducer(base, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'meta-1',
+        titulo: 'Carreira',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-20',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+      },
+    });
+
+    let seq = 0;
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'filho-1',
+        titulo: 'Estudo',
+        paiId: 'meta-1',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-10',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+        criarIdTarefa: () => `tar-${++seq}`,
+      },
+    });
+
+    // Concluir a única tarefa fecha filho e meta
+    estado = estadoReducer(estado, {
+      type: 'CONCLUIR_TAREFA',
+      payload: {
+        tarefaId: 'tar-1',
+        concluidaEm: '2026-12-01T12:00:00.000Z',
+        hoje: '2026-12-01',
+      },
+    });
+    expect(estado.objetivos.find((o) => o.id === 'meta-1')?.status).toBe(
+      'concluido',
+    );
+
+    // Conectar uma tarefa livre pendente ao filho reabre tanto o filho quanto a meta pai
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_TAREFA_LIVRE',
+      payload: { idTarefa: 'tar-extra', titulo: 'Extra' },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CONECTAR_TAREFA',
+      payload: { tarefaId: 'tar-extra', objetivoId: 'filho-1' },
+    });
+    expect(estado.objetivos.find((o) => o.id === 'filho-1')?.status).toBe(
+      'ativo',
+    );
+    expect(estado.objetivos.find((o) => o.id === 'meta-1')?.status).toBe(
+      'ativo',
+    );
+
+    // Excluir a tarefa extra pendente conclui novamente o filho e a meta pai
+    estado = estadoReducer(estado, {
+      type: 'EXCLUIR_TAREFAS',
+      payload: { tarefaIds: ['tar-extra'] },
+    });
+    expect(estado.objetivos.find((o) => o.id === 'filho-1')?.status).toBe(
+      'concluido',
+    );
+    expect(estado.objetivos.find((o) => o.id === 'meta-1')?.status).toBe(
+      'concluido',
+    );
+  });
+
   it('CRIAR_TAREFA_NO_OBJETIVO cria tarefa já vinculada à direita da última e reabre objetivo/meta concluídos (#32)', () => {
     const base = criarEstadoInicial();
     let estado = estadoReducer(base, {

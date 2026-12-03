@@ -1,10 +1,26 @@
 import type { DataLocal, DiaDaSemana } from './tipos';
 
+export const TODOS_OS_DIAS: readonly DiaDaSemana[] = [0, 1, 2, 3, 4, 5, 6];
+
 export function formatarDataLocal(data: Date): DataLocal {
   const ano = String(data.getFullYear()).padStart(4, '0');
   const mes = String(data.getMonth() + 1).padStart(2, '0');
   const dia = String(data.getDate()).padStart(2, '0');
   return `${ano}-${mes}-${dia}`;
+}
+
+export function extrairDataLocal(texto: string): DataLocal | null {
+  const limpo = texto.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(limpo)) {
+    return limpo;
+  }
+
+  const data = new Date(limpo);
+  if (!Number.isNaN(data.getTime())) {
+    return formatarDataLocal(data);
+  }
+
+  return null;
 }
 
 export function listarDatasNoIntervalo(

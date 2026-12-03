@@ -40,24 +40,45 @@ export function podeSerFilho(
   return true;
 }
 
+export interface IndiceHierarquiaObjetivos {
+  readonly porId: Map<string, Objetivo>;
+  readonly filhosPorPai: Map<string, Objetivo[]>;
+  readonly raizes: Objetivo[];
+}
+
+export function indexarHierarquiaObjetivos(
+  objetivos: readonly Objetivo[],
+): IndiceHierarquiaObjetivos {
+  const porId = new Map<string, Objetivo>(
+    objetivos.map((objetivo) => [objetivo.id, objetivo]),
+  );
+  const filhosPorPai = new Map<string, Objetivo[]>();
+  const raizes: Objetivo[] = [];
+
+  for (const objetivo of objetivos) {
+    if (
+      objetivo.paiId !== null &&
+      objetivo.paiId !== objetivo.id &&
+      porId.has(objetivo.paiId)
+    ) {
+      const lista = filhosPorPai.get(objetivo.paiId) ?? [];
+      lista.push(objetivo);
+      filhosPorPai.set(objetivo.paiId, lista);
+    } else {
+      raizes.push(objetivo);
+    }
+  }
+
+  return { porId, filhosPorPai, raizes };
+}
+
 function coletarIdsSubarvore(
   raizId: string,
   objetivos: readonly Objetivo[],
 ): Set<string> {
-  const porId = new Map<string, Objetivo>(
-    objetivos.map((objetivo) => [objetivo.id, objetivo]),
-  );
+  const { porId, filhosPorPai } = indexarHierarquiaObjetivos(objetivos);
   if (!porId.has(raizId)) {
     return new Set();
-  }
-
-  const filhosPorPai = new Map<string, Objetivo[]>();
-  for (const objetivo of objetivos) {
-    if (objetivo.paiId !== null) {
-      const lista = filhosPorPai.get(objetivo.paiId) ?? [];
-      lista.push(objetivo);
-      filhosPorPai.set(objetivo.paiId, lista);
-    }
   }
 
   const ids = new Set<string>([raizId]);
@@ -241,29 +262,7 @@ export interface ItemHierarquiaObjetivo {
 export function listarHierarquiaObjetivos(
   objetivos: readonly Objetivo[],
 ): ItemHierarquiaObjetivo[] {
-  const porId = new Map<string, Objetivo>(
-    objetivos.map((objetivo) => [objetivo.id, objetivo]),
-  );
-  const filhosPorPai = new Map<string, Objetivo[]>();
-
-  for (const objetivo of objetivos) {
-    if (
-      objetivo.paiId !== null &&
-      objetivo.paiId !== objetivo.id &&
-      porId.has(objetivo.paiId)
-    ) {
-      const lista = filhosPorPai.get(objetivo.paiId) ?? [];
-      lista.push(objetivo);
-      filhosPorPai.set(objetivo.paiId, lista);
-    }
-  }
-
-  const raizes = objetivos.filter(
-    (objetivo) =>
-      objetivo.paiId === null ||
-      objetivo.paiId === objetivo.id ||
-      !porId.has(objetivo.paiId),
-  );
+  const { filhosPorPai, raizes } = indexarHierarquiaObjetivos(objetivos);
 
   const resultado: ItemHierarquiaObjetivo[] = [];
   const visitados = new Set<string>();

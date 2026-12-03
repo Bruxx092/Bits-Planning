@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Background,
@@ -29,7 +29,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  classificarNosSelecionados,
   construirElementosMapa,
   extrairFilhoIdDaArestaHierarquia,
   extrairTarefaIdDaAresta,
@@ -59,15 +58,16 @@ import { PainelSelecaoLote } from '../componentes/PainelSelecaoLote';
 import { PainelTarefa } from '../componentes/PainelTarefa';
 import { resolverModoAnimacao } from '../dominio/conquistas';
 import { formatarDataLocal } from '../dominio/datas';
-import {
-  contribuicaoDaTarefa,
-  progressoAgregado,
-  ritmoNecessario,
-} from '../dominio/hierarquia';
+import { contribuicaoDaTarefa } from '../dominio/hierarquia';
 import { chaveNoObjetivo, chaveNoTarefa } from '../dominio/mapa';
 import { alocarTarefasDoDia } from '../dominio/prioridade';
 import type { PosicaoMapa } from '../dominio/tipos';
 import { useAppEstado } from '../estado/contexto';
+import {
+  criarEstadoUiMapa,
+  derivarPainelAtivoMapa,
+  mapaUiReducer,
+} from './mapaUi';
 
 const nodeTypes: NodeTypes = {
   objetivo: NoObjetivo,
@@ -133,24 +133,25 @@ function CanvasMapa() {
   const [searchParams, setSearchParams] = useSearchParams();
   const hoje = formatarDataLocal(new Date());
 
-  const [formularioAberto, setFormularioAberto] = useState(false);
-  const [resumoAberto, setResumoAberto] = useState(false);
-  const [modoSelecaoMultipla, setModoSelecaoMultipla] = useState(false);
-  const [nosSelecionados, setNosSelecionados] = useState<ReadonlySet<string>>(
-    () => {
-      const objetivoDaUrl = searchParams.get('objetivo');
-      if (
-        objetivoDaUrl &&
-        estado.objetivos.some((objetivo) => objetivo.id === objetivoDaUrl)
-      ) {
-        return new Set([chaveNoObjetivo(objetivoDaUrl)]);
-      }
-      return new Set();
-    },
-  );
-  const [erroDistribuicaoPainel, setErroDistribuicaoPainel] = useState<
-    string | null
-  >(null);
+  const [ui, dispatchUi] = useReducer(mapaUiReducer, undefined, () => {
+    const objetivoDaUrl = searchParams.get('objetivo');
+    const objetivoValido =
+      objetivoDaUrl &&
+      estado.objetivos.some((objetivo) => objetivo.id === objetivoDaUrl)
+        ? objetivoDaUrl
+        : null;
+    return criarEstadoUiMapa(objetivoValido);
+  });
+
+  const formularioAberto = ui.painel === 'formulario';
+  const resumoAberto = ui.painel === 'resumo';
+  const {
+    modoSelecaoMultipla,
+    nosSelecionados,
+    arestaSelecionadaId,
+    erroDistribuicaoPainel,
+    erroConexaoCanvas,
+  } = ui;
 
   useEffect(() => {
     if (searchParams.has('objetivo')) {
@@ -173,49 +174,20 @@ function CanvasMapa() {
       window.removeEventListener('keydown', impedirVoltarNoBackspace);
   }, []);
 
-  const [arestaSelecionadaId, setArestaSelecionadaId] = useState<string | null>(
-    null,
-  );
-  const [erroConexaoCanvas, setErroConexaoCanvas] = useState<string | null>(
-    null,
-  );
   const [posicoesArrasto, setPosicoesArrasto] = useState<
     Record<string, PosicaoMapa>
   >({});
   const refArrastoRecente = useRef(false);
 
   const alternarChaveSelecionada = useCallback((chaveNo: string) => {
-    setFormularioAberto(false);
-    setResumoAberto(false);
-    setArestaSelecionadaId(null);
-    setErroDistribuicaoPainel(null);
-    setErroConexaoCanvas(null);
-    setNosSelecionados((atual) => {
-      const proximo = new Set(atual);
-      if (proximo.has(chaveNo)) {
-        proximo.delete(chaveNo);
-      } else {
-        proximo.add(chaveNo);
-      }
-      return proximo;
-    });
+    dispatchUi({ type: 'ALTERNAR_CHAVE', chaveNo });
   }, []);
 
   const selecionarChave = useCallback(
     (chaveNo: string, alternarMultiplo: boolean) => {
-      if (alternarMultiplo || modoSelecaoMultipla) {
-        alternarChaveSelecionada(chaveNo);
-        return;
-      }
-
-      setFormularioAberto(false);
-      setResumoAberto(false);
-      setArestaSelecionadaId(null);
-      setErroDistribuicaoPainel(null);
-      setErroConexaoCanvas(null);
-      setNosSelecionados(new Set([chaveNo]));
+      dispatchUi({ type: 'SELECIONAR_CHAVE', chaveNo, alternarMultiplo });
     },
-    [modoSelecaoMultipla, alternarChaveSelecionada],
+    [],
   );
 
   const selecionarObjetivo = useCallback(
@@ -237,21 +209,19 @@ function CanvasMapa() {
       const resultado = distribuirObjetivo(objetivoId);
       if (resultado.ok) {
         setPosicoesArrasto({});
-        setErroDistribuicaoPainel(null);
+        dispatchUi({ type: 'LIMPAR_ERRO_DISTRIBUICAO' });
         return;
       }
 
       const objetivo = estado.objetivos.find((item) => item.id === objetivoId);
-      setFormularioAberto(false);
-      setResumoAberto(false);
-      setModoSelecaoMultipla(false);
-      setNosSelecionados(new Set([chaveNoObjetivo(objetivoId)]));
-      setErroDistribuicaoPainel(
-        mensagemFalhaReplanejamento(
+      dispatchUi({
+        type: 'FOCAR_OBJETIVO',
+        objetivoId,
+        erroDistribuicao: mensagemFalhaReplanejamento(
           objetivo?.titulo ?? 'este objetivo',
           resultado.motivo,
         ),
-      );
+      });
     },
     [distribuirObjetivo, estado.objetivos],
   );
@@ -261,7 +231,7 @@ function CanvasMapa() {
       const resultado = distribuirObjetivo(objetivoId);
       if (resultado.ok) {
         setPosicoesArrasto({});
-        setErroDistribuicaoPainel(null);
+        dispatchUi({ type: 'LIMPAR_ERRO_DISTRIBUICAO' });
       }
       return resultado;
     },
@@ -271,13 +241,7 @@ function CanvasMapa() {
   const aoCriarTarefaNoObjetivo = useCallback(
     (objetivoId: string) => {
       const novaTarefaId = criarTarefaNoObjetivo(objetivoId);
-      setFormularioAberto(false);
-      setResumoAberto(false);
-      setModoSelecaoMultipla(false);
-      setArestaSelecionadaId(null);
-      setErroDistribuicaoPainel(null);
-      setErroConexaoCanvas(null);
-      setNosSelecionados(new Set([chaveNoTarefa(novaTarefaId)]));
+      dispatchUi({ type: 'SELECIONAR_NOVA_TAREFA', tarefaId: novaTarefaId });
     },
     [criarTarefaNoObjetivo],
   );
@@ -356,26 +320,9 @@ function CanvasMapa() {
 
     const alteracoesSelecao = changes.getByType('select');
     if (alteracoesSelecao.length > 0) {
-      if (alteracoesSelecao.some((mudanca) => mudanca.selected)) {
-        setFormularioAberto(false);
-        setResumoAberto(false);
-        setArestaSelecionadaId(null);
-        setErroConexaoCanvas(null);
-      }
-
-      setNosSelecionados((atual) => {
-        let mudou = false;
-        const proximo = new Set(atual);
-        for (const mudanca of alteracoesSelecao) {
-          if (mudanca.selected && !proximo.has(mudanca.id)) {
-            proximo.add(mudanca.id);
-            mudou = true;
-          } else if (!mudanca.selected && proximo.has(mudanca.id)) {
-            proximo.delete(mudanca.id);
-            mudou = true;
-          }
-        }
-        return mudou ? proximo : atual;
+      dispatchUi({
+        type: 'SINCRONIZAR_SELECAO_CANVAS',
+        alteracoes: alteracoesSelecao,
       });
     }
   }, []);
@@ -441,9 +388,7 @@ function CanvasMapa() {
   );
 
   const aoClicarFundo = useCallback(() => {
-    setNosSelecionados(new Set());
-    setArestaSelecionadaId(null);
-    setErroConexaoCanvas(null);
+    dispatchUi({ type: 'CLICAR_FUNDO' });
   }, []);
 
   const aoAlterarArestas = useCallback<OnEdgesChange<Edge>>((changes) => {
@@ -452,16 +397,9 @@ function CanvasMapa() {
       return;
     }
 
-    setArestaSelecionadaId((atual) => {
-      let proxima = atual;
-      for (const selecao of selecoes) {
-        if (selecao.selected) {
-          proxima = selecao.id;
-        } else if (proxima === selecao.id) {
-          proxima = null;
-        }
-      }
-      return proxima;
+    dispatchUi({
+      type: 'SINCRONIZAR_SELECAO_ARESTAS',
+      alteracoes: selecoes,
     });
   }, []);
 
@@ -489,12 +427,10 @@ function CanvasMapa() {
           interpretadaTarefa.tarefaId,
           interpretadaTarefa.objetivoId,
         );
-        if (!resultado.ok) {
-          setErroConexaoCanvas(mensagemFalhaConexaoTarefa(resultado.motivo));
-          return;
-        }
-
-        setErroConexaoCanvas(null);
+        dispatchUi({
+          type: 'DEFINIR_ERRO_CONEXAO',
+          erro: resultado.ok ? null : mensagemFalhaConexaoTarefa(resultado.motivo),
+        });
         return;
       }
 
@@ -509,12 +445,12 @@ function CanvasMapa() {
           interpretadaHierarquia.filhoId,
           interpretadaHierarquia.paiId,
         );
-        if (!resultado.ok) {
-          setErroConexaoCanvas(mensagemFalhaHierarquiaObjetivo(resultado.motivo));
-          return;
-        }
-
-        setErroConexaoCanvas(null);
+        dispatchUi({
+          type: 'DEFINIR_ERRO_CONEXAO',
+          erro: resultado.ok
+            ? null
+            : mensagemFalhaHierarquiaObjetivo(resultado.motivo),
+        });
       }
     },
     [conectarTarefaAoObjetivo, definirPaiObjetivo],
@@ -527,7 +463,10 @@ function CanvasMapa() {
         if (tarefaId) {
           const resultado = desconectarTarefaDoObjetivo(tarefaId);
           if (!resultado.ok) {
-            setErroConexaoCanvas(mensagemFalhaConexaoTarefa(resultado.motivo));
+            dispatchUi({
+              type: 'DEFINIR_ERRO_CONEXAO',
+              erro: mensagemFalhaConexaoTarefa(resultado.motivo),
+            });
             return;
           }
           continue;
@@ -539,8 +478,8 @@ function CanvasMapa() {
         }
       }
 
-      setArestaSelecionadaId(null);
-      setErroConexaoCanvas(null);
+      dispatchUi({ type: 'DEFINIR_ARESTA_SELECIONADA', arestaId: null });
+      dispatchUi({ type: 'DEFINIR_ERRO_CONEXAO', erro: null });
     },
     [desconectarTarefaDoObjetivo, definirPaiObjetivo],
   );
@@ -551,7 +490,7 @@ function CanvasMapa() {
     }
     const aresta = edges.find((item) => item.id === arestaSelecionadaId);
     if (!aresta) {
-      setArestaSelecionadaId(null);
+      dispatchUi({ type: 'DEFINIR_ARESTA_SELECIONADA', arestaId: null });
       return;
     }
     aoExcluirArestas([aresta]);
@@ -560,13 +499,7 @@ function CanvasMapa() {
   const aoCriarTarefaLivre = useCallback(
     (posicao?: PosicaoMapa) => {
       const novaTarefaId = criarTarefaLivre({ posicao });
-      setFormularioAberto(false);
-      setResumoAberto(false);
-      setModoSelecaoMultipla(false);
-      setArestaSelecionadaId(null);
-      setErroDistribuicaoPainel(null);
-      setErroConexaoCanvas(null);
-      setNosSelecionados(new Set([chaveNoTarefa(novaTarefaId)]));
+      dispatchUi({ type: 'SELECIONAR_NOVA_TAREFA', tarefaId: novaTarefaId });
     },
     [criarTarefaLivre],
   );
@@ -601,42 +534,25 @@ function CanvasMapa() {
   );
 
   const abrirFormulario = useCallback(() => {
-    setModoSelecaoMultipla(false);
-    setResumoAberto(false);
-    setNosSelecionados(new Set());
-    setArestaSelecionadaId(null);
-    setErroConexaoCanvas(null);
-    setFormularioAberto(true);
+    dispatchUi({ type: 'ABRIR_FORMULARIO' });
   }, []);
 
   const fecharFormulario = useCallback(() => {
-    setFormularioAberto(false);
+    dispatchUi({ type: 'FECHAR_FORMULARIO' });
   }, []);
 
   const aoAlternarResumo = useCallback(() => {
-    setFormularioAberto(false);
-    setModoSelecaoMultipla(false);
-    setNosSelecionados(new Set());
-    setArestaSelecionadaId(null);
-    setErroDistribuicaoPainel(null);
-    setErroConexaoCanvas(null);
-    setResumoAberto((atual) => !atual);
+    dispatchUi({ type: 'ALTERNAR_RESUMO' });
   }, []);
 
   const fecharResumo = useCallback(() => {
-    setResumoAberto(false);
+    dispatchUi({ type: 'FECHAR_RESUMO' });
   }, []);
 
   const selecionarObjetivoDoResumo = useCallback(
     (objetivoId: string) => {
       const chave = chaveNoObjetivo(objetivoId);
-      setResumoAberto(false);
-      setFormularioAberto(false);
-      setModoSelecaoMultipla(false);
-      setArestaSelecionadaId(null);
-      setErroDistribuicaoPainel(null);
-      setErroConexaoCanvas(null);
-      setNosSelecionados(new Set([chave]));
+      dispatchUi({ type: 'FOCAR_OBJETIVO', objetivoId });
       requestAnimationFrame(() => {
         void fitView({ nodes: [{ id: chave }], padding: 0.5, duration: 250 });
       });
@@ -644,43 +560,22 @@ function CanvasMapa() {
     [fitView],
   );
 
-  const fecharPainelObjetivo = useCallback(() => {
-    setNosSelecionados(new Set());
-    setErroDistribuicaoPainel(null);
-  }, []);
-
-  const fecharPainelTarefa = useCallback(() => {
-    setNosSelecionados(new Set());
-  }, []);
-
-  const limparSelecaoLote = useCallback(() => {
-    setNosSelecionados(new Set());
+  const limparSelecao = useCallback(() => {
+    dispatchUi({ type: 'LIMPAR_SELECAO' });
   }, []);
 
   const fecharPainelLote = useCallback(() => {
-    setModoSelecaoMultipla(false);
-    setNosSelecionados(new Set());
+    dispatchUi({ type: 'FECHAR_LOTE' });
   }, []);
 
   const aoAlternarModoSelecao = useCallback(() => {
-    setFormularioAberto(false);
-    setResumoAberto(false);
-    setArestaSelecionadaId(null);
-    setErroDistribuicaoPainel(null);
-    setErroConexaoCanvas(null);
-    setModoSelecaoMultipla((atual) => {
-      if (atual) {
-        setNosSelecionados(new Set());
-        return false;
-      }
-      return true;
-    });
+    dispatchUi({ type: 'ALTERNAR_MODO_SELECAO' });
   }, []);
 
   const aoCriarObjetivo = useCallback(
     (dados: DadosFormularioObjetivo) => {
       criarObjetivo(dados);
-      setFormularioAberto(false);
+      dispatchUi({ type: 'FECHAR_FORMULARIO' });
       requestAnimationFrame(() => {
         void fitView({ padding: 0.2, duration: 250 });
       });
@@ -696,88 +591,24 @@ function CanvasMapa() {
     });
   }, [organizarMapaPorDia, fitView]);
 
-  const selecaoClassificada = useMemo(
-    () => classificarNosSelecionados(nosSelecionados),
-    [nosSelecionados],
-  );
+  const { mostrarPainelLote, objetivoSelecionadoId, tarefaSelecionadaId } =
+    useMemo(() => derivarPainelAtivoMapa(ui), [ui]);
 
-  const mostrarPainelLote =
-    modoSelecaoMultipla || nosSelecionados.size >= 2;
-
-  const objetivoSelecionadoId =
-    !mostrarPainelLote &&
-    selecaoClassificada.objetivoIds.length === 1 &&
-    selecaoClassificada.tarefaIds.length === 0
-      ? (selecaoClassificada.objetivoIds[0] ?? null)
-      : null;
-
-  const tarefaSelecionadaId =
-    !mostrarPainelLote &&
-    selecaoClassificada.tarefaIds.length === 1 &&
-    selecaoClassificada.objetivoIds.length === 0
-      ? (selecaoClassificada.tarefaIds[0] ?? null)
-      : null;
-
-  const objetivoSelecionado = useMemo(
-    () =>
-      objetivoSelecionadoId
-        ? (estado.objetivos.find((o) => o.id === objetivoSelecionadoId) ?? null)
-        : null,
-    [estado.objetivos, objetivoSelecionadoId],
-  );
-
-  const progressoObjetivoSelecionado = useMemo(() => {
-    if (!objetivoSelecionado) {
+  const dadosObjetivoSelecionado = useMemo(() => {
+    if (!objetivoSelecionadoId) {
       return null;
     }
-    return progressoAgregado(
-      objetivoSelecionado.id,
-      estado.objetivos,
-      estado.tarefas,
-    );
-  }, [estado.objetivos, estado.tarefas, objetivoSelecionado]);
-
-  const ritmoObjetivoSelecionado = useMemo(() => {
-    if (!objetivoSelecionado || !progressoObjetivoSelecionado) {
-      return undefined;
-    }
-    return ritmoNecessario({
-      tarefasRestantes: Math.max(
-        0,
-        progressoObjetivoSelecionado.total - progressoObjetivoSelecionado.feitos,
-      ),
-      prazo: objetivoSelecionado.prazo,
-      diasAtivos: objetivoSelecionado.diasAtivos,
-      hoje,
-    });
-  }, [hoje, objetivoSelecionado, progressoObjetivoSelecionado]);
-
-  const temPendentesPropriasObjetivoSelecionado = useMemo(() => {
-    if (!objetivoSelecionado) {
-      return false;
-    }
-    return estado.tarefas.some(
-      (tarefa) =>
-        tarefa.objetivoId === objetivoSelecionado.id &&
-        tarefa.status === 'pendente',
-    );
-  }, [estado.tarefas, objetivoSelecionado]);
-
-  const quantidadeFilhosObjetivoSelecionado = useMemo(() => {
-    if (!objetivoSelecionado) {
-      return 0;
-    }
-    return estado.objetivos.filter(
-      (objetivo) => objetivo.paiId === objetivoSelecionado.id,
-    ).length;
-  }, [estado.objetivos, objetivoSelecionado]);
+    const chave = chaveNoObjetivo(objetivoSelecionadoId);
+    const no = nodes.find((item) => item.id === chave);
+    return no?.type === 'objetivo' ? no.data : null;
+  }, [nodes, objetivoSelecionadoId]);
 
   const aoSalvarObjetivo = useCallback(
     (dados: DadosEdicaoObjetivo) => {
       if (!objetivoSelecionadoId) {
         return;
       }
-      setErroDistribuicaoPainel(null);
+      dispatchUi({ type: 'LIMPAR_ERRO_DISTRIBUICAO' });
       editarObjetivo({
         objetivoId: objetivoSelecionadoId,
         ...dados,
@@ -789,7 +620,7 @@ function CanvasMapa() {
   const aoExcluirObjetivo = useCallback(
     (objetivoId: string) => {
       excluirObjetivo(objetivoId);
-      setNosSelecionados(new Set());
+      dispatchUi({ type: 'LIMPAR_SELECAO' });
     },
     [excluirObjetivo],
   );
@@ -797,7 +628,7 @@ function CanvasMapa() {
   const aoExcluirTarefaIndividual = useCallback(
     (tarefaId: string) => {
       excluirTarefas([tarefaId]);
-      setNosSelecionados(new Set());
+      dispatchUi({ type: 'LIMPAR_SELECAO' });
     },
     [excluirTarefas],
   );
@@ -805,15 +636,9 @@ function CanvasMapa() {
   const aoExcluirTarefasLote = useCallback(
     (tarefaIds: readonly string[]) => {
       excluirTarefas(tarefaIds);
-      const chavesRemovidas = new Set(tarefaIds.map(chaveNoTarefa));
-      setNosSelecionados((atual) => {
-        const proximo = new Set<string>();
-        for (const chave of atual) {
-          if (!chavesRemovidas.has(chave)) {
-            proximo.add(chave);
-          }
-        }
-        return proximo;
+      dispatchUi({
+        type: 'REMOVER_CHAVES_SELECIONADAS',
+        chaves: tarefaIds.map(chaveNoTarefa),
       });
     },
     [excluirTarefas],
@@ -933,7 +758,9 @@ function CanvasMapa() {
               <span>{erroConexaoCanvas}</span>
               <button
                 type="button"
-                onClick={() => setErroConexaoCanvas(null)}
+                onClick={() =>
+                  dispatchUi({ type: 'DEFINIR_ERRO_CONEXAO', erro: null })
+                }
                 aria-label="Fechar aviso"
                 className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-pill text-late-text transition-colors hover:bg-surface/60"
               >
@@ -1032,16 +859,16 @@ function CanvasMapa() {
           />
         )}
 
-        {objetivoSelecionado && progressoObjetivoSelecionado && (
+        {dadosObjetivoSelecionado && (
           <PainelObjetivo
-            key={objetivoSelecionado.id}
-            objetivo={objetivoSelecionado}
+            key={dadosObjetivoSelecionado.objetivo.id}
+            objetivo={dadosObjetivoSelecionado.objetivo}
             objetivos={estado.objetivos}
-            progresso={progressoObjetivoSelecionado}
-            ritmo={ritmoObjetivoSelecionado}
-            temPendentesProprias={temPendentesPropriasObjetivoSelecionado}
-            quantidadeFilhos={quantidadeFilhosObjetivoSelecionado}
-            marcoRecente={marcosRecentesIds.has(objetivoSelecionado.id)}
+            progresso={dadosObjetivoSelecionado.progresso}
+            ritmo={dadosObjetivoSelecionado.ritmo}
+            temPendentesProprias={dadosObjetivoSelecionado.temPendentes}
+            quantidadeFilhos={dadosObjetivoSelecionado.quantidadeFilhos}
+            marcoRecente={dadosObjetivoSelecionado.marcoRecente}
             modoAnimacao={modoAnimacao}
             erroExterno={erroDistribuicaoPainel}
             aoSalvar={aoSalvarObjetivo}
@@ -1051,7 +878,7 @@ function CanvasMapa() {
             aoRetomar={retomarObjetivo}
             aoConcluir={concluirObjetivo}
             aoExcluir={aoExcluirObjetivo}
-            aoFechar={fecharPainelObjetivo}
+            aoFechar={limparSelecao}
           />
         )}
 
@@ -1068,7 +895,7 @@ function CanvasMapa() {
             aoConcluir={concluirTarefa}
             aoReabrir={reabrirTarefa}
             aoExcluir={aoExcluirTarefaIndividual}
-            aoFechar={fecharPainelTarefa}
+            aoFechar={limparSelecao}
           />
         )}
 
@@ -1090,7 +917,7 @@ function CanvasMapa() {
             nosSelecionados={nosSelecionados}
             focarAoAbrir={modoSelecaoMultipla}
             aoAlternarChave={alternarChaveSelecionada}
-            aoLimparSelecao={limparSelecaoLote}
+            aoLimparSelecao={limparSelecao}
             aoConectarTarefas={conectarTarefasAoObjetivo}
             aoDesconectarTarefas={desconectarTarefasDoObjetivo}
             aoConcluirTarefas={concluirTarefas}

@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import { chaveNoObjetivo, chaveNoTarefa } from '../dominio/mapa';
+import {
+  criarEstadoUiMapa,
+  derivarPainelAtivoMapa,
+  mapaUiReducer,
+} from './mapaUi';
+
+describe('mapaUiReducer — máquina de estado da UI do Mapa', () => {
+  it('inicia limpo ou com objetivo inicial pré-selecionado da URL', () => {
+    const vazio = criarEstadoUiMapa();
+    expect(vazio.painel).toBe('nenhum');
+    expect(vazio.nosSelecionados.size).toBe(0);
+    expect(derivarPainelAtivoMapa(vazio)).toEqual({
+      mostrarPainelLote: false,
+      objetivoSelecionadoId: null,
+      tarefaSelecionadaId: null,
+    });
+
+    const comObjetivo = criarEstadoUiMapa('obj-1');
+    expect([...comObjetivo.nosSelecionados]).toEqual([chaveNoObjetivo('obj-1')]);
+    expect(derivarPainelAtivoMapa(comObjetivo)).toEqual({
+      mostrarPainelLote: false,
+      objetivoSelecionadoId: 'obj-1',
+      tarefaSelecionadaId: null,
+    });
+  });
+
+  it('mantém painéis mutuamente exclusivos e limpa erros e aresta ao trocar de contexto', () => {
+    let ui = criarEstadoUiMapa();
+    ui = mapaUiReducer(ui, {
+      type: 'DEFINIR_ARESTA_SELECIONADA',
+      arestaId: 'aresta:obj:1->tar:1',
+    });
+    ui = mapaUiReducer(ui, {
+      type: 'DEFINIR_ERRO_CONEXAO',
+      erro: 'Erro de conexão',
+    });
+    ui = mapaUiReducer(ui, {
+      type: 'FOCAR_OBJETIVO',
+      objetivoId: 'obj-1',
+      erroDistribuicao: 'Prazo vencido',
+    });
+
+    expect(ui.painel).toBe('nenhum');
+    expect(ui.arestaSelecionadaId).toBeNull();
+    expect(ui.erroConexaoCanvas).toBeNull();
+    expect(ui.erroDistribuicaoPainel).toBe('Prazo vencido');
+    expect(derivarPainelAtivoMapa(ui).objetivoSelecionadoId).toBe('obj-1');
+
+    // Abrir formulário fecha seleção e limpa o erro de distribuição anterior
+    ui = mapaUiReducer(ui, { type: 'ABRIR_FORMULARIO' });
+    expect(ui.painel).toBe('formulario');
+    expect(ui.nosSelecionados.size).toBe(0);
+    expect(ui.erroDistribuicaoPainel).toBeNull();
+
+    // Alternar resumo substitui o formulário e depois fecha ao clicar novamente
+    ui = mapaUiReducer(ui, { type: 'ALTERNAR_RESUMO' });
+    expect(ui.painel).toBe('resumo');
+    ui = mapaUiReducer(ui, { type: 'ALTERNAR_RESUMO' });
+    expect(ui.painel).toBe('nenhum');
+  });
+
+  it('gerencia seleção simples, múltipla e sincronização de eventos do canvas', () => {
+    let ui = criarEstadoUiMapa();
+
+    ui = mapaUiReducer(ui, {
+      type: 'SELECIONAR_CHAVE',
+      chaveNo: chaveNoTarefa('t1'),
+      alternarMultiplo: false,
+    });
+    expect(derivarPainelAtivoMapa(ui)).toEqual({
+      mostrarPainelLote: false,
+      objetivoSelecionadoId: null,
+      tarefaSelecionadaId: 't1',
+    });
+
+    // Ctrl+clique em segunda tarefa ativa painel em lote
+    ui = mapaUiReducer(ui, {
+      type: 'SELECIONAR_CHAVE',
+      chaveNo: chaveNoTarefa('t2'),
+      alternarMultiplo: true,
+    });
+    expect(derivarPainelAtivoMapa(ui)).toEqual({
+      mostrarPainelLote: true,
+      objetivoSelecionadoId: null,
+      tarefaSelecionadaId: null,
+    });
+
+    // Remover uma chave selecionada devolve seleção unitária
+    ui = mapaUiReducer(ui, {
+      type: 'REMOVER_CHAVES_SELECIONADAS',
+      chaves: [chaveNoTarefa('t1')],
+    });
+    expect(derivarPainelAtivoMapa(ui)).toEqual({
+      mostrarPainelLote: false,
+      objetivoSelecionadoId: null,
+      tarefaSelecionadaId: 't2',
+    });
+
+    // Sincronização do React Flow selecionando novo nó fecha resumo e limpa erros
+    ui = mapaUiReducer(ui, { type: 'ALTERNAR_RESUMO' });
+    ui = mapaUiReducer(ui, {
+      type: 'FOCAR_OBJETIVO',
+      objetivoId: 'obj-1',
+      erroDistribuicao: 'Erro antigo',
+    });
+    ui = mapaUiReducer(ui, {
+      type: 'SINCRONIZAR_SELECAO_CANVAS',
+      alteracoes: [
+        { id: chaveNoObjetivo('obj-1'), selected: false },
+        { id: chaveNoTarefa('t2'), selected: true },
+      ],
+    });
+    expect(ui.erroDistribuicaoPainel).toBeNull();
+    expect(derivarPainelAtivoMapa(ui).tarefaSelecionadaId).toBe('t2');
+  });
+
+  it('alterna modo seleção múltipla e limpa seleção ao desligar ou fechar lote', () => {
+    let ui = criarEstadoUiMapa('obj-1');
+
+    ui = mapaUiReducer(ui, { type: 'ALTERNAR_MODO_SELECAO' });
+    expect(ui.modoSelecaoMultipla).toBe(true);
+    expect(derivarPainelAtivoMapa(ui).mostrarPainelLote).toBe(true);
+    expect(ui.nosSelecionados.has(chaveNoObjetivo('obj-1'))).toBe(true);
+
+    // No modo seleção múltipla, clique simples alterna a chave sem sair do lote
+    ui = mapaUiReducer(ui, {
+      type: 'SELECIONAR_CHAVE',
+      chaveNo: chaveNoTarefa('t1'),
+      alternarMultiplo: false,
+    });
+    expect(ui.nosSelecionados.size).toBe(2);
+
+    ui = mapaUiReducer(ui, { type: 'FECHAR_LOTE' });
+    expect(ui.modoSelecaoMultipla).toBe(false);
+    expect(ui.nosSelecionados.size).toBe(0);
+  });
+});

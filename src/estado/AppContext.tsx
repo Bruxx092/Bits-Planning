@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { carregarEstado, salvarEstado } from '../dados/armazenamento';
-import { resumoDaConquistaDoObjetivo } from '../dominio/conquistas';
 import { formatarDataLocal } from '../dominio/datas';
-import { podeSerFilho, progressoAgregado } from '../dominio/hierarquia';
+import { podeSerFilho } from '../dominio/hierarquia';
 import {
   conectarTarefa,
   conectarTarefas,
@@ -11,235 +10,24 @@ import {
   desconectarTarefas,
   extrairMotivoFalhaConexaoTarefa,
 } from '../dominio/mapa';
-import { progressoDoObjetivo } from '../dominio/progresso';
 import {
   extrairMotivoFalhaReplanejamento,
-  listarTarefasDeHoje,
   replanejar,
   replanejarAtrasadas,
 } from '../dominio/tarefas';
-import type {
-  EstadoApp,
-  PosicaoMapa,
-  PreferenciaAnimacoes,
-} from '../dominio/tipos';
+import type { PosicaoMapa, PreferenciaAnimacoes } from '../dominio/tipos';
 import {
   AppContext,
   type EntradaCriarObjetivo,
   type EntradaCriarTarefaLivre,
   type EntradaEditarObjetivo,
-  type FeedbackAtivo,
-  type FeedbackCelebracaoObjetivo,
-  type FeedbackMarcoAtingido,
   type ResultadoConexaoTarefa,
   type ResultadoDistribuicaoObjetivo,
   type ResultadoHierarquiaObjetivo,
   type ResultadoReplanejarAtrasadas,
 } from './contexto';
-import { estadoReducer, type AcaoApp } from './reducer';
-
-const FEEDBACK_VAZIO: FeedbackAtivo = {
-  avisoTarefa: null,
-  marcos: [],
-  celebracoes: [],
-};
-
-interface EstadoProvider {
-  readonly estado: EstadoApp;
-  readonly feedback: FeedbackAtivo;
-}
-
-type AcaoProvider =
-  | { readonly kind: 'APP'; readonly acao: AcaoApp; readonly eventoId?: string }
-  | { readonly kind: 'DISPENSAR_AVISO_TAREFA' }
-  | { readonly kind: 'DISPENSAR_MARCO'; readonly id?: string }
-  | { readonly kind: 'DISPENSAR_CELEBRACAO'; readonly conquistaId?: string };
-
-function calcularFeedbackTransicao(
-  anterior: EstadoProvider,
-  proximoEstado: EstadoApp,
-  acao: AcaoApp,
-  eventoId: string,
-): FeedbackAtivo {
-  const novasConquistas = proximoEstado.conquistas.slice(
-    anterior.estado.conquistas.length,
-  );
-
-  let avisoTarefa = anterior.feedback.avisoTarefa;
-  if (acao.type === 'CONCLUIR_TAREFA' || acao.type === 'CONCLUIR_TAREFAS') {
-    const feitasAntes = anterior.estado.tarefas.filter(
-      (tarefa) => tarefa.status === 'feita',
-    ).length;
-    const feitasDepois = proximoEstado.tarefas.filter(
-      (tarefa) => tarefa.status === 'feita',
-    ).length;
-    const quantidadeConcluida = Math.max(1, feitasDepois - feitasAntes);
-    const hoje = acao.payload.hoje ?? formatarDataLocal(new Date());
-    const tarefasDeHoje = listarTarefasDeHoje(
-      proximoEstado.objetivos,
-      proximoEstado.tarefas,
-      hoje,
-    );
-    const progressoHoje = progressoDoObjetivo(tarefasDeHoje);
-
-    avisoTarefa = {
-      id: eventoId,
-      quantidadeConcluida,
-      feitasHoje: progressoHoje.feitos,
-      totalHoje: progressoHoje.total,
-    };
-  }
-
-  let marcos: readonly FeedbackMarcoAtingido[] = anterior.feedback.marcos;
-  let celebracoes: readonly FeedbackCelebracaoObjetivo[] =
-    anterior.feedback.celebracoes;
-
-  if (novasConquistas.length > 0) {
-    const objetivosPorId = new Map(
-      proximoEstado.objetivos.map((objetivo) => [objetivo.id, objetivo]),
-    );
-    const proximosMarcos = [...marcos];
-    const proximasCelebracoes = [...celebracoes];
-
-    for (const conquista of novasConquistas) {
-      const objetivo = objetivosPorId.get(conquista.objetivoId);
-      if (!objetivo) {
-        continue;
-      }
-
-      if (conquista.tipo === 'marco' && conquista.marco !== 100) {
-        const progresso = progressoAgregado(
-          objetivo.id,
-          proximoEstado.objetivos,
-          proximoEstado.tarefas,
-        );
-        const indiceExistente = proximosMarcos.findIndex(
-          (item) => item.objetivoId === objetivo.id,
-        );
-        const novoMarco: FeedbackMarcoAtingido = {
-          id: conquista.id,
-          objetivoId: objetivo.id,
-          tituloObjetivo: objetivo.titulo,
-          marco: conquista.marco,
-          percentualAtual: progresso.percentual,
-        };
-        if (indiceExistente >= 0) {
-          proximosMarcos[indiceExistente] = novoMarco;
-        } else {
-          proximosMarcos.push(novoMarco);
-        }
-      } else if (conquista.tipo === 'objetivo') {
-        const jaNaFila = proximasCelebracoes.some(
-          (item) => item.conquistaId === conquista.id,
-        );
-        if (!jaNaFila) {
-          const ehMeta = proximoEstado.objetivos.some(
-            (item) => item.paiId === objetivo.id,
-          );
-          proximasCelebracoes.push({
-            conquistaId: conquista.id,
-            objetivoId: objetivo.id,
-            tituloObjetivo: objetivo.titulo,
-            ehMeta,
-            recompensa: objetivo.recompensa,
-            resumo: resumoDaConquistaDoObjetivo(
-              objetivo.id,
-              proximoEstado.objetivos,
-              proximoEstado.tarefas,
-            ),
-          });
-        }
-      }
-    }
-
-    marcos = proximosMarcos;
-    celebracoes = proximasCelebracoes;
-  }
-
-  if (acao.type === 'EXCLUIR_OBJETIVO') {
-    const idRemovido = acao.payload.objetivoId;
-    marcos = marcos.filter((item) => item.objetivoId !== idRemovido);
-    celebracoes = celebracoes.filter((item) => item.objetivoId !== idRemovido);
-  }
-
-  return {
-    avisoTarefa,
-    marcos,
-    celebracoes,
-  };
-}
-
-function providerReducer(
-  atual: EstadoProvider,
-  acao: AcaoProvider,
-): EstadoProvider {
-  switch (acao.kind) {
-    case 'DISPENSAR_AVISO_TAREFA':
-      if (atual.feedback.avisoTarefa === null) {
-        return atual;
-      }
-      return {
-        ...atual,
-        feedback: {
-          ...atual.feedback,
-          avisoTarefa: null,
-        },
-      };
-
-    case 'DISPENSAR_MARCO': {
-      const proximosMarcos = acao.id
-        ? atual.feedback.marcos.filter((item) => item.id !== acao.id)
-        : [];
-      if (proximosMarcos.length === atual.feedback.marcos.length) {
-        return atual;
-      }
-      return {
-        ...atual,
-        feedback: {
-          ...atual.feedback,
-          marcos: proximosMarcos,
-        },
-      };
-    }
-
-    case 'DISPENSAR_CELEBRACAO': {
-      const proximasCelebracoes = acao.conquistaId
-        ? atual.feedback.celebracoes.filter(
-            (item) => item.conquistaId !== acao.conquistaId,
-          )
-        : [];
-      if (proximasCelebracoes.length === atual.feedback.celebracoes.length) {
-        return atual;
-      }
-      return {
-        ...atual,
-        feedback: {
-          ...atual.feedback,
-          celebracoes: proximasCelebracoes,
-        },
-      };
-    }
-
-    case 'APP': {
-      const proximoEstado = estadoReducer(atual.estado, acao.acao);
-      if (proximoEstado === atual.estado) {
-        return atual;
-      }
-
-      const proximoFeedback = calcularFeedbackTransicao(
-        atual,
-        proximoEstado,
-        acao.acao,
-        acao.eventoId ?? 'evento-feedback',
-      );
-
-      return {
-        estado: proximoEstado,
-        feedback: proximoFeedback,
-      };
-    }
-  }
-}
+import { FEEDBACK_VAZIO, providerReducer } from './feedback';
+import type { AcaoApp } from './reducer';
 
 export function AppProvider({ children }: { readonly children: ReactNode }) {
   const [{ estado, feedback }, dispatchProvider] = useReducer(
@@ -253,7 +41,12 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
   const estadoAnteriorRef = useRef(estado);
 
   const dispatch = useCallback((acao: AcaoApp, eventoId?: string) => {
-    dispatchProvider({ kind: 'APP', acao, eventoId });
+    dispatchProvider({
+      kind: 'APP',
+      acao,
+      hoje: formatarDataLocal(new Date()),
+      eventoId,
+    });
   }, []);
 
   useEffect(() => {
