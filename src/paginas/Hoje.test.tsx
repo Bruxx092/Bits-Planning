@@ -944,4 +944,96 @@ describe('Hierarquia e contribuição em Hoje (#11)', () => {
     expect(screen.queryByRole('region', { name: /Celebração de/i })).toBeNull();
     expect(screen.queryByText(/Marco de 75% atingido/i)).toBeNull();
   });
+
+  it('permite excluir tarefa individual pelo PainelTarefa em Hoje com confirmação, fechando painel e atualizando objetivo (#32)', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const prazo = dataDaquiADias(5);
+    window.location.hash = '#/hoje';
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Projeto X',
+            paiId: null,
+            importancia: 3,
+            recompensa: null,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-feita',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Etapa concluída',
+            dataPlanejada: hoje,
+            status: 'feita',
+            concluidaEm: '2026-12-02T09:00:00.000Z',
+          },
+          {
+            id: 'tar-apagar',
+            objetivoId: 'obj-1',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Etapa para excluir',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: {
+          posicoes: {
+            'obj:obj-1': { x: 0, y: 0 },
+            'tar:tar-feita': { x: 320, y: 0 },
+            'tar:tar-apagar': { x: 320, y: 90 },
+          },
+        },
+        conquistas: [],
+        configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal' },
+      }),
+    );
+
+    render(<App />);
+
+    await user.click(
+      screen.getByRole('button', { name: /^Etapa para excluir/i }),
+    );
+    const painel = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+
+    await user.click(
+      within(painel).getByRole('button', { name: /Excluir tarefa/i }),
+    );
+    await user.click(
+      within(painel).getByRole('button', { name: /Confirmar exclusão/i }),
+    );
+
+    expect(
+      screen.queryByRole('complementary', { name: /Detalhes da tarefa/i }),
+    ).toBeNull();
+    expect(screen.queryByText('Etapa para excluir')).toBeNull();
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(salvo.tarefas.map((t: { id: string }) => t.id)).toEqual([
+      'tar-feita',
+    ]);
+    expect(salvo.mapa.posicoes['tar:tar-apagar']).toBeUndefined();
+    expect(salvo.objetivos[0].status).toBe('concluido');
+  });
 });

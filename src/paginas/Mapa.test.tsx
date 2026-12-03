@@ -765,7 +765,8 @@ describe('Atraso visual e Distribuir no Mapa (T06)', () => {
     const botaoAtrasada = screen.getByRole('button', { name: /Tarefa 2/i });
     expect(botaoAtrasada.getAttribute('data-atrasada')).toBe('true');
     expect(botaoAtrasada.className).toContain('border-dashed');
-    expect(within(botaoAtrasada).getByText('De antes')).toBeTruthy();
+    expect(within(botaoAtrasada).getByText('Atrasada')).toBeTruthy();
+    expect(within(botaoAtrasada).queryByText('De antes')).toBeNull();
 
     const botaoFeita = screen.getByRole('button', { name: /Tarefa 1/i });
     expect(botaoFeita.getAttribute('data-atrasada')).toBeNull();
@@ -1947,5 +1948,201 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     unmount();
     render(<App />);
     expect(screen.queryByRole('region', { name: /Celebração de/i })).toBeNull();
+  });
+
+  it('exibe botão + ao lado da última tarefa do objetivo, cria tarefa já vinculada, suporta PainelObjetivo vazio e exclui tarefa no PainelTarefa (#32)', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const prazo = dataDaquiADias(5);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-a',
+            titulo: 'Curso React',
+            paiId: null,
+            importancia: 4,
+            recompensa: null,
+            nomeUnidade: 'Aula',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+          {
+            id: 'obj-livre',
+            titulo: 'Ideias Soltas',
+            paiId: null,
+            importancia: 3,
+            recompensa: null,
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:05:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 't1',
+            objetivoId: 'obj-a',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Aula 1',
+            dataPlanejada: hoje,
+            status: 'feita',
+            concluidaEm: '2026-12-02T09:00:00.000Z',
+          },
+          {
+            id: 't2',
+            objetivoId: 'obj-a',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Aula 2',
+            dataPlanejada: dataDaquiADias(1),
+            status: 'feita',
+            concluidaEm: '2026-12-02T10:00:00.000Z',
+          },
+        ],
+        mapa: {
+          posicoes: {
+            'obj:obj-a': { x: 0, y: 0 },
+            'tar:t1': { x: 320, y: 0 },
+            'tar:t2': { x: 540, y: 0 },
+            'obj:obj-livre': { x: 0, y: 240 },
+          },
+        },
+        conquistas: [],
+        configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal' },
+      }),
+    );
+
+    render(<App />);
+
+    // Existe um botão + ao lado da última tarefa de Curso React e um ao lado do objetivo vazio Ideias Soltas
+    const botoesAdicionar = screen.getAllByRole('button', {
+      name: /Adicionar tarefa ao objetivo/i,
+    });
+    expect(botoesAdicionar).toHaveLength(2);
+    const botaoAdicionarCurso = botoesAdicionar.find(
+      (botao) => botao.getAttribute('title') === 'Adicionar tarefa em Curso React',
+    );
+    const botaoAdicionarLivre = botoesAdicionar.find(
+      (botao) =>
+        botao.getAttribute('title') === 'Adicionar tarefa em Ideias Soltas',
+    );
+    expect(botaoAdicionarCurso).toBeTruthy();
+    expect(botaoAdicionarLivre).toBeTruthy();
+
+    await user.click(botaoAdicionarCurso!);
+
+    // Abre PainelTarefa já vinculado ao objetivo com foco no título
+    const painelTarefa = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    const campoTitulo = within(painelTarefa).getByLabelText(/Título da tarefa/i);
+    expect(document.activeElement).toBe(campoTitulo);
+    expect(
+      (
+        within(painelTarefa).getByLabelText(/^Objetivo$/i) as HTMLSelectElement
+      ).value,
+    ).toBe('obj-a');
+
+    // Confere posição salva logo à direita de t2 (540 + 220 = 760)
+    const salvoAposCriar = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    const novaTarefa = salvoAposCriar.tarefas.find(
+      (t: { id: string }) => t.id !== 't1' && t.id !== 't2',
+    );
+    expect(novaTarefa).toBeDefined();
+    expect(novaTarefa.objetivoId).toBe('obj-a');
+    expect(salvoAposCriar.mapa.posicoes[`tar:${novaTarefa.id}`]).toEqual({
+      x: 760,
+      y: 0,
+    });
+
+    // Excluir a tarefa recém-criada pelo PainelTarefa remove posição, fecha painel e fecha objetivo (t1 e t2 já feitas)
+    await user.click(
+      within(painelTarefa).getByRole('button', { name: /Excluir tarefa/i }),
+    );
+    await user.click(
+      within(painelTarefa).getByRole('button', { name: /Confirmar exclusão/i }),
+    );
+    expect(
+      screen.queryByRole('complementary', { name: /Detalhes da tarefa/i }),
+    ).toBeNull();
+
+    const salvoAposExcluir = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(salvoAposExcluir.tarefas.map((t: { id: string }) => t.id)).toEqual([
+      't1',
+      't2',
+    ]);
+    expect(
+      salvoAposExcluir.mapa.posicoes[`tar:${novaTarefa.id}`],
+    ).toBeUndefined();
+    expect(
+      salvoAposExcluir.objetivos.find((o: { id: string }) => o.id === 'obj-a')
+        ?.status,
+    ).toBe('concluido');
+
+    // Clicar no botão + ao lado do objetivo vazio Ideias Soltas cria a 1ª tarefa já vinculada e move o + para ela
+    const botaoLivreCanvas = screen
+      .getAllByRole('button', { name: /Adicionar tarefa ao objetivo/i })
+      .find(
+        (botao) =>
+          botao.getAttribute('title') === 'Adicionar tarefa em Ideias Soltas',
+      );
+    expect(botaoLivreCanvas).toBeTruthy();
+    await user.click(botaoLivreCanvas!);
+
+    const painelTarefaLivre = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    expect(
+      (
+        within(painelTarefaLivre).getByLabelText(
+          /^Objetivo$/i,
+        ) as HTMLSelectElement
+      ).value,
+    ).toBe('obj-livre');
+
+    // Continua existindo apenas 1 botão + para Ideias Soltas (agora na nova tarefa, não mais duplicado no objetivo)
+    expect(
+      screen
+        .getAllByRole('button', { name: /Adicionar tarefa ao objetivo/i })
+        .filter(
+          (botao) =>
+            botao.getAttribute('title') === 'Adicionar tarefa em Ideias Soltas',
+        ),
+    ).toHaveLength(1);
+
+    // Equivalente acessível no PainelObjetivo continua disponível
+    await user.keyboard('{Escape}');
+    fireEvent.click(screen.getByRole('button', { name: /Ideias Soltas/i }));
+    const painelObjetivo = screen.getByRole('complementary', {
+      name: /Detalhes do objetivo/i,
+    });
+    await user.click(
+      within(painelObjetivo).getByRole('button', { name: /Adicionar tarefa/i }),
+    );
+    expect(
+      (
+        within(
+          screen.getByRole('complementary', { name: /Detalhes da tarefa/i }),
+        ).getByLabelText(/^Objetivo$/i) as HTMLSelectElement
+      ).value,
+    ).toBe('obj-livre');
   });
 });

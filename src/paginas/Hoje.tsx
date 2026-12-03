@@ -36,6 +36,7 @@ export function Hoje() {
     estado,
     feedback,
     concluirTarefa,
+    excluirTarefas,
     reabrirTarefa,
     editarTituloTarefa,
     conectarTarefaAoObjetivo,
@@ -580,6 +581,10 @@ export function Hoje() {
           aoDesconectar={desconectarTarefaDoObjetivo}
           aoConcluir={concluirTarefa}
           aoReabrir={reabrirTarefa}
+          aoExcluir={(tarefaId) => {
+            excluirTarefas([tarefaId]);
+            setTarefaSelecionadaId(null);
+          }}
           aoFechar={() => setTarefaSelecionadaId(null)}
         />
       )}

@@ -7,6 +7,7 @@ import {
 import {
   chaveNoObjetivo,
   chaveNoTarefa,
+  encontrarUltimaTarefaPorObjetivo,
   organizarPorDia,
 } from '../dominio/mapa';
 import {
@@ -36,6 +37,7 @@ export interface DadosNoObjetivo extends Record<string, unknown> {
   readonly quantidadeFilhos: number;
   readonly urgencia: NivelUrgencia | null;
   readonly temPendentes: boolean;
+  readonly temTarefasDiretas: boolean;
   readonly selecionado: boolean;
   readonly modoSelecaoMultipla: boolean;
   readonly marcoRecente: boolean;
@@ -45,6 +47,7 @@ export interface DadosNoObjetivo extends Record<string, unknown> {
     alternarMultiplo: boolean,
   ) => void;
   readonly aoDistribuir: (objetivoId: string) => void;
+  readonly aoAdicionarTarefa?: (objetivoId: string) => void;
 }
 
 export interface DadosNoTarefa extends Record<string, unknown> {
@@ -52,10 +55,13 @@ export interface DadosNoTarefa extends Record<string, unknown> {
   readonly atrasada: boolean;
   readonly selecionada: boolean;
   readonly modoSelecaoMultipla: boolean;
+  readonly ehUltimaDoObjetivo: boolean;
+  readonly tituloObjetivo: string | null;
   readonly aoSelecionar: (
     tarefaId: string,
     alternarMultiplo: boolean,
   ) => void;
+  readonly aoAdicionarTarefaNoObjetivo?: (objetivoId: string) => void;
 }
 
 export type NoObjetivoFlow = Node<DadosNoObjetivo, 'objetivo'>;
@@ -201,6 +207,7 @@ export interface EntradaElementosMapa {
     alternarMultiplo: boolean,
   ) => void;
   readonly aoDistribuirObjetivo: (objetivoId: string) => void;
+  readonly aoAdicionarTarefaNoObjetivo?: (objetivoId: string) => void;
 }
 
 export interface ElementosMapa {
@@ -221,11 +228,24 @@ export function construirElementosMapa({
   aoSelecionarObjetivo,
   aoSelecionarTarefa,
   aoDistribuirObjetivo,
+  aoAdicionarTarefaNoObjetivo,
 }: EntradaElementosMapa): ElementosMapa {
   const posicoesFallback = organizarPorDia({
     objetivos: estado.objetivos,
     tarefas: estado.tarefas,
   });
+  const posicoesEfetivas: Record<string, PosicaoMapa> = {
+    ...estado.mapa.posicoes,
+    ...posicoesArrasto,
+  };
+  const ultimaTarefaPorObjetivo = encontrarUltimaTarefaPorObjetivo(
+    estado.objetivos,
+    estado.tarefas,
+    posicoesEfetivas,
+  );
+  const tituloObjetivoPorId = new Map<string, string>(
+    estado.objetivos.map((objetivo) => [objetivo.id, objetivo.titulo]),
+  );
 
   const alocacao =
     alocacaoInformada ??
@@ -292,12 +312,14 @@ export function construirElementosMapa({
         quantidadeFilhos: quantidadeFilhosPorPai.get(objetivo.id) ?? 0,
         urgencia: urgenciaPorObjetivo.get(objetivo.id) ?? null,
         temPendentes: temPendentesDiretas,
+        temTarefasDiretas: ultimaTarefaPorObjetivo.has(objetivo.id),
         selecionado,
         modoSelecaoMultipla,
         marcoRecente: marcosRecentesIds?.has(objetivo.id) ?? false,
         modoAnimacao,
         aoSelecionar: aoSelecionarObjetivo,
         aoDistribuir: aoDistribuirObjetivo,
+        aoAdicionarTarefa: aoAdicionarTarefaNoObjetivo,
       },
     });
 
@@ -329,6 +351,13 @@ export function construirElementosMapa({
       posicoesFallback[chave] ?? { x: 320, y: 0 };
 
     const selecionada = nosSelecionados.has(chave);
+    const ehUltimaDoObjetivo =
+      tarefa.objetivoId !== null &&
+      ultimaTarefaPorObjetivo.get(tarefa.objetivoId) === tarefa.id;
+    const tituloObjetivo =
+      tarefa.objetivoId !== null
+        ? (tituloObjetivoPorId.get(tarefa.objetivoId) ?? null)
+        : null;
 
     nodes.push({
       id: chave,
@@ -342,7 +371,10 @@ export function construirElementosMapa({
         atrasada: tarefaEstaAtrasada(tarefa, hoje),
         selecionada,
         modoSelecaoMultipla,
+        ehUltimaDoObjetivo,
+        tituloObjetivo,
         aoSelecionar: aoSelecionarTarefa,
+        aoAdicionarTarefaNoObjetivo,
       },
     });
 

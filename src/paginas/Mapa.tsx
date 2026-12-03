@@ -106,6 +106,7 @@ function CanvasMapa() {
     excluirTarefas,
     reabrirTarefa,
     criarTarefaLivre,
+    criarTarefaNoObjetivo,
     editarTituloTarefa,
     conectarTarefaAoObjetivo,
     conectarTarefasAoObjetivo,
@@ -237,6 +238,14 @@ function CanvasMapa() {
     [distribuirObjetivo],
   );
 
+  const aoCriarTarefaNoObjetivo = useCallback(
+    (objetivoId: string) => {
+      const novaTarefaId = criarTarefaNoObjetivo(objetivoId);
+      dispatchUi({ type: 'SELECIONAR_NOVA_TAREFA', tarefaId: novaTarefaId });
+    },
+    [criarTarefaNoObjetivo],
+  );
+
   const alocacaoDia = useMemo(
     () =>
       alocarTarefasDoDia({
@@ -268,6 +277,7 @@ function CanvasMapa() {
         aoSelecionarObjetivo: selecionarObjetivo,
         aoSelecionarTarefa: selecionarTarefa,
         aoDistribuirObjetivo: aoDistribuirNoMapa,
+        aoAdicionarTarefaNoObjetivo: aoCriarTarefaNoObjetivo,
       }),
     [
       estado,
@@ -282,6 +292,7 @@ function CanvasMapa() {
       selecionarObjetivo,
       selecionarTarefa,
       aoDistribuirNoMapa,
+      aoCriarTarefaNoObjetivo,
     ],
   );
 
@@ -614,6 +625,14 @@ function CanvasMapa() {
     [excluirObjetivo],
   );
 
+  const aoExcluirTarefaIndividual = useCallback(
+    (tarefaId: string) => {
+      excluirTarefas([tarefaId]);
+      dispatchUi({ type: 'LIMPAR_SELECAO' });
+    },
+    [excluirTarefas],
+  );
+
   const aoExcluirTarefasLote = useCallback(
     (tarefaIds: readonly string[]) => {
       excluirTarefas(tarefaIds);
@@ -853,6 +872,7 @@ function CanvasMapa() {
             modoAnimacao={modoAnimacao}
             erroExterno={erroDistribuicaoPainel}
             aoSalvar={aoSalvarObjetivo}
+            aoAdicionarTarefa={aoCriarTarefaNoObjetivo}
             aoDistribuir={aoDistribuirNoPainel}
             aoPausar={pausarObjetivo}
             aoRetomar={retomarObjetivo}
@@ -874,6 +894,7 @@ function CanvasMapa() {
             aoDesconectar={desconectarTarefaDoObjetivo}
             aoConcluir={concluirTarefa}
             aoReabrir={reabrirTarefa}
+            aoExcluir={aoExcluirTarefaIndividual}
             aoFechar={limparSelecao}
           />
         )}

@@ -5,6 +5,7 @@ import {
   Flag,
   Layers,
   PauseCircle,
+  Plus,
   RefreshCw,
   Target,
 } from 'lucide-react';
@@ -30,17 +31,21 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
     quantidadeFilhos,
     urgencia,
     temPendentes,
+    temTarefasDiretas,
     selecionado,
     modoSelecaoMultipla,
     marcoRecente,
     modoAnimacao,
     aoSelecionar,
     aoDistribuir,
+    aoAdicionarTarefa,
   } = data;
   const concluido = objetivo.status === 'concluido';
   const pausado = objetivo.status === 'pausado';
   const ativo = selecionado || selected;
   const ehMeta = quantidadeFilhos > 0;
+  const mostrarBotaoAdicionar =
+    !temTarefasDiretas && !ehMeta && aoAdicionarTarefa !== undefined;
   const idTitulo = `no-objetivo-titulo-${objetivo.id}`;
 
   return (
@@ -231,6 +236,25 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
         aria-label={`Conectar filhos ou tarefas ao objetivo ${objetivo.titulo}`}
         className="!h-3 !w-3 !border !border-border !bg-surface transition-colors hover:!border-focus"
       />
+
+      {mostrarBotaoAdicionar && (
+        <button
+          type="button"
+          aria-label="Adicionar tarefa ao objetivo"
+          aria-describedby={idTitulo}
+          title={`Adicionar tarefa em ${objetivo.titulo}`}
+          onMouseDown={(evento) => {
+            evento.stopPropagation();
+          }}
+          onClick={(evento) => {
+            evento.stopPropagation();
+            aoAdicionarTarefa(objetivo.id);
+          }}
+          className="nodrag nopan absolute top-1/2 -right-16 inline-flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] border-border bg-surface text-text-2 shadow-sm transition-colors hover:border-text-3 hover:bg-fill-subtle hover:text-text focus-visible:border-focus focus-visible:shadow-[0_0_0_3px_var(--focus-halo)] focus-visible:outline-none"
+        >
+          <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }

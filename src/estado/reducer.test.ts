@@ -1407,4 +1407,87 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
       'concluido',
     );
   });
+
+  it('CRIAR_TAREFA_NO_OBJETIVO cria tarefa já vinculada à direita da última e reabre objetivo/meta concluídos (#32)', () => {
+    const base = criarEstadoInicial();
+    let estado = estadoReducer(base, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'meta-1',
+        titulo: 'Carreira',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-20',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-1',
+        titulo: 'Livro',
+        paiId: 'meta-1',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-10',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+        criarIdTarefa: () => 'tar-1',
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CONCLUIR_TAREFA',
+      payload: {
+        tarefaId: 'tar-1',
+        concluidaEm: '2026-12-01T12:00:00.000Z',
+        hoje: '2026-12-01',
+      },
+    });
+
+    expect(estado.objetivos.find((o) => o.id === 'obj-1')?.status).toBe(
+      'concluido',
+    );
+    expect(estado.objetivos.find((o) => o.id === 'meta-1')?.status).toBe(
+      'concluido',
+    );
+
+    const posTar1 = estado.mapa.posicoes['tar:tar-1'];
+    expect(posTar1).toBeDefined();
+
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_TAREFA_NO_OBJETIVO',
+      payload: {
+        idTarefa: 'tar-2',
+        objetivoId: 'obj-1',
+        titulo: 'Capítulo extra',
+      },
+    });
+
+    const nova = estado.tarefas.find((t) => t.id === 'tar-2');
+    expect(nova).toMatchObject({
+      id: 'tar-2',
+      objetivoId: 'obj-1',
+      titulo: 'Capítulo extra',
+      dataPlanejada: null,
+      status: 'pendente',
+    });
+    expect(estado.mapa.posicoes['tar:tar-2']).toEqual({
+      x: (posTar1?.x ?? 0) + 220,
+      y: posTar1?.y ?? 0,
+    });
+    expect(estado.objetivos.find((o) => o.id === 'obj-1')?.status).toBe('ativo');
+    expect(estado.objetivos.find((o) => o.id === 'meta-1')?.status).toBe(
+      'ativo',
+    );
+
+    // Ignora objetivo inexistente sem mutar estado
+    const semMudanca = estadoReducer(estado, {
+      type: 'CRIAR_TAREFA_NO_OBJETIVO',
+      payload: {
+        idTarefa: 'tar-invalida',
+        objetivoId: 'nao-existe',
+        titulo: 'X',
+      },
+    });
+    expect(semMudanca).toBe(estado);
+  });
 });
