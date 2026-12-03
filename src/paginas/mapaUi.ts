@@ -1,0 +1,331 @@
+import { classificarNosSelecionados } from '../componentes/adaptadorMapa';
+import { chaveNoObjetivo, chaveNoTarefa } from '../dominio/mapa';
+
+export type PainelAuxiliarMapa = 'nenhum' | 'formulario' | 'resumo';
+
+export interface EstadoUiMapa {
+  readonly painel: PainelAuxiliarMapa;
+  readonly modoSelecaoMultipla: boolean;
+  readonly nosSelecionados: ReadonlySet<string>;
+  readonly arestaSelecionadaId: string | null;
+  readonly erroDistribuicaoPainel: string | null;
+  readonly erroConexaoCanvas: string | null;
+}
+
+export interface AlteracaoSelecaoNo {
+  readonly id: string;
+  readonly selected: boolean;
+}
+
+export type AcaoUiMapa =
+  | { readonly type: 'ABRIR_FORMULARIO' }
+  | { readonly type: 'FECHAR_FORMULARIO' }
+  | { readonly type: 'ALTERNAR_RESUMO' }
+  | { readonly type: 'FECHAR_RESUMO' }
+  | { readonly type: 'ALTERNAR_MODO_SELECAO' }
+  | {
+      readonly type: 'SELECIONAR_CHAVE';
+      readonly chaveNo: string;
+      readonly alternarMultiplo: boolean;
+    }
+  | { readonly type: 'ALTERNAR_CHAVE'; readonly chaveNo: string }
+  | {
+      readonly type: 'FOCAR_OBJETIVO';
+      readonly objetivoId: string;
+      readonly erroDistribuicao?: string | null;
+    }
+  | { readonly type: 'SELECIONAR_NOVA_TAREFA'; readonly tarefaId: string }
+  | {
+      readonly type: 'SINCRONIZAR_SELECAO_CANVAS';
+      readonly alteracoes: readonly AlteracaoSelecaoNo[];
+    }
+  | { readonly type: 'LIMPAR_SELECAO' }
+  | { readonly type: 'FECHAR_LOTE' }
+  | { readonly type: 'CLICAR_FUNDO' }
+  | {
+      readonly type: 'REMOVER_CHAVES_SELECIONADAS';
+      readonly chaves: readonly string[];
+    }
+  | {
+      readonly type: 'DEFINIR_ARESTA_SELECIONADA';
+      readonly arestaId: string | null;
+    }
+  | {
+      readonly type: 'SINCRONIZAR_SELECAO_ARESTAS';
+      readonly alteracoes: readonly AlteracaoSelecaoNo[];
+    }
+  | { readonly type: 'DEFINIR_ERRO_CONEXAO'; readonly erro: string | null }
+  | { readonly type: 'LIMPAR_ERRO_DISTRIBUICAO' };
+
+export interface PainelAtivoMapa {
+  readonly mostrarPainelLote: boolean;
+  readonly objetivoSelecionadoId: string | null;
+  readonly tarefaSelecionadaId: string | null;
+}
+
+export function criarEstadoUiMapa(
+  objetivoInicialId?: string | null,
+): EstadoUiMapa {
+  return {
+    painel: 'nenhum',
+    modoSelecaoMultipla: false,
+    nosSelecionados: objetivoInicialId
+      ? new Set([chaveNoObjetivo(objetivoInicialId)])
+      : new Set(),
+    arestaSelecionadaId: null,
+    erroDistribuicaoPainel: null,
+    erroConexaoCanvas: null,
+  };
+}
+
+function alternarNoConjunto(
+  atual: ReadonlySet<string>,
+  chaveNo: string,
+): Set<string> {
+  const proximo = new Set(atual);
+  if (proximo.has(chaveNo)) {
+    proximo.delete(chaveNo);
+  } else {
+    proximo.add(chaveNo);
+  }
+  return proximo;
+}
+
+export function mapaUiReducer(
+  estado: EstadoUiMapa,
+  acao: AcaoUiMapa,
+): EstadoUiMapa {
+  switch (acao.type) {
+    case 'ABRIR_FORMULARIO':
+      return {
+        painel: 'formulario',
+        modoSelecaoMultipla: false,
+        nosSelecionados: new Set(),
+        arestaSelecionadaId: null,
+        erroDistribuicaoPainel: null,
+        erroConexaoCanvas: null,
+      };
+
+    case 'FECHAR_FORMULARIO':
+      return estado.painel === 'formulario'
+        ? { ...estado, painel: 'nenhum' }
+        : estado;
+
+    case 'ALTERNAR_RESUMO':
+      return {
+        painel: estado.painel === 'resumo' ? 'nenhum' : 'resumo',
+        modoSelecaoMultipla: false,
+        nosSelecionados: new Set(),
+        arestaSelecionadaId: null,
+        erroDistribuicaoPainel: null,
+        erroConexaoCanvas: null,
+      };
+
+    case 'FECHAR_RESUMO':
+      return estado.painel === 'resumo'
+        ? { ...estado, painel: 'nenhum' }
+        : estado;
+
+    case 'ALTERNAR_MODO_SELECAO':
+      if (estado.modoSelecaoMultipla) {
+        return {
+          painel: 'nenhum',
+          modoSelecaoMultipla: false,
+          nosSelecionados: new Set(),
+          arestaSelecionadaId: null,
+          erroDistribuicaoPainel: null,
+          erroConexaoCanvas: null,
+        };
+      }
+      return {
+        painel: 'nenhum',
+        modoSelecaoMultipla: true,
+        nosSelecionados: estado.nosSelecionados,
+        arestaSelecionadaId: null,
+        erroDistribuicaoPainel: null,
+        erroConexaoCanvas: null,
+      };
+
+    case 'ALTERNAR_CHAVE':
+      return {
+        painel: 'nenhum',
+        modoSelecaoMultipla: estado.modoSelecaoMultipla,
+        nosSelecionados: alternarNoConjunto(
+          estado.nosSelecionados,
+          acao.chaveNo,
+        ),
+        arestaSelecionadaId: null,
+        erroDistribuicaoPainel: null,
+        erroConexaoCanvas: null,
+      };
+
+    case 'SELECIONAR_CHAVE': {
+      const emModoMultiplo = acao.alternarMultiplo || estado.modoSelecaoMultipla;
+      return {
+        painel: 'nenhum',
+        modoSelecaoMultipla: estado.modoSelecaoMultipla,
+        nosSelecionados: emModoMultiplo
+          ? alternarNoConjunto(estado.nosSelecionados, acao.chaveNo)
+          : new Set([acao.chaveNo]),
+        arestaSelecionadaId: null,
+        erroDistribuicaoPainel: null,
+        erroConexaoCanvas: null,
+      };
+    }
+
+    case 'FOCAR_OBJETIVO':
+      return {
+        painel: 'nenhum',
+        modoSelecaoMultipla: false,
+        nosSelecionados: new Set([chaveNoObjetivo(acao.objetivoId)]),
+        arestaSelecionadaId: null,
+        erroDistribuicaoPainel: acao.erroDistribuicao ?? null,
+        erroConexaoCanvas: null,
+      };
+
+    case 'SELECIONAR_NOVA_TAREFA':
+      return {
+        painel: 'nenhum',
+        modoSelecaoMultipla: false,
+        nosSelecionados: new Set([chaveNoTarefa(acao.tarefaId)]),
+        arestaSelecionadaId: null,
+        erroDistribuicaoPainel: null,
+        erroConexaoCanvas: null,
+      };
+
+    case 'SINCRONIZAR_SELECAO_CANVAS': {
+      if (acao.alteracoes.length === 0) {
+        return estado;
+      }
+
+      const selecionouAlgum = acao.alteracoes.some((item) => item.selected);
+      const proximoConjunto = new Set(estado.nosSelecionados);
+      let mudouSelecao = false;
+
+      for (const mudanca of acao.alteracoes) {
+        if (mudanca.selected && !proximoConjunto.has(mudanca.id)) {
+          proximoConjunto.add(mudanca.id);
+          mudouSelecao = true;
+        } else if (!mudanca.selected && proximoConjunto.has(mudanca.id)) {
+          proximoConjunto.delete(mudanca.id);
+          mudouSelecao = true;
+        }
+      }
+
+      if (!mudouSelecao && !selecionouAlgum) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        ...(selecionouAlgum
+          ? {
+              painel: 'nenhum' as const,
+              arestaSelecionadaId: null,
+              erroDistribuicaoPainel: null,
+              erroConexaoCanvas: null,
+            }
+          : {}),
+        nosSelecionados: mudouSelecao ? proximoConjunto : estado.nosSelecionados,
+      };
+    }
+
+    case 'LIMPAR_SELECAO':
+      return {
+        ...estado,
+        nosSelecionados: new Set(),
+        erroDistribuicaoPainel: null,
+      };
+
+    case 'FECHAR_LOTE':
+      return {
+        ...estado,
+        modoSelecaoMultipla: false,
+        nosSelecionados: new Set(),
+        erroDistribuicaoPainel: null,
+      };
+
+    case 'CLICAR_FUNDO':
+      return {
+        ...estado,
+        nosSelecionados: new Set(),
+        arestaSelecionadaId: null,
+        erroDistribuicaoPainel: null,
+        erroConexaoCanvas: null,
+      };
+
+    case 'REMOVER_CHAVES_SELECIONADAS': {
+      if (acao.chaves.length === 0 || estado.nosSelecionados.size === 0) {
+        return estado;
+      }
+      const removidas = new Set(acao.chaves);
+      const proximo = new Set<string>();
+      let mudou = false;
+      for (const chave of estado.nosSelecionados) {
+        if (removidas.has(chave)) {
+          mudou = true;
+        } else {
+          proximo.add(chave);
+        }
+      }
+      return mudou ? { ...estado, nosSelecionados: proximo } : estado;
+    }
+
+    case 'DEFINIR_ARESTA_SELECIONADA':
+      return estado.arestaSelecionadaId === acao.arestaId
+        ? estado
+        : { ...estado, arestaSelecionadaId: acao.arestaId };
+
+    case 'SINCRONIZAR_SELECAO_ARESTAS': {
+      let proxima = estado.arestaSelecionadaId;
+      for (const selecao of acao.alteracoes) {
+        if (selecao.selected) {
+          proxima = selecao.id;
+        } else if (proxima === selecao.id) {
+          proxima = null;
+        }
+      }
+      return proxima === estado.arestaSelecionadaId
+        ? estado
+        : { ...estado, arestaSelecionadaId: proxima };
+    }
+
+    case 'DEFINIR_ERRO_CONEXAO':
+      return estado.erroConexaoCanvas === acao.erro
+        ? estado
+        : { ...estado, erroConexaoCanvas: acao.erro };
+
+    case 'LIMPAR_ERRO_DISTRIBUICAO':
+      return estado.erroDistribuicaoPainel === null
+        ? estado
+        : { ...estado, erroDistribuicaoPainel: null };
+  }
+}
+
+export function derivarPainelAtivoMapa(ui: EstadoUiMapa): PainelAtivoMapa {
+  const mostrarPainelLote =
+    ui.modoSelecaoMultipla || ui.nosSelecionados.size >= 2;
+  if (mostrarPainelLote) {
+    return {
+      mostrarPainelLote: true,
+      objetivoSelecionadoId: null,
+      tarefaSelecionadaId: null,
+    };
+  }
+
+  const classificada = classificarNosSelecionados(ui.nosSelecionados);
+  const objetivoSelecionadoId =
+    classificada.objetivoIds.length === 1 && classificada.tarefaIds.length === 0
+      ? (classificada.objetivoIds[0] ?? null)
+      : null;
+  const tarefaSelecionadaId =
+    classificada.tarefaIds.length === 1 && classificada.objetivoIds.length === 0
+      ? (classificada.tarefaIds[0] ?? null)
+      : null;
+
+  return {
+    mostrarPainelLote: false,
+    objetivoSelecionadoId,
+    tarefaSelecionadaId,
+  };
+}
