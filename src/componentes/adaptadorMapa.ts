@@ -233,6 +233,7 @@ export function construirElementosMapa({
   const posicoesFallback = organizarPorDia({
     objetivos: estado.objetivos,
     tarefas: estado.tarefas,
+    direcoes: estado.mapa.direcoes,
   });
   const posicoesEfetivas: Record<string, PosicaoMapa> = {
     ...estado.mapa.posicoes,

@@ -15,7 +15,11 @@ import {
   replanejar,
   replanejarAtrasadas,
 } from '../dominio/tarefas';
-import type { PosicaoMapa, PreferenciaAnimacoes } from '../dominio/tipos';
+import type {
+  DirecaoLayoutMapa,
+  PosicaoMapa,
+  PreferenciaAnimacoes,
+} from '../dominio/tipos';
 import {
   AppContext,
   type EntradaCriarObjetivo,
@@ -398,6 +402,16 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     dispatch({ type: 'ORGANIZAR_POR_DIA' });
   }, [dispatch]);
 
+  const organizarObjetivoNoMapa = useCallback(
+    (objetivoId: string, direcao?: DirecaoLayoutMapa) => {
+      dispatch({
+        type: 'ORGANIZAR_OBJETIVO',
+        payload: { objetivoId, direcao },
+      });
+    },
+    [dispatch],
+  );
+
   const distribuirObjetivo = useCallback(
     (objetivoId: string): ResultadoDistribuicaoObjetivo => {
       const objetivo = estado.objetivos.find((item) => item.id === objetivoId);
@@ -508,6 +522,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       moverNo,
       moverNos,
       organizarMapaPorDia,
+      organizarObjetivoNoMapa,
       distribuirObjetivo,
       replanejarTarefasAtrasadas,
       atualizarLimiteDiarioTarefas,
@@ -541,6 +556,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       moverNo,
       moverNos,
       organizarMapaPorDia,
+      organizarObjetivoNoMapa,
       distribuirObjetivo,
       replanejarTarefasAtrasadas,
       atualizarLimiteDiarioTarefas,

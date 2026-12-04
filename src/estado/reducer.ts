@@ -11,7 +11,9 @@ import {
   conectarTarefas,
   desconectarTarefas,
   extrairMotivoFalhaConexaoTarefa,
+  normalizarDirecaoLayout,
   organizarPorDia,
+  organizarTarefasDoObjetivo,
 } from '../dominio/mapa';
 import { normalizarImportancia } from '../dominio/prioridade';
 import {
@@ -24,8 +26,10 @@ import type {
   Conquista,
   DataLocal,
   DiaDaSemana,
+  DirecaoLayoutMapa,
   EstadoApp,
   ImportanciaObjetivo,
+  MapaEstado,
   Objetivo,
   PosicaoMapa,
   PreferenciaAnimacoes,
@@ -154,6 +158,13 @@ export type AcaoApp =
       readonly type: 'ORGANIZAR_POR_DIA';
     }
   | {
+      readonly type: 'ORGANIZAR_OBJETIVO';
+      readonly payload: {
+        readonly objetivoId: string;
+        readonly direcao?: DirecaoLayoutMapa;
+      };
+    }
+  | {
       readonly type: 'DISTRIBUIR_OBJETIVO';
       readonly payload: {
         readonly objetivoId: string;
@@ -270,6 +281,34 @@ function removerPosicoes(
     }
   }
   return novasPosicoes;
+}
+
+function comMapaAtualizado(
+  mapaAtual: MapaEstado,
+  posicoes: Readonly<Record<string, PosicaoMapa>>,
+  direcoes: Readonly<Record<string, DirecaoLayoutMapa>> | undefined = mapaAtual.direcoes,
+): MapaEstado {
+  if (!direcoes || Object.keys(direcoes).length === 0) {
+    return { posicoes };
+  }
+  return { posicoes, direcoes };
+}
+
+function removerDirecaoObjetivo(
+  direcoes: Readonly<Record<string, DirecaoLayoutMapa>> | undefined,
+  objetivoId: string,
+): Record<string, DirecaoLayoutMapa> {
+  if (!direcoes) {
+    return {};
+  }
+
+  const restantes: Record<string, DirecaoLayoutMapa> = {};
+  for (const [id, direcao] of Object.entries(direcoes)) {
+    if (id !== objetivoId) {
+      restantes[id] = direcao;
+    }
+  }
+  return restantes;
 }
 
 function concluirListaDeTarefas(
@@ -596,38 +635,18 @@ function atualizarPosicoesAposReplanejamento(
   novasTarefas: readonly Tarefa[],
   idsObjetivosReplanejados: ReadonlySet<string>,
 ): Record<string, PosicaoMapa> {
-  const posicoesOrganizadas = organizarPorDia({
-    objetivos: estado.objetivos,
-    tarefas: novasTarefas,
-  });
-  const novasPosicoes: Record<string, PosicaoMapa> = {
+  let novasPosicoes: Record<string, PosicaoMapa> = {
     ...estado.mapa.posicoes,
   };
 
   for (const objetivoId of idsObjetivosReplanejados) {
-    const chaveObj = chaveNoObjetivo(objetivoId);
-    const posAtualObj = estado.mapa.posicoes[chaveObj];
-    const posOrgObj = posicoesOrganizadas[chaveObj];
-    const deltaX = posAtualObj && posOrgObj ? posAtualObj.x - posOrgObj.x : 0;
-    const deltaY = posAtualObj && posOrgObj ? posAtualObj.y - posOrgObj.y : 0;
-
-    if (!posAtualObj && posOrgObj) {
-      novasPosicoes[chaveObj] = posOrgObj;
-    }
-
-    for (const tarefa of novasTarefas) {
-      if (tarefa.objetivoId !== objetivoId) {
-        continue;
-      }
-      const chaveTar = chaveNoTarefa(tarefa.id);
-      const posOrgTar = posicoesOrganizadas[chaveTar];
-      if (posOrgTar) {
-        novasPosicoes[chaveTar] = {
-          x: posOrgTar.x + deltaX,
-          y: posOrgTar.y + deltaY,
-        };
-      }
-    }
+    novasPosicoes = organizarTarefasDoObjetivo({
+      objetivoId,
+      objetivos: estado.objetivos,
+      tarefas: novasTarefas,
+      posicoes: novasPosicoes,
+      direcao: estado.mapa.direcoes?.[objetivoId],
+    });
   }
 
   return novasPosicoes;
@@ -674,18 +693,17 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       const posicoesOrganizadas = organizarPorDia({
         objetivos: novosObjetivos,
         tarefas: novasTarefas,
+        direcoes: estado.mapa.direcoes,
       });
 
       return {
         ...estado,
         objetivos: novosObjetivos,
         tarefas: novasTarefas,
-        mapa: {
-          posicoes: {
-            ...posicoesOrganizadas,
-            ...estado.mapa.posicoes,
-          },
-        },
+        mapa: comMapaAtualizado(estado.mapa, {
+          ...posicoesOrganizadas,
+          ...estado.mapa.posicoes,
+        }),
       };
     }
 
@@ -823,6 +841,10 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         estado.mapa.posicoes,
         chavesRemovidas,
       );
+      const novasDirecoes = removerDirecaoObjetivo(
+        estado.mapa.direcoes,
+        objetivoId,
+      );
 
       return {
         ...estado,
@@ -837,9 +859,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         conquistas: estado.conquistas.filter(
           (conquista) => conquista.objetivoId !== objetivoId,
         ),
-        mapa: {
-          posicoes: novasPosicoes,
-        },
+        mapa: comMapaAtualizado(estado.mapa, novasPosicoes, novasDirecoes),
       };
     }
 
@@ -900,12 +920,10 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       const { chaveNo, posicao } = acao.payload;
       return {
         ...estado,
-        mapa: {
-          posicoes: {
-            ...estado.mapa.posicoes,
-            [chaveNo]: posicao,
-          },
-        },
+        mapa: comMapaAtualizado(estado.mapa, {
+          ...estado.mapa.posicoes,
+          [chaveNo]: posicao,
+        }),
       };
     }
 
@@ -917,24 +935,54 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
 
       return {
         ...estado,
-        mapa: {
-          posicoes: {
-            ...estado.mapa.posicoes,
-            ...acao.payload.posicoes,
-          },
-        },
+        mapa: comMapaAtualizado(estado.mapa, {
+          ...estado.mapa.posicoes,
+          ...acao.payload.posicoes,
+        }),
       };
     }
 
     case 'ORGANIZAR_POR_DIA': {
       return {
         ...estado,
-        mapa: {
-          posicoes: organizarPorDia({
+        mapa: comMapaAtualizado(
+          estado.mapa,
+          organizarPorDia({
             objetivos: estado.objetivos,
             tarefas: estado.tarefas,
+            direcoes: estado.mapa.direcoes,
           }),
-        },
+        ),
+      };
+    }
+
+    case 'ORGANIZAR_OBJETIVO': {
+      const { objetivoId, direcao } = acao.payload;
+      const existe = estado.objetivos.some(
+        (objetivo) => objetivo.id === objetivoId,
+      );
+      if (!existe) {
+        return estado;
+      }
+
+      const direcaoFinal = normalizarDirecaoLayout(
+        direcao ?? estado.mapa.direcoes?.[objetivoId],
+      );
+      const novasPosicoes = organizarTarefasDoObjetivo({
+        objetivoId,
+        objetivos: estado.objetivos,
+        tarefas: estado.tarefas,
+        posicoes: estado.mapa.posicoes,
+        direcao: direcaoFinal,
+      });
+      const novasDirecoes = {
+        ...estado.mapa.direcoes,
+        [objetivoId]: direcaoFinal,
+      };
+
+      return {
+        ...estado,
+        mapa: comMapaAtualizado(estado.mapa, novasPosicoes, novasDirecoes),
       };
     }
 
@@ -964,9 +1012,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       return {
         ...estado,
         tarefas: novasTarefas,
-        mapa: {
-          posicoes: novasPosicoes,
-        },
+        mapa: comMapaAtualizado(estado.mapa, novasPosicoes),
       };
     }
 
@@ -990,9 +1036,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       return {
         ...estado,
         tarefas: resultado.tarefas,
-        mapa: {
-          posicoes: novasPosicoes,
-        },
+        mapa: comMapaAtualizado(estado.mapa, novasPosicoes),
       };
     }
 
@@ -1019,17 +1063,16 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         : (organizarPorDia({
             objetivos: estado.objetivos,
             tarefas: novasTarefas,
+            direcoes: estado.mapa.direcoes,
           })[chave] ?? { x: 320, y: 0 });
 
       return {
         ...estado,
         tarefas: novasTarefas,
-        mapa: {
-          posicoes: {
-            ...estado.mapa.posicoes,
-            [chave]: posicaoFinal,
-          },
-        },
+        mapa: comMapaAtualizado(estado.mapa, {
+          ...estado.mapa.posicoes,
+          [chave]: posicaoFinal,
+        }),
       };
     }
 
@@ -1071,12 +1114,10 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         ...estado,
         objetivos: novosObjetivos,
         tarefas: novasTarefas,
-        mapa: {
-          posicoes: {
-            ...estado.mapa.posicoes,
-            [chave]: posicaoFinal,
-          },
-        },
+        mapa: comMapaAtualizado(estado.mapa, {
+          ...estado.mapa.posicoes,
+          [chave]: posicaoFinal,
+        }),
       };
     }
 
@@ -1162,9 +1203,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         ...estado,
         objetivos: novosObjetivos,
         tarefas: novasTarefas,
-        mapa: {
-          posicoes: novasPosicoes,
-        },
+        mapa: comMapaAtualizado(estado.mapa, novasPosicoes),
       };
     }
 
