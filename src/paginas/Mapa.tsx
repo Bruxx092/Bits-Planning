@@ -4,6 +4,7 @@ import {
   Background,
   BackgroundVariant,
   ConnectionMode,
+  ControlButton,
   Controls,
   ReactFlow,
   ReactFlowProvider,
@@ -24,9 +25,12 @@ import {
   LayoutGrid,
   ListOrdered,
   Map as IconeMapa,
+  Maximize2,
   Plus,
   Unlink,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import {
   construirElementosMapa,
@@ -135,7 +139,8 @@ function CanvasMapa() {
     () => new Set(feedback.marcos.map((marco) => marco.objetivoId)),
     [feedback.marcos],
   );
-  const { fitView, screenToFlowPosition } = useReactFlow();
+  const { fitView, screenToFlowPosition, zoomIn, zoomOut } = useReactFlow();
+  const duracaoTransicaoMapa = modoAnimacao === 'normal' ? 250 : 0;
   const [searchParams, setSearchParams] = useSearchParams();
   const hoje = formatarDataLocal(new Date());
 
@@ -560,10 +565,14 @@ function CanvasMapa() {
       const chave = chaveNoObjetivo(objetivoId);
       dispatchUi({ type: 'FOCAR_OBJETIVO', objetivoId });
       requestAnimationFrame(() => {
-        void fitView({ nodes: [{ id: chave }], padding: 0.5, duration: 250 });
+        void fitView({
+          nodes: [{ id: chave }],
+          padding: 0.5,
+          duration: duracaoTransicaoMapa,
+        });
       });
     },
-    [fitView],
+    [fitView, duracaoTransicaoMapa],
   );
 
   const limparSelecao = useCallback(() => {
@@ -583,19 +592,19 @@ function CanvasMapa() {
       criarObjetivo(dados);
       dispatchUi({ type: 'FECHAR_FORMULARIO' });
       requestAnimationFrame(() => {
-        void fitView({ padding: 0.2, duration: 250 });
+        void fitView({ padding: 0.2, duration: duracaoTransicaoMapa });
       });
     },
-    [criarObjetivo, fitView],
+    [criarObjetivo, fitView, duracaoTransicaoMapa],
   );
 
   const aoOrganizarPorDia = useCallback(() => {
     setPosicoesArrasto({});
     organizarMapaPorDia();
     requestAnimationFrame(() => {
-      void fitView({ padding: 0.2, duration: 250 });
+      void fitView({ padding: 0.2, duration: duracaoTransicaoMapa });
     });
-  }, [organizarMapaPorDia, fitView]);
+  }, [organizarMapaPorDia, fitView, duracaoTransicaoMapa]);
 
   const aoOrganizarObjetivoNoMapa = useCallback(
     (objetivoId: string, direcao: DirecaoLayoutMapa) => {
@@ -699,17 +708,17 @@ function CanvasMapa() {
   const mapaVazio = estado.objetivos.length === 0 && estado.tarefas.length === 0;
 
   return (
-    <main className="relative flex-1 overflow-hidden">
-      <div className="pointer-events-none absolute inset-x-0 top-4 z-10 flex justify-center px-4">
+    <main className="relative min-h-0 flex-1 overflow-hidden">
+      <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex flex-col items-center gap-2 px-3 sm:top-4 sm:px-4">
         <div
           role="toolbar"
           aria-label="Ações do Mapa"
-          className="pointer-events-auto inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface/90 p-1.5 shadow-sm backdrop-blur-md"
+          className="pointer-events-auto inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-card border-[length:var(--hairline)] border-border bg-surface/90 p-1.5 shadow-sm backdrop-blur-md sm:gap-2 md:rounded-pill"
         >
             <button
               type="button"
               onClick={abrirFormulario}
-              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill bg-btn-primary-bg px-4 text-sm font-medium text-btn-primary-text transition-opacity hover:opacity-90"
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill bg-btn-primary-bg px-3.5 text-sm font-medium text-btn-primary-text transition-opacity hover:opacity-90 sm:px-4"
             >
               <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
               Novo objetivo
@@ -718,7 +727,7 @@ function CanvasMapa() {
             <button
               type="button"
               onClick={() => aoCriarTarefaLivre()}
-              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-3.5 text-sm font-medium text-text transition-colors hover:bg-fill-subtle sm:px-4"
             >
               <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
               Nova tarefa
@@ -728,7 +737,7 @@ function CanvasMapa() {
               type="button"
               onClick={aoOrganizarPorDia}
               disabled={mapaVazio}
-              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-3.5 text-sm font-medium text-text transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-50 sm:px-4"
             >
               <LayoutGrid size={16} strokeWidth={1.5} aria-hidden="true" />
               Organizar por dia
@@ -739,7 +748,7 @@ function CanvasMapa() {
               aria-pressed={modoSelecaoMultipla}
               onClick={aoAlternarModoSelecao}
               disabled={mapaVazio}
-              className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill border px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill border px-3.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:px-4 ${
                 modoSelecaoMultipla
                   ? 'border-focus bg-surface text-text shadow-[0_0_0_3px_var(--focus-halo)]'
                   : 'border-[length:var(--hairline)] border-border bg-surface text-text hover:bg-fill-subtle'
@@ -753,7 +762,7 @@ function CanvasMapa() {
               type="button"
               aria-pressed={resumoAberto}
               onClick={aoAlternarResumo}
-              className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill border px-4 text-sm font-medium transition-colors ${
+              className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill border px-3.5 text-sm font-medium transition-colors sm:px-4 ${
                 resumoAberto
                   ? 'border-focus bg-surface text-text shadow-[0_0_0_3px_var(--focus-halo)]'
                   : 'border-[length:var(--hairline)] border-border bg-surface text-text hover:bg-fill-subtle'
@@ -768,42 +777,38 @@ function CanvasMapa() {
                 />
               )}
             </button>
-          </div>
         </div>
 
         {erroConexaoCanvas && (
-          <div className="pointer-events-none absolute inset-x-0 top-20 z-10 flex justify-center px-4">
-            <div
-              role="alert"
-              className="pointer-events-auto flex max-w-md items-center gap-3 rounded-row border border-late-border bg-late-bg px-4 py-2.5 text-sm font-medium text-late-text shadow-sm"
+          <div
+            role="alert"
+            className="pointer-events-auto flex w-full max-w-md items-center justify-between gap-3 rounded-row border border-late-border bg-late-bg px-4 py-2 text-sm font-medium text-late-text shadow-sm"
+          >
+            <span className="min-w-0 break-words">{erroConexaoCanvas}</span>
+            <button
+              type="button"
+              onClick={() =>
+                dispatchUi({ type: 'DEFINIR_ERRO_CONEXAO', erro: null })
+              }
+              aria-label="Fechar aviso"
+              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill text-late-text transition-colors hover:bg-surface/60"
             >
-              <span>{erroConexaoCanvas}</span>
-              <button
-                type="button"
-                onClick={() =>
-                  dispatchUi({ type: 'DEFINIR_ERRO_CONEXAO', erro: null })
-                }
-                aria-label="Fechar aviso"
-                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-pill text-late-text transition-colors hover:bg-surface/60"
-              >
-                <X size={16} strokeWidth={1.5} aria-hidden="true" />
-              </button>
-            </div>
+              <X size={16} strokeWidth={1.5} aria-hidden="true" />
+            </button>
           </div>
         )}
 
         {arestaSelecionadaId && !erroConexaoCanvas && (
-          <div className="pointer-events-none absolute inset-x-0 top-20 z-10 flex justify-center px-4">
-            <button
-              type="button"
-              onClick={aoDesligarArestaSelecionada}
-              className="pointer-events-auto inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface/95 px-4 text-sm font-medium text-text shadow-sm backdrop-blur-md transition-colors hover:bg-fill-subtle"
-            >
-              <Unlink size={15} strokeWidth={1.5} aria-hidden="true" />
-              Desligar ligação
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={aoDesligarArestaSelecionada}
+            className="pointer-events-auto inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface/95 px-4 text-sm font-medium text-text shadow-sm backdrop-blur-md transition-colors hover:bg-fill-subtle"
+          >
+            <Unlink size={15} strokeWidth={1.5} aria-hidden="true" />
+            Desligar ligação
+          </button>
         )}
+      </div>
 
         <div
           className="h-full w-full"
@@ -842,12 +847,45 @@ function CanvasMapa() {
               size={1.5}
               color="var(--border)"
             />
-            <Controls position="bottom-right" showInteractive={false} />
+            <Controls
+              position="bottom-right"
+              showZoom={false}
+              showFitView={false}
+              showInteractive={false}
+              aria-label="Controles de visualização do Mapa"
+            >
+              <ControlButton
+                onClick={() => void zoomIn({ duration: duracaoTransicaoMapa })}
+                aria-label="Aproximar zoom"
+                title="Aproximar zoom"
+                className="h-11 w-11"
+              >
+                <ZoomIn size={16} strokeWidth={1.5} aria-hidden="true" />
+              </ControlButton>
+              <ControlButton
+                onClick={() => void zoomOut({ duration: duracaoTransicaoMapa })}
+                aria-label="Afastar zoom"
+                title="Afastar zoom"
+                className="h-11 w-11"
+              >
+                <ZoomOut size={16} strokeWidth={1.5} aria-hidden="true" />
+              </ControlButton>
+              <ControlButton
+                onClick={() =>
+                  void fitView({ padding: 0.2, duration: duracaoTransicaoMapa })
+                }
+                aria-label="Ajustar visualização"
+                title="Ajustar visualização"
+                className="h-11 w-11"
+              >
+                <Maximize2 size={16} strokeWidth={1.5} aria-hidden="true" />
+              </ControlButton>
+            </Controls>
           </ReactFlow>
         </div>
 
         {mapaVazio && !formularioAberto && !resumoAberto && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-y-auto p-4 pt-44 pb-40 sm:p-6 sm:pt-20">
             <section className="pointer-events-auto w-full max-w-md rounded-card border-[length:var(--hairline)] border-border bg-surface p-6 text-center shadow-sm">
               <span
                 className="mx-auto inline-flex h-10 w-10 items-center justify-center rounded-pill bg-fill-subtle text-text-2"
@@ -933,6 +971,7 @@ function CanvasMapa() {
             objetivos={estado.objetivos}
             tarefas={estado.tarefas}
             conquistas={estado.conquistas}
+            modoAnimacao={modoAnimacao}
             aoSelecionarObjetivo={selecionarObjetivoDoResumo}
             aoFechar={fecharResumo}
           />

@@ -9,7 +9,7 @@ export function App() {
   return (
     <AppProvider>
       <HashRouter>
-        <div className="flex h-full flex-col bg-canvas text-text">
+        <div className="flex h-full flex-col overflow-hidden bg-canvas text-text">
           <BarraNavegacao />
           <Routes>
             <Route path="/" element={<Mapa />} />
