@@ -7,6 +7,13 @@ import {
   extrairTarefaIdDaAresta,
   HANDLE_META_ENTRADA,
   HANDLE_OBJETIVO_SAIDA,
+  HANDLE_OBJETIVO_SAIDA_ABAIXO,
+  HANDLE_OBJETIVO_SAIDA_ACIMA,
+  HANDLE_OBJETIVO_SAIDA_ESQUERDA,
+  HANDLE_TAREFA_ENTRADA_BAIXO,
+  HANDLE_TAREFA_ENTRADA_DIREITA,
+  HANDLE_TAREFA_ENTRADA_ESQUERDA,
+  HANDLE_TAREFA_ENTRADA_TOPO,
   interpretarConexaoHierarquia,
   interpretarConexaoTarefaObjetivo,
 } from './adaptadorMapa';
@@ -287,6 +294,62 @@ describe('construirElementosMapa', () => {
         (aresta.target === 'obj:A' || aresta.target === 'obj:B'),
     );
     expect(arestasHierarquia).toHaveLength(2);
+  });
+
+  it('roteia arestas objetivo -> tarefa pelos 4 lados conforme a posição relativa real dos nós (#33)', () => {
+    let seq = 0;
+    const base = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-1',
+        titulo: 'Objetivo 1',
+        plano: { modo: 'quantidade', quantidadeTarefas: 4 },
+        prazo: '2026-12-04',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+        criarIdTarefa: () => `t${++seq}`,
+      },
+    });
+    const estado = estadoReducer(base, {
+      type: 'MOVER_NOS',
+      payload: {
+        posicoes: {
+          'obj:obj-1': { x: 100, y: 200 },
+          'tar:t1': { x: 420, y: 294 }, // direita
+          'tar:t2': { x: 132, y: 520 }, // abaixo
+          'tar:t3': { x: -160, y: 294 }, // esquerda
+          'tar:t4': { x: 132, y: 68 }, // acima
+        },
+      },
+    });
+
+    const { edges } = construirElementosMapa({
+      estado,
+      hoje: '2026-12-01',
+      posicoesArrasto: {},
+      nosSelecionados: new Set(),
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+
+    const porAlvo = new Map(edges.map((e) => [e.target, e]));
+    expect(porAlvo.get('tar:t1')).toMatchObject({
+      sourceHandle: HANDLE_OBJETIVO_SAIDA,
+      targetHandle: HANDLE_TAREFA_ENTRADA_ESQUERDA,
+    });
+    expect(porAlvo.get('tar:t2')).toMatchObject({
+      sourceHandle: HANDLE_OBJETIVO_SAIDA_ABAIXO,
+      targetHandle: HANDLE_TAREFA_ENTRADA_TOPO,
+    });
+    expect(porAlvo.get('tar:t3')).toMatchObject({
+      sourceHandle: HANDLE_OBJETIVO_SAIDA_ESQUERDA,
+      targetHandle: HANDLE_TAREFA_ENTRADA_DIREITA,
+    });
+    expect(porAlvo.get('tar:t4')).toMatchObject({
+      sourceHandle: HANDLE_OBJETIVO_SAIDA_ACIMA,
+      targetHandle: HANDLE_TAREFA_ENTRADA_BAIXO,
+    });
   });
 });
 

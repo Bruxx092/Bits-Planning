@@ -5,9 +5,13 @@ import {
   type ResultadoRitmoNecessario,
 } from '../dominio/hierarquia';
 import {
+  ALTURA_OBJETIVO_MAPA,
+  ALTURA_TAREFA_MAPA,
   chaveNoObjetivo,
   chaveNoTarefa,
   encontrarUltimaTarefaPorObjetivo,
+  LARGURA_OBJETIVO_MAPA,
+  LARGURA_TAREFA_MAPA,
   organizarPorDia,
 } from '../dominio/mapa';
 import {
@@ -28,6 +32,45 @@ import type {
 
 export const HANDLE_META_ENTRADA = 'entrada-meta';
 export const HANDLE_OBJETIVO_SAIDA = 'saida-filhos';
+export const HANDLE_OBJETIVO_SAIDA_ABAIXO = 'saida-abaixo';
+export const HANDLE_OBJETIVO_SAIDA_ACIMA = 'saida-acima';
+export const HANDLE_OBJETIVO_SAIDA_ESQUERDA = 'saida-esquerda';
+
+export const HANDLE_TAREFA_ENTRADA_ESQUERDA = 'entrada-esquerda';
+export const HANDLE_TAREFA_ENTRADA_DIREITA = 'entrada-direita';
+export const HANDLE_TAREFA_ENTRADA_TOPO = 'entrada-topo';
+export const HANDLE_TAREFA_ENTRADA_BAIXO = 'entrada-baixo';
+
+function escolherHandlesArestaTarefa(
+  posObjetivo: PosicaoMapa,
+  posTarefa: PosicaoMapa,
+): { readonly sourceHandle: string; readonly targetHandle: string } {
+  if (posTarefa.y >= posObjetivo.y + ALTURA_OBJETIVO_MAPA - 20) {
+    return {
+      sourceHandle: HANDLE_OBJETIVO_SAIDA_ABAIXO,
+      targetHandle: HANDLE_TAREFA_ENTRADA_TOPO,
+    };
+  }
+
+  if (posTarefa.y + ALTURA_TAREFA_MAPA <= posObjetivo.y + 20) {
+    return {
+      sourceHandle: HANDLE_OBJETIVO_SAIDA_ACIMA,
+      targetHandle: HANDLE_TAREFA_ENTRADA_BAIXO,
+    };
+  }
+
+  if (posTarefa.x + LARGURA_TAREFA_MAPA <= posObjetivo.x + 20) {
+    return {
+      sourceHandle: HANDLE_OBJETIVO_SAIDA_ESQUERDA,
+      targetHandle: HANDLE_TAREFA_ENTRADA_DIREITA,
+    };
+  }
+
+  return {
+    sourceHandle: HANDLE_OBJETIVO_SAIDA,
+    targetHandle: HANDLE_TAREFA_ENTRADA_ESQUERDA,
+  };
+}
 
 export interface DadosNoObjetivo extends Record<string, unknown> {
   readonly objetivo: Objetivo;
@@ -303,8 +346,8 @@ export function construirElementosMapa({
       type: 'objetivo',
       position,
       selected: selecionado,
-      initialWidth: 260,
-      initialHeight: 224,
+      initialWidth: LARGURA_OBJETIVO_MAPA,
+      initialHeight: ALTURA_OBJETIVO_MAPA,
       data: {
         objetivo,
         progresso,
@@ -365,8 +408,8 @@ export function construirElementosMapa({
       type: 'tarefa',
       position,
       selected: selecionada,
-      initialWidth: 196,
-      initialHeight: 72,
+      initialWidth: LARGURA_TAREFA_MAPA,
+      initialHeight: ALTURA_TAREFA_MAPA,
       data: {
         tarefa,
         atrasada: tarefaEstaAtrasada(tarefa, hoje),
@@ -381,13 +424,22 @@ export function construirElementosMapa({
 
     if (tarefa.objetivoId !== null) {
       const origem = chaveNoObjetivo(tarefa.objetivoId);
+      const posOrigem =
+        posicoesArrasto[origem] ??
+        estado.mapa.posicoes[origem] ??
+        posicoesFallback[origem] ?? { x: 0, y: 0 };
+      const { sourceHandle, targetHandle } = escolherHandlesArestaTarefa(
+        posOrigem,
+        position,
+      );
       const idAresta = `aresta:${origem}->${chave}`;
       const selecionadaAresta = idAresta === arestaSelecionadaId;
       edges.push({
         id: idAresta,
         source: origem,
-        sourceHandle: HANDLE_OBJETIVO_SAIDA,
+        sourceHandle,
         target: chave,
+        targetHandle,
         selected: selecionadaAresta,
         interactionWidth: 20,
         style: {

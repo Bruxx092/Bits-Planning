@@ -13,6 +13,9 @@ import { formatarDataExibicao } from '../dominio/datas';
 import {
   HANDLE_META_ENTRADA,
   HANDLE_OBJETIVO_SAIDA,
+  HANDLE_OBJETIVO_SAIDA_ABAIXO,
+  HANDLE_OBJETIVO_SAIDA_ACIMA,
+  HANDLE_OBJETIVO_SAIDA_ESQUERDA,
   type NoObjetivoFlow,
 } from './adaptadorMapa';
 import { AnelDeProgresso } from './AnelDeProgresso';
@@ -235,6 +238,30 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
         isConnectableEnd
         aria-label={`Conectar filhos ou tarefas ao objetivo ${objetivo.titulo}`}
         className="!h-3 !w-3 !border !border-border !bg-surface transition-colors hover:!border-focus"
+      />
+      <Handle
+        id={HANDLE_OBJETIVO_SAIDA_ABAIXO}
+        type="source"
+        position={Position.Bottom}
+        isConnectable={false}
+        aria-hidden="true"
+        className="!pointer-events-none !h-2 !w-2 !border-0 !bg-transparent"
+      />
+      <Handle
+        id={HANDLE_OBJETIVO_SAIDA_ACIMA}
+        type="source"
+        position={Position.Top}
+        isConnectable={false}
+        aria-hidden="true"
+        className="!pointer-events-none !h-2 !w-2 !border-0 !bg-transparent"
+      />
+      <Handle
+        id={HANDLE_OBJETIVO_SAIDA_ESQUERDA}
+        type="source"
+        position={Position.Left}
+        isConnectable={false}
+        aria-hidden="true"
+        className="!pointer-events-none !h-2 !w-2 !border-0 !bg-transparent"
       />
 
       {mostrarBotaoAdicionar && (
