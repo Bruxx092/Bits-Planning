@@ -3055,4 +3055,88 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     );
     expect(screen.getByRole('button', { name: /Aula TS 2/i })).toBeTruthy();
   });
+
+  it('anima saída e entrada dos nós ao recolher/expandir no modo normal e desativa movimento quando animações estão reduzidas (#34)', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const prazo = dataDaquiADias(4);
+
+    function semear(animacoes: 'normal' | 'reduzida') {
+      window.localStorage.setItem(
+        ambiente.storageKey,
+        JSON.stringify({
+          versao: 1,
+          objetivos: [
+            {
+              id: 'obj-1',
+              titulo: 'Objetivo Animado',
+              paiId: null,
+              importancia: 3,
+              recompensa: null,
+              nomeUnidade: 'Tarefa',
+              primeiraUnidade: 1,
+              ultimaUnidade: 1,
+              tarefasPorUnidade: 1,
+              prazo,
+              diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+              status: 'ativo',
+              criadoEm: '2026-12-01T10:00:00.000Z',
+            },
+          ],
+          tarefas: [
+            {
+              id: 't1',
+              objetivoId: 'obj-1',
+              unidade: 1,
+              parte: 1,
+              titulo: 'Tarefa Animada 1',
+              dataPlanejada: hoje,
+              status: 'pendente',
+              concluidaEm: null,
+            },
+          ],
+          mapa: {
+            posicoes: {
+              'obj:obj-1': { x: 0, y: 0 },
+              'tar:t1': { x: 320, y: 0 },
+            },
+          },
+          configuracoes: { limiteDiarioTarefas: 6, animacoes },
+        }),
+      );
+    }
+
+    // 1. Modo normal: recolher aplica classe de saída com aria-hidden; expandir aplica classe de entrada
+    semear('normal');
+    const { container, unmount } = render(<App />);
+
+    await user.click(screen.getByRole('button', { name: /Recolher tarefas/i }));
+    const saindo = container.querySelector('.animacao-recolher-no-mapa');
+    expect(saindo).not.toBeNull();
+    expect(saindo?.getAttribute('aria-hidden')).toBe('true');
+    expect(
+      screen.queryByRole('button', { name: /Tarefa Animada 1/i }),
+    ).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: /Mostrar 1 tarefa/i }));
+    expect(container.querySelector('.animacao-expandir-no-mapa')).not.toBeNull();
+    expect(
+      screen.getByRole('button', { name: /Tarefa Animada 1/i }),
+    ).toBeTruthy();
+
+    // 2. Modo reduzida: não renderiza nós em transição nem classes de animação de recolhimento
+    unmount();
+    semear('reduzida');
+    const reduzido = render(<App />);
+
+    await user.click(screen.getByRole('button', { name: /Recolher tarefas/i }));
+    expect(
+      reduzido.container.querySelector('.animacao-recolher-no-mapa'),
+    ).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: /Mostrar 1 tarefa/i }));
+    expect(
+      reduzido.container.querySelector('.animacao-expandir-no-mapa'),
+    ).toBeNull();
+  });
 });

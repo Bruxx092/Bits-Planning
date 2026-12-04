@@ -1,9 +1,9 @@
+import type { CSSProperties } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import {
   Calendar,
   CheckCircle2,
   ChevronDown,
-  ChevronUp,
   EyeOff,
   Flag,
   Layers,
@@ -47,6 +47,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
     recolhido,
     quantidadeObjetivosDescendentes,
     quantidadeTarefasSubarvore,
+    transicaoRecolhimento,
     selecionado,
     modoSelecaoMultipla,
     marcoRecente,
@@ -60,6 +61,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
   const pausado = objetivo.status === 'pausado';
   const ativo = selecionado || selected;
   const ehMeta = quantidadeFilhos > 0;
+  const saindo = transicaoRecolhimento?.tipo === 'saindo';
   const temItensParaRecolher =
     quantidadeObjetivosDescendentes > 0 || quantidadeTarefasSubarvore > 0;
   const mostrarBotaoRecolher =
@@ -73,11 +75,28 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
     quantidadeTarefasSubarvore,
   );
   const mostrarBotaoAdicionar =
-    !temTarefasDiretas && !ehMeta && aoAdicionarTarefa !== undefined;
+    !saindo && !temTarefasDiretas && !ehMeta && aoAdicionarTarefa !== undefined;
   const idTitulo = `no-objetivo-titulo-${objetivo.id}`;
+  const classeAnimacao =
+    transicaoRecolhimento?.tipo === 'saindo'
+      ? 'animacao-recolher-no-mapa'
+      : transicaoRecolhimento?.tipo === 'entrando'
+        ? 'animacao-expandir-no-mapa'
+        : undefined;
+  const estiloAnimacao: CSSProperties | undefined = transicaoRecolhimento
+    ? ({
+        '--origem-recolhimento-x': `${transicaoRecolhimento.deslocamentoX}px`,
+        '--origem-recolhimento-y': `${transicaoRecolhimento.deslocamentoY}px`,
+        animationDelay: `${transicaoRecolhimento.atrasoMs}ms`,
+      } as CSSProperties)
+    : undefined;
 
   return (
-    <div className="relative">
+    <div
+      className={`relative${classeAnimacao ? ` ${classeAnimacao}` : ''}`}
+      style={estiloAnimacao}
+      aria-hidden={saindo || undefined}
+    >
       <Handle
         id={HANDLE_META_ENTRADA}
         type="target"
@@ -123,6 +142,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
       >
         <button
           type="button"
+          tabIndex={saindo ? -1 : undefined}
           aria-pressed={modoSelecaoMultipla ? ativo : undefined}
           data-selecionado={ativo ? 'true' : undefined}
           onClick={(evento) => {
@@ -264,7 +284,13 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
 
               {recolhido && temItensParaRecolher && (
                 <div className="mt-2">
-                  <span className="inline-flex items-center gap-[5px] rounded-pill border border-border bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text tabular-nums">
+                  <span
+                    className={`inline-flex items-center gap-[5px] rounded-pill border border-border bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text tabular-nums${
+                      modoAnimacao === 'normal'
+                        ? ' animacao-pilula-recolhida'
+                        : ''
+                    }`}
+                  >
                     <EyeOff
                       size={13}
                       strokeWidth={1.5}
@@ -287,6 +313,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
         <div className="flex items-center gap-1.5 border-t-[length:var(--hairline)] border-border px-3 py-2">
           <button
             type="button"
+            tabIndex={saindo ? -1 : undefined}
             disabled={!temPendentes}
             aria-describedby={idTitulo}
             title={`Distribuir tarefas de ${objetivo.titulo}`}
@@ -303,6 +330,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
           {mostrarBotaoRecolher && (
             <button
               type="button"
+              tabIndex={saindo ? -1 : undefined}
               aria-expanded={!recolhido}
               aria-label={
                 recolhido
@@ -324,25 +352,23 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
               }}
               className="nodrag nopan inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-canvas px-2.5 text-xs font-medium text-text tabular-nums transition-colors hover:bg-fill-subtle"
             >
-              {recolhido ? (
-                <>
-                  <ChevronDown
-                    size={14}
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                  />
-                  <span>
-                    {quantidadeObjetivosDescendentes === 0
-                      ? `Mostrar ${quantidadeTarefasSubarvore}`
-                      : 'Mostrar'}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <ChevronUp size={14} strokeWidth={1.5} aria-hidden="true" />
-                  <span>Recolher</span>
-                </>
-              )}
+              <ChevronDown
+                size={14}
+                strokeWidth={1.5}
+                aria-hidden="true"
+                className={`shrink-0 ${
+                  modoAnimacao === 'normal'
+                    ? 'transition-transform duration-200 motion-reduce:transition-none'
+                    : ''
+                } ${recolhido ? 'rotate-0' : 'rotate-180'}`}
+              />
+              <span>
+                {recolhido
+                  ? quantidadeObjetivosDescendentes === 0
+                    ? `Mostrar ${quantidadeTarefasSubarvore}`
+                    : 'Mostrar'
+                  : 'Recolher'}
+              </span>
             </button>
           )}
         </div>

@@ -621,6 +621,87 @@ describe('construirElementosMapa', () => {
       'aresta:obj:meta->obj:f2',
     ]);
   });
+
+  it('aplica metadados de animação direcional ao recolher (saindo) e expandir (entrando) nós e arestas (#34)', () => {
+    let seq = 0;
+    let estado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-1',
+        titulo: 'Objetivo 1',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-03',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+        criarIdTarefa: () => `tar-${++seq}`,
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'MOVER_NOS',
+      payload: {
+        posicoes: {
+          'obj:obj-1': { x: 100, y: 200 },
+          'tar:tar-1': { x: 420, y: 200 },
+        },
+      },
+    });
+
+    // Saindo: objetivo já está recolhido no estado, mas tarefa permanece em saída animada para esquerda (em direção ao objetivo)
+    const recolhido = estadoReducer(estado, {
+      type: 'ALTERNAR_RECOLHIMENTO_OBJETIVO',
+      payload: { objetivoId: 'obj-1' },
+    });
+    const saindo = construirElementosMapa({
+      estado: recolhido,
+      hoje: '2026-12-01',
+      posicoesArrasto: {},
+      nosSelecionados: new Set(),
+      transicoesRecolhimento: new Map([
+        ['tar:tar-1', { tipo: 'saindo', origemId: 'obj-1', atrasoMs: 12 }],
+      ]),
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+
+    const noSaindo = saindo.nodes.find((n) => n.id === 'tar:tar-1');
+    expect(noSaindo?.draggable).toBe(false);
+    expect(noSaindo?.selectable).toBe(false);
+    expect(
+      noSaindo?.type === 'tarefa' && noSaindo.data.transicaoRecolhimento,
+    ).toEqual({
+      tipo: 'saindo',
+      deslocamentoX: -56,
+      deslocamentoY: 0,
+      atrasoMs: 12,
+    });
+    expect(saindo.edges[0]?.className).toBe('animacao-recolher-aresta-mapa');
+
+    // Entrando: objetivo expandido recebe animação de entrada vindo do objetivo
+    const entrando = construirElementosMapa({
+      estado,
+      hoje: '2026-12-01',
+      posicoesArrasto: {},
+      nosSelecionados: new Set(),
+      transicoesRecolhimento: new Map([
+        ['tar:tar-1', { tipo: 'entrando', origemId: 'obj-1', atrasoMs: 18 }],
+      ]),
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+
+    const noEntrando = entrando.nodes.find((n) => n.id === 'tar:tar-1');
+    expect(
+      noEntrando?.type === 'tarefa' && noEntrando.data.transicaoRecolhimento,
+    ).toEqual({
+      tipo: 'entrando',
+      deslocamentoX: -56,
+      deslocamentoY: 0,
+      atrasoMs: 18,
+    });
+    expect(entrando.edges[0]?.className).toBe('animacao-expandir-aresta-mapa');
+  });
 });
 
 describe('interpretarConexaoHierarquia e extrairFilhoIdDaArestaHierarquia', () => {

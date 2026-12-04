@@ -436,6 +436,67 @@
   }
 }
 
+@keyframes expandir-no-mapa {
+  0% {
+    opacity: 0;
+    transform: translate3d(
+        var(--origem-recolhimento-x, 0px),
+        var(--origem-recolhimento-y, 0px),
+        0
+      )
+      scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes recolher-no-mapa {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(
+        var(--origem-recolhimento-x, 0px),
+        var(--origem-recolhimento-y, 0px),
+        0
+      )
+      scale(0.9);
+  }
+}
+
+@keyframes expandir-aresta-mapa {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes recolher-aresta-mapa {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes entrada-pilula-recolhida {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .animacao-entrada-aviso {
   animation: entrada-aviso-spring 0.45s cubic-bezier(0.22, 1.28, 0.36, 1) 1 both;
 }
@@ -507,6 +568,28 @@
   animation: metrica-cascata 0.4s ease-out 1 both;
 }
 
+.animacao-expandir-no-mapa {
+  animation: expandir-no-mapa 0.22s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+}
+
+.animacao-recolher-no-mapa {
+  animation: recolher-no-mapa 0.18s cubic-bezier(0.4, 0, 1, 1) 1 both;
+  pointer-events: none;
+}
+
+.animacao-expandir-aresta-mapa {
+  animation: expandir-aresta-mapa 0.22s ease-out 1 both;
+}
+
+.animacao-recolher-aresta-mapa {
+  animation: recolher-aresta-mapa 0.18s ease-in 1 both;
+  pointer-events: none;
+}
+
+.animacao-pilula-recolhida {
+  animation: entrada-pilula-recolhida 0.2s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animacao-entrada-aviso,
   .animacao-entrada-celebracao,
@@ -519,7 +602,12 @@
   .animacao-brilho-celebracao,
   .animacao-selo-conquista,
   .animacao-raio-burst,
-  .animacao-metrica-cascata {
+  .animacao-metrica-cascata,
+  .animacao-expandir-no-mapa,
+  .animacao-recolher-no-mapa,
+  .animacao-expandir-aresta-mapa,
+  .animacao-recolher-aresta-mapa,
+  .animacao-pilula-recolhida {
     animation: none !important;
   }
 

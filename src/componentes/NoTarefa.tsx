@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { CheckCircle2, Clock, Plus } from 'lucide-react';
 import { formatarDataExibicao } from '../dominio/datas';
@@ -17,18 +18,38 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
     modoSelecaoMultipla,
     ehUltimaDoObjetivo,
     tituloObjetivo,
+    transicaoRecolhimento,
     aoSelecionar,
     aoAdicionarTarefaNoObjetivo,
   } = data;
   const feita = tarefa.status === 'feita';
   const ativo = selecionada || selected;
+  const saindo = transicaoRecolhimento?.tipo === 'saindo';
   const mostrarBotaoAdicionar =
+    !saindo &&
     ehUltimaDoObjetivo &&
     tarefa.objetivoId !== null &&
     aoAdicionarTarefaNoObjetivo !== undefined;
+  const classeAnimacao =
+    transicaoRecolhimento?.tipo === 'saindo'
+      ? 'animacao-recolher-no-mapa'
+      : transicaoRecolhimento?.tipo === 'entrando'
+        ? 'animacao-expandir-no-mapa'
+        : undefined;
+  const estiloAnimacao: CSSProperties | undefined = transicaoRecolhimento
+    ? ({
+        '--origem-recolhimento-x': `${transicaoRecolhimento.deslocamentoX}px`,
+        '--origem-recolhimento-y': `${transicaoRecolhimento.deslocamentoY}px`,
+        animationDelay: `${transicaoRecolhimento.atrasoMs}ms`,
+      } as CSSProperties)
+    : undefined;
 
   return (
-    <div className="relative">
+    <div
+      className={`relative${classeAnimacao ? ` ${classeAnimacao}` : ''}`}
+      style={estiloAnimacao}
+      aria-hidden={saindo || undefined}
+    >
       <Handle
         id={HANDLE_TAREFA_ENTRADA_ESQUERDA}
         type="target"
@@ -65,6 +86,7 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
 
       <button
         type="button"
+        tabIndex={saindo ? -1 : undefined}
         aria-pressed={modoSelecaoMultipla ? ativo : undefined}
         data-selecionado={ativo ? 'true' : undefined}
         onClick={(evento) => {

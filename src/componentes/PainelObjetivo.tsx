@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   CheckCircle2,
   ChevronDown,
-  ChevronUp,
   Circle,
   LayoutGrid,
   PauseCircle,
@@ -629,27 +628,21 @@ export function PainelObjetivo({
                 onClick={() => aoAlternarRecolhimento(objetivo.id)}
                 className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 py-2 text-center text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
               >
-                {recolhido ? (
-                  <>
-                    <ChevronDown
-                      size={16}
-                      strokeWidth={1.5}
-                      className="shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span>Mostrar {resumoItensSubarvore} no Mapa</span>
-                  </>
-                ) : (
-                  <>
-                    <ChevronUp
-                      size={16}
-                      strokeWidth={1.5}
-                      className="shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span>Recolher {rotuloRecolherSubarvore} no Mapa</span>
-                  </>
-                )}
+                <ChevronDown
+                  size={16}
+                  strokeWidth={1.5}
+                  className={`shrink-0 ${
+                    modoAnimacao === 'normal'
+                      ? 'transition-transform duration-200 motion-reduce:transition-none'
+                      : ''
+                  } ${recolhido ? 'rotate-0' : 'rotate-180'}`}
+                  aria-hidden="true"
+                />
+                <span>
+                  {recolhido
+                    ? `Mostrar ${resumoItensSubarvore} no Mapa`
+                    : `Recolher ${rotuloRecolherSubarvore} no Mapa`}
+                </span>
               </button>
             )}
           </section>

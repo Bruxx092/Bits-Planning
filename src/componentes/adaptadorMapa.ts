@@ -107,6 +107,62 @@ function escolherHandlesArestaTarefa(
   };
 }
 
+export interface TransicaoRecolhimentoNo {
+  readonly tipo: 'entrando' | 'saindo';
+  readonly origemId: string;
+  readonly atrasoMs: number;
+}
+
+export interface AnimacaoRecolhimentoNo {
+  readonly tipo: 'entrando' | 'saindo';
+  readonly deslocamentoX: number;
+  readonly deslocamentoY: number;
+  readonly atrasoMs: number;
+}
+
+const MAX_DESLOCAMENTO_ANIMACAO_X = 56;
+const MAX_DESLOCAMENTO_ANIMACAO_Y = 44;
+
+function limitarIntervalo(valor: number, minimo: number, maximo: number): number {
+  return Math.max(minimo, Math.min(maximo, valor));
+}
+
+function calcularAnimacaoRecolhimento(
+  transicao: TransicaoRecolhimentoNo | undefined,
+  posNo: PosicaoMapa,
+  posOrigem: PosicaoMapa,
+): AnimacaoRecolhimentoNo | undefined {
+  if (!transicao) {
+    return undefined;
+  }
+
+  return {
+    tipo: transicao.tipo,
+    deslocamentoX: limitarIntervalo(
+      Math.round((posOrigem.x - posNo.x) * 0.22),
+      -MAX_DESLOCAMENTO_ANIMACAO_X,
+      MAX_DESLOCAMENTO_ANIMACAO_X,
+    ),
+    deslocamentoY: limitarIntervalo(
+      Math.round((posOrigem.y - posNo.y) * 0.22),
+      -MAX_DESLOCAMENTO_ANIMACAO_Y,
+      MAX_DESLOCAMENTO_ANIMACAO_Y,
+    ),
+    atrasoMs: transicao.atrasoMs,
+  };
+}
+
+function classeArestaParaTransicao(
+  transicao: TransicaoRecolhimentoNo | undefined,
+): string | undefined {
+  if (!transicao) {
+    return undefined;
+  }
+  return transicao.tipo === 'saindo'
+    ? 'animacao-recolher-aresta-mapa'
+    : 'animacao-expandir-aresta-mapa';
+}
+
 export interface DadosNoObjetivo extends Record<string, unknown> {
   readonly objetivo: Objetivo;
   readonly progresso: Progresso;
@@ -119,6 +175,7 @@ export interface DadosNoObjetivo extends Record<string, unknown> {
   readonly recolhido: boolean;
   readonly quantidadeObjetivosDescendentes: number;
   readonly quantidadeTarefasSubarvore: number;
+  readonly transicaoRecolhimento?: AnimacaoRecolhimentoNo;
   readonly selecionado: boolean;
   readonly modoSelecaoMultipla: boolean;
   readonly marcoRecente: boolean;
@@ -139,6 +196,7 @@ export interface DadosNoTarefa extends Record<string, unknown> {
   readonly modoSelecaoMultipla: boolean;
   readonly ehUltimaDoObjetivo: boolean;
   readonly tituloObjetivo: string | null;
+  readonly transicaoRecolhimento?: AnimacaoRecolhimentoNo;
   readonly aoSelecionar: (
     tarefaId: string,
     alternarMultiplo: boolean,
@@ -280,6 +338,10 @@ export interface EntradaElementosMapa {
   readonly arestaSelecionadaId?: string | null;
   readonly marcosRecentesIds?: ReadonlySet<string>;
   readonly modoAnimacao?: PreferenciaAnimacoes;
+  readonly transicoesRecolhimento?: ReadonlyMap<
+    string,
+    TransicaoRecolhimentoNo
+  >;
   readonly aoSelecionarObjetivo: (
     objetivoId: string,
     alternarMultiplo: boolean,
@@ -308,6 +370,7 @@ export function construirElementosMapa({
   arestaSelecionadaId = null,
   marcosRecentesIds,
   modoAnimacao = 'normal',
+  transicoesRecolhimento,
   aoSelecionarObjetivo,
   aoSelecionarTarefa,
   aoDistribuirObjetivo,
@@ -368,13 +431,34 @@ export function construirElementosMapa({
 
   const nodes: NoMapa[] = [];
   const edges: Edge[] = [];
+  const chavesObjetivosRenderizados = new Set<string>();
+
+  function resolverPosicaoChave(chave: string, fallback: PosicaoMapa): PosicaoMapa {
+    return (
+      posicoesArrasto[chave] ??
+      estado.mapa.posicoes[chave] ??
+      posicoesFallback[chave] ??
+      fallback
+    );
+  }
 
   for (const objetivo of estado.objetivos) {
-    if (objetivosOcultos.has(objetivo.id)) {
+    const chave = chaveNoObjetivo(objetivo.id);
+    const transicao = transicoesRecolhimento?.get(chave);
+    const estaOculto = objetivosOcultos.has(objetivo.id);
+    const saindo = estaOculto && transicao?.tipo === 'saindo';
+    if (estaOculto && !saindo) {
       continue;
     }
 
-    const chave = chaveNoObjetivo(objetivo.id);
+    const transicaoAtiva = saindo
+      ? transicao
+      : !estaOculto && transicao?.tipo === 'entrando'
+        ? transicao
+        : undefined;
+
+    chavesObjetivosRenderizados.add(objetivo.id);
+
     const temPendentesDiretas = estado.tarefas.some(
       (tarefa) =>
         tarefa.objetivoId === objetivo.id && tarefa.status === 'pendente',
@@ -391,11 +475,16 @@ export function construirElementosMapa({
       diasAtivos: objetivo.diasAtivos,
       hoje,
     });
-    const position =
-      posicoesArrasto[chave] ??
-      estado.mapa.posicoes[chave] ??
-      posicoesFallback[chave] ?? { x: 0, y: 0 };
-    const selecionado = nosSelecionados.has(chave);
+    const position = resolverPosicaoChave(chave, { x: 0, y: 0 });
+    const posOrigemAnimacao = transicaoAtiva
+      ? resolverPosicaoChave(chaveNoObjetivo(transicaoAtiva.origemId), position)
+      : position;
+    const animacaoRecolhimento = calcularAnimacaoRecolhimento(
+      transicaoAtiva,
+      position,
+      posOrigemAnimacao,
+    );
+    const selecionado = !saindo && nosSelecionados.has(chave);
     const resumoSubarvore = contagemSubarvorePorObjetivo.get(objetivo.id) ?? {
       objetivosDescendentes: 0,
       tarefasSubarvore: 0,
@@ -406,6 +495,7 @@ export function construirElementosMapa({
       type: 'objetivo',
       position,
       selected: selecionado,
+      ...(saindo ? { draggable: false, selectable: false, focusable: false } : {}),
       initialWidth: LARGURA_OBJETIVO_MAPA,
       initialHeight: ALTURA_OBJETIVO_MAPA,
       data: {
@@ -420,6 +510,9 @@ export function construirElementosMapa({
         recolhido: recolhidosSet.has(objetivo.id),
         quantidadeObjetivosDescendentes: resumoSubarvore.objetivosDescendentes,
         quantidadeTarefasSubarvore: resumoSubarvore.tarefasSubarvore,
+        ...(animacaoRecolhimento
+          ? { transicaoRecolhimento: animacaoRecolhimento }
+          : {}),
         selecionado,
         modoSelecaoMultipla,
         marcoRecente: marcosRecentesIds?.has(objetivo.id) ?? false,
@@ -430,51 +523,78 @@ export function construirElementosMapa({
         aoAlternarRecolhimento: aoAlternarRecolhimentoObjetivo,
       },
     });
-
-    if (
-      objetivo.paiId !== null &&
-      idsObjetivos.has(objetivo.paiId) &&
-      !objetivosOcultos.has(objetivo.paiId)
-    ) {
-      const origem = chaveNoObjetivo(objetivo.paiId);
-      const posOrigem =
-        posicoesArrasto[origem] ??
-        estado.mapa.posicoes[origem] ??
-        posicoesFallback[origem] ?? { x: 0, y: 0 };
-      const { sourceHandle, targetHandle } = escolherHandlesArestaHierarquia(
-        posOrigem,
-        position,
-      );
-      const idAresta = `aresta:${origem}->${chave}`;
-      const selecionadaAresta = idAresta === arestaSelecionadaId;
-      edges.push({
-        id: idAresta,
-        source: origem,
-        sourceHandle,
-        target: chave,
-        targetHandle,
-        selected: selecionadaAresta,
-        interactionWidth: 20,
-        style: {
-          stroke: selecionadaAresta ? 'var(--focus)' : 'var(--border)',
-          strokeWidth: selecionadaAresta ? 2 : 1.5,
-        },
-      });
-    }
   }
 
-  for (const tarefa of estado.tarefas) {
-    if (tarefasOcultas.has(tarefa.id)) {
+  for (const objetivo of estado.objetivos) {
+    if (
+      !chavesObjetivosRenderizados.has(objetivo.id) ||
+      objetivo.paiId === null ||
+      !chavesObjetivosRenderizados.has(objetivo.paiId)
+    ) {
       continue;
     }
 
-    const chave = chaveNoTarefa(tarefa.id);
-    const position =
-      posicoesArrasto[chave] ??
-      estado.mapa.posicoes[chave] ??
-      posicoesFallback[chave] ?? { x: 320, y: 0 };
+    const chave = chaveNoObjetivo(objetivo.id);
+    const origem = chaveNoObjetivo(objetivo.paiId);
+    const position = resolverPosicaoChave(chave, { x: 0, y: 0 });
+    const posOrigem = resolverPosicaoChave(origem, { x: 0, y: 0 });
+    const { sourceHandle, targetHandle } = escolherHandlesArestaHierarquia(
+      posOrigem,
+      position,
+    );
+    const idAresta = `aresta:${origem}->${chave}`;
+    const transicaoAlvo = transicoesRecolhimento?.get(chave);
+    const estaOculto = objetivosOcultos.has(objetivo.id);
+    const transicaoAresta =
+      estaOculto && transicaoAlvo?.tipo === 'saindo'
+        ? transicaoAlvo
+        : !estaOculto && transicaoAlvo?.tipo === 'entrando'
+          ? transicaoAlvo
+          : undefined;
+    const classeAresta = classeArestaParaTransicao(transicaoAresta);
+    const selecionadaAresta = !estaOculto && idAresta === arestaSelecionadaId;
+    edges.push({
+      id: idAresta,
+      source: origem,
+      sourceHandle,
+      target: chave,
+      targetHandle,
+      selected: selecionadaAresta,
+      ...(classeAresta ? { className: classeAresta } : {}),
+      interactionWidth: 20,
+      style: {
+        stroke: selecionadaAresta ? 'var(--focus)' : 'var(--border)',
+        strokeWidth: selecionadaAresta ? 2 : 1.5,
+      },
+    });
+  }
 
-    const selecionada = nosSelecionados.has(chave);
+  for (const tarefa of estado.tarefas) {
+    const chave = chaveNoTarefa(tarefa.id);
+    const transicao = transicoesRecolhimento?.get(chave);
+    const estaOculta = tarefasOcultas.has(tarefa.id);
+    const saindo = estaOculta && transicao?.tipo === 'saindo';
+    if (estaOculta && !saindo) {
+      continue;
+    }
+
+    const transicaoAtiva = saindo
+      ? transicao
+      : !estaOculta && transicao?.tipo === 'entrando'
+        ? transicao
+        : undefined;
+
+    const position = resolverPosicaoChave(chave, { x: 320, y: 0 });
+    const posOrigemAnimacao = transicaoAtiva
+      ? resolverPosicaoChave(chaveNoObjetivo(transicaoAtiva.origemId), position)
+      : position;
+    const animacaoRecolhimento = calcularAnimacaoRecolhimento(
+      transicaoAtiva,
+      position,
+      posOrigemAnimacao,
+    );
+
+    const selecionada = !saindo && nosSelecionados.has(chave);
     const ehUltimaDoObjetivo =
       tarefa.objetivoId !== null &&
       ultimaTarefaPorObjetivo.get(tarefa.objetivoId) === tarefa.id;
@@ -488,6 +608,7 @@ export function construirElementosMapa({
       type: 'tarefa',
       position,
       selected: selecionada,
+      ...(saindo ? { draggable: false, selectable: false, focusable: false } : {}),
       initialWidth: LARGURA_TAREFA_MAPA,
       initialHeight: ALTURA_TAREFA_MAPA,
       data: {
@@ -497,23 +618,27 @@ export function construirElementosMapa({
         modoSelecaoMultipla,
         ehUltimaDoObjetivo,
         tituloObjetivo,
+        ...(animacaoRecolhimento
+          ? { transicaoRecolhimento: animacaoRecolhimento }
+          : {}),
         aoSelecionar: aoSelecionarTarefa,
         aoAdicionarTarefaNoObjetivo,
       },
     });
 
-    if (tarefa.objetivoId !== null) {
+    if (
+      tarefa.objetivoId !== null &&
+      chavesObjetivosRenderizados.has(tarefa.objetivoId)
+    ) {
       const origem = chaveNoObjetivo(tarefa.objetivoId);
-      const posOrigem =
-        posicoesArrasto[origem] ??
-        estado.mapa.posicoes[origem] ??
-        posicoesFallback[origem] ?? { x: 0, y: 0 };
+      const posOrigem = resolverPosicaoChave(origem, { x: 0, y: 0 });
       const { sourceHandle, targetHandle } = escolherHandlesArestaTarefa(
         posOrigem,
         position,
       );
       const idAresta = `aresta:${origem}->${chave}`;
-      const selecionadaAresta = idAresta === arestaSelecionadaId;
+      const classeAresta = classeArestaParaTransicao(transicaoAtiva);
+      const selecionadaAresta = !saindo && idAresta === arestaSelecionadaId;
       edges.push({
         id: idAresta,
         source: origem,
@@ -521,6 +646,7 @@ export function construirElementosMapa({
         target: chave,
         targetHandle,
         selected: selecionadaAresta,
+        ...(classeAresta ? { className: classeAresta } : {}),
         interactionWidth: 20,
         style: {
           stroke: selecionadaAresta ? 'var(--focus)' : 'var(--border)',

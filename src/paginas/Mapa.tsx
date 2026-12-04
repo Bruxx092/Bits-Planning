@@ -39,6 +39,7 @@ import {
   interpretarConexaoHierarquia,
   interpretarConexaoTarefaObjetivo,
   type NoMapa,
+  type TransicaoRecolhimentoNo,
 } from '../componentes/adaptadorMapa';
 import { Celebracao } from '../componentes/Celebracao';
 import { usePrefereMovimentoReduzido } from '../componentes/usePrefereMovimentoReduzido';
@@ -85,6 +86,8 @@ const nodeTypes: NodeTypes = {
 
 const TECLAS_APAGAR_ARESTA = ['Backspace', 'Delete'];
 const TECLAS_SELECAO_MULTIPLA = ['Meta', 'Control'];
+const DURACAO_SAIDA_RECOLHIMENTO_MS = 230;
+const DURACAO_ENTRADA_RECOLHIMENTO_MS = 320;
 
 function ehCampoEditavel(alvo: EventTarget | null): boolean {
   if (!(alvo instanceof HTMLElement)) {
@@ -223,7 +226,56 @@ function CanvasMapa() {
   const [posicoesArrasto, setPosicoesArrasto] = useState<
     Record<string, PosicaoMapa>
   >({});
+  const [transicoesRecolhimento, setTransicoesRecolhimento] = useState<
+    ReadonlyMap<string, TransicaoRecolhimentoNo>
+  >(() => new Map());
   const refArrastoRecente = useRef(false);
+
+  useEffect(() => {
+    if (transicoesRecolhimento.size === 0) {
+      return;
+    }
+
+    const duracao = Array.from(transicoesRecolhimento.values()).some(
+      (item) => item.tipo === 'entrando',
+    )
+      ? DURACAO_ENTRADA_RECOLHIMENTO_MS
+      : DURACAO_SAIDA_RECOLHIMENTO_MS;
+
+    const timerId = window.setTimeout(() => {
+      setTransicoesRecolhimento(new Map());
+    }, duracao);
+
+    return () => window.clearTimeout(timerId);
+  }, [transicoesRecolhimento]);
+
+  const agendarTransicoesRecolhimento = useCallback(
+    (
+      chaves: readonly string[],
+      tipo: 'entrando' | 'saindo',
+      origemId: string,
+    ) => {
+      if (modoAnimacao !== 'normal' || chaves.length === 0) {
+        return;
+      }
+
+      const passoAtraso = tipo === 'entrando' ? 18 : 12;
+      const limiteAtraso = tipo === 'entrando' ? 90 : 48;
+
+      setTransicoesRecolhimento((atual) => {
+        const proximo = new Map(atual);
+        chaves.forEach((chave, indice) => {
+          proximo.set(chave, {
+            tipo,
+            origemId,
+            atrasoMs: Math.min(indice * passoAtraso, limiteAtraso),
+          });
+        });
+        return proximo;
+      });
+    },
+    [modoAnimacao],
+  );
 
   const alternarChaveSelecionada = useCallback((chaveNo: string) => {
     dispatchUi({ type: 'ALTERNAR_CHAVE', chaveNo });
@@ -294,25 +346,43 @@ function CanvasMapa() {
 
   const aoAlternarRecolhimento = useCallback(
     (objetivoId: string) => {
-      const jaRecolhido = estado.mapa.recolhidos?.includes(objetivoId) ?? false;
+      const recolhidosAtuais = estado.mapa.recolhidos ?? [];
+      const jaRecolhido = recolhidosAtuais.includes(objetivoId);
+      const visibilidadeAntes = calcularVisibilidadeMapa({
+        objetivos: estado.objetivos,
+        tarefas: estado.tarefas,
+        recolhidos: recolhidosAtuais,
+      });
+
       if (!jaRecolhido) {
-        const { objetivosOcultos, tarefasOcultas } = calcularVisibilidadeMapa({
+        const visibilidadeDepois = calcularVisibilidadeMapa({
           objetivos: estado.objetivos,
           tarefas: estado.tarefas,
-          recolhidos: [...(estado.mapa.recolhidos ?? []), objetivoId],
+          recolhidos: [...recolhidosAtuais, objetivoId],
         });
-        const chavesOcultas = [
-          ...Array.from(objetivosOcultos, chaveNoObjetivo),
-          ...Array.from(tarefasOcultas, chaveNoTarefa),
+        const chavesRecemOcultas = [
+          ...Array.from(visibilidadeDepois.objetivosOcultos)
+            .filter((id) => !visibilidadeAntes.objetivosOcultos.has(id))
+            .map(chaveNoObjetivo),
+          ...Array.from(visibilidadeDepois.tarefasOcultas)
+            .filter((id) => !visibilidadeAntes.tarefasOcultas.has(id))
+            .map(chaveNoTarefa),
         ];
-        if (chavesOcultas.length > 0) {
+        if (chavesRecemOcultas.length > 0) {
+          agendarTransicoesRecolhimento(
+            chavesRecemOcultas,
+            'saindo',
+            objetivoId,
+          );
           dispatchUi({
             type: 'REMOVER_CHAVES_SELECIONADAS',
-            chaves: chavesOcultas,
+            chaves: chavesRecemOcultas,
           });
           if (arestaSelecionadaId) {
-            const chavesOcultasSet = new Set(chavesOcultas);
-            const partes = arestaSelecionadaId.replace(/^aresta:/, '').split('->');
+            const chavesOcultasSet = new Set(chavesRecemOcultas);
+            const partes = arestaSelecionadaId
+              .replace(/^aresta:/, '')
+              .split('->');
             if (partes.some((chave) => chavesOcultasSet.has(chave))) {
               dispatchUi({
                 type: 'DEFINIR_ARESTA_SELECIONADA',
@@ -321,11 +391,31 @@ function CanvasMapa() {
             }
           }
         }
+      } else {
+        const visibilidadeDepois = calcularVisibilidadeMapa({
+          objetivos: estado.objetivos,
+          tarefas: estado.tarefas,
+          recolhidos: recolhidosAtuais.filter((id) => id !== objetivoId),
+        });
+        const chavesRecemVisiveis = [
+          ...Array.from(visibilidadeAntes.objetivosOcultos)
+            .filter((id) => !visibilidadeDepois.objetivosOcultos.has(id))
+            .map(chaveNoObjetivo),
+          ...Array.from(visibilidadeAntes.tarefasOcultas)
+            .filter((id) => !visibilidadeDepois.tarefasOcultas.has(id))
+            .map(chaveNoTarefa),
+        ];
+        agendarTransicoesRecolhimento(
+          chavesRecemVisiveis,
+          'entrando',
+          objetivoId,
+        );
       }
 
       alternarRecolhimentoObjetivo(objetivoId);
     },
     [
+      agendarTransicoesRecolhimento,
       alternarRecolhimentoObjetivo,
       arestaSelecionadaId,
       estado.mapa.recolhidos,
@@ -362,6 +452,8 @@ function CanvasMapa() {
         arestaSelecionadaId,
         marcosRecentesIds,
         modoAnimacao,
+        transicoesRecolhimento:
+          modoAnimacao === 'normal' ? transicoesRecolhimento : undefined,
         aoSelecionarObjetivo: selecionarObjetivo,
         aoSelecionarTarefa: selecionarTarefa,
         aoDistribuirObjetivo: aoDistribuirNoMapa,
@@ -378,6 +470,7 @@ function CanvasMapa() {
       arestaSelecionadaId,
       marcosRecentesIds,
       modoAnimacao,
+      transicoesRecolhimento,
       selecionarObjetivo,
       selecionarTarefa,
       aoDistribuirNoMapa,
