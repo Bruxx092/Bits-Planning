@@ -146,6 +146,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
           type: 'CONCLUIR_OBJETIVO',
           payload: {
             objetivoId,
+            concluidaEm: agora.toISOString(),
             hoje: formatarDataLocal(agora),
           },
         },
