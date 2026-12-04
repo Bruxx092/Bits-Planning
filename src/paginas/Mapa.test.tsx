@@ -146,7 +146,7 @@ describe('Fluxo ponta a ponta no Mapa (T02)', () => {
     );
     expect(salvo.mapa.posicoes).toEqual({
       'obj:obj-1': { x: 0, y: 0 },
-      'tar:tar-1': { x: 320, y: 0 },
+      'tar:tar-1': { x: 320, y: 94 },
     });
   });
 
@@ -2278,9 +2278,9 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     expect(salvoAbaixo.edges).toBeUndefined();
     expect(salvoAbaixo.mapa.direcoes).toEqual({ 'obj-a': 'abaixo' });
     expect(salvoAbaixo.mapa.posicoes['obj:obj-a']).toEqual({ x: 120, y: 100 });
-    expect(salvoAbaixo.mapa.posicoes['tar:a1']).toEqual({ x: 120, y: 400 });
-    expect(salvoAbaixo.mapa.posicoes['tar:a2']).toEqual({ x: 340, y: 400 });
-    expect(salvoAbaixo.mapa.posicoes['tar:a3']).toEqual({ x: 120, y: 490 });
+    expect(salvoAbaixo.mapa.posicoes['tar:a1']).toEqual({ x: 42, y: 420 });
+    expect(salvoAbaixo.mapa.posicoes['tar:a2']).toEqual({ x: 262, y: 420 });
+    expect(salvoAbaixo.mapa.posicoes['tar:a3']).toEqual({ x: 152, y: 510 });
     // Demais objetivos e tarefas soltas permanecem intactos
     expect(salvoAbaixo.mapa.posicoes['obj:obj-b']).toEqual({ x: 700, y: 400 });
     expect(salvoAbaixo.mapa.posicoes['tar:b1']).toEqual({ x: 1020, y: 430 });
@@ -2302,9 +2302,9 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
       window.localStorage.getItem(ambiente.storageKey) ?? '{}',
     );
     expect(salvoGrade.mapa.direcoes).toEqual({ 'obj-a': 'grade' });
-    expect(salvoGrade.mapa.posicoes['tar:a1']).toEqual({ x: 440, y: 100 });
-    expect(salvoGrade.mapa.posicoes['tar:a2']).toEqual({ x: 660, y: 100 });
-    expect(salvoGrade.mapa.posicoes['tar:a3']).toEqual({ x: 440, y: 190 });
+    expect(salvoGrade.mapa.posicoes['tar:a1']).toEqual({ x: 440, y: 149 });
+    expect(salvoGrade.mapa.posicoes['tar:a2']).toEqual({ x: 660, y: 149 });
+    expect(salvoGrade.mapa.posicoes['tar:a3']).toEqual({ x: 440, y: 239 });
 
     // Recarregar preserva a direção escolhida no PainelObjetivo
     unmount();
@@ -2320,5 +2320,80 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
         }) as HTMLInputElement
       ).checked,
     ).toBe(true);
+  });
+
+  it('permite selecionar tarefas no Mapa e organizar apenas a seleção pelo PainelSelecaoLote (#33-selecao)', async () => {
+    const user = userEvent.setup();
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [],
+        tarefas: [
+          {
+            id: 's1',
+            objetivoId: null,
+            unidade: null,
+            parte: null,
+            titulo: 'Ideia 1',
+            dataPlanejada: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 's2',
+            objetivoId: null,
+            unidade: null,
+            parte: null,
+            titulo: 'Ideia 2',
+            dataPlanejada: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 's3',
+            objetivoId: null,
+            unidade: null,
+            parte: null,
+            titulo: 'Ideia fora',
+            dataPlanejada: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: {
+          posicoes: {
+            'tar:s1': { x: 100, y: 200 },
+            'tar:s2': { x: 500, y: 200 },
+            'tar:s3': { x: -300, y: 900 },
+          },
+        },
+      }),
+    );
+
+    render(<App />);
+
+    await user.click(
+      screen.getByRole('button', { name: /Selecionar vários/i }),
+    );
+    const painelLote = screen.getByRole('complementary', {
+      name: /Seleção em lote/i,
+    });
+
+    await user.click(within(painelLote).getByLabelText(/Ideia 1/i));
+    await user.click(within(painelLote).getByLabelText(/Ideia 2/i));
+
+    await user.click(within(painelLote).getByRole('radio', { name: /Abaixo/i }));
+    await user.click(
+      within(painelLote).getByRole('button', { name: /Organizar selecionados/i }),
+    );
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(salvo.mapa.posicoes['tar:s1']).toEqual({ x: 300, y: 155 });
+    expect(salvo.mapa.posicoes['tar:s2']).toEqual({ x: 300, y: 245 });
+    expect(salvo.mapa.posicoes['tar:s3']).toEqual({ x: -300, y: 900 });
   });
 });

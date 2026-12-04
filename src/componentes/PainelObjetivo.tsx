@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
   CheckCircle2,
   Circle,
   LayoutGrid,
@@ -35,7 +31,9 @@ import {
   formatarTarefasRestantes,
 } from './formatadoresHierarquia';
 import { mensagemFalhaReplanejamento } from './mensagensReplanejamento';
+import { rotuloDirecaoLayout } from './direcoesMapa';
 import { PainelLateral } from './PainelLateral';
+import { SeletorDirecaoMapa } from './SeletorDirecaoMapa';
 
 export interface DadosEdicaoObjetivo {
   readonly titulo: string;
@@ -87,32 +85,6 @@ const DIAS_DA_SEMANA: readonly {
 ];
 
 const NIVEIS_IMPORTANCIA: readonly ImportanciaObjetivo[] = [1, 2, 3, 4, 5];
-
-const OPCOES_DIRECAO_LAYOUT: readonly {
-  readonly valor: DirecaoLayoutMapa;
-  readonly rotulo: string;
-}[] = [
-  { valor: 'direita', rotulo: 'Direita' },
-  { valor: 'abaixo', rotulo: 'Abaixo' },
-  { valor: 'esquerda', rotulo: 'Esquerda' },
-  { valor: 'acima', rotulo: 'Acima' },
-  { valor: 'grade', rotulo: 'Grade' },
-];
-
-function renderizarIconeDirecao(direcao: DirecaoLayoutMapa) {
-  switch (direcao) {
-    case 'direita':
-      return <ArrowRight size={15} strokeWidth={1.5} aria-hidden="true" />;
-    case 'abaixo':
-      return <ArrowDown size={15} strokeWidth={1.5} aria-hidden="true" />;
-    case 'esquerda':
-      return <ArrowLeft size={15} strokeWidth={1.5} aria-hidden="true" />;
-    case 'acima':
-      return <ArrowUp size={15} strokeWidth={1.5} aria-hidden="true" />;
-    case 'grade':
-      return <LayoutGrid size={15} strokeWidth={1.5} aria-hidden="true" />;
-  }
-}
 
 function mesmosDias(
   a: readonly DiaDaSemana[],
@@ -278,11 +250,8 @@ export function PainelObjetivo({
     }
 
     aoOrganizarTarefas(objetivo.id, direcaoSelecionada);
-    const opcao = OPCOES_DIRECAO_LAYOUT.find(
-      (item) => item.valor === direcaoSelecionada,
-    );
     setAvisoOrganizacao(
-      `Tarefas organizadas (${opcao?.rotulo ?? direcaoSelecionada}).`,
+      `Tarefas organizadas (${rotuloDirecaoLayout(direcaoSelecionada)}).`,
     );
   }
 
@@ -572,40 +541,15 @@ export function PainelObjetivo({
             aria-label="Organização das tarefas no Mapa"
             className="flex flex-col gap-3 border-t-[length:var(--hairline)] border-border pt-4"
           >
-            <fieldset className="flex flex-col gap-1.5 border-0 p-0">
-              <legend className="mb-1.5 text-sm font-medium text-text">
-                Direção das tarefas no Mapa
-              </legend>
-              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                {OPCOES_DIRECAO_LAYOUT.map((opcao) => {
-                  const selecionada = direcaoSelecionada === opcao.valor;
-                  return (
-                    <label
-                      key={opcao.valor}
-                      className={`flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-row border px-2.5 text-xs font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${
-                        selecionada
-                          ? 'border-btn-primary-bg bg-btn-primary-bg text-btn-primary-text'
-                          : 'border-border bg-canvas text-text-2 hover:bg-fill-subtle hover:text-text'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="painel-objetivo-direcao-layout"
-                        value={opcao.valor}
-                        checked={selecionada}
-                        onChange={() => {
-                          setDirecaoSelecionada(opcao.valor);
-                          setAvisoOrganizacao(null);
-                        }}
-                        className="sr-only"
-                      />
-                      {renderizarIconeDirecao(opcao.valor)}
-                      <span>{opcao.rotulo}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
+            <SeletorDirecaoMapa
+              nomeGrupo="painel-objetivo-direcao-layout"
+              legenda="Direção das tarefas no Mapa"
+              valor={direcaoSelecionada}
+              aoAlterar={(direcao) => {
+                setDirecaoSelecionada(direcao);
+                setAvisoOrganizacao(null);
+              }}
+            />
 
             <button
               type="button"

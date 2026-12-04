@@ -119,6 +119,7 @@ function CanvasMapa() {
     moverNos,
     organizarMapaPorDia,
     organizarObjetivoNoMapa,
+    organizarSelecaoNoMapa,
     distribuirObjetivo,
     salvarReflexaoConquista,
     dispensarAvisoTarefa,
@@ -604,6 +605,14 @@ function CanvasMapa() {
     [organizarObjetivoNoMapa],
   );
 
+  const aoOrganizarSelecaoNoMapa = useCallback(
+    (chavesSelecionadas: readonly string[], direcao: DirecaoLayoutMapa) => {
+      setPosicoesArrasto({});
+      organizarSelecaoNoMapa(chavesSelecionadas, direcao);
+    },
+    [organizarSelecaoNoMapa],
+  );
+
   const { mostrarPainelLote, objetivoSelecionadoId, tarefaSelecionadaId } =
     useMemo(() => derivarPainelAtivoMapa(ui), [ui]);
 
@@ -937,6 +946,7 @@ function CanvasMapa() {
             focarAoAbrir={modoSelecaoMultipla}
             aoAlternarChave={alternarChaveSelecionada}
             aoLimparSelecao={limparSelecao}
+            aoOrganizarSelecao={aoOrganizarSelecaoNoMapa}
             aoConectarTarefas={conectarTarefasAoObjetivo}
             aoDesconectarTarefas={desconectarTarefasDoObjetivo}
             aoConcluirTarefas={concluirTarefas}
