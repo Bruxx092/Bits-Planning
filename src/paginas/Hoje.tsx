@@ -148,7 +148,7 @@ export function Hoje() {
   );
 
   return (
-    <main className="relative flex-1 overflow-hidden bg-canvas">
+    <main className="relative min-h-0 flex-1 overflow-hidden bg-canvas">
       <div className="h-full w-full overflow-x-hidden overflow-y-auto">
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -161,7 +161,7 @@ export function Hoje() {
             </p>
           </div>
 
-          <p className="inline-flex w-fit items-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-3.5 py-1.5 text-sm text-text-2 tabular-nums">
+          <p className="inline-flex w-fit max-w-full items-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-3.5 py-1.5 text-sm text-text-2 tabular-nums">
             <CalendarCheck2
               size={15}
               strokeWidth={1.5}
@@ -215,7 +215,7 @@ export function Hoje() {
                   </span>
                   <Link
                     to={`/?objetivo=${encodeURIComponent(item.objetivoId)}`}
-                    className="inline-flex min-h-[36px] w-fit items-center gap-1 text-xs font-medium text-late-text underline-offset-2 hover:underline"
+                    className="inline-flex min-h-[44px] w-fit items-center gap-1 text-xs font-medium text-late-text underline-offset-2 hover:underline"
                   >
                     <span>Ajustar no Mapa</span>
                     <ArrowUpRight
@@ -266,7 +266,7 @@ export function Hoje() {
             </div>
 
             <div className="min-w-0">
-              <p className="text-base font-semibold tracking-[-0.015em] text-text">
+              <p className="break-words text-base font-semibold tracking-[-0.015em] text-text">
                 {proximaMelhor.item.titulo} · {proximaMelhor.tarefa.titulo}
               </p>
               <p className="mt-1 text-xs text-text-2">
@@ -488,7 +488,7 @@ export function Hoje() {
               return (
                 <li
                   key={tarefa.id}
-                  className={`flex items-center gap-2 rounded-row border-[length:var(--hairline)] bg-surface px-2.5 py-2 transition-shadow ${
+                  className={`flex flex-wrap items-center gap-2 rounded-row border-[length:var(--hairline)] bg-surface px-2.5 py-2 transition-shadow sm:flex-nowrap ${
                     selecionada
                       ? 'border-focus shadow-[0_0_0_3px_var(--focus-halo)]'
                       : 'border-border'

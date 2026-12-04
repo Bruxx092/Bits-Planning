@@ -240,8 +240,8 @@ export function PainelSelecaoLote({
       aoPressionarEscape={aoPressionarEscape}
       aoFechar={aoFechar}
     >
-      <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
-        <div className="flex items-center justify-between gap-2 rounded-card border-[length:var(--hairline)] border-border bg-canvas px-4 py-3">
+      <div className="flex flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border-[length:var(--hairline)] border-border bg-canvas px-4 py-3">
           <p className="text-sm font-medium text-text tabular-nums">{resumo}</p>
           {nosSelecionados.size > 0 && (
             <button
@@ -435,7 +435,7 @@ export function PainelSelecaoLote({
                 return (
                   <label
                     key={tarefa.id}
-                    className={`flex min-h-[44px] cursor-pointer items-center gap-3 rounded-row border px-3 py-2 text-sm transition-colors ${
+                    className={`flex min-h-[44px] cursor-pointer items-center gap-3 rounded-row border px-3 py-2 text-sm transition-colors has-[:focus-visible]:border-focus has-[:focus-visible]:shadow-[0_0_0_3px_var(--focus-halo)] ${
                       marcada
                         ? 'border-focus bg-surface text-text'
                         : 'border-border bg-canvas text-text hover:bg-fill-subtle'
@@ -477,7 +477,7 @@ export function PainelSelecaoLote({
                 return (
                   <label
                     key={objetivo.id}
-                    className={`flex min-h-[44px] cursor-pointer items-center gap-3 rounded-row border px-3 py-2 text-sm transition-colors ${
+                    className={`flex min-h-[44px] cursor-pointer items-center gap-3 rounded-row border px-3 py-2 text-sm transition-colors has-[:focus-visible]:border-focus has-[:focus-visible]:shadow-[0_0_0_3px_var(--focus-halo)] ${
                       marcada
                         ? 'border-focus bg-surface text-text'
                         : 'border-border bg-canvas text-text hover:bg-fill-subtle'

@@ -96,12 +96,12 @@ export function PainelLateral({
     <FecharPainelContext.Provider value={fecharPainel}>
       <aside
         aria-label={ariaLabel}
-        className="absolute inset-y-0 right-0 z-20 flex w-full max-w-sm flex-col border-l-[length:var(--hairline)] border-border bg-surface shadow-sm"
+        className="absolute inset-y-0 right-0 z-20 flex w-full flex-col border-l-[length:var(--hairline)] border-border bg-surface shadow-sm sm:max-w-[400px]"
       >
-        <div className="flex items-center justify-between border-b-[length:var(--hairline)] border-border px-5 py-4">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2 border-b-[length:var(--hairline)] border-border px-4 py-3.5 sm:px-5 sm:py-4">
+          <div className="flex min-w-0 items-center gap-2">
             {icone}
-            <h2 className="text-base font-semibold tracking-[-0.015em] text-text">
+            <h2 className="truncate text-base font-semibold tracking-[-0.015em] text-text">
               {titulo}
             </h2>
           </div>

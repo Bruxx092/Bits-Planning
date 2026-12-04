@@ -49,7 +49,7 @@ Todos os tokens vivem como CSS custom properties em `src/index.css` e são expos
 |---|---|---|---|---|---|---|
 | **Concluído** | `T02+` | `#F0FAF9` | `rgba(42, 184, 165, 0.16)` | `#2AB8A5` | `#117A6D` | `#3CC8B5` |
 | **Prioridade** | `T30` | `#FEF8F0` | `rgba(242, 159, 38, 0.16)` | `#F29F26` | `#9A5B00` | `#F5AE45` |
-| **Atrasado** | `T06` | `#FEF2F2` | `rgba(235, 69, 74, 0.16)` | `#EB454A` | `#D12F35` | `#F5666B` |
+| **Atrasado** | `T06` | `#FEF2F2` | `rgba(235, 69, 74, 0.16)` | `#EB454A` | `#D12F35` | `#F77479` |
 | **IA** *(reservado)* | fora da v1 | `#F7F3FE` | `rgba(140, 91, 244, 0.18)` | `#8C5BF4` | `#6B3FD4` | `#A583F8` |
 
 > \* `--done-text` (`#117A6D`) e `--priority-text` (`#9A5B00`) foram ajustados para garantir contraste **WCAG AA (≥ 4,5:1)** em pílulas de `12px` no modo claro.

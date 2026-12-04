@@ -20,7 +20,12 @@ import {
   progressoAgregado,
 } from '../dominio/hierarquia';
 import type { ResultadoAlocacaoDia } from '../dominio/prioridade';
-import type { Conquista, Objetivo, Tarefa } from '../dominio/tipos';
+import type {
+  Conquista,
+  Objetivo,
+  PreferenciaAnimacoes,
+  Tarefa,
+} from '../dominio/tipos';
 import { formatarTarefasRestantes } from './formatadoresHierarquia';
 import { PainelLateral } from './PainelLateral';
 import { SeloUrgencia } from './SeloUrgencia';
@@ -30,6 +35,7 @@ interface PainelResumoProps {
   readonly objetivos: readonly Objetivo[];
   readonly tarefas: readonly Tarefa[];
   readonly conquistas?: readonly Conquista[];
+  readonly modoAnimacao?: PreferenciaAnimacoes;
   readonly aoSelecionarObjetivo: (objetivoId: string) => void;
   readonly aoFechar: () => void;
 }
@@ -39,6 +45,7 @@ export function PainelResumo({
   objetivos,
   tarefas,
   conquistas = [],
+  modoAnimacao = 'normal',
   aoSelecionarObjetivo,
   aoFechar,
 }: PainelResumoProps) {
@@ -106,7 +113,7 @@ export function PainelResumo({
       }
       aoFechar={aoFechar}
     >
-      <div className="flex flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-5">
+      <div className="flex flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-4 sm:p-5">
         <section
           aria-labelledby="resumo-visao-global"
           className="rounded-card border-[length:var(--hairline)] border-border bg-canvas p-4"
@@ -170,9 +177,11 @@ export function PainelResumo({
             aria-hidden="true"
           >
             <div
-              className={`h-full rounded-pill transition-all ${
-                alocacao.sobrecarga ? 'bg-late-icon' : 'bg-text'
-              }`}
+              className={`h-full rounded-pill ${
+                modoAnimacao === 'normal'
+                  ? 'transition-all motion-reduce:transition-none'
+                  : ''
+              } ${alocacao.sobrecarga ? 'bg-late-icon' : 'bg-text'}`}
               style={{ width: `${percentualCarga}%` }}
             />
           </div>
@@ -185,7 +194,7 @@ export function PainelResumo({
             </span>
             <Link
               to="/ajustes"
-              className="inline-flex items-center gap-1 font-medium text-text underline-offset-2 hover:underline"
+              className="inline-flex min-h-[44px] items-center gap-1 font-medium text-text underline-offset-2 hover:underline"
             >
               Ajustar capacidade
               <ArrowUpRight size={13} strokeWidth={1.5} aria-hidden="true" />
@@ -355,7 +364,7 @@ export function PainelResumo({
                     className="flex min-h-[44px] w-full cursor-pointer flex-col gap-2 rounded-row border-[length:var(--hairline)] border-border bg-canvas p-3.5 text-left transition-colors hover:bg-fill-subtle"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <span className="min-w-0 flex-1 text-sm font-semibold text-text">
+                      <span className="min-w-0 flex-1 break-words text-sm font-semibold text-text">
                         <span className="mr-1.5 text-text-2 tabular-nums">
                           {indice + 1}.
                         </span>

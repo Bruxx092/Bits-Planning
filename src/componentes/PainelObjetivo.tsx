@@ -299,7 +299,7 @@ export function PainelObjetivo({
       aoPressionarEscape={aoPressionarEscape}
       aoFechar={aoFechar}
     >
-      <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
+      <div className="flex flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-4 sm:p-5">
         <div className="rounded-card border-[length:var(--hairline)] border-border bg-canvas p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             {concluido ? (
@@ -313,7 +313,7 @@ export function PainelObjetivo({
                 Concluído
               </span>
             ) : pausado ? (
-              <span className="inline-flex items-center gap-[5px] rounded-pill border border-border bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text-2">
+              <span className="inline-flex items-center gap-[5px] rounded-pill border border-border bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text">
                 <PauseCircle
                   size={14}
                   strokeWidth={1.5}
@@ -323,7 +323,7 @@ export function PainelObjetivo({
                 Pausado
               </span>
             ) : (
-              <span className="inline-flex items-center gap-[5px] rounded-pill bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text-2">
+              <span className="inline-flex items-center gap-[5px] rounded-pill bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text">
                 <Circle
                   size={14}
                   strokeWidth={1.5}
@@ -358,7 +358,11 @@ export function PainelObjetivo({
             aria-label={`Progresso de ${objetivo.titulo}`}
           >
             <div
-              className="h-full rounded-pill bg-done-icon transition-all"
+              className={`h-full rounded-pill bg-done-icon ${
+                modoAnimacao === 'normal'
+                  ? 'transition-all motion-reduce:transition-none'
+                  : ''
+              }`}
               style={{ width: `${progresso.percentual}%` }}
             />
             {marcoRecente && modoAnimacao === 'normal' && (
@@ -393,7 +397,7 @@ export function PainelObjetivo({
                 setTitulo(e.target.value);
                 setErro(null);
               }}
-              className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text placeholder:text-text-3"
+              className="min-h-[44px] w-full min-w-0 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text placeholder:text-text-3"
             />
           </div>
 
@@ -412,7 +416,7 @@ export function PainelObjetivo({
                   setPaiId(e.target.value);
                   setErro(null);
                 }}
-                className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text"
+                className="min-h-[44px] w-full min-w-0 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text"
               >
                 <option value="">Nenhuma (meta raiz)</option>
                 {opcoesMetaPrincipal.map((candidato) => (
@@ -434,7 +438,7 @@ export function PainelObjetivo({
                 return (
                   <label
                     key={nivel}
-                    className={`flex min-h-[44px] cursor-pointer items-center justify-center rounded-row border text-sm font-medium tabular-nums transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${
+                    className={`relative flex min-h-[44px] cursor-pointer items-center justify-center rounded-row border text-sm font-medium tabular-nums transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${
                       selecionado
                         ? 'border-btn-primary-bg bg-btn-primary-bg text-btn-primary-text'
                         : 'border-border bg-canvas text-text-2 hover:bg-fill-subtle hover:text-text'
@@ -477,7 +481,7 @@ export function PainelObjetivo({
                 setPrazo(e.target.value);
                 setErro(null);
               }}
-              className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text tabular-nums"
+              className="min-h-[44px] w-full min-w-0 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text tabular-nums"
             />
           </div>
 
@@ -485,7 +489,7 @@ export function PainelObjetivo({
             <legend className="mb-1.5 text-sm font-medium text-text">
               Dias da semana ativos
             </legend>
-            <div className="grid grid-cols-7 gap-1.5">
+            <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7 sm:gap-1">
               {DIAS_DA_SEMANA.map((dia) => {
                 const selecionado = diasAtivos.includes(dia.valor);
                 return (
@@ -526,7 +530,7 @@ export function PainelObjetivo({
                 setErro(null);
               }}
               placeholder="Quando eu terminar, eu..."
-              className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text placeholder:text-text-3"
+              className="min-h-[44px] w-full min-w-0 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text placeholder:text-text-3"
             />
           </div>
 
