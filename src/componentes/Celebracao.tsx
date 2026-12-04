@@ -77,24 +77,24 @@ function SeloConquistaAnimado({ animar }: { readonly animar: boolean }) {
     >
       {animar && (
         <svg
-          width={64}
-          height={64}
-          viewBox="0 0 64 64"
-          className="pointer-events-none absolute -inset-3 overflow-visible"
+          width={56}
+          height={56}
+          viewBox="0 0 56 56"
+          className="pointer-events-none absolute -inset-2 overflow-visible"
         >
           {ANGULOS_RAIOS_BURST.map((angulo, indice) => (
             <line
               key={angulo}
-              x1="32"
-              y1="9"
-              x2="32"
+              x1="28"
+              y1="6.5"
+              x2="28"
               y2="2"
               stroke={
                 indice % 2 === 0 ? 'var(--done-icon)' : 'var(--priority-icon)'
               }
               strokeWidth="1.75"
               strokeLinecap="round"
-              transform={`rotate(${angulo} 32 32)`}
+              transform={`rotate(${angulo} 28 28)`}
               className="animacao-raio-burst"
             />
           ))}
@@ -170,7 +170,7 @@ function CartaoCelebracao({
       {mostrarBrilhoAnimado && (
         <div
           aria-hidden="true"
-          className="animacao-brilho-celebracao pointer-events-none absolute -inset-2 rounded-[20px] blur-md"
+          className="animacao-brilho-celebracao pointer-events-none absolute -inset-1.5 rounded-[20px] blur-sm"
         />
       )}
       {mostrarBrilhoEstatico && (
@@ -189,7 +189,7 @@ function CartaoCelebracao({
         )}
 
         <div className="relative flex items-start justify-between gap-2">
-          <div className="flex items-start gap-3">
+          <div className="flex min-w-0 items-center gap-3.5">
             <SeloConquistaAnimado animar={animacaoAtiva} />
             <div className="min-w-0">
               <p className="text-xs font-medium text-done-text">
@@ -214,7 +214,7 @@ function CartaoCelebracao({
         <dl className="relative grid grid-cols-3 gap-2 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3 py-2.5 text-center tabular-nums">
           <div
             className={animacaoAtiva ? 'animacao-metrica-cascata' : undefined}
-            style={animacaoAtiva ? { animationDelay: '0.1s' } : undefined}
+            style={animacaoAtiva ? { animationDelay: '0.06s' } : undefined}
           >
             <dt className="text-[11px] text-text-2">Concluídas</dt>
             <dd className="mt-0.5 text-xs font-semibold text-text">
@@ -224,7 +224,7 @@ function CartaoCelebracao({
           </div>
           <div
             className={animacaoAtiva ? 'animacao-metrica-cascata' : undefined}
-            style={animacaoAtiva ? { animationDelay: '0.18s' } : undefined}
+            style={animacaoAtiva ? { animationDelay: '0.12s' } : undefined}
           >
             <dt className="text-[11px] text-text-2">Dias ativos</dt>
             <dd className="mt-0.5 text-xs font-semibold text-text">
@@ -233,7 +233,7 @@ function CartaoCelebracao({
           </div>
           <div
             className={animacaoAtiva ? 'animacao-metrica-cascata' : undefined}
-            style={animacaoAtiva ? { animationDelay: '0.26s' } : undefined}
+            style={animacaoAtiva ? { animationDelay: '0.18s' } : undefined}
           >
             <dt className="text-[11px] text-text-2">Ritmo médio</dt>
             <dd className="mt-0.5 text-xs font-semibold text-text">
@@ -420,7 +420,7 @@ export function Celebracao({
       className="pointer-events-none absolute right-4 bottom-4 left-4 z-30 flex flex-col items-start gap-2.5 sm:right-auto sm:max-w-sm"
     >
       {celebracoes.length > 0 && (
-        <div className="flex max-h-[75vh] w-full flex-col gap-3 overflow-y-auto p-2">
+        <div className="flex max-h-[75vh] w-full flex-col gap-3 overflow-y-auto p-3.5">
           {celebracoes.map((item) => (
             <CartaoCelebracao
               key={item.conquistaId}
