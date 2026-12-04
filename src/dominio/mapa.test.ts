@@ -10,6 +10,7 @@ import {
   encontrarUltimaTarefaPorObjetivo,
   extrairMotivoFalhaConexaoTarefa,
   organizarPorDia,
+  organizarTarefasDoObjetivo,
 } from './mapa';
 import { progressoDoObjetivo } from './progresso';
 import type { Objetivo, StatusTarefa, Tarefa } from './tipos';
@@ -407,5 +408,186 @@ describe('desconectarTarefas (em lote)', () => {
         posicoes: posicoesCustom,
       }),
     ).toEqual({ x: 370, y: 400 });
+  });
+});
+
+describe('organizarTarefasDoObjetivo', () => {
+  it('organiza apenas as tarefas do objetivo ancorado na posição atual sem mover outros objetivos nem tarefas soltas', () => {
+    const objetivos = [
+      criarObjetivo('A', 'Objetivo A'),
+      criarObjetivo('B', 'Objetivo B'),
+    ];
+    const tarefas = [
+      criarTarefa('a1', 'A', '2026-11-24'),
+      criarTarefa('a2', 'A', '2026-11-24'),
+      criarTarefa('a3', 'A', '2026-11-25'),
+      criarTarefa('b1', 'B', '2026-11-24'),
+      criarTarefa('solta', null, null),
+    ];
+    const posicoesAtuais = {
+      'obj:A': { x: 100, y: 200 },
+      'tar:a1': { x: 999, y: 888 },
+      'obj:B': { x: 500, y: 600 },
+      'tar:b1': { x: 820, y: 650 },
+      'tar:solta': { x: -120, y: 45 },
+    };
+
+    const resultado = organizarTarefasDoObjetivo({
+      objetivoId: 'A',
+      objetivos,
+      tarefas,
+      posicoes: posicoesAtuais,
+    });
+
+    expect(resultado).toEqual({
+      'obj:A': { x: 100, y: 200 },
+      'tar:a1': { x: 420, y: 200 },
+      'tar:a2': { x: 420, y: 290 },
+      'tar:a3': { x: 640, y: 200 },
+      'obj:B': { x: 500, y: 600 },
+      'tar:b1': { x: 820, y: 650 },
+      'tar:solta': { x: -120, y: 45 },
+    });
+    // Imutabilidade
+    expect(posicoesAtuais['tar:a1']).toEqual({ x: 999, y: 888 });
+  });
+
+  it('organiza tarefas nas direções abaixo, esquerda, acima e grade compacta a partir da âncora do objetivo', () => {
+    const objetivos = [criarObjetivo('A', 'Objetivo A')];
+    const tarefas = [
+      criarTarefa('sem-data', 'A', null),
+      criarTarefa('a3', 'A', '2026-11-25'),
+      criarTarefa('a1', 'A', '2026-11-24'),
+      criarTarefa('a2', 'A', '2026-11-24'),
+    ];
+    const base = { 'obj:A': { x: 100, y: 200 } };
+
+    const abaixo = organizarTarefasDoObjetivo({
+      objetivoId: 'A',
+      objetivos,
+      tarefas,
+      posicoes: base,
+      direcao: 'abaixo',
+    });
+    expect(abaixo).toEqual({
+      'obj:A': { x: 100, y: 200 },
+      'tar:a1': { x: 100, y: 500 },
+      'tar:a2': { x: 320, y: 500 },
+      'tar:a3': { x: 100, y: 590 },
+      'tar:sem-data': { x: 100, y: 680 },
+    });
+
+    const esquerda = organizarTarefasDoObjetivo({
+      objetivoId: 'A',
+      objetivos,
+      tarefas,
+      posicoes: base,
+      direcao: 'esquerda',
+    });
+    expect(esquerda).toEqual({
+      'obj:A': { x: 100, y: 200 },
+      'tar:a1': { x: -160, y: 200 },
+      'tar:a2': { x: -160, y: 290 },
+      'tar:a3': { x: -380, y: 200 },
+      'tar:sem-data': { x: -600, y: 200 },
+    });
+
+    const acima = organizarTarefasDoObjetivo({
+      objetivoId: 'A',
+      objetivos,
+      tarefas,
+      posicoes: base,
+      direcao: 'acima',
+    });
+    expect(acima).toEqual({
+      'obj:A': { x: 100, y: 200 },
+      'tar:a1': { x: 100, y: 70 },
+      'tar:a2': { x: 320, y: 70 },
+      'tar:a3': { x: 100, y: -20 },
+      'tar:sem-data': { x: 100, y: -110 },
+    });
+
+    const grade = organizarTarefasDoObjetivo({
+      objetivoId: 'A',
+      objetivos,
+      tarefas,
+      posicoes: base,
+      direcao: 'grade',
+    });
+    expect(grade).toEqual({
+      'obj:A': { x: 100, y: 200 },
+      'tar:a1': { x: 420, y: 200 },
+      'tar:a2': { x: 640, y: 200 },
+      'tar:a3': { x: 420, y: 290 },
+      'tar:sem-data': { x: 640, y: 290 },
+    });
+  });
+
+  it('organizarPorDia respeita direcoes por objetivo mantendo hierarquia sem sobreposicao', () => {
+    const objetivos = [
+      criarObjetivo('carreira', 'Carreira', null),
+      criarObjetivo('A', 'Objetivo A', 'carreira'),
+      criarObjetivo('B', 'Objetivo B', 'carreira'),
+    ];
+    const tarefas = [
+      criarTarefa('a1', 'A', '2026-11-24'),
+      criarTarefa('a2', 'A', '2026-11-25'),
+      criarTarefa('b1', 'B', '2026-11-24'),
+    ];
+
+    const posicoes = organizarPorDia({
+      objetivos,
+      tarefas,
+      direcoes: { A: 'abaixo', B: 'direita' },
+    });
+
+    expect(posicoes['obj:carreira']).toEqual({ x: -320, y: 0 });
+    expect(posicoes['obj:A']).toEqual({ x: 0, y: 0 });
+    expect(posicoes['tar:a1']).toEqual({ x: 0, y: 300 });
+    expect(posicoes['tar:a2']).toEqual({ x: 0, y: 390 });
+    // B fica abaixo da última tarefa de A + espaçamento (300 + 2*90 + 60 = 540)
+    expect(posicoes['obj:B']).toEqual({ x: 0, y: 540 });
+    expect(posicoes['tar:b1']).toEqual({ x: 320, y: 540 });
+  });
+
+  it('evita sobreposicao em organizarPorDia com direcao acima e grade e ignora objetivo inexistente em organizarTarefasDoObjetivo', () => {
+    const objetivos = [
+      criarObjetivo('A', 'Objetivo A'),
+      criarObjetivo('B', 'Objetivo B'),
+    ];
+    const tarefas = [
+      criarTarefa('a1', 'A', '2026-11-24'),
+      criarTarefa('a2', 'A', '2026-11-25'),
+      criarTarefa('b1', 'B', '2026-11-24'),
+      criarTarefa('b2', 'B', '2026-11-25'),
+      criarTarefa('b3', 'B', '2026-11-26'),
+      criarTarefa('b4', 'B', '2026-11-27'),
+    ];
+
+    const posicoes = organizarPorDia({
+      objetivos,
+      tarefas,
+      direcoes: { A: 'acima', B: 'grade' },
+    });
+
+    // A é deslocado para baixo para acomodar 2 linhas acima (130 + 90 = 220)
+    expect(posicoes['obj:A']).toEqual({ x: 0, y: 220 });
+    expect(posicoes['tar:a1']).toEqual({ x: 0, y: 90 });
+    expect(posicoes['tar:a2']).toEqual({ x: 0, y: 0 });
+    // B fica abaixo do card de A (220 + 300 = 520) com grade 2x2
+    expect(posicoes['obj:B']).toEqual({ x: 0, y: 520 });
+    expect(posicoes['tar:b1']).toEqual({ x: 320, y: 520 });
+    expect(posicoes['tar:b2']).toEqual({ x: 540, y: 520 });
+    expect(posicoes['tar:b3']).toEqual({ x: 320, y: 610 });
+    expect(posicoes['tar:b4']).toEqual({ x: 540, y: 610 });
+
+    const preservado = organizarTarefasDoObjetivo({
+      objetivoId: 'nao-existe',
+      objetivos,
+      tarefas,
+      posicoes,
+      direcao: 'esquerda',
+    });
+    expect(preservado).toEqual(posicoes);
   });
 });

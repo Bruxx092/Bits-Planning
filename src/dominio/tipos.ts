@@ -60,8 +60,16 @@ export interface Configuracoes {
   readonly animacoes: PreferenciaAnimacoes;
 }
 
+export type DirecaoLayoutMapa =
+  | 'direita'
+  | 'abaixo'
+  | 'esquerda'
+  | 'acima'
+  | 'grade';
+
 export interface MapaEstado {
   readonly posicoes: Readonly<Record<string, PosicaoMapa>>;
+  readonly direcoes?: Readonly<Record<string, DirecaoLayoutMapa>>;
 }
 
 export interface EstadoApp {

@@ -299,4 +299,33 @@ describe('armazenamento (localStorage)', () => {
       window.matchMedia = originalMatchMedia;
     }
   });
+
+  it('salva, recarrega e sanitiza mapa.direcoes ignorando valores inválidos', () => {
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [],
+        tarefas: [],
+        mapa: {
+          posicoes: { 'obj:a': { x: 10, y: 20 } },
+          direcoes: {
+            a: 'abaixo',
+            b: 'grade',
+            c: 'diagonal-invalida',
+            d: 123,
+          },
+        },
+      }),
+    );
+
+    const carregado = carregarEstado();
+    expect(carregado.mapa).toEqual({
+      posicoes: { 'obj:a': { x: 10, y: 20 } },
+      direcoes: {
+        a: 'abaixo',
+        b: 'grade',
+      },
+    });
+  });
 });

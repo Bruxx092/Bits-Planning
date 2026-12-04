@@ -1,12 +1,47 @@
 import { indexarHierarquiaObjetivos } from './hierarquia';
-import type { Objetivo, PosicaoMapa, Tarefa } from './tipos';
+import type {
+  DirecaoLayoutMapa,
+  Objetivo,
+  PosicaoMapa,
+  Tarefa,
+} from './tipos';
 
 const X_OBJETIVO = 0;
 const X_PASSO_META = 320;
 const X_PRIMEIRA_COLUNA_TAREFAS = 320;
+const X_ESQUERDA_PRIMEIRA_COLUNA = 260;
 const LARGURA_COLUNA_TAREFAS = 220;
 const ALTURA_LINHA_TAREFA = 90;
+const Y_ABAIXO_OBJETIVO = 300;
+const Y_ACIMA_OBJETIVO = 130;
 const ESPACAMENTO_FAIXAS = 60;
+
+export const DIRECAO_LAYOUT_PADRAO: DirecaoLayoutMapa = 'direita';
+
+export const DIRECOES_LAYOUT_MAPA: readonly DirecaoLayoutMapa[] = [
+  'direita',
+  'abaixo',
+  'esquerda',
+  'acima',
+  'grade',
+];
+
+export function ehDirecaoLayoutMapa(valor: unknown): valor is DirecaoLayoutMapa {
+  return (
+    valor === 'direita' ||
+    valor === 'abaixo' ||
+    valor === 'esquerda' ||
+    valor === 'acima' ||
+    valor === 'grade'
+  );
+}
+
+export function normalizarDirecaoLayout(
+  valor: unknown,
+  padrao: DirecaoLayoutMapa = DIRECAO_LAYOUT_PADRAO,
+): DirecaoLayoutMapa {
+  return ehDirecaoLayoutMapa(valor) ? valor : padrao;
+}
 
 export function chaveNoObjetivo(id: string): string {
   return `obj:${id}`;
@@ -19,13 +54,10 @@ export function chaveNoTarefa(id: string): string {
 export interface EntradaOrganizarPorDia {
   readonly objetivos: readonly Objetivo[];
   readonly tarefas: readonly Tarefa[];
+  readonly direcoes?: Readonly<Record<string, DirecaoLayoutMapa>>;
 }
 
-function posicionarTarefasNaFaixa(
-  tarefas: readonly Tarefa[],
-  faixaY: number,
-  posicoes: Record<string, PosicaoMapa>,
-): number {
+function agruparTarefasPorDia(tarefas: readonly Tarefa[]): Tarefa[][] {
   const porData = new Map<string, Tarefa[]>();
   const semData: Tarefa[] = [];
 
@@ -41,32 +73,109 @@ function posicionarTarefasNaFaixa(
   }
 
   const datasOrdenadas = [...porData.keys()].sort();
-  const colunas: Tarefa[][] = datasOrdenadas.map(
+  const grupos: Tarefa[][] = datasOrdenadas.map(
     (data) => porData.get(data) ?? [],
   );
   if (semData.length > 0) {
-    colunas.push(semData);
+    grupos.push(semData);
+  }
+
+  return grupos;
+}
+
+function deslocamentoTopoParaDirecao(
+  grupos: readonly (readonly Tarefa[])[],
+  direcao: DirecaoLayoutMapa,
+): number {
+  if (direcao !== 'acima' || grupos.length === 0) {
+    return 0;
+  }
+  return Y_ACIMA_OBJETIVO + ALTURA_LINHA_TAREFA * (grupos.length - 1);
+}
+
+function posicionarTarefasNaDirecao(
+  grupos: readonly (readonly Tarefa[])[],
+  ancora: PosicaoMapa,
+  direcao: DirecaoLayoutMapa,
+  posicoes: Record<string, PosicaoMapa>,
+): number {
+  if (direcao === 'grade') {
+    const todas = grupos.flat();
+    if (todas.length === 0) {
+      return ALTURA_LINHA_TAREFA + ESPACAMENTO_FAIXAS;
+    }
+
+    const colunas = Math.max(1, Math.ceil(Math.sqrt(todas.length)));
+    todas.forEach((tarefa, indice) => {
+      const coluna = indice % colunas;
+      const linha = Math.floor(indice / colunas);
+      posicoes[chaveNoTarefa(tarefa.id)] = {
+        x: ancora.x + X_PRIMEIRA_COLUNA_TAREFAS + LARGURA_COLUNA_TAREFAS * coluna,
+        y: ancora.y + ALTURA_LINHA_TAREFA * linha,
+      };
+    });
+
+    const linhas = Math.ceil(todas.length / colunas);
+    return ALTURA_LINHA_TAREFA * linhas + ESPACAMENTO_FAIXAS;
+  }
+
+  if (direcao === 'abaixo') {
+    grupos.forEach((grupo, indiceDia) => {
+      const y = ancora.y + Y_ABAIXO_OBJETIVO + ALTURA_LINHA_TAREFA * indiceDia;
+      grupo.forEach((tarefa, indiceItem) => {
+        posicoes[chaveNoTarefa(tarefa.id)] = {
+          x: ancora.x + LARGURA_COLUNA_TAREFAS * indiceItem,
+          y,
+        };
+      });
+    });
+
+    if (grupos.length === 0) {
+      return ALTURA_LINHA_TAREFA + ESPACAMENTO_FAIXAS;
+    }
+    return Y_ABAIXO_OBJETIVO + ALTURA_LINHA_TAREFA * grupos.length + ESPACAMENTO_FAIXAS;
+  }
+
+  if (direcao === 'acima') {
+    grupos.forEach((grupo, indiceDia) => {
+      const y = ancora.y - Y_ACIMA_OBJETIVO - ALTURA_LINHA_TAREFA * indiceDia;
+      grupo.forEach((tarefa, indiceItem) => {
+        posicoes[chaveNoTarefa(tarefa.id)] = {
+          x: ancora.x + LARGURA_COLUNA_TAREFAS * indiceItem,
+          y,
+        };
+      });
+    });
+
+    if (grupos.length === 0) {
+      return ALTURA_LINHA_TAREFA + ESPACAMENTO_FAIXAS;
+    }
+    return Y_ABAIXO_OBJETIVO;
   }
 
   let maiorColuna = 0;
-  colunas.forEach((coluna, indiceColuna) => {
+  grupos.forEach((coluna, indiceColuna) => {
     maiorColuna = Math.max(maiorColuna, coluna.length);
-    const x = X_PRIMEIRA_COLUNA_TAREFAS + LARGURA_COLUNA_TAREFAS * indiceColuna;
+    const x =
+      direcao === 'esquerda'
+        ? ancora.x - X_ESQUERDA_PRIMEIRA_COLUNA - LARGURA_COLUNA_TAREFAS * indiceColuna
+        : ancora.x + X_PRIMEIRA_COLUNA_TAREFAS + LARGURA_COLUNA_TAREFAS * indiceColuna;
 
     coluna.forEach((tarefa, indiceLinha) => {
       posicoes[chaveNoTarefa(tarefa.id)] = {
         x,
-        y: faixaY + ALTURA_LINHA_TAREFA * indiceLinha,
+        y: ancora.y + ALTURA_LINHA_TAREFA * indiceLinha,
       };
     });
   });
 
-  return maiorColuna;
+  return ALTURA_LINHA_TAREFA * Math.max(1, maiorColuna) + ESPACAMENTO_FAIXAS;
 }
 
 export function organizarPorDia({
   objetivos,
   tarefas,
+  direcoes,
 }: EntradaOrganizarPorDia): Record<string, PosicaoMapa> {
   const posicoes: Record<string, PosicaoMapa> = {};
   const { porId, filhosPorPai, raizes } = indexarHierarquiaObjetivos(objetivos);
@@ -92,28 +201,33 @@ export function organizarPorDia({
       (filho) => !visitados.has(filho.id),
     );
     const tarefasDoObjetivo = tarefasPorObjetivo.get(objetivo.id) ?? [];
+    const direcao = normalizarDirecaoLayout(direcoes?.[objetivo.id]);
+    const grupos = agruparTarefasPorDia(tarefasDoObjetivo);
     const inicioY = faixaY;
 
     if (filhos.length === 0) {
-      posicoes[chaveNoObjetivo(objetivo.id)] = { x: X_OBJETIVO, y: inicioY };
-      const maiorColuna = posicionarTarefasNaFaixa(
-        tarefasDoObjetivo,
-        inicioY,
+      const ancoraY = inicioY + deslocamentoTopoParaDirecao(grupos, direcao);
+      const ancora = { x: X_OBJETIVO, y: ancoraY };
+      posicoes[chaveNoObjetivo(objetivo.id)] = ancora;
+      const alturaAbaixo = posicionarTarefasNaDirecao(
+        grupos,
+        ancora,
+        direcao,
         posicoes,
       );
-      faixaY +=
-        ALTURA_LINHA_TAREFA * Math.max(1, maiorColuna) + ESPACAMENTO_FAIXAS;
+      faixaY = ancoraY + alturaAbaixo;
       return 0;
     }
 
     if (tarefasDoObjetivo.length > 0) {
-      const maiorColuna = posicionarTarefasNaFaixa(
-        tarefasDoObjetivo,
-        inicioY,
+      const ancoraY = inicioY + deslocamentoTopoParaDirecao(grupos, direcao);
+      const alturaAbaixo = posicionarTarefasNaDirecao(
+        grupos,
+        { x: X_OBJETIVO, y: ancoraY },
+        direcao,
         posicoes,
       );
-      faixaY +=
-        ALTURA_LINHA_TAREFA * Math.max(1, maiorColuna) + ESPACAMENTO_FAIXAS;
+      faixaY = ancoraY + alturaAbaixo;
     }
 
     let maiorAlturaFilho = 0;
@@ -146,10 +260,61 @@ export function organizarPorDia({
   }
 
   if (tarefasSoltas.length > 0) {
-    posicionarTarefasNaFaixa(tarefasSoltas, faixaY, posicoes);
+    posicionarTarefasNaDirecao(
+      agruparTarefasPorDia(tarefasSoltas),
+      { x: X_OBJETIVO, y: faixaY },
+      DIRECAO_LAYOUT_PADRAO,
+      posicoes,
+    );
   }
 
   return posicoes;
+}
+
+export interface EntradaOrganizarObjetivo {
+  readonly objetivoId: string;
+  readonly objetivos: readonly Objetivo[];
+  readonly tarefas: readonly Tarefa[];
+  readonly posicoes: Readonly<Record<string, PosicaoMapa>>;
+  readonly direcao?: DirecaoLayoutMapa;
+}
+
+export function organizarTarefasDoObjetivo({
+  objetivoId,
+  objetivos,
+  tarefas,
+  posicoes,
+  direcao = DIRECAO_LAYOUT_PADRAO,
+}: EntradaOrganizarObjetivo): Record<string, PosicaoMapa> {
+  const existe = objetivos.some((objetivo) => objetivo.id === objetivoId);
+  if (!existe) {
+    return { ...posicoes };
+  }
+
+  const novasPosicoes: Record<string, PosicaoMapa> = { ...posicoes };
+  const chaveObj = chaveNoObjetivo(objetivoId);
+  const ancora =
+    posicoes[chaveObj] ??
+    organizarPorDia({ objetivos, tarefas })[chaveObj] ?? {
+      x: X_OBJETIVO,
+      y: 0,
+    };
+
+  if (!(chaveObj in novasPosicoes)) {
+    novasPosicoes[chaveObj] = ancora;
+  }
+
+  const tarefasDoObjetivo = tarefas.filter(
+    (tarefa) => tarefa.objetivoId === objetivoId,
+  );
+  posicionarTarefasNaDirecao(
+    agruparTarefasPorDia(tarefasDoObjetivo),
+    ancora,
+    normalizarDirecaoLayout(direcao),
+    novasPosicoes,
+  );
+
+  return novasPosicoes;
 }
 
 export type MotivoFalhaConexaoTarefa =
