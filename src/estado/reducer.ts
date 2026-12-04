@@ -3,7 +3,11 @@ import {
   normalizarPreferenciaAnimacoes,
 } from '../dominio/conquistas';
 import { extrairDataLocal, TODOS_OS_DIAS } from '../dominio/datas';
-import { podeSerFilho, progressoAgregado } from '../dominio/hierarquia';
+import {
+  coletarIdsSubarvore,
+  podeSerFilho,
+  progressoAgregado,
+} from '../dominio/hierarquia';
 import {
   calcularPosicaoNovaTarefaNoObjetivo,
   chaveNoObjetivo,
@@ -108,6 +112,7 @@ export type AcaoApp =
       readonly type: 'CONCLUIR_OBJETIVO';
       readonly payload: {
         readonly objetivoId: string;
+        readonly concluidaEm: string;
         readonly hoje?: DataLocal;
         readonly criarIdConquista?: () => string;
       };
@@ -802,28 +807,65 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       return atualizarStatusObjetivo(estado, acao.payload.objetivoId, 'ativo');
 
     case 'CONCLUIR_OBJETIVO': {
-      const proximo = atualizarStatusObjetivo(
-        estado,
-        acao.payload.objetivoId,
-        'concluido',
-      );
-      if (proximo === estado) {
+      const { objetivoId, concluidaEm, hoje, criarIdConquista } = acao.payload;
+      const idsSubarvore = coletarIdsSubarvore(objetivoId, estado.objetivos);
+      if (idsSubarvore.size === 0) {
         return estado;
       }
 
-      if (!acao.payload.hoje) {
-        return proximo;
+      let concluiuAlgumaTarefa = false;
+      const novasTarefas = estado.tarefas.map((tarefa) => {
+        if (
+          tarefa.objetivoId === null ||
+          !idsSubarvore.has(tarefa.objetivoId) ||
+          tarefa.status === 'feita'
+        ) {
+          return tarefa;
+        }
+        concluiuAlgumaTarefa = true;
+        return {
+          ...tarefa,
+          status: 'feita' as const,
+          concluidaEm,
+        };
+      });
+
+      let alterouAlgumObjetivo = false;
+      const objetivosComSubarvoreConcluida = estado.objetivos.map((objetivo) => {
+        if (!idsSubarvore.has(objetivo.id) || objetivo.status === 'concluido') {
+          return objetivo;
+        }
+        alterouAlgumObjetivo = true;
+        return {
+          ...objetivo,
+          status: 'concluido' as const,
+        };
+      });
+
+      if (!alterouAlgumObjetivo && !concluiuAlgumaTarefa) {
+        return estado;
       }
 
+      const novosObjetivos = concluirObjetivosEAncestraisCompletos(
+        objetivosComSubarvoreConcluida,
+        novasTarefas,
+        new Set([objetivoId]),
+      );
+
+      const dataReferencia = extrairDataConclusao(concluidaEm, hoje);
+      const novasConquistas = anexarConquistasDaTransicao(
+        estado,
+        novosObjetivos,
+        novasTarefas,
+        dataReferencia,
+        criarIdConquista,
+      );
+
       return {
-        ...proximo,
-        conquistas: anexarConquistasDaTransicao(
-          estado,
-          proximo.objetivos,
-          proximo.tarefas,
-          acao.payload.hoje,
-          acao.payload.criarIdConquista,
-        ),
+        ...estado,
+        objetivos: novosObjetivos,
+        tarefas: novasTarefas,
+        conquistas: novasConquistas,
       };
     }
 

@@ -250,14 +250,14 @@ describe('estadoReducer — gerenciar objetivos (T08)', () => {
     expect(editado.tarefas.map((t) => t.dataPlanejada)).toEqual(datasOriginais);
   });
 
-  it('pausa, retoma e conclui um objetivo manualmente sem alterar suas tarefas', () => {
+  it('pausa, retoma e conclui um objetivo concluindo suas tarefas pendentes e preservando concluidaEm das já feitas', () => {
     let seq = 0;
     const inicial = estadoReducer(criarEstadoInicial(), {
       type: 'CRIAR_OBJETIVO',
       payload: {
         idObjetivo: 'obj-1',
         titulo: 'Estudar React',
-        plano: { modo: 'quantidade', quantidadeTarefas: 2 },
+        plano: { modo: 'quantidade', quantidadeTarefas: 4 },
         prazo: '2026-11-30',
         hoje: '2026-11-28',
         criadoEm: '2026-11-28T10:00:00.000Z',
@@ -265,7 +265,16 @@ describe('estadoReducer — gerenciar objetivos (T08)', () => {
       },
     });
 
-    const pausado = estadoReducer(inicial, {
+    const comUmaFeita = estadoReducer(inicial, {
+      type: 'CONCLUIR_TAREFA',
+      payload: {
+        tarefaId: 'tar-1',
+        concluidaEm: '2026-11-28T11:00:00.000Z',
+        hoje: '2026-11-28',
+      },
+    });
+
+    const pausado = estadoReducer(comUmaFeita, {
       type: 'PAUSAR_OBJETIVO',
       payload: { objetivoId: 'obj-1' },
     });
@@ -277,15 +286,281 @@ describe('estadoReducer — gerenciar objetivos (T08)', () => {
     });
     expect(retomado.objetivos[0].status).toBe('ativo');
 
+    const concluidaEmCascata = '2026-11-29T15:30:00.000Z';
     const concluido = estadoReducer(retomado, {
       type: 'CONCLUIR_OBJETIVO',
-      payload: { objetivoId: 'obj-1' },
+      payload: {
+        objetivoId: 'obj-1',
+        concluidaEm: concluidaEmCascata,
+        hoje: '2026-11-29',
+        criarIdConquista: () => 'conq-obj-1',
+      },
     });
+
     expect(concluido.objetivos[0].status).toBe('concluido');
     expect(concluido.tarefas.map((t) => t.status)).toEqual([
-      'pendente',
-      'pendente',
+      'feita',
+      'feita',
+      'feita',
+      'feita',
     ]);
+    expect(concluido.tarefas[0].concluidaEm).toBe('2026-11-28T11:00:00.000Z');
+    expect(concluido.tarefas.slice(1).map((t) => t.concluidaEm)).toEqual([
+      concluidaEmCascata,
+      concluidaEmCascata,
+      concluidaEmCascata,
+    ]);
+    expect(
+      concluido.conquistas.some(
+        (c) => c.objetivoId === 'obj-1' && c.tipo === 'objetivo' && c.marco === 100,
+      ),
+    ).toBe(true);
+
+    // Chamar novamente quando já está concluído não altera o estado
+    expect(
+      estadoReducer(concluido, {
+        type: 'CONCLUIR_OBJETIVO',
+        payload: {
+          objetivoId: 'obj-1',
+          concluidaEm: '2026-11-30T10:00:00.000Z',
+          hoje: '2026-11-30',
+        },
+      }),
+    ).toBe(concluido);
+
+    // Retomar volta o objetivo para ativo mantendo tarefas concluídas
+    const retomadoAposConcluir = estadoReducer(concluido, {
+      type: 'RETOMAR_OBJETIVO',
+      payload: { objetivoId: 'obj-1' },
+    });
+    expect(retomadoAposConcluir.objetivos[0].status).toBe('ativo');
+    expect(retomadoAposConcluir.tarefas.every((t) => t.status === 'feita')).toBe(
+      true,
+    );
+  });
+
+  it('CONCLUIR_OBJETIVO em Meta conclui subárvore ativa e suas tarefas pendentes preservando filhos pausados e seus descendentes', () => {
+    let seq = 0;
+    let estado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'meta-1',
+        titulo: 'Carreira',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-20',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'filho-ativo',
+        titulo: 'Livro',
+        paiId: 'meta-1',
+        plano: { modo: 'quantidade', quantidadeTarefas: 2 },
+        prazo: '2026-12-10',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:01:00.000Z',
+        criarIdTarefa: () => `ativo-${++seq}`,
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'neto-ativo',
+        titulo: 'Exercícios',
+        paiId: 'filho-ativo',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-10',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:02:00.000Z',
+        criarIdTarefa: () => `neto-${++seq}`,
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'filho-pausado',
+        titulo: 'Curso pausado',
+        paiId: 'meta-1',
+        plano: { modo: 'quantidade', quantidadeTarefas: 2 },
+        prazo: '2026-12-15',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:03:00.000Z',
+        criarIdTarefa: () => `pausado-${++seq}`,
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'neto-de-pausado',
+        titulo: 'Módulo do curso pausado',
+        paiId: 'filho-pausado',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-15',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:04:00.000Z',
+        criarIdTarefa: () => `neto-pausado-${++seq}`,
+      },
+    });
+
+    // Conclui uma tarefa do filho ativo antes para validar preservação de concluidaEm
+    estado = estadoReducer(estado, {
+      type: 'CONCLUIR_TAREFA',
+      payload: {
+        tarefaId: 'ativo-1',
+        concluidaEm: '2026-12-01T12:00:00.000Z',
+        hoje: '2026-12-01',
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'PAUSAR_OBJETIVO',
+      payload: { objetivoId: 'filho-pausado' },
+    });
+
+    const concluidaEm = '2026-12-02T18:00:00.000Z';
+    let conqSeq = 0;
+    const final = estadoReducer(estado, {
+      type: 'CONCLUIR_OBJETIVO',
+      payload: {
+        objetivoId: 'meta-1',
+        concluidaEm,
+        hoje: '2026-12-02',
+        criarIdConquista: () => `conq-${++conqSeq}`,
+      },
+    });
+
+    const statusPorId = Object.fromEntries(
+      final.objetivos.map((o) => [o.id, o.status]),
+    );
+    expect(statusPorId).toEqual({
+      'meta-1': 'concluido',
+      'filho-ativo': 'concluido',
+      'neto-ativo': 'concluido',
+      'filho-pausado': 'pausado',
+      'neto-de-pausado': 'ativo',
+    });
+
+    const tarefasPorId = new Map(final.tarefas.map((t) => [t.id, t]));
+    expect(tarefasPorId.get('ativo-1')?.status).toBe('feita');
+    expect(tarefasPorId.get('ativo-1')?.concluidaEm).toBe(
+      '2026-12-01T12:00:00.000Z',
+    );
+    expect(tarefasPorId.get('ativo-2')?.status).toBe('feita');
+    expect(tarefasPorId.get('ativo-2')?.concluidaEm).toBe(concluidaEm);
+    expect(tarefasPorId.get('neto-3')?.status).toBe('feita');
+    expect(tarefasPorId.get('neto-3')?.concluidaEm).toBe(concluidaEm);
+
+    // Tarefas do filho pausado e do neto sob o pausado seguem pendentes
+    expect(tarefasPorId.get('pausado-4')?.status).toBe('pendente');
+    expect(tarefasPorId.get('pausado-4')?.concluidaEm).toBeNull();
+    expect(tarefasPorId.get('pausado-5')?.status).toBe('pendente');
+    expect(tarefasPorId.get('pausado-5')?.concluidaEm).toBeNull();
+    expect(tarefasPorId.get('neto-pausado-6')?.status).toBe('pendente');
+    expect(tarefasPorId.get('neto-pausado-6')?.concluidaEm).toBeNull();
+  });
+
+  it('CONCLUIR_OBJETIVO em filho que fecha a Meta pai (100%) conclui a Meta pai e registra conquistas sem duplicar', () => {
+    let seq = 0;
+    let estado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'meta-1',
+        titulo: 'Carreira',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-20',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'filho-1',
+        titulo: 'Objetivo A',
+        paiId: 'meta-1',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-10',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:01:00.000Z',
+        criarIdTarefa: () => `t-${++seq}`,
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'filho-2',
+        titulo: 'Objetivo B',
+        paiId: 'meta-1',
+        plano: { modo: 'quantidade', quantidadeTarefas: 2 },
+        prazo: '2026-12-12',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:02:00.000Z',
+        criarIdTarefa: () => `t-${++seq}`,
+      },
+    });
+
+    let conqSeq = 0;
+    const criarIdConquista = () => `conq-${++conqSeq}`;
+
+    // Fecha filho-1 primeiro (meta vai a 33%, ainda ativa)
+    estado = estadoReducer(estado, {
+      type: 'CONCLUIR_OBJETIVO',
+      payload: {
+        objetivoId: 'filho-1',
+        concluidaEm: '2026-12-02T10:00:00.000Z',
+        hoje: '2026-12-02',
+        criarIdConquista,
+      },
+    });
+    expect(
+      estado.objetivos.find((o) => o.id === 'filho-1')?.status,
+    ).toBe('concluido');
+    expect(
+      estado.objetivos.find((o) => o.id === 'meta-1')?.status,
+    ).toBe('ativo');
+
+    // Fecha filho-2 -> completa 100% da meta-1
+    estado = estadoReducer(estado, {
+      type: 'CONCLUIR_OBJETIVO',
+      payload: {
+        objetivoId: 'filho-2',
+        concluidaEm: '2026-12-03T10:00:00.000Z',
+        hoje: '2026-12-03',
+        criarIdConquista,
+      },
+    });
+    expect(
+      estado.objetivos.find((o) => o.id === 'filho-2')?.status,
+    ).toBe('concluido');
+    expect(
+      estado.objetivos.find((o) => o.id === 'meta-1')?.status,
+    ).toBe('concluido');
+
+    const conquistas100 = estado.conquistas.filter((c) => c.marco === 100);
+    expect(conquistas100.map((c) => c.objetivoId)).toEqual([
+      'filho-1',
+      'filho-2',
+      'meta-1',
+    ]);
+
+    // Retomar e concluir novamente NÃO duplica conquistas
+    const totalConquistasAntes = estado.conquistas.length;
+    const retomado = estadoReducer(estado, {
+      type: 'RETOMAR_OBJETIVO',
+      payload: { objetivoId: 'meta-1' },
+    });
+    const reconcluido = estadoReducer(retomado, {
+      type: 'CONCLUIR_OBJETIVO',
+      payload: {
+        objetivoId: 'meta-1',
+        concluidaEm: '2026-12-04T10:00:00.000Z',
+        hoje: '2026-12-04',
+        criarIdConquista,
+      },
+    });
+    expect(reconcluido.conquistas).toHaveLength(totalConquistasAntes);
   });
 
   it('marca o objetivo como concluído automaticamente quando todas as tarefas (>= 1) são concluídas', () => {
