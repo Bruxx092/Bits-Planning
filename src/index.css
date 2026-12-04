@@ -386,7 +386,7 @@
 
 @keyframes raio-burst-radial {
   0% {
-    stroke-dashoffset: 14;
+    stroke-dashoffset: 10;
     opacity: 0;
   }
   25% {
@@ -397,7 +397,7 @@
     opacity: 0.95;
   }
   100% {
-    stroke-dashoffset: -14;
+    stroke-dashoffset: -10;
     opacity: 0;
   }
 }
@@ -475,8 +475,8 @@
 }
 
 .animacao-raio-burst {
-  stroke-dasharray: 14;
-  stroke-dashoffset: 14;
+  stroke-dasharray: 10;
+  stroke-dashoffset: 10;
   animation: raio-burst-radial 0.95s ease-out 0.12s 1 both;
 }
 

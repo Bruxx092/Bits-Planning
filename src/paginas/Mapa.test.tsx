@@ -2674,4 +2674,140 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     expect(within(cardPausado).getByText('0/1 tarefas')).toBeTruthy();
     expect(within(cardPausado).getByText('Pausado')).toBeTruthy();
   });
+
+  it('permite organizar a direção dos objetivos filhos de uma Meta pelo PainelObjetivo e alinhar múltiplos objetivos pelo PainelSelecaoLote', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'meta-1',
+            titulo: 'Meta Carreira',
+            paiId: null,
+            importancia: 5,
+            recompensa: null,
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: hoje,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+          {
+            id: 'filho-1',
+            titulo: 'Filho A',
+            paiId: 'meta-1',
+            importancia: 3,
+            recompensa: null,
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: hoje,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:01:00.000Z',
+          },
+          {
+            id: 'filho-2',
+            titulo: 'Filho B',
+            paiId: 'meta-1',
+            importancia: 3,
+            recompensa: null,
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: hoje,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:02:00.000Z',
+          },
+          {
+            id: 'outra',
+            titulo: 'Meta Saúde',
+            paiId: null,
+            importancia: 4,
+            recompensa: null,
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: hoje,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:03:00.000Z',
+          },
+        ],
+        tarefas: [],
+        mapa: {
+          posicoes: {
+            'obj:meta-1': { x: 100, y: 200 },
+            'obj:filho-1': { x: 500, y: 50 },
+            'obj:filho-2': { x: 500, y: 400 },
+            'obj:outra': { x: 100, y: 900 },
+          },
+        },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    // 1. Organiza objetivos filhos de Meta Carreira na direção Abaixo pelo PainelObjetivo
+    fireEvent.click(screen.getByRole('button', { name: /Meta Carreira/i }));
+    const painel = screen.getByRole('complementary', {
+      name: /Detalhes do objetivo/i,
+    });
+    await user.click(within(painel).getByRole('radio', { name: /Abaixo/i }));
+    await user.click(
+      within(painel).getByRole('button', { name: /Organizar objetivos/i }),
+    );
+
+    let salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(salvo.mapa.direcoes).toEqual({ 'meta-1': 'abaixo' });
+    expect(salvo.mapa.posicoes['obj:meta-1']).toEqual({ x: 100, y: 200 });
+    expect(salvo.mapa.posicoes['obj:filho-1']).toEqual({ x: -60, y: 520 });
+    expect(salvo.mapa.posicoes['obj:filho-2']).toEqual({ x: 260, y: 520 });
+    expect(salvo.mapa.posicoes['obj:outra']).toEqual({ x: 100, y: 900 });
+
+    // 2. Abre Selecionar vários (Meta Carreira já vem selecionada), marca Meta Saúde e alinha lado a lado (Direita)
+    await user.click(
+      screen.getByRole('button', { name: /Selecionar vários/i }),
+    );
+    const painelLote = screen.getByRole('complementary', {
+      name: /Seleção em lote/i,
+    });
+    expect(
+      (within(painelLote).getByLabelText(/Meta Carreira/i) as HTMLInputElement)
+        .checked,
+    ).toBe(true);
+    await user.click(within(painelLote).getByLabelText(/Meta Saúde/i));
+    await user.click(
+      within(painelLote).getByRole('radio', { name: /Direita/i }),
+    );
+    await user.click(
+      within(painelLote).getByRole('button', {
+        name: /Organizar selecionados/i,
+      }),
+    );
+
+    salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    // Meta Saúde fica à direita da subárvore de Meta Carreira sem sobrepor filho-2
+    expect(salvo.mapa.posicoes['obj:outra'].x).toBeGreaterThanOrEqual(
+      salvo.mapa.posicoes['obj:filho-2'].x + 260 + 60,
+    );
+    // Direção interna de Meta Carreira não foi sobrescrita ao alinhar metas entre si
+    expect(salvo.mapa.direcoes).toEqual({ 'meta-1': 'abaixo' });
+  });
 });

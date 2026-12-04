@@ -410,7 +410,8 @@ export function PainelSelecaoLote({
 
         {tarefasSelecionadas.length === 0 && objetivosSelecionados.length > 0 && (
           <p className="rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 py-2.5 text-sm text-text-2">
-            Arraste o grupo no Mapa para mover os objetivos juntos. Ações em
+            Use Organizar seleção no Mapa acima ou arraste o grupo para
+            reposicionar os objetivos juntos. Vínculo, conclusão e exclusão em
             lote se aplicam às tarefas selecionadas.
           </p>
         )}

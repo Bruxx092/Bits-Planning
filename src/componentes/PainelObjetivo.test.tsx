@@ -201,6 +201,30 @@ describe('PainelObjetivo (T08)', () => {
     await user.click(screen.getByRole('button', { name: /Retomar objetivo/i }));
     expect(aoRetomar).toHaveBeenCalledWith('obj-1');
 
+    // Quando concluído, mantém os 2 slots de status (Retomar + Objetivo concluído desabilitado) evitando pulo dos botões
+    rerender(
+      <PainelObjetivo
+        objetivo={criarObjetivo({ status: 'concluido' })}
+        progresso={{ feitos: 24, total: 24, percentual: 100 }}
+        aoSalvar={vi.fn()}
+        aoPausar={aoPausar}
+        aoRetomar={aoRetomar}
+        aoConcluir={aoConcluir}
+        aoExcluir={vi.fn()}
+        aoFechar={aoFechar}
+      />,
+    );
+
+    const secaoStatus = screen.getByRole('region', {
+      name: /Ações de status do objetivo/i,
+    });
+    const botoesStatus = Array.from(secaoStatus.querySelectorAll('button'));
+    expect(botoesStatus).toHaveLength(2);
+    expect(botoesStatus[0]?.textContent).toMatch(/Retomar objetivo/i);
+    expect(botoesStatus[0]?.disabled).toBe(false);
+    expect(botoesStatus[1]?.textContent).toMatch(/Objetivo concluído/i);
+    expect(botoesStatus[1]?.disabled).toBe(true);
+
     await user.keyboard('{Escape}');
     expect(aoFechar).toHaveBeenCalledTimes(1);
   });
@@ -416,6 +440,40 @@ describe('PainelObjetivo (T08)', () => {
       expect.objectContaining({
         recompensa: 'Passar o domingo descansando',
       }),
+    );
+  });
+
+  it('habilita organizar direção para uma Meta sem tarefas diretas mas com objetivos filhos', async () => {
+    const user = userEvent.setup();
+    const aoOrganizarTarefas = vi.fn();
+
+    render(
+      <PainelObjetivo
+        objetivo={criarObjetivo({ id: 'meta-1', titulo: 'Meta Carreira' })}
+        progresso={{ feitos: 0, total: 0, percentual: 0 }}
+        temTarefasDiretas={false}
+        quantidadeFilhos={2}
+        aoSalvar={vi.fn()}
+        aoOrganizarTarefas={aoOrganizarTarefas}
+        aoPausar={vi.fn()}
+        aoRetomar={vi.fn()}
+        aoConcluir={vi.fn()}
+        aoExcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    const botaoOrganizar = screen.getByRole('button', {
+      name: /Organizar objetivos/i,
+    }) as HTMLButtonElement;
+    expect(botaoOrganizar.disabled).toBe(false);
+
+    await user.click(screen.getByRole('radio', { name: /Abaixo/i }));
+    await user.click(botaoOrganizar);
+
+    expect(aoOrganizarTarefas).toHaveBeenCalledWith('meta-1', 'abaixo');
+    expect(screen.getByRole('status').textContent).toMatch(
+      /Objetivos organizados \(Abaixo\)/i,
     );
   });
 });
