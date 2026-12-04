@@ -412,6 +412,16 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     [dispatch],
   );
 
+  const organizarSelecaoNoMapa = useCallback(
+    (chavesSelecionadas: readonly string[], direcao: DirecaoLayoutMapa) => {
+      dispatch({
+        type: 'ORGANIZAR_SELECAO',
+        payload: { chavesSelecionadas, direcao },
+      });
+    },
+    [dispatch],
+  );
+
   const distribuirObjetivo = useCallback(
     (objetivoId: string): ResultadoDistribuicaoObjetivo => {
       const objetivo = estado.objetivos.find((item) => item.id === objetivoId);
@@ -523,6 +533,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       moverNos,
       organizarMapaPorDia,
       organizarObjetivoNoMapa,
+      organizarSelecaoNoMapa,
       distribuirObjetivo,
       replanejarTarefasAtrasadas,
       atualizarLimiteDiarioTarefas,
@@ -557,6 +568,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       moverNos,
       organizarMapaPorDia,
       organizarObjetivoNoMapa,
+      organizarSelecaoNoMapa,
       distribuirObjetivo,
       replanejarTarefasAtrasadas,
       atualizarLimiteDiarioTarefas,

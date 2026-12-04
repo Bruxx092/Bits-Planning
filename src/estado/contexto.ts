@@ -136,6 +136,10 @@ export interface ValorAppContext {
     objetivoId: string,
     direcao?: DirecaoLayoutMapa,
   ) => void;
+  readonly organizarSelecaoNoMapa: (
+    chavesSelecionadas: readonly string[],
+    direcao: DirecaoLayoutMapa,
+  ) => void;
   readonly distribuirObjetivo: (
     objetivoId: string,
   ) => ResultadoDistribuicaoObjetivo;

@@ -13,6 +13,7 @@ import {
   extrairMotivoFalhaConexaoTarefa,
   normalizarDirecaoLayout,
   organizarPorDia,
+  organizarSelecaoNoMapa,
   organizarTarefasDoObjetivo,
 } from '../dominio/mapa';
 import { normalizarImportancia } from '../dominio/prioridade';
@@ -162,6 +163,13 @@ export type AcaoApp =
       readonly payload: {
         readonly objetivoId: string;
         readonly direcao?: DirecaoLayoutMapa;
+      };
+    }
+  | {
+      readonly type: 'ORGANIZAR_SELECAO';
+      readonly payload: {
+        readonly chavesSelecionadas: readonly string[];
+        readonly direcao: DirecaoLayoutMapa;
       };
     }
   | {
@@ -979,6 +987,43 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         ...estado.mapa.direcoes,
         [objetivoId]: direcaoFinal,
       };
+
+      return {
+        ...estado,
+        mapa: comMapaAtualizado(estado.mapa, novasPosicoes, novasDirecoes),
+      };
+    }
+
+    case 'ORGANIZAR_SELECAO': {
+      const { chavesSelecionadas, direcao } = acao.payload;
+      if (chavesSelecionadas.length === 0) {
+        return estado;
+      }
+
+      const direcaoFinal = normalizarDirecaoLayout(direcao);
+      const novasPosicoes = organizarSelecaoNoMapa({
+        chavesSelecionadas,
+        objetivos: estado.objetivos,
+        tarefas: estado.tarefas,
+        posicoes: estado.mapa.posicoes,
+        direcao: direcaoFinal,
+      });
+
+      const chavesSet = new Set(chavesSelecionadas);
+      const objetivosAfetados = estado.objetivos
+        .filter((objetivo) => chavesSet.has(chaveNoObjetivo(objetivo.id)))
+        .map((objetivo) => objetivo.id);
+
+      let novasDirecoes = estado.mapa.direcoes;
+      if (objetivosAfetados.length > 0) {
+        const atualizadas: Record<string, DirecaoLayoutMapa> = {
+          ...estado.mapa.direcoes,
+        };
+        for (const objetivoId of objetivosAfetados) {
+          atualizadas[objetivoId] = direcaoFinal;
+        }
+        novasDirecoes = atualizadas;
+      }
 
       return {
         ...estado,
