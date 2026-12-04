@@ -59,9 +59,13 @@ import { PainelTarefa } from '../componentes/PainelTarefa';
 import { resolverModoAnimacao } from '../dominio/conquistas';
 import { formatarDataLocal } from '../dominio/datas';
 import { contribuicaoDaTarefa } from '../dominio/hierarquia';
-import { chaveNoObjetivo, chaveNoTarefa } from '../dominio/mapa';
+import {
+  chaveNoObjetivo,
+  chaveNoTarefa,
+  DIRECAO_LAYOUT_PADRAO,
+} from '../dominio/mapa';
 import { alocarTarefasDoDia } from '../dominio/prioridade';
-import type { PosicaoMapa } from '../dominio/tipos';
+import type { DirecaoLayoutMapa, PosicaoMapa } from '../dominio/tipos';
 import { useAppEstado } from '../estado/contexto';
 import {
   criarEstadoUiMapa,
@@ -114,6 +118,7 @@ function CanvasMapa() {
     desconectarTarefasDoObjetivo,
     moverNos,
     organizarMapaPorDia,
+    organizarObjetivoNoMapa,
     distribuirObjetivo,
     salvarReflexaoConquista,
     dispensarAvisoTarefa,
@@ -591,6 +596,14 @@ function CanvasMapa() {
     });
   }, [organizarMapaPorDia, fitView]);
 
+  const aoOrganizarObjetivoNoMapa = useCallback(
+    (objetivoId: string, direcao: DirecaoLayoutMapa) => {
+      setPosicoesArrasto({});
+      organizarObjetivoNoMapa(objetivoId, direcao);
+    },
+    [organizarObjetivoNoMapa],
+  );
+
   const { mostrarPainelLote, objetivoSelecionadoId, tarefaSelecionadaId } =
     useMemo(() => derivarPainelAtivoMapa(ui), [ui]);
 
@@ -867,6 +880,11 @@ function CanvasMapa() {
             progresso={dadosObjetivoSelecionado.progresso}
             ritmo={dadosObjetivoSelecionado.ritmo}
             temPendentesProprias={dadosObjetivoSelecionado.temPendentes}
+            temTarefasDiretas={dadosObjetivoSelecionado.temTarefasDiretas}
+            direcaoLayout={
+              estado.mapa.direcoes?.[dadosObjetivoSelecionado.objetivo.id] ??
+              DIRECAO_LAYOUT_PADRAO
+            }
             quantidadeFilhos={dadosObjetivoSelecionado.quantidadeFilhos}
             marcoRecente={dadosObjetivoSelecionado.marcoRecente}
             modoAnimacao={modoAnimacao}
@@ -874,6 +892,7 @@ function CanvasMapa() {
             aoSalvar={aoSalvarObjetivo}
             aoAdicionarTarefa={aoCriarTarefaNoObjetivo}
             aoDistribuir={aoDistribuirNoPainel}
+            aoOrganizarTarefas={aoOrganizarObjetivoNoMapa}
             aoPausar={pausarObjetivo}
             aoRetomar={retomarObjetivo}
             aoConcluir={concluirObjetivo}

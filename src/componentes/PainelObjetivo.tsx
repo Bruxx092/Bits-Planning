@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
   CheckCircle2,
   Circle,
+  LayoutGrid,
   PauseCircle,
   PlayCircle,
   Plus,
@@ -13,10 +18,12 @@ import {
   podeSerFilho,
   type ResultadoRitmoNecessario,
 } from '../dominio/hierarquia';
+import { DIRECAO_LAYOUT_PADRAO } from '../dominio/mapa';
 import type { Progresso } from '../dominio/progresso';
 import type {
   DataLocal,
   DiaDaSemana,
+  DirecaoLayoutMapa,
   ImportanciaObjetivo,
   Objetivo,
   PreferenciaAnimacoes,
@@ -45,6 +52,8 @@ interface PainelObjetivoProps {
   readonly progresso: Progresso;
   readonly ritmo?: ResultadoRitmoNecessario;
   readonly temPendentesProprias?: boolean;
+  readonly temTarefasDiretas?: boolean;
+  readonly direcaoLayout?: DirecaoLayoutMapa;
   readonly quantidadeFilhos?: number;
   readonly marcoRecente?: boolean;
   readonly modoAnimacao?: PreferenciaAnimacoes;
@@ -52,6 +61,10 @@ interface PainelObjetivoProps {
   readonly aoSalvar: (dados: DadosEdicaoObjetivo) => void;
   readonly aoAdicionarTarefa?: (objetivoId: string) => void;
   readonly aoDistribuir?: (objetivoId: string) => ResultadoDistribuicaoObjetivo;
+  readonly aoOrganizarTarefas?: (
+    objetivoId: string,
+    direcao: DirecaoLayoutMapa,
+  ) => void;
   readonly aoPausar: (objetivoId: string) => void;
   readonly aoRetomar: (objetivoId: string) => void;
   readonly aoConcluir: (objetivoId: string) => void;
@@ -75,6 +88,32 @@ const DIAS_DA_SEMANA: readonly {
 
 const NIVEIS_IMPORTANCIA: readonly ImportanciaObjetivo[] = [1, 2, 3, 4, 5];
 
+const OPCOES_DIRECAO_LAYOUT: readonly {
+  readonly valor: DirecaoLayoutMapa;
+  readonly rotulo: string;
+}[] = [
+  { valor: 'direita', rotulo: 'Direita' },
+  { valor: 'abaixo', rotulo: 'Abaixo' },
+  { valor: 'esquerda', rotulo: 'Esquerda' },
+  { valor: 'acima', rotulo: 'Acima' },
+  { valor: 'grade', rotulo: 'Grade' },
+];
+
+function renderizarIconeDirecao(direcao: DirecaoLayoutMapa) {
+  switch (direcao) {
+    case 'direita':
+      return <ArrowRight size={15} strokeWidth={1.5} aria-hidden="true" />;
+    case 'abaixo':
+      return <ArrowDown size={15} strokeWidth={1.5} aria-hidden="true" />;
+    case 'esquerda':
+      return <ArrowLeft size={15} strokeWidth={1.5} aria-hidden="true" />;
+    case 'acima':
+      return <ArrowUp size={15} strokeWidth={1.5} aria-hidden="true" />;
+    case 'grade':
+      return <LayoutGrid size={15} strokeWidth={1.5} aria-hidden="true" />;
+  }
+}
+
 function mesmosDias(
   a: readonly DiaDaSemana[],
   b: readonly DiaDaSemana[],
@@ -93,6 +132,8 @@ export function PainelObjetivo({
   progresso,
   ritmo,
   temPendentesProprias,
+  temTarefasDiretas,
+  direcaoLayout = DIRECAO_LAYOUT_PADRAO,
   quantidadeFilhos = 0,
   marcoRecente = false,
   modoAnimacao = 'normal',
@@ -100,6 +141,7 @@ export function PainelObjetivo({
   aoSalvar,
   aoAdicionarTarefa,
   aoDistribuir,
+  aoOrganizarTarefas,
   aoPausar,
   aoRetomar,
   aoConcluir,
@@ -116,8 +158,11 @@ export function PainelObjetivo({
   const [diasAtivos, setDiasAtivos] = useState<DiaDaSemana[]>(() =>
     Array.from(new Set(objetivo.diasAtivos)).sort((a, b) => a - b),
   );
+  const [direcaoSelecionada, setDirecaoSelecionada] =
+    useState<DirecaoLayoutMapa>(direcaoLayout);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [avisoOrganizacao, setAvisoOrganizacao] = useState<string | null>(null);
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
 
   const opcoesMetaPrincipal = objetivos
@@ -223,7 +268,23 @@ export function PainelObjetivo({
     temPendentesProprias !== undefined
       ? temPendentesProprias
       : tarefasRestantes > 0;
+  const temTarefasParaOrganizar =
+    temTarefasDiretas !== undefined ? temTarefasDiretas : progresso.total > 0;
   const erroExibido = erro ?? erroExterno;
+
+  function aoClicarOrganizarTarefas() {
+    if (!aoOrganizarTarefas) {
+      return;
+    }
+
+    aoOrganizarTarefas(objetivo.id, direcaoSelecionada);
+    const opcao = OPCOES_DIRECAO_LAYOUT.find(
+      (item) => item.valor === direcaoSelecionada,
+    );
+    setAvisoOrganizacao(
+      `Tarefas organizadas (${opcao?.rotulo ?? direcaoSelecionada}).`,
+    );
+  }
 
   function aoClicarDistribuir() {
     if (!aoDistribuir) {
@@ -505,6 +566,67 @@ export function PainelObjetivo({
             Salvar alterações
           </button>
         </form>
+
+        {aoOrganizarTarefas && (
+          <section
+            aria-label="Organização das tarefas no Mapa"
+            className="flex flex-col gap-3 border-t-[length:var(--hairline)] border-border pt-4"
+          >
+            <fieldset className="flex flex-col gap-1.5 border-0 p-0">
+              <legend className="mb-1.5 text-sm font-medium text-text">
+                Direção das tarefas no Mapa
+              </legend>
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                {OPCOES_DIRECAO_LAYOUT.map((opcao) => {
+                  const selecionada = direcaoSelecionada === opcao.valor;
+                  return (
+                    <label
+                      key={opcao.valor}
+                      className={`flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-row border px-2.5 text-xs font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${
+                        selecionada
+                          ? 'border-btn-primary-bg bg-btn-primary-bg text-btn-primary-text'
+                          : 'border-border bg-canvas text-text-2 hover:bg-fill-subtle hover:text-text'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="painel-objetivo-direcao-layout"
+                        value={opcao.valor}
+                        checked={selecionada}
+                        onChange={() => {
+                          setDirecaoSelecionada(opcao.valor);
+                          setAvisoOrganizacao(null);
+                        }}
+                        className="sr-only"
+                      />
+                      {renderizarIconeDirecao(opcao.valor)}
+                      <span>{opcao.rotulo}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            <button
+              type="button"
+              disabled={!temTarefasParaOrganizar}
+              onClick={aoClicarOrganizarTarefas}
+              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <LayoutGrid size={16} strokeWidth={1.5} aria-hidden="true" />
+              Organizar tarefas
+            </button>
+
+            {avisoOrganizacao && (
+              <p
+                role="status"
+                className="rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 py-2.5 text-xs text-text-2"
+              >
+                {avisoOrganizacao}
+              </p>
+            )}
+          </section>
+        )}
 
         <section
           aria-label="Ações de status do objetivo"
