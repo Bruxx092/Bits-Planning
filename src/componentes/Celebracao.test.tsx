@@ -157,4 +157,89 @@ describe('Celebracao (T31)', () => {
     await user.click(botoesDispensar[0]);
     expect(aoDispensarCelebracao).toHaveBeenCalledWith('c-1');
   });
+
+  it('respeita prefers-reduced-motion do sistema mesmo com preferenciaAnimacoes normal e oculta brilho estático quando desligada (#15)', () => {
+    const matchMediaOriginal = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    try {
+      const feedbackCompleto: FeedbackAtivo = {
+        avisoTarefa: {
+          id: 'ev-rm',
+          quantidadeConcluida: 1,
+          feitasHoje: 1,
+          totalHoje: 2,
+        },
+        marcos: [
+          {
+            id: 'm-rm',
+            objetivoId: 'obj-1',
+            tituloObjetivo: 'Arquitetura',
+            marco: 50,
+            percentualAtual: 50,
+          },
+        ],
+        celebracoes: [
+          {
+            conquistaId: 'c-rm',
+            objetivoId: 'obj-1',
+            tituloObjetivo: 'Arquitetura',
+            ehMeta: false,
+            recompensa: null,
+            resumo: { tarefas: 2, dias: 1, ritmoMedio: 2 },
+          },
+        ],
+      };
+
+      const { container, rerender } = render(
+        <Celebracao
+          feedback={feedbackCompleto}
+          preferenciaAnimacoes="normal"
+          aoDispensarTarefa={vi.fn()}
+          aoDispensarMarco={vi.fn()}
+          aoDispensarCelebracao={vi.fn()}
+          aoSalvarReflexao={vi.fn()}
+        />,
+      );
+
+      const regiao = screen.getByRole('region', {
+        name: /Celebração de Arquitetura/i,
+      });
+      expect(regiao.getAttribute('data-animacao')).toBe('reduzida');
+      expect(container.querySelector('[class*="animacao-"]')).toBeNull();
+      expect(
+        container.querySelector('.brilho-celebracao-estatico'),
+      ).not.toBeNull();
+
+      rerender(
+        <Celebracao
+          feedback={feedbackCompleto}
+          preferenciaAnimacoes="desligada"
+          aoDispensarTarefa={vi.fn()}
+          aoDispensarMarco={vi.fn()}
+          aoDispensarCelebracao={vi.fn()}
+          aoSalvarReflexao={vi.fn()}
+        />,
+      );
+
+      expect(
+        screen
+          .getByRole('region', { name: /Celebração de Arquitetura/i })
+          .getAttribute('data-animacao'),
+      ).toBe('desligada');
+      expect(container.querySelector('[class*="animacao-"]')).toBeNull();
+      expect(container.querySelector('.brilho-celebracao-estatico')).toBeNull();
+    } finally {
+      window.matchMedia = matchMediaOriginal;
+    }
+  });
 });

@@ -1,0 +1,389 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { App } from './App';
+import { ambiente } from './config/ambiente';
+import { formatarDataLocal } from './dominio/datas';
+
+function dataDaquiADias(dias: number): string {
+  const agora = new Date();
+  return formatarDataLocal(
+    new Date(
+      agora.getFullYear(),
+      agora.getMonth(),
+      agora.getDate() + dias,
+      12,
+    ),
+  );
+}
+
+function temAlvoMinimo44px(elemento: HTMLElement, exigirLargura = false): boolean {
+  const temAltura =
+    elemento.classList.contains('h-11') ||
+    elemento.classList.contains('min-h-[44px]');
+  if (!exigirLargura) {
+    return temAltura;
+  }
+  const temLargura =
+    elemento.classList.contains('w-11') ||
+    elemento.classList.contains('min-w-[44px]');
+  return temAltura && temLargura;
+}
+
+describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.location.hash = '#/';
+  });
+
+  it('expõe controles de zoom do Mapa com rótulos acessíveis em português e alvos de 44px', () => {
+    render(<App />);
+
+    const controles = screen.getByLabelText(/Controles de visualização do Mapa/i);
+    const aproximar = within(controles).getByRole('button', {
+      name: /Aproximar zoom/i,
+    });
+    const afastar = within(controles).getByRole('button', {
+      name: /Afastar zoom/i,
+    });
+    const ajustar = within(controles).getByRole('button', {
+      name: /Ajustar visualização/i,
+    });
+
+    for (const botao of [aproximar, afastar, ajustar]) {
+      expect(temAlvoMinimo44px(botao, true)).toBe(true);
+    }
+  });
+
+  it('garante alvos de toque >= 44px em atalhos de Hoje e PainelResumo e contraste AA em pílulas neutras', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const prazo = dataDaquiADias(1);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Projeto Principal',
+            paiId: null,
+            importancia: 5,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 4,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:00:00.000Z',
+          },
+          {
+            id: 'obj-2',
+            titulo: 'Leitura Extra',
+            paiId: null,
+            importancia: 2,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 4,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:05:00.000Z',
+          },
+        ],
+        tarefas: [
+          ...Array.from({ length: 4 }, (_, i) => ({
+            id: `t1-${i + 1}`,
+            objetivoId: 'obj-1',
+            unidade: i + 1,
+            parte: 1,
+            titulo: `Principal ${i + 1}`,
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          })),
+          ...Array.from({ length: 4 }, (_, i) => ({
+            id: `t2-${i + 1}`,
+            objetivoId: 'obj-2',
+            unidade: i + 1,
+            parte: 1,
+            titulo: `Extra ${i + 1}`,
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          })),
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 2 },
+      }),
+    );
+
+    // 1. Verifica contraste das pílulas neutras no Mapa (NoObjetivo, PainelObjetivo, PainelTarefa)
+    render(<App />);
+    const pilulaImp = screen.getByText('Imp. 5/5').closest('span');
+    expect(pilulaImp?.parentElement?.className).toContain('text-text');
+    expect(pilulaImp?.parentElement?.className).not.toContain('text-text-2');
+
+    fireEvent.click(screen.getByRole('button', { name: /Projeto Principal/i }));
+    const painelObjetivo = screen.getByRole('complementary', {
+      name: /Detalhes do objetivo/i,
+    });
+    const pilulaAtivo = within(painelObjetivo).getByText('Ativo');
+    expect(pilulaAtivo.className).toContain('text-text');
+    expect(pilulaAtivo.className).not.toContain('text-text-2');
+
+    fireEvent.click(screen.getByRole('button', { name: /Principal 1/i }));
+    const painelTarefa = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    const pilulaPendente = within(painelTarefa).getByText('Pendente');
+    expect(pilulaPendente.className).toContain('text-text');
+    expect(pilulaPendente.className).not.toContain('text-text-2');
+
+    // 2. Verifica alvo >= 44px no link "Ajustar capacidade" dentro do PainelResumo
+    await user.click(screen.getByRole('button', { name: /Resumo/i }));
+    const painelResumo = screen.getByRole('complementary', {
+      name: /Resumo de prioridade/i,
+    });
+    const linkCapacidade = within(painelResumo).getByRole('link', {
+      name: /Ajustar capacidade/i,
+    });
+    expect(temAlvoMinimo44px(linkCapacidade)).toBe(true);
+
+    // 3. Verifica alvo >= 44px no link "Ajustar no Mapa" no aviso de sobrecarga em Hoje
+    const nav = screen.getByRole('navigation', { name: /Navegação principal/i });
+    await user.click(within(nav).getByRole('link', { name: /Hoje/i }));
+    const linkAjustarMapa = screen.getByRole('link', {
+      name: /Ajustar no Mapa/i,
+    });
+    expect(temAlvoMinimo44px(linkAjustarMapa)).toBe(true);
+  });
+
+  it('desativa transições animadas das barras de progresso no Mapa quando animações estão desligadas ou reduzidas', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Meta Calma',
+            paiId: null,
+            importancia: 3,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: hoje,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 't-1',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Tarefa 1',
+            dataPlanejada: hoje,
+            status: 'feita',
+            concluidaEm: '2026-12-01T10:00:00.000Z',
+          },
+          {
+            id: 't-2',
+            objetivoId: 'obj-1',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Tarefa 2',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6, animacoes: 'desligada' },
+      }),
+    );
+
+    render(<App />);
+
+    // NoObjetivo
+    const botaoObjetivo = screen.getByRole('button', { name: /Meta Calma/i });
+    expect(botaoObjetivo.querySelector('.transition-all')).toBeNull();
+
+    // PainelObjetivo
+    fireEvent.click(botaoObjetivo);
+    const painelObjetivo = screen.getByRole('complementary', {
+      name: /Detalhes do objetivo/i,
+    });
+    const barraObjetivo = within(painelObjetivo).getByRole('progressbar');
+    expect(barraObjetivo.querySelector('.transition-all')).toBeNull();
+
+    // PainelResumo
+    await user.click(screen.getByRole('button', { name: /Resumo/i }));
+    const painelResumo = screen.getByRole('complementary', {
+      name: /Resumo de prioridade/i,
+    });
+    expect(painelResumo.querySelector('.transition-all')).toBeNull();
+  });
+
+  it('executa todo o fluxo do Mapa 100% por teclado/formulário com labels em todos os campos, nomes em todos os botões e contenção contra overflow em 380px', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<App />);
+
+    function verificarAcessibilidadeControles(raiz: ParentNode) {
+      const campos = raiz.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
+        'input:not([type="hidden"]), select, textarea',
+      );
+      for (const campo of campos) {
+        const temLabelFor =
+          Boolean(campo.id) &&
+          document.querySelector(`label[for="${CSS.escape(campo.id)}"]`) !==
+            null;
+        const temLabelPai = campo.closest('label') !== null;
+        const temAria =
+          Boolean(campo.getAttribute('aria-label')?.trim()) ||
+          Boolean(campo.getAttribute('aria-labelledby')?.trim());
+        expect(
+          temLabelFor || temLabelPai || temAria,
+          `Campo sem label associado: ${campo.outerHTML}`,
+        ).toBe(true);
+      }
+
+      const botoes = raiz.querySelectorAll<HTMLButtonElement>('button');
+      for (const botao of botoes) {
+        const texto = botao.textContent?.trim() ?? '';
+        const aria = botao.getAttribute('aria-label')?.trim() ?? '';
+        expect(
+          texto.length > 0 || aria.length > 0,
+          `Botão sem nome acessível: ${botao.outerHTML}`,
+        ).toBe(true);
+      }
+    }
+
+    // Toolbar do Mapa usa rounded-card no mobile (380px) para não cortar botões ao quebrar linha
+    const toolbar = screen.getByRole('toolbar', { name: /Ações do Mapa/i });
+    expect(toolbar.classList.contains('rounded-card')).toBe(true);
+    expect(toolbar.classList.contains('rounded-pill')).toBe(false);
+    verificarAcessibilidadeControles(container);
+
+    // 1. Criar Meta raiz pelo formulário
+    await user.click(screen.getByRole('button', { name: /Novo objetivo/i }));
+    const painelNovo = screen.getByRole('complementary', {
+      name: /Novo objetivo/i,
+    });
+    expect(painelNovo.querySelector('.overflow-x-hidden')).not.toBeNull();
+    verificarAcessibilidadeControles(painelNovo);
+
+    await user.type(
+      within(painelNovo).getByLabelText(/Título do objetivo/i),
+      'Meta Carreira',
+    );
+    await user.click(
+      within(painelNovo).getByRole('radio', {
+        name: /Sem tarefas iniciais/i,
+      }),
+    );
+    await user.click(
+      within(painelNovo).getByRole('button', { name: /Criar objetivo/i }),
+    );
+
+    // 2. Criar Objetivo filho vinculado à Meta Carreira
+    await user.click(screen.getByRole('button', { name: /Novo objetivo/i }));
+    const painelFilho = screen.getByRole('complementary', {
+      name: /Novo objetivo/i,
+    });
+    await user.type(
+      within(painelFilho).getByLabelText(/Título do objetivo/i),
+      'Estudar Arquitetura',
+    );
+    await user.selectOptions(
+      within(painelFilho).getByLabelText(/Meta principal/i),
+      within(painelFilho).getByRole('option', { name: 'Meta Carreira' }),
+    );
+    await user.clear(
+      within(painelFilho).getByLabelText(/Quantidade de tarefas/i),
+    );
+    await user.type(
+      within(painelFilho).getByLabelText(/Quantidade de tarefas/i),
+      '2',
+    );
+    await user.click(
+      within(painelFilho).getByRole('button', { name: /Criar objetivo/i }),
+    );
+
+    // 3. Desvincular e revincular Objetivo <-> Meta pelo PainelObjetivo (teclado/formulário)
+    const botaoFilho = screen.getByRole('button', {
+      name: /Estudar Arquitetura/i,
+    });
+    fireEvent.click(botaoFilho);
+    const painelObjetivo = screen.getByRole('complementary', {
+      name: /Detalhes do objetivo/i,
+    });
+    expect(painelObjetivo.querySelector('.overflow-x-hidden')).not.toBeNull();
+    verificarAcessibilidadeControles(painelObjetivo);
+
+    await user.selectOptions(
+      within(painelObjetivo).getByLabelText(/Meta principal/i),
+      '',
+    );
+    await user.click(
+      within(painelObjetivo).getByRole('button', { name: /Salvar alterações/i }),
+    );
+    await user.click(
+      within(painelObjetivo).getByRole('button', { name: /^Distribuir$/i }),
+    );
+    await user.keyboard('{Escape}');
+
+    // 4. Criar tarefa livre, vincular ao objetivo e desligar pelo PainelTarefa
+    await user.click(screen.getByRole('button', { name: /Nova tarefa/i }));
+    const painelTarefa = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    expect(painelTarefa.querySelector('.overflow-x-hidden')).not.toBeNull();
+    verificarAcessibilidadeControles(painelTarefa);
+
+    await user.selectOptions(
+      within(painelTarefa).getByLabelText(/^Objetivo$/i),
+      within(painelTarefa).getByRole('option', { name: 'Estudar Arquitetura' }),
+    );
+    await user.click(
+      within(painelTarefa).getByRole('button', { name: /Salvar alterações/i }),
+    );
+    await user.click(
+      within(painelTarefa).getByRole('button', {
+        name: /Desligar do objetivo/i,
+      }),
+    );
+    await user.keyboard('{Escape}');
+
+    // 5. Organizar por dia + conferir PainelSelecaoLote, Hoje e Ajustes
+    await user.click(
+      screen.getByRole('button', { name: /Organizar por dia/i }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: /Selecionar vários/i }),
+    );
+    const painelLote = screen.getByRole('complementary', {
+      name: /Seleção em lote/i,
+    });
+    expect(painelLote.querySelector('.overflow-x-hidden')).not.toBeNull();
+    verificarAcessibilidadeControles(painelLote);
+    await user.keyboard('{Escape}');
+
+    const nav = screen.getByRole('navigation', { name: /Navegação principal/i });
+    await user.click(within(nav).getByRole('link', { name: /Hoje/i }));
+    verificarAcessibilidadeControles(container);
+
+    await user.click(within(nav).getByRole('link', { name: /Ajustes/i }));
+    verificarAcessibilidadeControles(container);
+  });
+});
