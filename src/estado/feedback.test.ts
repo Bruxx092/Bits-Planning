@@ -172,4 +172,64 @@ describe('providerReducer (feedback de transições)', () => {
     atual = providerReducer(atual, { kind: 'DISPENSAR_CELEBRACAO' });
     expect(atual.feedback).toEqual(FEEDBACK_VAZIO);
   });
+
+  it('gera celebrações do filho e da meta pai com resumo real das tarefas ao concluir objetivo filho em cascata (#40)', () => {
+    let seq = 0;
+    const criarIdConquista = () => `conq-${++seq}`;
+    let atual = criarEstadoComMetaEFilho();
+
+    atual = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-03',
+      eventoId: 'ev-concluir-obj',
+      acao: {
+        type: 'CONCLUIR_OBJETIVO',
+        payload: {
+          objetivoId: 'obj-1',
+          concluidaEm: '2026-12-03T15:00:00.000Z',
+          hoje: '2026-12-03',
+          criarIdConquista,
+        },
+      },
+    });
+
+    expect(atual.feedback.avisoTarefa).toBeNull();
+    expect(
+      atual.feedback.celebracoes.map((c) => ({
+        objetivoId: c.objetivoId,
+        ehMeta: c.ehMeta,
+        tarefasNoResumo: c.resumo.tarefas,
+      })),
+    ).toEqual([
+      { objetivoId: 'obj-1', ehMeta: false, tarefasNoResumo: 2 },
+      { objetivoId: 'meta-1', ehMeta: true, tarefasNoResumo: 2 },
+    ]);
+
+    // Retomar e concluir novamente a meta não duplica celebrações nem conquistas
+    atual = providerReducer(atual, { kind: 'DISPENSAR_CELEBRACAO' });
+    atual = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-04',
+      acao: {
+        type: 'RETOMAR_OBJETIVO',
+        payload: { objetivoId: 'meta-1' },
+      },
+    });
+    atual = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-04',
+      acao: {
+        type: 'CONCLUIR_OBJETIVO',
+        payload: {
+          objetivoId: 'meta-1',
+          concluidaEm: '2026-12-04T15:00:00.000Z',
+          hoje: '2026-12-04',
+          criarIdConquista,
+        },
+      },
+    });
+
+    expect(atual.feedback.celebracoes).toHaveLength(0);
+    expect(atual.estado.conquistas).toHaveLength(2);
+  });
 });

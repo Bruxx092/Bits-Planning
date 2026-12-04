@@ -72,7 +72,7 @@ export function indexarHierarquiaObjetivos(
   return { porId, filhosPorPai, raizes };
 }
 
-function coletarIdsSubarvore(
+export function coletarIdsSubarvore(
   raizId: string,
   objetivos: readonly Objetivo[],
 ): Set<string> {
