@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Circle,
   LayoutGrid,
   PauseCircle,
@@ -27,7 +29,9 @@ import type {
 import type { ResultadoDistribuicaoObjetivo } from '../estado/contexto';
 import { AnelDeProgresso } from './AnelDeProgresso';
 import {
+  formatarItensSubarvore,
   formatarRitmoNecessario,
+  formatarRotuloRecolher,
   formatarTarefasRestantes,
 } from './formatadoresHierarquia';
 import { mensagemFalhaReplanejamento } from './mensagensReplanejamento';
@@ -53,6 +57,9 @@ interface PainelObjetivoProps {
   readonly temTarefasDiretas?: boolean;
   readonly direcaoLayout?: DirecaoLayoutMapa;
   readonly quantidadeFilhos?: number;
+  readonly recolhido?: boolean;
+  readonly quantidadeObjetivosDescendentes?: number;
+  readonly quantidadeTarefasSubarvore?: number;
   readonly marcoRecente?: boolean;
   readonly modoAnimacao?: PreferenciaAnimacoes;
   readonly erroExterno?: string | null;
@@ -63,6 +70,7 @@ interface PainelObjetivoProps {
     objetivoId: string,
     direcao: DirecaoLayoutMapa,
   ) => void;
+  readonly aoAlternarRecolhimento?: (objetivoId: string) => void;
   readonly aoPausar: (objetivoId: string) => void;
   readonly aoRetomar: (objetivoId: string) => void;
   readonly aoConcluir: (objetivoId: string) => void;
@@ -107,6 +115,9 @@ export function PainelObjetivo({
   temTarefasDiretas,
   direcaoLayout = DIRECAO_LAYOUT_PADRAO,
   quantidadeFilhos = 0,
+  recolhido = false,
+  quantidadeObjetivosDescendentes = 0,
+  quantidadeTarefasSubarvore = 0,
   marcoRecente = false,
   modoAnimacao = 'normal',
   erroExterno = null,
@@ -114,6 +125,7 @@ export function PainelObjetivo({
   aoAdicionarTarefa,
   aoDistribuir,
   aoOrganizarTarefas,
+  aoAlternarRecolhimento,
   aoPausar,
   aoRetomar,
   aoConcluir,
@@ -244,6 +256,18 @@ export function PainelObjetivo({
     temTarefasDiretas !== undefined ? temTarefasDiretas : progresso.total > 0;
   const temFilhos = quantidadeFilhos > 0;
   const temItensParaOrganizar = temTarefasParaOrganizar || temFilhos;
+  const temItensParaRecolher =
+    quantidadeObjetivosDescendentes > 0 || quantidadeTarefasSubarvore > 0;
+  const mostrarBotaoRecolher =
+    aoAlternarRecolhimento !== undefined && temItensParaRecolher;
+  const resumoItensSubarvore = formatarItensSubarvore(
+    quantidadeObjetivosDescendentes,
+    quantidadeTarefasSubarvore,
+  );
+  const rotuloRecolherSubarvore = formatarRotuloRecolher(
+    quantidadeObjetivosDescendentes,
+    quantidadeTarefasSubarvore,
+  );
   const legendaDirecao =
     temFilhos && temTarefasParaOrganizar
       ? 'Direção dos objetivos e tarefas no Mapa'
@@ -560,38 +584,73 @@ export function PainelObjetivo({
           </button>
         </form>
 
-        {aoOrganizarTarefas && (
+        {(aoOrganizarTarefas || mostrarBotaoRecolher) && (
           <section
             aria-label="Organização dos itens no Mapa"
             className="flex flex-col gap-3 border-t-[length:var(--hairline)] border-border pt-4"
           >
-            <SeletorDirecaoMapa
-              nomeGrupo="painel-objetivo-direcao-layout"
-              legenda={legendaDirecao}
-              valor={direcaoSelecionada}
-              aoAlterar={(direcao) => {
-                setDirecaoSelecionada(direcao);
-                setAvisoOrganizacao(null);
-              }}
-            />
+            {aoOrganizarTarefas && (
+              <>
+                <SeletorDirecaoMapa
+                  nomeGrupo="painel-objetivo-direcao-layout"
+                  legenda={legendaDirecao}
+                  valor={direcaoSelecionada}
+                  aoAlterar={(direcao) => {
+                    setDirecaoSelecionada(direcao);
+                    setAvisoOrganizacao(null);
+                  }}
+                />
 
-            <button
-              type="button"
-              disabled={!temItensParaOrganizar}
-              onClick={aoClicarOrganizarTarefas}
-              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <LayoutGrid size={16} strokeWidth={1.5} aria-hidden="true" />
-              {rotuloBotaoOrganizar}
-            </button>
+                <button
+                  type="button"
+                  disabled={!temItensParaOrganizar}
+                  onClick={aoClicarOrganizarTarefas}
+                  className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <LayoutGrid size={16} strokeWidth={1.5} aria-hidden="true" />
+                  {rotuloBotaoOrganizar}
+                </button>
 
-            {avisoOrganizacao && (
-              <p
-                role="status"
-                className="rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 py-2.5 text-xs text-text-2"
+                {avisoOrganizacao && (
+                  <p
+                    role="status"
+                    className="rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 py-2.5 text-xs text-text-2"
+                  >
+                    {avisoOrganizacao}
+                  </p>
+                )}
+              </>
+            )}
+
+            {mostrarBotaoRecolher && (
+              <button
+                type="button"
+                aria-expanded={!recolhido}
+                onClick={() => aoAlternarRecolhimento(objetivo.id)}
+                className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 py-2 text-center text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
               >
-                {avisoOrganizacao}
-              </p>
+                {recolhido ? (
+                  <>
+                    <ChevronDown
+                      size={16}
+                      strokeWidth={1.5}
+                      className="shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>Mostrar {resumoItensSubarvore} no Mapa</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronUp
+                      size={16}
+                      strokeWidth={1.5}
+                      className="shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>Recolher {rotuloRecolherSubarvore} no Mapa</span>
+                  </>
+                )}
+              </button>
             )}
           </section>
         )}

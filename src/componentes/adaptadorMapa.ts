@@ -7,6 +7,7 @@ import {
 import {
   ALTURA_OBJETIVO_MAPA,
   ALTURA_TAREFA_MAPA,
+  calcularVisibilidadeMapa,
   chaveNoObjetivo,
   chaveNoTarefa,
   encontrarUltimaTarefaPorObjetivo,
@@ -115,6 +116,9 @@ export interface DadosNoObjetivo extends Record<string, unknown> {
   readonly urgencia: NivelUrgencia | null;
   readonly temPendentes: boolean;
   readonly temTarefasDiretas: boolean;
+  readonly recolhido: boolean;
+  readonly quantidadeObjetivosDescendentes: number;
+  readonly quantidadeTarefasSubarvore: number;
   readonly selecionado: boolean;
   readonly modoSelecaoMultipla: boolean;
   readonly marcoRecente: boolean;
@@ -125,6 +129,7 @@ export interface DadosNoObjetivo extends Record<string, unknown> {
   ) => void;
   readonly aoDistribuir: (objetivoId: string) => void;
   readonly aoAdicionarTarefa?: (objetivoId: string) => void;
+  readonly aoAlternarRecolhimento?: (objetivoId: string) => void;
 }
 
 export interface DadosNoTarefa extends Record<string, unknown> {
@@ -285,6 +290,7 @@ export interface EntradaElementosMapa {
   ) => void;
   readonly aoDistribuirObjetivo: (objetivoId: string) => void;
   readonly aoAdicionarTarefaNoObjetivo?: (objetivoId: string) => void;
+  readonly aoAlternarRecolhimentoObjetivo?: (objetivoId: string) => void;
 }
 
 export interface ElementosMapa {
@@ -306,6 +312,7 @@ export function construirElementosMapa({
   aoSelecionarTarefa,
   aoDistribuirObjetivo,
   aoAdicionarTarefaNoObjetivo,
+  aoAlternarRecolhimentoObjetivo,
 }: EntradaElementosMapa): ElementosMapa {
   const posicoesFallback = organizarPorDia({
     objetivos: estado.objetivos,
@@ -348,10 +355,25 @@ export function construirElementosMapa({
     }
   }
 
+  const recolhidosSet = new Set(estado.mapa.recolhidos ?? []);
+  const {
+    objetivosOcultos,
+    tarefasOcultas,
+    contagemSubarvorePorObjetivo,
+  } = calcularVisibilidadeMapa({
+    objetivos: estado.objetivos,
+    tarefas: estado.tarefas,
+    recolhidos: estado.mapa.recolhidos,
+  });
+
   const nodes: NoMapa[] = [];
   const edges: Edge[] = [];
 
   for (const objetivo of estado.objetivos) {
+    if (objetivosOcultos.has(objetivo.id)) {
+      continue;
+    }
+
     const chave = chaveNoObjetivo(objetivo.id);
     const temPendentesDiretas = estado.tarefas.some(
       (tarefa) =>
@@ -374,6 +396,10 @@ export function construirElementosMapa({
       estado.mapa.posicoes[chave] ??
       posicoesFallback[chave] ?? { x: 0, y: 0 };
     const selecionado = nosSelecionados.has(chave);
+    const resumoSubarvore = contagemSubarvorePorObjetivo.get(objetivo.id) ?? {
+      objetivosDescendentes: 0,
+      tarefasSubarvore: 0,
+    };
 
     nodes.push({
       id: chave,
@@ -391,6 +417,9 @@ export function construirElementosMapa({
         urgencia: urgenciaPorObjetivo.get(objetivo.id) ?? null,
         temPendentes: temPendentesDiretas,
         temTarefasDiretas: ultimaTarefaPorObjetivo.has(objetivo.id),
+        recolhido: recolhidosSet.has(objetivo.id),
+        quantidadeObjetivosDescendentes: resumoSubarvore.objetivosDescendentes,
+        quantidadeTarefasSubarvore: resumoSubarvore.tarefasSubarvore,
         selecionado,
         modoSelecaoMultipla,
         marcoRecente: marcosRecentesIds?.has(objetivo.id) ?? false,
@@ -398,10 +427,15 @@ export function construirElementosMapa({
         aoSelecionar: aoSelecionarObjetivo,
         aoDistribuir: aoDistribuirObjetivo,
         aoAdicionarTarefa: aoAdicionarTarefaNoObjetivo,
+        aoAlternarRecolhimento: aoAlternarRecolhimentoObjetivo,
       },
     });
 
-    if (objetivo.paiId !== null && idsObjetivos.has(objetivo.paiId)) {
+    if (
+      objetivo.paiId !== null &&
+      idsObjetivos.has(objetivo.paiId) &&
+      !objetivosOcultos.has(objetivo.paiId)
+    ) {
       const origem = chaveNoObjetivo(objetivo.paiId);
       const posOrigem =
         posicoesArrasto[origem] ??
@@ -430,6 +464,10 @@ export function construirElementosMapa({
   }
 
   for (const tarefa of estado.tarefas) {
+    if (tarefasOcultas.has(tarefa.id)) {
+      continue;
+    }
+
     const chave = chaveNoTarefa(tarefa.id);
     const position =
       posicoesArrasto[chave] ??
