@@ -8,6 +8,7 @@ import type {
 import type {
   DataLocal,
   DiaDaSemana,
+  DirecaoLayoutMapa,
   EstadoApp,
   ImportanciaObjetivo,
   PosicaoMapa,
@@ -131,6 +132,14 @@ export interface ValorAppContext {
   readonly moverNo: (chaveNo: string, posicao: PosicaoMapa) => void;
   readonly moverNos: (posicoes: Readonly<Record<string, PosicaoMapa>>) => void;
   readonly organizarMapaPorDia: () => void;
+  readonly organizarObjetivoNoMapa: (
+    objetivoId: string,
+    direcao?: DirecaoLayoutMapa,
+  ) => void;
+  readonly organizarSelecaoNoMapa: (
+    chavesSelecionadas: readonly string[],
+    direcao: DirecaoLayoutMapa,
+  ) => void;
   readonly distribuirObjetivo: (
     objetivoId: string,
   ) => ResultadoDistribuicaoObjetivo;

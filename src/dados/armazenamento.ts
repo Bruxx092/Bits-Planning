@@ -1,9 +1,11 @@
 import { ambiente } from '../config/ambiente';
 import { normalizarPreferenciaAnimacoes } from '../dominio/conquistas';
 import { podeSerFilho } from '../dominio/hierarquia';
+import { ehDirecaoLayoutMapa } from '../dominio/mapa';
 import { normalizarImportancia } from '../dominio/prioridade';
 import type {
   Conquista,
+  DirecaoLayoutMapa,
   EstadoApp,
   MarcoConquista,
   Objetivo,
@@ -70,6 +72,25 @@ function sanitizarPosicoes(bruto: unknown): Record<string, PosicaoMapa> {
   }
 
   return posicoes;
+}
+
+function sanitizarDirecoes(
+  bruto: unknown,
+): Record<string, DirecaoLayoutMapa> | undefined {
+  if (typeof bruto !== 'object' || bruto === null || Array.isArray(bruto)) {
+    return undefined;
+  }
+
+  const direcoes: Record<string, DirecaoLayoutMapa> = {};
+  let temAlguma = false;
+  for (const [chave, valor] of Object.entries(bruto)) {
+    if (ehDirecaoLayoutMapa(valor)) {
+      direcoes[chave] = valor;
+      temAlguma = true;
+    }
+  }
+
+  return temAlguma ? direcoes : undefined;
 }
 
 function sanitizarTextoOpcional(bruto: unknown): string | null {
@@ -192,12 +213,15 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
     );
   }
 
+  const direcoesSanitizadas = sanitizarDirecoes(mapaBruto.direcoes);
+
   return {
     versao: 1,
     objetivos: objetivosNormalizados,
     tarefas: dados.tarefas as Tarefa[],
     mapa: {
       posicoes: sanitizarPosicoes(mapaBruto.posicoes),
+      ...(direcoesSanitizadas ? { direcoes: direcoesSanitizadas } : {}),
     },
     conquistas: sanitizarConquistas(dados.conquistas),
     configuracoes: {

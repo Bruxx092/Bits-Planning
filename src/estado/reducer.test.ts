@@ -598,7 +598,7 @@ describe('estadoReducer — tarefas livres e conexões (T26)', () => {
     expect(semPosicao.tarefas[1]?.titulo).toBe('Nova tarefa');
     expect(semPosicao.mapa.posicoes['tar:tar-livre-2']).toEqual({
       x: 320,
-      y: 240,
+      y: 410,
     });
     expect(semPosicao.mapa.posicoes['tar:tar-livre-1']).toEqual({
       x: 413,
@@ -1489,5 +1489,169 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
       },
     });
     expect(semMudanca).toBe(estado);
+  });
+
+  it('ORGANIZAR_OBJETIVO organiza apenas o objetivo na direção escolhida, preserva direção em ações do mapa e limpa ao excluir (#33)', () => {
+    const base = criarEstadoInicial();
+    let seq = 0;
+    const criarId = () => `tar-${++seq}`;
+
+    let estado = estadoReducer(base, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-a',
+        titulo: 'Objetivo A',
+        plano: { modo: 'quantidade', quantidadeTarefas: 2 },
+        prazo: '2026-12-02',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+        criarIdTarefa: criarId,
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-b',
+        titulo: 'Objetivo B',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-02',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+        criarIdTarefa: criarId,
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_TAREFA_LIVRE',
+      payload: {
+        idTarefa: 'solta-1',
+        titulo: 'Solta',
+        posicao: { x: 900, y: 700 },
+      },
+    });
+    // Move obj-a e obj-b para posições customizadas
+    estado = estadoReducer(estado, {
+      type: 'MOVER_NOS',
+      payload: {
+        posicoes: {
+          'obj:obj-a': { x: 150, y: 80 },
+          'obj:obj-b': { x: 600, y: 400 },
+          'tar:tar-3': { x: 920, y: 420 },
+        },
+      },
+    });
+
+    estado = estadoReducer(estado, {
+      type: 'ORGANIZAR_OBJETIVO',
+      payload: {
+        objetivoId: 'obj-a',
+        direcao: 'abaixo',
+      },
+    });
+
+    expect(estado.mapa.direcoes).toEqual({ 'obj-a': 'abaixo' });
+    expect(estado.mapa.posicoes['obj:obj-a']).toEqual({ x: 150, y: 80 });
+    expect(estado.mapa.posicoes['tar:tar-1']).toEqual({ x: 182, y: 400 });
+    expect(estado.mapa.posicoes['tar:tar-2']).toEqual({ x: 182, y: 490 });
+    // Outros nós permanecem intactos
+    expect(estado.mapa.posicoes['obj:obj-b']).toEqual({ x: 600, y: 400 });
+    expect(estado.mapa.posicoes['tar:tar-3']).toEqual({ x: 920, y: 420 });
+    expect(estado.mapa.posicoes['tar:solta-1']).toEqual({ x: 900, y: 700 });
+
+    // MOVER_NO preserva mapa.direcoes
+    estado = estadoReducer(estado, {
+      type: 'MOVER_NO',
+      payload: {
+        chaveNo: 'obj:obj-a',
+        posicao: { x: 200, y: 100 },
+      },
+    });
+    expect(estado.mapa.direcoes).toEqual({ 'obj-a': 'abaixo' });
+
+    // DISTRIBUIR_OBJETIVO mantém a direção salva do objetivo
+    estado = estadoReducer(estado, {
+      type: 'DISTRIBUIR_OBJETIVO',
+      payload: {
+        objetivoId: 'obj-a',
+        hoje: '2026-12-01',
+      },
+    });
+    expect(estado.mapa.direcoes).toEqual({ 'obj-a': 'abaixo' });
+    expect(estado.mapa.posicoes['tar:tar-1']).toEqual({ x: 232, y: 420 });
+    expect(estado.mapa.posicoes['tar:tar-2']).toEqual({ x: 232, y: 510 });
+
+    // ORGANIZAR_POR_DIA respeita mapa.direcoes
+    estado = estadoReducer(estado, { type: 'ORGANIZAR_POR_DIA' });
+    expect(estado.mapa.direcoes).toEqual({ 'obj-a': 'abaixo' });
+    expect(estado.mapa.posicoes['obj:obj-a']).toEqual({ x: 0, y: 0 });
+    expect(estado.mapa.posicoes['tar:tar-1']).toEqual({ x: 32, y: 320 });
+    expect(estado.mapa.posicoes['tar:tar-2']).toEqual({ x: 32, y: 410 });
+    expect(estado.mapa.posicoes['obj:obj-b']).toEqual({ x: 0, y: 560 });
+
+    // EXCLUIR_OBJETIVO limpa a entrada de direcoes do objetivo removido
+    estado = estadoReducer(estado, {
+      type: 'EXCLUIR_OBJETIVO',
+      payload: { objetivoId: 'obj-a' },
+    });
+    expect(estado.mapa.direcoes).toBeUndefined();
+  });
+
+  it('ORGANIZAR_SELECAO organiza apenas os nós selecionados na direção escolhida e atualiza direção dos objetivos selecionados (#33)', () => {
+    const base = criarEstadoInicial();
+    let seq = 0;
+    const criarId = () => `tar-${++seq}`;
+
+    let estado = estadoReducer(base, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-a',
+        titulo: 'Objetivo A',
+        plano: { modo: 'quantidade', quantidadeTarefas: 2 },
+        prazo: '2026-12-02',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+        criarIdTarefa: criarId,
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_TAREFA_LIVRE',
+      payload: {
+        idTarefa: 'solta-1',
+        titulo: 'Solta 1',
+        posicao: { x: 100, y: 600 },
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_TAREFA_LIVRE',
+      payload: {
+        idTarefa: 'solta-2',
+        titulo: 'Solta 2',
+        posicao: { x: 500, y: 600 },
+      },
+    });
+
+    // Organiza só as duas tarefas soltas selecionadas em coluna abaixo sem tocar em obj-a
+    const posTar1Antes = estado.mapa.posicoes['tar:tar-1'];
+    estado = estadoReducer(estado, {
+      type: 'ORGANIZAR_SELECAO',
+      payload: {
+        chavesSelecionadas: ['tar:solta-1', 'tar:solta-2'],
+        direcao: 'abaixo',
+      },
+    });
+    expect(estado.mapa.posicoes['tar:solta-1']).toEqual({ x: 300, y: 555 });
+    expect(estado.mapa.posicoes['tar:solta-2']).toEqual({ x: 300, y: 645 });
+    expect(estado.mapa.posicoes['tar:tar-1']).toEqual(posTar1Antes);
+
+    // Organiza obj-a selecionado em grade e salva a direção dele
+    estado = estadoReducer(estado, {
+      type: 'ORGANIZAR_SELECAO',
+      payload: {
+        chavesSelecionadas: ['obj:obj-a'],
+        direcao: 'grade',
+      },
+    });
+    expect(estado.mapa.direcoes).toEqual({ 'obj-a': 'grade' });
+    expect(estado.mapa.posicoes['tar:tar-1']).toEqual({ x: 320, y: 94 });
+    expect(estado.mapa.posicoes['tar:tar-2']).toEqual({ x: 540, y: 94 });
   });
 });

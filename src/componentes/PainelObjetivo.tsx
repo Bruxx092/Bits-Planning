@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   CheckCircle2,
   Circle,
+  LayoutGrid,
   PauseCircle,
   PlayCircle,
   Plus,
@@ -13,10 +14,12 @@ import {
   podeSerFilho,
   type ResultadoRitmoNecessario,
 } from '../dominio/hierarquia';
+import { DIRECAO_LAYOUT_PADRAO } from '../dominio/mapa';
 import type { Progresso } from '../dominio/progresso';
 import type {
   DataLocal,
   DiaDaSemana,
+  DirecaoLayoutMapa,
   ImportanciaObjetivo,
   Objetivo,
   PreferenciaAnimacoes,
@@ -28,7 +31,9 @@ import {
   formatarTarefasRestantes,
 } from './formatadoresHierarquia';
 import { mensagemFalhaReplanejamento } from './mensagensReplanejamento';
+import { rotuloDirecaoLayout } from './direcoesMapa';
 import { PainelLateral } from './PainelLateral';
+import { SeletorDirecaoMapa } from './SeletorDirecaoMapa';
 
 export interface DadosEdicaoObjetivo {
   readonly titulo: string;
@@ -45,6 +50,8 @@ interface PainelObjetivoProps {
   readonly progresso: Progresso;
   readonly ritmo?: ResultadoRitmoNecessario;
   readonly temPendentesProprias?: boolean;
+  readonly temTarefasDiretas?: boolean;
+  readonly direcaoLayout?: DirecaoLayoutMapa;
   readonly quantidadeFilhos?: number;
   readonly marcoRecente?: boolean;
   readonly modoAnimacao?: PreferenciaAnimacoes;
@@ -52,6 +59,10 @@ interface PainelObjetivoProps {
   readonly aoSalvar: (dados: DadosEdicaoObjetivo) => void;
   readonly aoAdicionarTarefa?: (objetivoId: string) => void;
   readonly aoDistribuir?: (objetivoId: string) => ResultadoDistribuicaoObjetivo;
+  readonly aoOrganizarTarefas?: (
+    objetivoId: string,
+    direcao: DirecaoLayoutMapa,
+  ) => void;
   readonly aoPausar: (objetivoId: string) => void;
   readonly aoRetomar: (objetivoId: string) => void;
   readonly aoConcluir: (objetivoId: string) => void;
@@ -93,6 +104,8 @@ export function PainelObjetivo({
   progresso,
   ritmo,
   temPendentesProprias,
+  temTarefasDiretas,
+  direcaoLayout = DIRECAO_LAYOUT_PADRAO,
   quantidadeFilhos = 0,
   marcoRecente = false,
   modoAnimacao = 'normal',
@@ -100,6 +113,7 @@ export function PainelObjetivo({
   aoSalvar,
   aoAdicionarTarefa,
   aoDistribuir,
+  aoOrganizarTarefas,
   aoPausar,
   aoRetomar,
   aoConcluir,
@@ -116,8 +130,11 @@ export function PainelObjetivo({
   const [diasAtivos, setDiasAtivos] = useState<DiaDaSemana[]>(() =>
     Array.from(new Set(objetivo.diasAtivos)).sort((a, b) => a - b),
   );
+  const [direcaoSelecionada, setDirecaoSelecionada] =
+    useState<DirecaoLayoutMapa>(direcaoLayout);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [avisoOrganizacao, setAvisoOrganizacao] = useState<string | null>(null);
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
 
   const opcoesMetaPrincipal = objetivos
@@ -223,7 +240,20 @@ export function PainelObjetivo({
     temPendentesProprias !== undefined
       ? temPendentesProprias
       : tarefasRestantes > 0;
+  const temTarefasParaOrganizar =
+    temTarefasDiretas !== undefined ? temTarefasDiretas : progresso.total > 0;
   const erroExibido = erro ?? erroExterno;
+
+  function aoClicarOrganizarTarefas() {
+    if (!aoOrganizarTarefas) {
+      return;
+    }
+
+    aoOrganizarTarefas(objetivo.id, direcaoSelecionada);
+    setAvisoOrganizacao(
+      `Tarefas organizadas (${rotuloDirecaoLayout(direcaoSelecionada)}).`,
+    );
+  }
 
   function aoClicarDistribuir() {
     if (!aoDistribuir) {
@@ -505,6 +535,42 @@ export function PainelObjetivo({
             Salvar alterações
           </button>
         </form>
+
+        {aoOrganizarTarefas && (
+          <section
+            aria-label="Organização das tarefas no Mapa"
+            className="flex flex-col gap-3 border-t-[length:var(--hairline)] border-border pt-4"
+          >
+            <SeletorDirecaoMapa
+              nomeGrupo="painel-objetivo-direcao-layout"
+              legenda="Direção das tarefas no Mapa"
+              valor={direcaoSelecionada}
+              aoAlterar={(direcao) => {
+                setDirecaoSelecionada(direcao);
+                setAvisoOrganizacao(null);
+              }}
+            />
+
+            <button
+              type="button"
+              disabled={!temTarefasParaOrganizar}
+              onClick={aoClicarOrganizarTarefas}
+              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <LayoutGrid size={16} strokeWidth={1.5} aria-hidden="true" />
+              Organizar tarefas
+            </button>
+
+            {avisoOrganizacao && (
+              <p
+                role="status"
+                className="rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 py-2.5 text-xs text-text-2"
+              >
+                {avisoOrganizacao}
+              </p>
+            )}
+          </section>
+        )}
 
         <section
           aria-label="Ações de status do objetivo"

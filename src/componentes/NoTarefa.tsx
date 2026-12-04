@@ -1,7 +1,13 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { CheckCircle2, Clock, Plus } from 'lucide-react';
 import { formatarDataExibicao } from '../dominio/datas';
-import type { NoTarefaFlow } from './adaptadorMapa';
+import {
+  HANDLE_TAREFA_ENTRADA_BAIXO,
+  HANDLE_TAREFA_ENTRADA_DIREITA,
+  HANDLE_TAREFA_ENTRADA_ESQUERDA,
+  HANDLE_TAREFA_ENTRADA_TOPO,
+  type NoTarefaFlow,
+} from './adaptadorMapa';
 
 export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
   const {
@@ -24,12 +30,37 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
   return (
     <div className="relative">
       <Handle
+        id={HANDLE_TAREFA_ENTRADA_ESQUERDA}
         type="target"
         position={Position.Left}
         isConnectableStart
         isConnectableEnd
         aria-label={`Conectar tarefa ${tarefa.titulo} a um objetivo`}
         className="!h-3 !w-3 !border !border-border !bg-surface transition-colors hover:!border-focus"
+      />
+      <Handle
+        id={HANDLE_TAREFA_ENTRADA_DIREITA}
+        type="target"
+        position={Position.Right}
+        isConnectable={false}
+        aria-hidden="true"
+        className="!pointer-events-none !h-2 !w-2 !border-0 !bg-transparent"
+      />
+      <Handle
+        id={HANDLE_TAREFA_ENTRADA_TOPO}
+        type="target"
+        position={Position.Top}
+        isConnectable={false}
+        aria-hidden="true"
+        className="!pointer-events-none !h-2 !w-2 !border-0 !bg-transparent"
+      />
+      <Handle
+        id={HANDLE_TAREFA_ENTRADA_BAIXO}
+        type="target"
+        position={Position.Bottom}
+        isConnectable={false}
+        aria-hidden="true"
+        className="!pointer-events-none !h-2 !w-2 !border-0 !bg-transparent"
       />
 
       <button

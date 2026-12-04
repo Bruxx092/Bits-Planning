@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Link2, Trash2, Unlink } from 'lucide-react';
-import { chaveNoObjetivo, chaveNoTarefa } from '../dominio/mapa';
-import type { Objetivo, Tarefa } from '../dominio/tipos';
+import { Check, LayoutGrid, Link2, Trash2, Unlink } from 'lucide-react';
+import {
+  chaveNoObjetivo,
+  chaveNoTarefa,
+  DIRECAO_LAYOUT_PADRAO,
+} from '../dominio/mapa';
+import type { DirecaoLayoutMapa, Objetivo, Tarefa } from '../dominio/tipos';
 import type { ResultadoConexaoTarefa } from '../estado/contexto';
 import { mensagemFalhaConexaoTarefasLote } from './mensagensConexao';
+import { rotuloDirecaoLayout } from './direcoesMapa';
 import { PainelLateral } from './PainelLateral';
+import { SeletorDirecaoMapa } from './SeletorDirecaoMapa';
 
 interface PainelSelecaoLoteProps {
   readonly objetivos: readonly Objetivo[];
@@ -13,6 +19,10 @@ interface PainelSelecaoLoteProps {
   readonly focarAoAbrir: boolean;
   readonly aoAlternarChave: (chaveNo: string) => void;
   readonly aoLimparSelecao: () => void;
+  readonly aoOrganizarSelecao?: (
+    chavesSelecionadas: readonly string[],
+    direcao: DirecaoLayoutMapa,
+  ) => void;
   readonly aoConectarTarefas: (
     tarefaIds: readonly string[],
     objetivoId: string,
@@ -59,6 +69,7 @@ export function PainelSelecaoLote({
   focarAoAbrir,
   aoAlternarChave,
   aoLimparSelecao,
+  aoOrganizarSelecao,
   aoConectarTarefas,
   aoDesconectarTarefas,
   aoConcluirTarefas,
@@ -68,6 +79,8 @@ export function PainelSelecaoLote({
   const [objetivoDestinoId, setObjetivoDestinoId] = useState(
     objetivos[0]?.id ?? '',
   );
+  const [direcaoSelecionada, setDirecaoSelecionada] =
+    useState<DirecaoLayoutMapa>(DIRECAO_LAYOUT_PADRAO);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
@@ -200,6 +213,19 @@ export function PainelSelecaoLote({
     );
   }
 
+  function aoOrganizarLote() {
+    setErro(null);
+    setConfirmandoExclusao(false);
+    if (!aoOrganizarSelecao || nosSelecionados.size === 0) {
+      return;
+    }
+
+    aoOrganizarSelecao([...nosSelecionados], direcaoSelecionada);
+    setAviso(
+      `Seleção organizada (${rotuloDirecaoLayout(direcaoSelecionada)}).`,
+    );
+  }
+
   const resumo = resumirSelecao(
     tarefasSelecionadas.length,
     objetivosSelecionados.length,
@@ -248,6 +274,32 @@ export function PainelSelecaoLote({
           >
             {aviso}
           </p>
+        )}
+
+        {aoOrganizarSelecao && nosSelecionados.size > 0 && (
+          <section
+            aria-label="Organizar seleção no Mapa"
+            className="flex flex-col gap-3 rounded-card border-[length:var(--hairline)] border-border bg-canvas p-4"
+          >
+            <SeletorDirecaoMapa
+              nomeGrupo="painel-lote-direcao-layout"
+              legenda="Organizar seleção no Mapa"
+              valor={direcaoSelecionada}
+              aoAlterar={(direcao) => {
+                setDirecaoSelecionada(direcao);
+                setAviso(null);
+              }}
+            />
+
+            <button
+              type="button"
+              onClick={aoOrganizarLote}
+              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
+            >
+              <LayoutGrid size={15} strokeWidth={1.5} aria-hidden="true" />
+              Organizar selecionados
+            </button>
+          </section>
         )}
 
         {tarefasSelecionadas.length > 0 && (
