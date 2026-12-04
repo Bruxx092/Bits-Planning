@@ -1010,19 +1010,24 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       });
 
       const chavesSet = new Set(chavesSelecionadas);
-      const objetivosAfetados = estado.objetivos
-        .filter((objetivo) => chavesSet.has(chaveNoObjetivo(objetivo.id)))
-        .map((objetivo) => objetivo.id);
+      const objetivosSelecionados = estado.objetivos.filter((objetivo) =>
+        chavesSet.has(chaveNoObjetivo(objetivo.id)),
+      );
+      const idsObjetivosSelecionados = new Set(
+        objetivosSelecionados.map((objetivo) => objetivo.id),
+      );
+      const raizesSelecionadas = objetivosSelecionados.filter(
+        (objetivo) =>
+          objetivo.paiId === null ||
+          !idsObjetivosSelecionados.has(objetivo.paiId),
+      );
 
       let novasDirecoes = estado.mapa.direcoes;
-      if (objetivosAfetados.length > 0) {
-        const atualizadas: Record<string, DirecaoLayoutMapa> = {
+      if (raizesSelecionadas.length === 1) {
+        novasDirecoes = {
           ...estado.mapa.direcoes,
+          [raizesSelecionadas[0].id]: direcaoFinal,
         };
-        for (const objetivoId of objetivosAfetados) {
-          atualizadas[objetivoId] = direcaoFinal;
-        }
-        novasDirecoes = atualizadas;
       }
 
       return {

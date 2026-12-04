@@ -63,6 +63,441 @@ export interface EntradaOrganizarPorDia {
   readonly direcoes?: Readonly<Record<string, DirecaoLayoutMapa>>;
 }
 
+interface CaixaMapa {
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minY: number;
+  readonly maxY: number;
+  readonly largura: number;
+  readonly altura: number;
+}
+
+interface ItemSubarvoreLayout {
+  readonly objetivoId: string;
+  readonly chaves: readonly string[];
+  readonly posAtual: PosicaoMapa;
+  readonly caixa: CaixaMapa;
+  readonly offsetMinX: number;
+  readonly offsetMinY: number;
+}
+
+function dimensoesDaChave(chave: string): {
+  readonly largura: number;
+  readonly altura: number;
+} {
+  if (chave.startsWith('obj:')) {
+    return { largura: LARGURA_OBJETIVO_MAPA, altura: ALTURA_OBJETIVO_MAPA };
+  }
+  return { largura: LARGURA_TAREFA_MAPA, altura: ALTURA_TAREFA_MAPA };
+}
+
+function calcularCaixaChaves(
+  chaves: readonly string[],
+  posicoes: Readonly<Record<string, PosicaoMapa>>,
+  posicoesFallback: Readonly<Record<string, PosicaoMapa>>,
+): CaixaMapa {
+  let minX = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+
+  for (const chave of chaves) {
+    const pos = posicoes[chave] ?? posicoesFallback[chave] ?? { x: 0, y: 0 };
+    const { largura, altura } = dimensoesDaChave(chave);
+    minX = Math.min(minX, pos.x);
+    maxX = Math.max(maxX, pos.x + largura);
+    minY = Math.min(minY, pos.y);
+    maxY = Math.max(maxY, pos.y + altura);
+  }
+
+  if (!Number.isFinite(minX)) {
+    return { minX: 0, maxX: 0, minY: 0, maxY: 0, largura: 0, altura: 0 };
+  }
+
+  return {
+    minX,
+    maxX,
+    minY,
+    maxY,
+    largura: maxX - minX,
+    altura: maxY - minY,
+  };
+}
+
+function coletarChavesSubarvoreLayout(
+  raizId: string,
+  objetivos: readonly Objetivo[],
+  tarefas: readonly Tarefa[],
+): string[] {
+  const { porId, filhosPorPai } = indexarHierarquiaObjetivos(objetivos);
+  if (!porId.has(raizId)) {
+    return [];
+  }
+
+  const idsObjetivos = new Set<string>([raizId]);
+  const fila: string[] = [raizId];
+
+  while (fila.length > 0) {
+    const atualId = fila.shift();
+    if (atualId === undefined) {
+      continue;
+    }
+    const filhos = filhosPorPai.get(atualId) ?? [];
+    for (const filho of filhos) {
+      if (!idsObjetivos.has(filho.id)) {
+        idsObjetivos.add(filho.id);
+        fila.push(filho.id);
+      }
+    }
+  }
+
+  const chaves: string[] = [];
+  for (const id of idsObjetivos) {
+    chaves.push(chaveNoObjetivo(id));
+  }
+  for (const tarefa of tarefas) {
+    if (tarefa.objetivoId !== null && idsObjetivos.has(tarefa.objetivoId)) {
+      chaves.push(chaveNoTarefa(tarefa.id));
+    }
+  }
+  return chaves;
+}
+
+function medirSubarvoreObjetivo(
+  objetivoId: string,
+  objetivos: readonly Objetivo[],
+  tarefas: readonly Tarefa[],
+  posicoes: Readonly<Record<string, PosicaoMapa>>,
+  posicoesFallback: Readonly<Record<string, PosicaoMapa>>,
+): ItemSubarvoreLayout {
+  const chaves = coletarChavesSubarvoreLayout(objetivoId, objetivos, tarefas);
+  const chaveRaiz = chaveNoObjetivo(objetivoId);
+  const posAtual = posicoes[chaveRaiz] ??
+    posicoesFallback[chaveRaiz] ?? { x: X_OBJETIVO, y: 0 };
+  const caixa = calcularCaixaChaves(chaves, posicoes, posicoesFallback);
+
+  return {
+    objetivoId,
+    chaves,
+    posAtual,
+    caixa,
+    offsetMinX: caixa.minX - posAtual.x,
+    offsetMinY: caixa.minY - posAtual.y,
+  };
+}
+
+function posicionarItemSubarvore(
+  item: ItemSubarvoreLayout,
+  caixaX: number,
+  caixaY: number,
+  posicoesAtuais: Readonly<Record<string, PosicaoMapa>>,
+  posicoesFallback: Readonly<Record<string, PosicaoMapa>>,
+  destino: Record<string, PosicaoMapa>,
+): void {
+  const novoX = Math.round(caixaX - item.offsetMinX);
+  const novoY = Math.round(caixaY - item.offsetMinY);
+  const dx = novoX - item.posAtual.x;
+  const dy = novoY - item.posAtual.y;
+
+  for (const chave of item.chaves) {
+    const pos =
+      posicoesAtuais[chave] ?? posicoesFallback[chave] ?? { x: 0, y: 0 };
+    destino[chave] = {
+      x: Math.round(pos.x + dx),
+      y: Math.round(pos.y + dy),
+    };
+  }
+}
+
+function dividirItensEmLinhasBalanceadas<T>(itens: readonly T[]): T[][] {
+  if (itens.length === 0) {
+    return [];
+  }
+  if (itens.length <= MAX_ITENS_POR_LINHA_VERTICAL) {
+    return [[...itens]];
+  }
+
+  const qtdLinhas = Math.ceil(itens.length / MAX_ITENS_POR_LINHA_VERTICAL);
+  const itensPorLinha = Math.ceil(itens.length / qtdLinhas);
+  const linhas: T[][] = [];
+  for (let inicio = 0; inicio < itens.length; inicio += itensPorLinha) {
+    linhas.push(itens.slice(inicio, inicio + itensPorLinha));
+  }
+  return linhas;
+}
+
+function posicionarFilhosSubarvoresNaDirecao(
+  itens: readonly ItemSubarvoreLayout[],
+  caixaBase: CaixaMapa,
+  ancora: PosicaoMapa,
+  direcao: DirecaoLayoutMapa,
+  posicoesAtuais: Readonly<Record<string, PosicaoMapa>>,
+  posicoesFallback: Readonly<Record<string, PosicaoMapa>>,
+  destino: Record<string, PosicaoMapa>,
+): void {
+  if (itens.length === 0) {
+    return;
+  }
+
+  const centroX = ancora.x + LARGURA_OBJETIVO_MAPA / 2;
+  const centroY = ancora.y + ALTURA_OBJETIVO_MAPA / 2;
+
+  if (direcao === 'grade') {
+    const colunas = Math.max(1, Math.ceil(Math.sqrt(itens.length)));
+    const linhas = Math.ceil(itens.length / colunas);
+    const largurasColuna = Array<number>(colunas).fill(0);
+    const alturasLinha = Array<number>(linhas).fill(0);
+
+    itens.forEach((item, indice) => {
+      const col = indice % colunas;
+      const lin = Math.floor(indice / colunas);
+      largurasColuna[col] = Math.max(largurasColuna[col], item.caixa.largura);
+      alturasLinha[lin] = Math.max(alturasLinha[lin], item.caixa.altura);
+    });
+
+    const alturaTotal =
+      alturasLinha.reduce((soma, h) => soma + h, 0) +
+      (linhas - 1) * ESPACAMENTO_FAIXAS;
+    const xBase = caixaBase.maxX + ESPACAMENTO_FAIXAS;
+    const yBase = Math.round(centroY - alturaTotal / 2);
+
+    const xPorColuna: number[] = [];
+    let xAcumulado = xBase;
+    for (let col = 0; col < colunas; col += 1) {
+      xPorColuna.push(xAcumulado);
+      xAcumulado += largurasColuna[col] + ESPACAMENTO_FAIXAS;
+    }
+
+    const yPorLinha: number[] = [];
+    let yAcumulado = yBase;
+    for (let lin = 0; lin < linhas; lin += 1) {
+      yPorLinha.push(yAcumulado);
+      yAcumulado += alturasLinha[lin] + ESPACAMENTO_FAIXAS;
+    }
+
+    itens.forEach((item, indice) => {
+      const col = indice % colunas;
+      const lin = Math.floor(indice / colunas);
+      const yCell =
+        yPorLinha[lin] + Math.round((alturasLinha[lin] - item.caixa.altura) / 2);
+      posicionarItemSubarvore(
+        item,
+        xPorColuna[col],
+        yCell,
+        posicoesAtuais,
+        posicoesFallback,
+        destino,
+      );
+    });
+    return;
+  }
+
+  if (direcao === 'abaixo') {
+    const linhas = dividirItensEmLinhasBalanceadas(itens);
+    let yCursor = caixaBase.maxY + ESPACAMENTO_FAIXAS;
+    for (const linha of linhas) {
+      const larguraLinha =
+        linha.reduce((soma, item) => soma + item.caixa.largura, 0) +
+        (linha.length - 1) * ESPACAMENTO_FAIXAS;
+      const alturaLinha = Math.max(...linha.map((item) => item.caixa.altura));
+      let xCursor = Math.round(centroX - larguraLinha / 2);
+
+      for (const item of linha) {
+        posicionarItemSubarvore(
+          item,
+          xCursor,
+          yCursor,
+          posicoesAtuais,
+          posicoesFallback,
+          destino,
+        );
+        xCursor += item.caixa.largura + ESPACAMENTO_FAIXAS;
+      }
+      yCursor += alturaLinha + ESPACAMENTO_FAIXAS;
+    }
+    return;
+  }
+
+  if (direcao === 'acima') {
+    const linhas = dividirItensEmLinhasBalanceadas(itens);
+    let yBaseLinha = caixaBase.minY - ESPACAMENTO_FAIXAS;
+    for (const linha of linhas) {
+      const larguraLinha =
+        linha.reduce((soma, item) => soma + item.caixa.largura, 0) +
+        (linha.length - 1) * ESPACAMENTO_FAIXAS;
+      const alturaLinha = Math.max(...linha.map((item) => item.caixa.altura));
+      const yTopoLinha = yBaseLinha - alturaLinha;
+      let xCursor = Math.round(centroX - larguraLinha / 2);
+
+      for (const item of linha) {
+        posicionarItemSubarvore(
+          item,
+          xCursor,
+          yTopoLinha,
+          posicoesAtuais,
+          posicoesFallback,
+          destino,
+        );
+        xCursor += item.caixa.largura + ESPACAMENTO_FAIXAS;
+      }
+      yBaseLinha = yTopoLinha - ESPACAMENTO_FAIXAS;
+    }
+    return;
+  }
+
+  const alturaTotal =
+    itens.reduce((soma, item) => soma + item.caixa.altura, 0) +
+    (itens.length - 1) * ESPACAMENTO_FAIXAS;
+  let yCursor = Math.round(centroY - alturaTotal / 2);
+
+  if (direcao === 'esquerda') {
+    const xLimiteDir = caixaBase.minX - ESPACAMENTO_FAIXAS;
+    for (const item of itens) {
+      posicionarItemSubarvore(
+        item,
+        xLimiteDir - item.caixa.largura,
+        yCursor,
+        posicoesAtuais,
+        posicoesFallback,
+        destino,
+      );
+      yCursor += item.caixa.altura + ESPACAMENTO_FAIXAS;
+    }
+    return;
+  }
+
+  const xBase = caixaBase.maxX + ESPACAMENTO_FAIXAS;
+  for (const item of itens) {
+    posicionarItemSubarvore(
+      item,
+      xBase,
+      yCursor,
+      posicoesAtuais,
+      posicoesFallback,
+      destino,
+    );
+    yCursor += item.caixa.altura + ESPACAMENTO_FAIXAS;
+  }
+}
+
+function posicionarGrupoObjetivosLivre(
+  itens: readonly ItemSubarvoreLayout[],
+  direcao: DirecaoLayoutMapa,
+  posicoesAtuais: Readonly<Record<string, PosicaoMapa>>,
+  posicoesFallback: Readonly<Record<string, PosicaoMapa>>,
+  destino: Record<string, PosicaoMapa>,
+): void {
+  if (itens.length === 0) {
+    return;
+  }
+
+  let minX = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const item of itens) {
+    minX = Math.min(minX, item.caixa.minX);
+    maxX = Math.max(maxX, item.caixa.maxX);
+    minY = Math.min(minY, item.caixa.minY);
+    maxY = Math.max(maxY, item.caixa.maxY);
+  }
+
+  const centroX = Math.round((minX + maxX) / 2);
+  const centroY = Math.round((minY + maxY) / 2);
+
+  if (direcao === 'grade') {
+    const colunas = Math.max(1, Math.ceil(Math.sqrt(itens.length)));
+    const linhas = Math.ceil(itens.length / colunas);
+    const largurasColuna = Array<number>(colunas).fill(0);
+    const alturasLinha = Array<number>(linhas).fill(0);
+
+    itens.forEach((item, indice) => {
+      const col = indice % colunas;
+      const lin = Math.floor(indice / colunas);
+      largurasColuna[col] = Math.max(largurasColuna[col], item.caixa.largura);
+      alturasLinha[lin] = Math.max(alturasLinha[lin], item.caixa.altura);
+    });
+
+    const larguraTotal =
+      largurasColuna.reduce((soma, w) => soma + w, 0) +
+      (colunas - 1) * ESPACAMENTO_FAIXAS;
+    const alturaTotal =
+      alturasLinha.reduce((soma, h) => soma + h, 0) +
+      (linhas - 1) * ESPACAMENTO_FAIXAS;
+
+    const xPorColuna: number[] = [];
+    let xAcumulado = Math.round(centroX - larguraTotal / 2);
+    for (let col = 0; col < colunas; col += 1) {
+      xPorColuna.push(xAcumulado);
+      xAcumulado += largurasColuna[col] + ESPACAMENTO_FAIXAS;
+    }
+
+    const yPorLinha: number[] = [];
+    let yAcumulado = Math.round(centroY - alturaTotal / 2);
+    for (let lin = 0; lin < linhas; lin += 1) {
+      yPorLinha.push(yAcumulado);
+      yAcumulado += alturasLinha[lin] + ESPACAMENTO_FAIXAS;
+    }
+
+    itens.forEach((item, indice) => {
+      const col = indice % colunas;
+      const lin = Math.floor(indice / colunas);
+      const yCell =
+        yPorLinha[lin] + Math.round((alturasLinha[lin] - item.caixa.altura) / 2);
+      posicionarItemSubarvore(
+        item,
+        xPorColuna[col],
+        yCell,
+        posicoesAtuais,
+        posicoesFallback,
+        destino,
+      );
+    });
+    return;
+  }
+
+  if (direcao === 'abaixo' || direcao === 'acima') {
+    const ordenados = direcao === 'acima' ? [...itens].reverse() : itens;
+    const alturaTotal =
+      ordenados.reduce((soma, item) => soma + item.caixa.altura, 0) +
+      (ordenados.length - 1) * ESPACAMENTO_FAIXAS;
+    let yCursor = Math.round(centroY - alturaTotal / 2);
+
+    for (const item of ordenados) {
+      const x = Math.round(centroX - item.caixa.largura / 2);
+      posicionarItemSubarvore(
+        item,
+        x,
+        yCursor,
+        posicoesAtuais,
+        posicoesFallback,
+        destino,
+      );
+      yCursor += item.caixa.altura + ESPACAMENTO_FAIXAS;
+    }
+    return;
+  }
+
+  const ordenados = direcao === 'esquerda' ? [...itens].reverse() : itens;
+  const larguraTotal =
+    ordenados.reduce((soma, item) => soma + item.caixa.largura, 0) +
+    (ordenados.length - 1) * ESPACAMENTO_FAIXAS;
+  let xCursor = Math.round(centroX - larguraTotal / 2);
+
+  for (const item of ordenados) {
+    const y = Math.round(centroY - item.caixa.altura / 2);
+    posicionarItemSubarvore(
+      item,
+      xCursor,
+      y,
+      posicoesAtuais,
+      posicoesFallback,
+      destino,
+    );
+    xCursor += item.caixa.largura + ESPACAMENTO_FAIXAS;
+  }
+}
+
 function agruparTarefasPorDia(tarefas: readonly Tarefa[]): Tarefa[][] {
   const porData = new Map<string, Tarefa[]>();
   const semData: Tarefa[] = [];
@@ -308,6 +743,70 @@ export function organizarPorDia({
       return 0;
     }
 
+    if (direcao !== 'direita') {
+      let maiorAlturaFilho = 0;
+      const filhosPosicionados: Objetivo[] = [];
+      for (const filho of filhos) {
+        if (visitados.has(filho.id)) {
+          continue;
+        }
+        const alturaFilho = posicionarSubarvore(filho);
+        maiorAlturaFilho = Math.max(maiorAlturaFilho, alturaFilho);
+        filhosPosicionados.push(filho);
+      }
+
+      const ancoraTemp = { x: X_OBJETIVO, y: inicioY };
+      const chaveObj = chaveNoObjetivo(objetivo.id);
+      posicoes[chaveObj] = ancoraTemp;
+
+      const chavesBase: string[] = [chaveObj];
+      if (tarefasDoObjetivo.length > 0) {
+        posicionarTarefasNaDirecao(grupos, ancoraTemp, direcao, posicoes);
+        for (const tarefa of tarefasDoObjetivo) {
+          chavesBase.push(chaveNoTarefa(tarefa.id));
+        }
+      }
+
+      const caixaBase = calcularCaixaChaves(chavesBase, posicoes, posicoes);
+      const itensFilhos = filhosPosicionados.map((filho) =>
+        medirSubarvoreObjetivo(
+          filho.id,
+          objetivos,
+          tarefas,
+          posicoes,
+          posicoes,
+        ),
+      );
+      posicionarFilhosSubarvoresNaDirecao(
+        itensFilhos,
+        caixaBase,
+        ancoraTemp,
+        direcao,
+        posicoes,
+        posicoes,
+        posicoes,
+      );
+
+      const chavesSubarvore = coletarChavesSubarvoreLayout(
+        objetivo.id,
+        objetivos,
+        tarefas,
+      );
+      const caixaTotal = calcularCaixaChaves(chavesSubarvore, posicoes, posicoes);
+      const dyAjuste = inicioY - caixaTotal.minY;
+      if (dyAjuste !== 0) {
+        for (const chave of chavesSubarvore) {
+          const pos = posicoes[chave];
+          if (pos) {
+            posicoes[chave] = { x: pos.x, y: pos.y + dyAjuste };
+          }
+        }
+      }
+
+      faixaY = inicioY + caixaTotal.altura + ESPACAMENTO_FAIXAS;
+      return maiorAlturaFilho + 1;
+    }
+
     let yMinimoSubarvore: number | null = null;
     let yMaximoSubarvore: number | null = null;
 
@@ -395,11 +894,20 @@ export function organizarTarefasDoObjetivo({
     return { ...posicoes };
   }
 
+  const direcaoFinal = normalizarDirecaoLayout(direcao);
   const novasPosicoes: Record<string, PosicaoMapa> = { ...posicoes };
   const chaveObj = chaveNoObjetivo(objetivoId);
-  const ancora =
-    posicoes[chaveObj] ??
-    organizarPorDia({ objetivos, tarefas })[chaveObj] ?? {
+  const filhosDiretos = objetivos.filter(
+    (objetivo) => objetivo.paiId === objetivoId && objetivo.id !== objetivoId,
+  );
+  const precisaFallback =
+    !(chaveObj in novasPosicoes) || filhosDiretos.length > 0;
+  const posicoesFallback = precisaFallback
+    ? organizarPorDia({ objetivos, tarefas })
+    : {};
+
+  const ancora = posicoes[chaveObj] ??
+    posicoesFallback[chaveObj] ?? {
       x: X_OBJETIVO,
       y: 0,
     };
@@ -411,12 +919,44 @@ export function organizarTarefasDoObjetivo({
   const tarefasDoObjetivo = tarefas.filter(
     (tarefa) => tarefa.objetivoId === objetivoId,
   );
-  posicionarTarefasNaDirecao(
-    agruparTarefasPorDia(tarefasDoObjetivo),
-    ancora,
-    normalizarDirecaoLayout(direcao),
-    novasPosicoes,
-  );
+  if (tarefasDoObjetivo.length > 0) {
+    posicionarTarefasNaDirecao(
+      agruparTarefasPorDia(tarefasDoObjetivo),
+      ancora,
+      direcaoFinal,
+      novasPosicoes,
+    );
+  }
+
+  if (filhosDiretos.length > 0) {
+    const chavesBase = [
+      chaveObj,
+      ...tarefasDoObjetivo.map((tarefa) => chaveNoTarefa(tarefa.id)),
+    ];
+    const caixaBase = calcularCaixaChaves(
+      chavesBase,
+      novasPosicoes,
+      posicoesFallback,
+    );
+    const itensFilhos = filhosDiretos.map((filho) =>
+      medirSubarvoreObjetivo(
+        filho.id,
+        objetivos,
+        tarefas,
+        novasPosicoes,
+        posicoesFallback,
+      ),
+    );
+    posicionarFilhosSubarvoresNaDirecao(
+      itensFilhos,
+      caixaBase,
+      ancora,
+      direcaoFinal,
+      novasPosicoes,
+      posicoesFallback,
+      novasPosicoes,
+    );
+  }
 
   return novasPosicoes;
 }
@@ -527,14 +1067,92 @@ export function organizarSelecaoNoMapa({
   );
 
   let novasPosicoes: Record<string, PosicaoMapa> = { ...posicoes };
-  for (const objetivo of objetivosSelecionados) {
+  const raizesSelecionadas = objetivosSelecionados.filter(
+    (objetivo) =>
+      objetivo.paiId === null || !idsObjetivosSelecionados.has(objetivo.paiId),
+  );
+
+  if (raizesSelecionadas.length === 1 && objetivosSelecionados.length === 1) {
     novasPosicoes = organizarTarefasDoObjetivo({
-      objetivoId: objetivo.id,
+      objetivoId: raizesSelecionadas[0].id,
       objetivos,
       tarefas,
       posicoes: novasPosicoes,
       direcao: direcaoFinal,
     });
+  } else if (raizesSelecionadas.length === 1) {
+    const raiz = raizesSelecionadas[0];
+    const posicoesFallback = organizarPorDia({ objetivos, tarefas });
+    const chaveRaiz = chaveNoObjetivo(raiz.id);
+    const ancora = novasPosicoes[chaveRaiz] ??
+      posicoesFallback[chaveRaiz] ?? { x: X_OBJETIVO, y: 0 };
+    if (!(chaveRaiz in novasPosicoes)) {
+      novasPosicoes[chaveRaiz] = ancora;
+    }
+
+    const tarefasRaizSelecionadas = tarefas.filter(
+      (tarefa) =>
+        tarefa.objetivoId === raiz.id && chavesSet.has(chaveNoTarefa(tarefa.id)),
+    );
+    if (tarefasRaizSelecionadas.length > 0) {
+      posicionarTarefasNaDirecao(
+        agruparTarefasPorDia(tarefasRaizSelecionadas),
+        ancora,
+        direcaoFinal,
+        novasPosicoes,
+      );
+    }
+
+    const filhosSelecionados = objetivosSelecionados.filter(
+      (objetivo) => objetivo.paiId === raiz.id,
+    );
+    if (filhosSelecionados.length > 0) {
+      const chavesBase = [
+        chaveRaiz,
+        ...tarefasRaizSelecionadas.map((tarefa) => chaveNoTarefa(tarefa.id)),
+      ];
+      const caixaBase = calcularCaixaChaves(
+        chavesBase,
+        novasPosicoes,
+        posicoesFallback,
+      );
+      const itensFilhos = filhosSelecionados.map((filho) =>
+        medirSubarvoreObjetivo(
+          filho.id,
+          objetivos,
+          tarefas,
+          novasPosicoes,
+          posicoesFallback,
+        ),
+      );
+      posicionarFilhosSubarvoresNaDirecao(
+        itensFilhos,
+        caixaBase,
+        ancora,
+        direcaoFinal,
+        novasPosicoes,
+        posicoesFallback,
+        novasPosicoes,
+      );
+    }
+  } else if (raizesSelecionadas.length >= 2) {
+    const posicoesFallback = organizarPorDia({ objetivos, tarefas });
+    const itensRaizes = raizesSelecionadas.map((objetivo) =>
+      medirSubarvoreObjetivo(
+        objetivo.id,
+        objetivos,
+        tarefas,
+        novasPosicoes,
+        posicoesFallback,
+      ),
+    );
+    posicionarGrupoObjetivosLivre(
+      itensRaizes,
+      direcaoFinal,
+      novasPosicoes,
+      posicoesFallback,
+      novasPosicoes,
+    );
   }
 
   const tarefasRestantes = tarefas.filter(

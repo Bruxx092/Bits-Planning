@@ -1653,5 +1653,32 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
     expect(estado.mapa.direcoes).toEqual({ 'obj-a': 'grade' });
     expect(estado.mapa.posicoes['tar:tar-1']).toEqual({ x: 320, y: 94 });
     expect(estado.mapa.posicoes['tar:tar-2']).toEqual({ x: 540, y: 94 });
+
+    // Selecionar 2 objetivos independentes organiza os objetivos entre si sem sobrescrever direcoes internas de cada um
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-b',
+        titulo: 'Objetivo B',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-05',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:05:00.000Z',
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'ORGANIZAR_SELECAO',
+      payload: {
+        chavesSelecionadas: ['obj:obj-a', 'obj:obj-b'],
+        direcao: 'direita',
+      },
+    });
+    expect(estado.mapa.direcoes).toEqual({ 'obj-a': 'grade' });
+    expect(estado.mapa.posicoes['obj:obj-a'].y).toBe(
+      estado.mapa.posicoes['obj:obj-b'].y,
+    );
+    expect(estado.mapa.posicoes['obj:obj-b'].x).toBeGreaterThan(
+      estado.mapa.posicoes['obj:obj-a'].x,
+    );
   });
 });
