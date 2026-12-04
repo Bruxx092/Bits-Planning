@@ -12,6 +12,9 @@ import {
 import { formatarDataExibicao } from '../dominio/datas';
 import {
   HANDLE_META_ENTRADA,
+  HANDLE_META_ENTRADA_BAIXO,
+  HANDLE_META_ENTRADA_DIREITA,
+  HANDLE_META_ENTRADA_TOPO,
   HANDLE_OBJETIVO_SAIDA,
   HANDLE_OBJETIVO_SAIDA_ABAIXO,
   HANDLE_OBJETIVO_SAIDA_ACIMA,
@@ -61,6 +64,30 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
         isConnectableEnd
         aria-label={`Conectar objetivo ${objetivo.titulo} a uma meta principal`}
         className="!h-3 !w-3 !border !border-border !bg-surface transition-colors hover:!border-focus"
+      />
+      <Handle
+        id={HANDLE_META_ENTRADA_DIREITA}
+        type="target"
+        position={Position.Right}
+        isConnectable={false}
+        aria-hidden="true"
+        className="!pointer-events-none !h-2 !w-2 !border-0 !bg-transparent"
+      />
+      <Handle
+        id={HANDLE_META_ENTRADA_TOPO}
+        type="target"
+        position={Position.Top}
+        isConnectable={false}
+        aria-hidden="true"
+        className="!pointer-events-none !h-2 !w-2 !border-0 !bg-transparent"
+      />
+      <Handle
+        id={HANDLE_META_ENTRADA_BAIXO}
+        type="target"
+        position={Position.Bottom}
+        isConnectable={false}
+        aria-hidden="true"
+        className="!pointer-events-none !h-2 !w-2 !border-0 !bg-transparent"
       />
 
       <div

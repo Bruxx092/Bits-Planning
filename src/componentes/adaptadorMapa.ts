@@ -31,6 +31,9 @@ import type {
 } from '../dominio/tipos';
 
 export const HANDLE_META_ENTRADA = 'entrada-meta';
+export const HANDLE_META_ENTRADA_DIREITA = 'entrada-meta-direita';
+export const HANDLE_META_ENTRADA_TOPO = 'entrada-meta-topo';
+export const HANDLE_META_ENTRADA_BAIXO = 'entrada-meta-baixo';
 export const HANDLE_OBJETIVO_SAIDA = 'saida-filhos';
 export const HANDLE_OBJETIVO_SAIDA_ABAIXO = 'saida-abaixo';
 export const HANDLE_OBJETIVO_SAIDA_ACIMA = 'saida-acima';
@@ -40,6 +43,37 @@ export const HANDLE_TAREFA_ENTRADA_ESQUERDA = 'entrada-esquerda';
 export const HANDLE_TAREFA_ENTRADA_DIREITA = 'entrada-direita';
 export const HANDLE_TAREFA_ENTRADA_TOPO = 'entrada-topo';
 export const HANDLE_TAREFA_ENTRADA_BAIXO = 'entrada-baixo';
+
+function escolherHandlesArestaHierarquia(
+  posPai: PosicaoMapa,
+  posFilho: PosicaoMapa,
+): { readonly sourceHandle: string; readonly targetHandle: string } {
+  if (posFilho.y >= posPai.y + ALTURA_OBJETIVO_MAPA - 20) {
+    return {
+      sourceHandle: HANDLE_OBJETIVO_SAIDA_ABAIXO,
+      targetHandle: HANDLE_META_ENTRADA_TOPO,
+    };
+  }
+
+  if (posFilho.y + ALTURA_OBJETIVO_MAPA <= posPai.y + 20) {
+    return {
+      sourceHandle: HANDLE_OBJETIVO_SAIDA_ACIMA,
+      targetHandle: HANDLE_META_ENTRADA_BAIXO,
+    };
+  }
+
+  if (posFilho.x + LARGURA_OBJETIVO_MAPA <= posPai.x + 20) {
+    return {
+      sourceHandle: HANDLE_OBJETIVO_SAIDA_ESQUERDA,
+      targetHandle: HANDLE_META_ENTRADA_DIREITA,
+    };
+  }
+
+  return {
+    sourceHandle: HANDLE_OBJETIVO_SAIDA,
+    targetHandle: HANDLE_META_ENTRADA,
+  };
+}
 
 function escolherHandlesArestaTarefa(
   posObjetivo: PosicaoMapa,
@@ -369,14 +403,22 @@ export function construirElementosMapa({
 
     if (objetivo.paiId !== null && idsObjetivos.has(objetivo.paiId)) {
       const origem = chaveNoObjetivo(objetivo.paiId);
+      const posOrigem =
+        posicoesArrasto[origem] ??
+        estado.mapa.posicoes[origem] ??
+        posicoesFallback[origem] ?? { x: 0, y: 0 };
+      const { sourceHandle, targetHandle } = escolherHandlesArestaHierarquia(
+        posOrigem,
+        position,
+      );
       const idAresta = `aresta:${origem}->${chave}`;
       const selecionadaAresta = idAresta === arestaSelecionadaId;
       edges.push({
         id: idAresta,
         source: origem,
-        sourceHandle: HANDLE_OBJETIVO_SAIDA,
+        sourceHandle,
         target: chave,
-        targetHandle: HANDLE_META_ENTRADA,
+        targetHandle,
         selected: selecionadaAresta,
         interactionWidth: 20,
         style: {

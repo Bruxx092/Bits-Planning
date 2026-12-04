@@ -242,6 +242,20 @@ export function PainelObjetivo({
       : tarefasRestantes > 0;
   const temTarefasParaOrganizar =
     temTarefasDiretas !== undefined ? temTarefasDiretas : progresso.total > 0;
+  const temFilhos = quantidadeFilhos > 0;
+  const temItensParaOrganizar = temTarefasParaOrganizar || temFilhos;
+  const legendaDirecao =
+    temFilhos && temTarefasParaOrganizar
+      ? 'Direção dos objetivos e tarefas no Mapa'
+      : temFilhos
+        ? 'Direção dos objetivos no Mapa'
+        : 'Direção das tarefas no Mapa';
+  const rotuloBotaoOrganizar =
+    temFilhos && temTarefasParaOrganizar
+      ? 'Organizar objetivos e tarefas'
+      : temFilhos
+        ? 'Organizar objetivos'
+        : 'Organizar tarefas';
   const erroExibido = erro ?? erroExterno;
 
   function aoClicarOrganizarTarefas() {
@@ -250,8 +264,14 @@ export function PainelObjetivo({
     }
 
     aoOrganizarTarefas(objetivo.id, direcaoSelecionada);
+    const prefixoAviso =
+      temFilhos && temTarefasParaOrganizar
+        ? 'Objetivos e tarefas organizados'
+        : temFilhos
+          ? 'Objetivos organizados'
+          : 'Tarefas organizadas';
     setAvisoOrganizacao(
-      `Tarefas organizadas (${rotuloDirecaoLayout(direcaoSelecionada)}).`,
+      `${prefixoAviso} (${rotuloDirecaoLayout(direcaoSelecionada)}).`,
     );
   }
 
@@ -538,12 +558,12 @@ export function PainelObjetivo({
 
         {aoOrganizarTarefas && (
           <section
-            aria-label="Organização das tarefas no Mapa"
+            aria-label="Organização dos itens no Mapa"
             className="flex flex-col gap-3 border-t-[length:var(--hairline)] border-border pt-4"
           >
             <SeletorDirecaoMapa
               nomeGrupo="painel-objetivo-direcao-layout"
-              legenda="Direção das tarefas no Mapa"
+              legenda={legendaDirecao}
               valor={direcaoSelecionada}
               aoAlterar={(direcao) => {
                 setDirecaoSelecionada(direcao);
@@ -553,12 +573,12 @@ export function PainelObjetivo({
 
             <button
               type="button"
-              disabled={!temTarefasParaOrganizar}
+              disabled={!temItensParaOrganizar}
               onClick={aoClicarOrganizarTarefas}
               className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-50"
             >
               <LayoutGrid size={16} strokeWidth={1.5} aria-hidden="true" />
-              Organizar tarefas
+              {rotuloBotaoOrganizar}
             </button>
 
             {avisoOrganizacao && (
@@ -628,7 +648,21 @@ export function PainelObjetivo({
             </button>
           )}
 
-          {!concluido && (
+          {concluido ? (
+            <button
+              type="button"
+              disabled
+              className="inline-flex min-h-[44px] w-full cursor-default items-center justify-center gap-2 rounded-pill border border-done-border bg-done-bg px-4 text-sm font-medium text-done-text"
+            >
+              <CheckCircle2
+                size={16}
+                strokeWidth={1.5}
+                className="shrink-0 text-done-icon"
+                aria-hidden="true"
+              />
+              Objetivo concluído
+            </button>
+          ) : (
             <button
               type="button"
               onClick={() => aoConcluir(objetivo.id)}

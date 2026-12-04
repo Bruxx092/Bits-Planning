@@ -6,6 +6,9 @@ import {
   extrairFilhoIdDaArestaHierarquia,
   extrairTarefaIdDaAresta,
   HANDLE_META_ENTRADA,
+  HANDLE_META_ENTRADA_BAIXO,
+  HANDLE_META_ENTRADA_DIREITA,
+  HANDLE_META_ENTRADA_TOPO,
   HANDLE_OBJETIVO_SAIDA,
   HANDLE_OBJETIVO_SAIDA_ABAIXO,
   HANDLE_OBJETIVO_SAIDA_ACIMA,
@@ -349,6 +352,74 @@ describe('construirElementosMapa', () => {
     expect(porAlvo.get('tar:t4')).toMatchObject({
       sourceHandle: HANDLE_OBJETIVO_SAIDA_ACIMA,
       targetHandle: HANDLE_TAREFA_ENTRADA_BAIXO,
+    });
+  });
+
+  it('roteia arestas meta -> objetivo filho pelos 4 lados conforme a posição relativa real dos nós', () => {
+    let estado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'meta',
+        titulo: 'Meta',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-10',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+      },
+    });
+    for (const id of ['f-dir', 'f-abaixo', 'f-esq', 'f-acima']) {
+      estado = estadoReducer(estado, {
+        type: 'CRIAR_OBJETIVO',
+        payload: {
+          idObjetivo: id,
+          titulo: id,
+          paiId: 'meta',
+          plano: { modo: 'livre' },
+          prazo: '2026-12-10',
+          hoje: '2026-12-01',
+          criadoEm: '2026-12-01T10:01:00.000Z',
+        },
+      });
+    }
+    estado = estadoReducer(estado, {
+      type: 'MOVER_NOS',
+      payload: {
+        posicoes: {
+          'obj:meta': { x: 100, y: 200 },
+          'obj:f-dir': { x: 420, y: 200 },
+          'obj:f-abaixo': { x: 100, y: 520 },
+          'obj:f-esq': { x: -220, y: 200 },
+          'obj:f-acima': { x: 100, y: -120 },
+        },
+      },
+    });
+
+    const { edges } = construirElementosMapa({
+      estado,
+      hoje: '2026-12-01',
+      posicoesArrasto: {},
+      nosSelecionados: new Set(),
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+
+    const porAlvo = new Map(edges.map((e) => [e.target, e]));
+    expect(porAlvo.get('obj:f-dir')).toMatchObject({
+      sourceHandle: HANDLE_OBJETIVO_SAIDA,
+      targetHandle: HANDLE_META_ENTRADA,
+    });
+    expect(porAlvo.get('obj:f-abaixo')).toMatchObject({
+      sourceHandle: HANDLE_OBJETIVO_SAIDA_ABAIXO,
+      targetHandle: HANDLE_META_ENTRADA_TOPO,
+    });
+    expect(porAlvo.get('obj:f-esq')).toMatchObject({
+      sourceHandle: HANDLE_OBJETIVO_SAIDA_ESQUERDA,
+      targetHandle: HANDLE_META_ENTRADA_DIREITA,
+    });
+    expect(porAlvo.get('obj:f-acima')).toMatchObject({
+      sourceHandle: HANDLE_OBJETIVO_SAIDA_ACIMA,
+      targetHandle: HANDLE_META_ENTRADA_BAIXO,
     });
   });
 });
