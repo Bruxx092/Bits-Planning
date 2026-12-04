@@ -358,7 +358,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
                 aria-hidden="true"
                 className={`shrink-0 ${
                   modoAnimacao === 'normal'
-                    ? 'transition-transform duration-200 motion-reduce:transition-none'
+                    ? 'transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none'
                     : ''
                 } ${recolhido ? 'rotate-0' : 'rotate-180'}`}
               />

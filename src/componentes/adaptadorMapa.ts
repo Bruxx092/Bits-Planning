@@ -120,11 +120,36 @@ export interface AnimacaoRecolhimentoNo {
   readonly atrasoMs: number;
 }
 
-const MAX_DESLOCAMENTO_ANIMACAO_X = 56;
-const MAX_DESLOCAMENTO_ANIMACAO_Y = 44;
+const MAX_DESLOCAMENTO_ANIMACAO_X = 220;
+const MAX_DESLOCAMENTO_ANIMACAO_Y = 160;
+const FATOR_DESLOCAMENTO_ANIMACAO = 0.58;
 
 function limitarIntervalo(valor: number, minimo: number, maximo: number): number {
   return Math.max(minimo, Math.min(maximo, valor));
+}
+
+export function ordenarChavesPorDistanciaDaOrigem(
+  chaves: readonly string[],
+  origemId: string,
+  posicoes: Readonly<Record<string, PosicaoMapa>>,
+  ordem: 'mais-perto-primeiro' | 'mais-longe-primeiro',
+): string[] {
+  const posOrigem = posicoes[chaveNoObjetivo(origemId)] ?? { x: 0, y: 0 };
+
+  function distanciaQuadrada(chave: string): number {
+    const pos = posicoes[chave];
+    if (!pos) {
+      return Number.POSITIVE_INFINITY;
+    }
+    const dx = pos.x - posOrigem.x;
+    const dy = pos.y - posOrigem.y;
+    return dx * dx + dy * dy;
+  }
+
+  return [...chaves].sort((a, b) => {
+    const diff = distanciaQuadrada(a) - distanciaQuadrada(b);
+    return ordem === 'mais-perto-primeiro' ? diff : -diff;
+  });
 }
 
 function calcularAnimacaoRecolhimento(
@@ -139,12 +164,12 @@ function calcularAnimacaoRecolhimento(
   return {
     tipo: transicao.tipo,
     deslocamentoX: limitarIntervalo(
-      Math.round((posOrigem.x - posNo.x) * 0.22),
+      Math.round((posOrigem.x - posNo.x) * FATOR_DESLOCAMENTO_ANIMACAO),
       -MAX_DESLOCAMENTO_ANIMACAO_X,
       MAX_DESLOCAMENTO_ANIMACAO_X,
     ),
     deslocamentoY: limitarIntervalo(
-      Math.round((posOrigem.y - posNo.y) * 0.22),
+      Math.round((posOrigem.y - posNo.y) * FATOR_DESLOCAMENTO_ANIMACAO),
       -MAX_DESLOCAMENTO_ANIMACAO_Y,
       MAX_DESLOCAMENTO_ANIMACAO_Y,
     ),
@@ -565,6 +590,9 @@ export function construirElementosMapa({
       style: {
         stroke: selecionadaAresta ? 'var(--focus)' : 'var(--border)',
         strokeWidth: selecionadaAresta ? 2 : 1.5,
+        ...(transicaoAresta
+          ? { animationDelay: `${transicaoAresta.atrasoMs}ms` }
+          : {}),
       },
     });
   }
@@ -651,6 +679,9 @@ export function construirElementosMapa({
         style: {
           stroke: selecionadaAresta ? 'var(--focus)' : 'var(--border)',
           strokeWidth: selecionadaAresta ? 2 : 1.5,
+          ...(transicaoAtiva
+            ? { animationDelay: `${transicaoAtiva.atrasoMs}ms` }
+            : {}),
         },
       });
     }

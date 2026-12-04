@@ -19,6 +19,7 @@ import {
   HANDLE_TAREFA_ENTRADA_TOPO,
   interpretarConexaoHierarquia,
   interpretarConexaoTarefaObjetivo,
+  ordenarChavesPorDistanciaDaOrigem,
 } from './adaptadorMapa';
 
 describe('construirElementosMapa', () => {
@@ -671,11 +672,12 @@ describe('construirElementosMapa', () => {
       noSaindo?.type === 'tarefa' && noSaindo.data.transicaoRecolhimento,
     ).toEqual({
       tipo: 'saindo',
-      deslocamentoX: -56,
+      deslocamentoX: -186,
       deslocamentoY: 0,
       atrasoMs: 12,
     });
     expect(saindo.edges[0]?.className).toBe('animacao-recolher-aresta-mapa');
+    expect(saindo.edges[0]?.style?.animationDelay).toBe('12ms');
 
     // Entrando: objetivo expandido recebe animação de entrada vindo do objetivo
     const entrando = construirElementosMapa({
@@ -696,11 +698,39 @@ describe('construirElementosMapa', () => {
       noEntrando?.type === 'tarefa' && noEntrando.data.transicaoRecolhimento,
     ).toEqual({
       tipo: 'entrando',
-      deslocamentoX: -56,
+      deslocamentoX: -186,
       deslocamentoY: 0,
       atrasoMs: 18,
     });
     expect(entrando.edges[0]?.className).toBe('animacao-expandir-aresta-mapa');
+    expect(entrando.edges[0]?.style?.animationDelay).toBe('18ms');
+  });
+
+  it('ordena chaves em cascata por distância do objetivo (perto -> longe ao expandir, longe -> perto ao recolher) (#34)', () => {
+    const posicoes = {
+      'obj:obj-1': { x: 0, y: 0 },
+      'tar:longe': { x: 760, y: 0 },
+      'tar:perto': { x: 320, y: 0 },
+      'tar:medio': { x: 540, y: 0 },
+    };
+
+    expect(
+      ordenarChavesPorDistanciaDaOrigem(
+        ['tar:longe', 'tar:perto', 'tar:medio'],
+        'obj-1',
+        posicoes,
+        'mais-perto-primeiro',
+      ),
+    ).toEqual(['tar:perto', 'tar:medio', 'tar:longe']);
+
+    expect(
+      ordenarChavesPorDistanciaDaOrigem(
+        ['tar:perto', 'tar:medio', 'tar:longe'],
+        'obj-1',
+        posicoes,
+        'mais-longe-primeiro',
+      ),
+    ).toEqual(['tar:longe', 'tar:medio', 'tar:perto']);
   });
 });
 

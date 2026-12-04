@@ -38,6 +38,7 @@ import {
   extrairTarefaIdDaAresta,
   interpretarConexaoHierarquia,
   interpretarConexaoTarefaObjetivo,
+  ordenarChavesPorDistanciaDaOrigem,
   type NoMapa,
   type TransicaoRecolhimentoNo,
 } from '../componentes/adaptadorMapa';
@@ -69,6 +70,7 @@ import {
   chaveNoObjetivo,
   chaveNoTarefa,
   DIRECAO_LAYOUT_PADRAO,
+  organizarPorDia,
 } from '../dominio/mapa';
 import { alocarTarefasDoDia } from '../dominio/prioridade';
 import type { DirecaoLayoutMapa, PosicaoMapa } from '../dominio/tipos';
@@ -86,8 +88,8 @@ const nodeTypes: NodeTypes = {
 
 const TECLAS_APAGAR_ARESTA = ['Backspace', 'Delete'];
 const TECLAS_SELECAO_MULTIPLA = ['Meta', 'Control'];
-const DURACAO_SAIDA_RECOLHIMENTO_MS = 230;
-const DURACAO_ENTRADA_RECOLHIMENTO_MS = 320;
+const DURACAO_SAIDA_RECOLHIMENTO_MS = 460;
+const DURACAO_ENTRADA_RECOLHIMENTO_MS = 580;
 
 function ehCampoEditavel(alvo: EventTarget | null): boolean {
   if (!(alvo instanceof HTMLElement)) {
@@ -259,12 +261,26 @@ function CanvasMapa() {
         return;
       }
 
-      const passoAtraso = tipo === 'entrando' ? 18 : 12;
-      const limiteAtraso = tipo === 'entrando' ? 90 : 48;
+      const passoAtraso = tipo === 'entrando' ? 28 : 20;
+      const limiteAtraso = tipo === 'entrando' ? 160 : 120;
+      const posicoesReferencia = {
+        ...organizarPorDia({
+          objetivos: estado.objetivos,
+          tarefas: estado.tarefas,
+          direcoes: estado.mapa.direcoes,
+        }),
+        ...estado.mapa.posicoes,
+      };
+      const chavesOrdenadas = ordenarChavesPorDistanciaDaOrigem(
+        chaves,
+        origemId,
+        posicoesReferencia,
+        tipo === 'entrando' ? 'mais-perto-primeiro' : 'mais-longe-primeiro',
+      );
 
       setTransicoesRecolhimento((atual) => {
         const proximo = new Map(atual);
-        chaves.forEach((chave, indice) => {
+        chavesOrdenadas.forEach((chave, indice) => {
           proximo.set(chave, {
             tipo,
             origemId,
@@ -274,7 +290,13 @@ function CanvasMapa() {
         return proximo;
       });
     },
-    [modoAnimacao],
+    [
+      estado.mapa.direcoes,
+      estado.mapa.posicoes,
+      estado.objetivos,
+      estado.tarefas,
+      modoAnimacao,
+    ],
   );
 
   const alternarChaveSelecionada = useCallback((chaveNo: string) => {
