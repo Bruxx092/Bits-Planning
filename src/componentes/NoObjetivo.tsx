@@ -162,7 +162,11 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
                 aria-hidden="true"
               >
                 <div
-                  className="h-full rounded-pill bg-done-icon transition-all"
+                  className={`h-full rounded-pill bg-done-icon ${
+                    modoAnimacao === 'normal'
+                      ? 'transition-all motion-reduce:transition-none'
+                      : ''
+                  }`}
                   style={{ width: `${progresso.percentual}%` }}
                 />
                 {marcoRecente && modoAnimacao === 'normal' && (
@@ -195,7 +199,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
 
               {pausado && (
                 <div className="mt-2.5">
-                  <span className="inline-flex items-center gap-[5px] rounded-pill border border-border bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text-2">
+                  <span className="inline-flex items-center gap-[5px] rounded-pill border border-border bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text">
                     <PauseCircle
                       size={14}
                       strokeWidth={1.5}
@@ -210,7 +214,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
               {!concluido && !pausado && (
                 <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                   {ehMeta && (
-                    <span className="inline-flex items-center gap-[5px] rounded-pill border border-border bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text-2 tabular-nums">
+                    <span className="inline-flex items-center gap-[5px] rounded-pill border border-border bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text tabular-nums">
                       <Layers
                         size={13}
                         strokeWidth={1.5}
@@ -223,7 +227,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
                       </span>
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-[5px] rounded-pill border border-border bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text-2 tabular-nums">
+                  <span className="inline-flex items-center gap-[5px] rounded-pill border border-border bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text tabular-nums">
                     <Flag
                       size={13}
                       strokeWidth={1.5}

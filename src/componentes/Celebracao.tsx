@@ -276,7 +276,7 @@ function CartaoCelebracao({
             className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3 text-xs text-text placeholder:text-text-3"
           />
 
-          <div className="flex items-center justify-between gap-2 pt-0.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
             {salva ? (
               <span
                 role="status"
@@ -331,7 +331,7 @@ function AvisoMarcoItem({
       role="status"
       aria-live="polite"
       data-animacao={modoAnimacao}
-      className={`pointer-events-auto relative flex items-center gap-2.5 overflow-hidden rounded-card border border-done-border bg-surface px-3.5 py-2.5 shadow-md ${
+      className={`pointer-events-auto relative flex max-w-full items-center gap-2.5 overflow-hidden rounded-card border border-done-border bg-surface px-3.5 py-2.5 shadow-md ${
         animacaoAtiva ? 'animacao-entrada-aviso' : ''
       }`}
     >
@@ -420,7 +420,7 @@ export function Celebracao({
       className="pointer-events-none absolute right-4 bottom-4 left-4 z-30 flex flex-col items-start gap-2.5 sm:right-auto sm:max-w-sm"
     >
       {celebracoes.length > 0 && (
-        <div className="flex max-h-[75vh] w-full flex-col gap-3 overflow-y-auto p-3.5">
+        <div className="flex max-h-[75vh] w-full flex-col gap-3 overflow-y-auto p-2 sm:p-3.5">
           {celebracoes.map((item) => (
             <CartaoCelebracao
               key={item.conquistaId}
@@ -448,7 +448,7 @@ export function Celebracao({
           role="status"
           aria-live="polite"
           data-animacao={modoAnimacao}
-          className={`pointer-events-auto overflow-hidden rounded-card border border-done-border bg-surface shadow-md ${
+          className={`pointer-events-auto max-w-full overflow-hidden rounded-card border border-done-border bg-surface shadow-md ${
             animacaoAtiva ? 'animacao-entrada-aviso' : ''
           }`}
         >

@@ -167,9 +167,9 @@ export function PainelTarefa({
       aoPressionarEscape={aoPressionarEscape}
       aoFechar={aoFechar}
     >
-      <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
+      <div className="flex flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-4 sm:p-5">
         <div>
-          <h3 className="text-base font-semibold tracking-[-0.015em] text-text">
+          <h3 className="break-words text-base font-semibold tracking-[-0.015em] text-text">
             {tarefa.titulo}
           </h3>
 
@@ -185,8 +185,13 @@ export function PainelTarefa({
                 Concluída
               </span>
             ) : (
-              <span className="inline-flex items-center gap-[5px] rounded-pill bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text-2">
-                <Circle size={14} strokeWidth={1.5} aria-hidden="true" />
+              <span className="inline-flex items-center gap-[5px] rounded-pill bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text">
+                <Circle
+                  size={14}
+                  strokeWidth={1.5}
+                  className="shrink-0 text-text-2"
+                  aria-hidden="true"
+                />
                 Pendente
               </span>
             )}

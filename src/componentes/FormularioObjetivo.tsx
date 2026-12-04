@@ -276,7 +276,7 @@ export function FormularioObjetivo({
       <form
         onSubmit={aoEnviar}
         noValidate
-        className="flex flex-1 flex-col gap-5 overflow-y-auto p-5"
+        className="flex flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-4 sm:p-5"
       >
         <div className="flex flex-col gap-1.5">
           <label
@@ -292,7 +292,7 @@ export function FormularioObjetivo({
             value={titulo}
             onChange={(e) => setTitulo(e.target.value)}
             placeholder="Ex.: Fundamentos de Arquitetura"
-            className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text placeholder:text-text-3"
+            className="min-h-[44px] w-full min-w-0 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text placeholder:text-text-3"
           />
         </div>
 
@@ -308,7 +308,7 @@ export function FormularioObjetivo({
               id="objetivo-meta-principal"
               value={paiId}
               onChange={(e) => setPaiId(e.target.value)}
-              className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text"
+              className="min-h-[44px] w-full min-w-0 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text"
             >
               <option value="">Nenhuma (meta raiz)</option>
               {objetivos.map((item) => (
@@ -333,7 +333,7 @@ export function FormularioObjetivo({
               return (
                 <label
                   key={nivel}
-                  className={`flex min-h-[44px] cursor-pointer items-center justify-center rounded-row border text-sm font-medium tabular-nums transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${
+                  className={`relative flex min-h-[44px] cursor-pointer items-center justify-center rounded-row border text-sm font-medium tabular-nums transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${
                     selecionado
                       ? 'border-btn-primary-bg bg-btn-primary-bg text-btn-primary-text'
                       : 'border-border bg-canvas text-text-2 hover:bg-fill-subtle hover:text-text'
@@ -367,7 +367,7 @@ export function FormularioObjetivo({
             return (
               <label
                 key={opcao.valor}
-                className={`flex min-h-[44px] cursor-pointer flex-col gap-0.5 rounded-row border px-3.5 py-2.5 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${
+                className={`relative flex min-h-[44px] cursor-pointer flex-col gap-0.5 rounded-row border px-3.5 py-2.5 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${
                   selecionado
                     ? 'border-focus bg-surface text-text shadow-[0_0_0_3px_var(--focus-halo)]'
                     : 'border-border bg-canvas text-text-2 hover:bg-fill-subtle hover:text-text'
@@ -405,7 +405,7 @@ export function FormularioObjetivo({
               step={1}
               value={quantidadeTexto}
               onChange={(e) => setQuantidadeTexto(e.target.value)}
-              className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text tabular-nums"
+              className="min-h-[44px] w-full min-w-0 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text tabular-nums"
             />
             <p className="text-xs text-text-2">
               Cria tarefas numeradas distribuídas uniformemente até o prazo.
@@ -428,12 +428,12 @@ export function FormularioObjetivo({
                 value={nomeUnidade}
                 onChange={(e) => setNomeUnidade(e.target.value)}
                 placeholder="Ex.: Capítulo, Módulo, Aula"
-                className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text placeholder:text-text-3"
+                className="min-h-[44px] w-full min-w-0 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text placeholder:text-text-3"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1.5">
+              <div className="flex min-w-0 flex-col gap-1.5">
                 <label
                   htmlFor="objetivo-primeira-unidade"
                   className="text-sm font-medium text-text"
@@ -446,11 +446,11 @@ export function FormularioObjetivo({
                   step={1}
                   value={primeiraUnidadeTexto}
                   onChange={(e) => setPrimeiraUnidadeTexto(e.target.value)}
-                  className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text tabular-nums"
+                  className="min-h-[44px] w-full min-w-0 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text tabular-nums"
                 />
               </div>
 
-              <div className="flex flex-col gap-1.5">
+              <div className="flex min-w-0 flex-col gap-1.5">
                 <label
                   htmlFor="objetivo-ultima-unidade"
                   className="text-sm font-medium text-text"
@@ -463,7 +463,7 @@ export function FormularioObjetivo({
                   step={1}
                   value={ultimaUnidadeTexto}
                   onChange={(e) => setUltimaUnidadeTexto(e.target.value)}
-                  className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text tabular-nums"
+                  className="min-h-[44px] w-full min-w-0 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text tabular-nums"
                 />
               </div>
             </div>
@@ -482,7 +482,7 @@ export function FormularioObjetivo({
                 step={1}
                 value={tarefasPorUnidadeTexto}
                 onChange={(e) => setTarefasPorUnidadeTexto(e.target.value)}
-                className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text tabular-nums"
+                className="min-h-[44px] w-full min-w-0 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text tabular-nums"
               />
               <p className="text-xs text-text-2">
                 Gera tarefas automáticas para cada unidade do intervalo até o
@@ -512,7 +512,7 @@ export function FormularioObjetivo({
             min={hoje}
             value={prazo}
             onChange={(e) => setPrazo(e.target.value)}
-            className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text tabular-nums"
+            className="min-h-[44px] w-full min-w-0 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text tabular-nums"
           />
         </div>
 
@@ -520,7 +520,7 @@ export function FormularioObjetivo({
           <legend className="mb-1.5 text-sm font-medium text-text">
             Dias da semana ativos
           </legend>
-          <div className="grid grid-cols-7 gap-1.5">
+          <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7 sm:gap-1">
             {DIAS_DA_SEMANA.map((dia) => {
               const selecionado = diasAtivos.includes(dia.valor);
               return (
@@ -561,7 +561,7 @@ export function FormularioObjetivo({
             value={recompensa}
             onChange={(e) => setRecompensa(e.target.value)}
             placeholder="Quando eu terminar, eu..."
-            className="min-h-[44px] rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text placeholder:text-text-3"
+            className="min-h-[44px] w-full min-w-0 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text placeholder:text-text-3"
           />
           <p className="text-xs text-text-2">
             Aparece na celebração ao concluir este objetivo ou meta.
@@ -577,7 +577,7 @@ export function FormularioObjetivo({
           </p>
         )}
 
-        <div className="mt-auto flex items-center justify-end gap-2.5 pt-2">
+        <div className="mt-auto flex flex-wrap items-center justify-end gap-2.5 pt-2">
           <BotaoFecharPainel className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle">
             Cancelar
           </BotaoFecharPainel>

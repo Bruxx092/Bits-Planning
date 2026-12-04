@@ -45,7 +45,7 @@ export function SeletorDirecaoMapa({
           return (
             <label
               key={opcao.valor}
-              className={`flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-row border px-2.5 text-xs font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${
+              className={`relative flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-row border px-2.5 text-xs font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${
                 selecionada
                   ? 'border-btn-primary-bg bg-btn-primary-bg text-btn-primary-text'
                   : 'border-border bg-canvas text-text-2 hover:bg-fill-subtle hover:text-text'
