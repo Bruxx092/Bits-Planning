@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  coletarIdsSubarvore,
   contarTarefasRestantesGlobal,
   contribuicaoDaTarefa,
   listarHierarquiaObjetivos,
@@ -68,6 +69,45 @@ describe('podeSerFilho', () => {
     expect(podeSerFilho(objetivos, 'carreira', 'A')).toBe(false);
     expect(podeSerFilho(objetivos, 'carreira', 'subA')).toBe(false);
     expect(podeSerFilho(objetivos, 'B', 'inexistente')).toBe(false);
+  });
+});
+
+describe('coletarIdsSubarvore', () => {
+  it('inclui a raiz e descendentes não pausados, ignorando filhos pausados e seus descendentes', () => {
+    const carreira = criarObjetivo('carreira', 'Carreira');
+    const objA = criarObjetivo('A', 'Objetivo A', { paiId: 'carreira' });
+    const subA = criarObjetivo('subA', 'Sub A', { paiId: 'A' });
+    const objBPausado = criarObjetivo('B', 'Objetivo B', {
+      paiId: 'carreira',
+      status: 'pausado',
+    });
+    const netoB = criarObjetivo('B1', 'Neto de B', { paiId: 'B' });
+    const objCConcluido = criarObjetivo('C', 'Objetivo C', {
+      paiId: 'carreira',
+      status: 'concluido',
+    });
+    const objetivos = [
+      carreira,
+      objA,
+      subA,
+      objBPausado,
+      netoB,
+      objCConcluido,
+    ];
+
+    expect(Array.from(coletarIdsSubarvore('carreira', objetivos))).toEqual([
+      'carreira',
+      'A',
+      'C',
+      'subA',
+    ]);
+    expect(Array.from(coletarIdsSubarvore('B', objetivos))).toEqual([
+      'B',
+      'B1',
+    ]);
+    expect(Array.from(coletarIdsSubarvore('inexistente', objetivos))).toEqual(
+      [],
+    );
   });
 });
 
