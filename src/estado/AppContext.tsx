@@ -423,6 +423,29 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     [dispatch],
   );
 
+  const alternarRecolhimentoObjetivo = useCallback(
+    (objetivoId: string) => {
+      dispatch({
+        type: 'ALTERNAR_RECOLHIMENTO_OBJETIVO',
+        payload: { objetivoId },
+      });
+    },
+    [dispatch],
+  );
+
+  const expandirObjetivosNoMapa = useCallback(
+    (objetivoIds: readonly string[]) => {
+      if (objetivoIds.length === 0) {
+        return;
+      }
+      dispatch({
+        type: 'EXPANDIR_OBJETIVOS',
+        payload: { objetivoIds },
+      });
+    },
+    [dispatch],
+  );
+
   const distribuirObjetivo = useCallback(
     (objetivoId: string): ResultadoDistribuicaoObjetivo => {
       const objetivo = estado.objetivos.find((item) => item.id === objetivoId);
@@ -535,6 +558,8 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       organizarMapaPorDia,
       organizarObjetivoNoMapa,
       organizarSelecaoNoMapa,
+      alternarRecolhimentoObjetivo,
+      expandirObjetivosNoMapa,
       distribuirObjetivo,
       replanejarTarefasAtrasadas,
       atualizarLimiteDiarioTarefas,
@@ -570,6 +595,8 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       organizarMapaPorDia,
       organizarObjetivoNoMapa,
       organizarSelecaoNoMapa,
+      alternarRecolhimentoObjetivo,
+      expandirObjetivosNoMapa,
       distribuirObjetivo,
       replanejarTarefasAtrasadas,
       atualizarLimiteDiarioTarefas,

@@ -178,6 +178,18 @@ export type AcaoApp =
       };
     }
   | {
+      readonly type: 'ALTERNAR_RECOLHIMENTO_OBJETIVO';
+      readonly payload: {
+        readonly objetivoId: string;
+      };
+    }
+  | {
+      readonly type: 'EXPANDIR_OBJETIVOS';
+      readonly payload: {
+        readonly objetivoIds: readonly string[];
+      };
+    }
+  | {
       readonly type: 'DISTRIBUIR_OBJETIVO';
       readonly payload: {
         readonly objetivoId: string;
@@ -300,11 +312,31 @@ function comMapaAtualizado(
   mapaAtual: MapaEstado,
   posicoes: Readonly<Record<string, PosicaoMapa>>,
   direcoes: Readonly<Record<string, DirecaoLayoutMapa>> | undefined = mapaAtual.direcoes,
+  recolhidos: readonly string[] | undefined = mapaAtual.recolhidos,
 ): MapaEstado {
-  if (!direcoes || Object.keys(direcoes).length === 0) {
-    return { posicoes };
+  const temDirecoes =
+    direcoes !== undefined && Object.keys(direcoes).length > 0;
+  const temRecolhidos = recolhidos !== undefined && recolhidos.length > 0;
+  return {
+    posicoes,
+    ...(temDirecoes ? { direcoes } : {}),
+    ...(temRecolhidos ? { recolhidos } : {}),
+  };
+}
+
+function removerRecolhidos(
+  recolhidos: readonly string[] | undefined,
+  idsParaRemover: ReadonlySet<string>,
+): readonly string[] {
+  if (!recolhidos || recolhidos.length === 0) {
+    return [];
   }
-  return { posicoes, direcoes };
+  if (idsParaRemover.size === 0) {
+    return recolhidos;
+  }
+
+  const filtrados = recolhidos.filter((id) => !idsParaRemover.has(id));
+  return filtrados.length === recolhidos.length ? recolhidos : filtrados;
 }
 
 function removerDirecaoObjetivo(
@@ -895,6 +927,10 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         estado.mapa.direcoes,
         objetivoId,
       );
+      const novosRecolhidos = removerRecolhidos(
+        estado.mapa.recolhidos,
+        new Set([objetivoId]),
+      );
 
       return {
         ...estado,
@@ -909,7 +945,12 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         conquistas: estado.conquistas.filter(
           (conquista) => conquista.objetivoId !== objetivoId,
         ),
-        mapa: comMapaAtualizado(estado.mapa, novasPosicoes, novasDirecoes),
+        mapa: comMapaAtualizado(
+          estado.mapa,
+          novasPosicoes,
+          novasDirecoes,
+          novosRecolhidos,
+        ),
       };
     }
 
@@ -1078,6 +1119,57 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       };
     }
 
+    case 'ALTERNAR_RECOLHIMENTO_OBJETIVO': {
+      const { objetivoId } = acao.payload;
+      const existe = estado.objetivos.some(
+        (objetivo) => objetivo.id === objetivoId,
+      );
+      if (!existe) {
+        return estado;
+      }
+
+      const atuais = estado.mapa.recolhidos ?? [];
+      const jaRecolhido = atuais.includes(objetivoId);
+      const novosRecolhidos = jaRecolhido
+        ? atuais.filter((id) => id !== objetivoId)
+        : [...atuais, objetivoId];
+
+      return {
+        ...estado,
+        mapa: comMapaAtualizado(
+          estado.mapa,
+          estado.mapa.posicoes,
+          estado.mapa.direcoes,
+          novosRecolhidos,
+        ),
+      };
+    }
+
+    case 'EXPANDIR_OBJETIVOS': {
+      const { objetivoIds } = acao.payload;
+      if (objetivoIds.length === 0 || !estado.mapa.recolhidos?.length) {
+        return estado;
+      }
+
+      const novosRecolhidos = removerRecolhidos(
+        estado.mapa.recolhidos,
+        new Set(objetivoIds),
+      );
+      if (novosRecolhidos === estado.mapa.recolhidos) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        mapa: comMapaAtualizado(
+          estado.mapa,
+          estado.mapa.posicoes,
+          estado.mapa.direcoes,
+          novosRecolhidos,
+        ),
+      };
+    }
+
     case 'DISTRIBUIR_OBJETIVO': {
       const { objetivoId, hoje } = acao.payload;
       const objetivo = estado.objetivos.find((item) => item.id === objetivoId);
@@ -1201,15 +1293,24 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         objetivoId,
       );
       const chave = chaveNoTarefa(idTarefa);
+      const novosRecolhidos = removerRecolhidos(
+        estado.mapa.recolhidos,
+        new Set([objetivoId]),
+      );
 
       return {
         ...estado,
         objetivos: novosObjetivos,
         tarefas: novasTarefas,
-        mapa: comMapaAtualizado(estado.mapa, {
-          ...estado.mapa.posicoes,
-          [chave]: posicaoFinal,
-        }),
+        mapa: comMapaAtualizado(
+          estado.mapa,
+          {
+            ...estado.mapa.posicoes,
+            [chave]: posicaoFinal,
+          },
+          estado.mapa.direcoes,
+          novosRecolhidos,
+        ),
       };
     }
 

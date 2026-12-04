@@ -328,4 +328,41 @@ describe('armazenamento (localStorage)', () => {
       },
     });
   });
+
+  it('salva, recarrega e sanitiza mapa.recolhidos removendo duplicatas e IDs inexistentes', () => {
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Objetivo 1',
+            paiId: null,
+            importancia: 3,
+            recompensa: null,
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-20',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [],
+        mapa: {
+          posicoes: { 'obj:obj-1': { x: 0, y: 0 } },
+          recolhidos: ['obj-1', 'obj-1', 'fantasma', '', 123, null],
+        },
+      }),
+    );
+
+    const carregado = carregarEstado();
+    expect(carregado.mapa).toEqual({
+      posicoes: { 'obj:obj-1': { x: 0, y: 0 } },
+      recolhidos: ['obj-1'],
+    });
+  });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   calcularPosicaoNovaTarefaNoObjetivo,
+  calcularVisibilidadeMapa,
   chaveNoObjetivo,
   chaveNoTarefa,
   conectarTarefa,
@@ -943,5 +944,109 @@ describe('organizarSelecaoNoMapa', () => {
       'obj:F1': { x: -60, y: 520 },
       'obj:F2': { x: 260, y: 520 },
     });
+  });
+});
+
+describe('calcularVisibilidadeMapa', () => {
+  it('oculta apenas tarefas do objetivo recolhido preservando outros objetivos e tarefas soltas', () => {
+    const objetivos = [
+      criarObjetivo('A', 'Objetivo A'),
+      criarObjetivo('B', 'Objetivo B'),
+    ];
+    const tarefas = [
+      criarTarefa('a1', 'A', '2026-12-01'),
+      criarTarefa('a2', 'A', '2026-12-02'),
+      criarTarefa('b1', 'B', '2026-12-01'),
+      criarTarefa('solta', null, null),
+    ];
+
+    const visibilidade = calcularVisibilidadeMapa({
+      objetivos,
+      tarefas,
+      recolhidos: ['A'],
+    });
+
+    expect([...visibilidade.objetivosOcultos]).toEqual([]);
+    expect([...visibilidade.tarefasOcultas].sort()).toEqual(['a1', 'a2']);
+    expect(visibilidade.contagemSubarvorePorObjetivo.get('A')).toEqual({
+      objetivosDescendentes: 0,
+      tarefasSubarvore: 2,
+    });
+    expect(visibilidade.contagemSubarvorePorObjetivo.get('B')).toEqual({
+      objetivosDescendentes: 0,
+      tarefasSubarvore: 1,
+    });
+  });
+
+  it('oculta toda a subárvore de uma Meta pai recolhida incluindo filhos pausados e netos', () => {
+    const objetivos: Objetivo[] = [
+      criarObjetivo('meta', 'Carreira', null),
+      criarObjetivo('filho-ativo', 'Estudar TS', 'meta'),
+      { ...criarObjetivo('filho-pausado', 'Inglês', 'meta'), status: 'pausado' },
+      criarObjetivo('neto', 'Prática', 'filho-ativo'),
+      criarObjetivo('outra', 'Saúde', null),
+    ];
+    const tarefas = [
+      criarTarefa('t-meta', 'meta', '2026-12-01'),
+      criarTarefa('t-ativo', 'filho-ativo', '2026-12-01'),
+      criarTarefa('t-pausado', 'filho-pausado', '2026-12-02'),
+      criarTarefa('t-neto', 'neto', '2026-12-03'),
+      criarTarefa('t-outra', 'outra', '2026-12-01'),
+      criarTarefa('t-solta', null, null),
+    ];
+
+    const visibilidade = calcularVisibilidadeMapa({
+      objetivos,
+      tarefas,
+      recolhidos: ['meta'],
+    });
+
+    expect([...visibilidade.objetivosOcultos].sort()).toEqual([
+      'filho-ativo',
+      'filho-pausado',
+      'neto',
+    ]);
+    expect([...visibilidade.tarefasOcultas].sort()).toEqual([
+      't-ativo',
+      't-meta',
+      't-neto',
+      't-pausado',
+    ]);
+    expect(visibilidade.contagemSubarvorePorObjetivo.get('meta')).toEqual({
+      objetivosDescendentes: 3,
+      tarefasSubarvore: 4,
+    });
+    expect(visibilidade.contagemSubarvorePorObjetivo.get('filho-ativo')).toEqual({
+      objetivosDescendentes: 1,
+      tarefasSubarvore: 2,
+    });
+  });
+
+  it('ao expandir a Meta pai mantém recolhido um objetivo filho cujo próprio estado está recolhido', () => {
+    const objetivos = [
+      criarObjetivo('meta', 'Carreira', null),
+      criarObjetivo('f1', 'Objetivo 1', 'meta'),
+      criarObjetivo('f2', 'Objetivo 2', 'meta'),
+    ];
+    const tarefas = [
+      criarTarefa('t1', 'f1', '2026-12-01'),
+      criarTarefa('t2', 'f2', '2026-12-01'),
+    ];
+
+    const comMetaRecolhida = calcularVisibilidadeMapa({
+      objetivos,
+      tarefas,
+      recolhidos: ['meta', 'f1'],
+    });
+    expect([...comMetaRecolhida.objetivosOcultos].sort()).toEqual(['f1', 'f2']);
+    expect([...comMetaRecolhida.tarefasOcultas].sort()).toEqual(['t1', 't2']);
+
+    const comMetaExpandida = calcularVisibilidadeMapa({
+      objetivos,
+      tarefas,
+      recolhidos: ['f1'],
+    });
+    expect([...comMetaExpandida.objetivosOcultos]).toEqual([]);
+    expect([...comMetaExpandida.tarefasOcultas]).toEqual(['t1']);
   });
 });
