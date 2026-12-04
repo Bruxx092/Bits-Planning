@@ -501,7 +501,7 @@ describe('Gerenciar objetivos no Mapa (T08)', () => {
       name: /Detalhes do objetivo/i,
     });
 
-    // Concluir manualmente
+    // Concluir manualmente fecha as tarefas pendentes e leva o objetivo a 100%
     await user.click(
       within(painel).getByRole('button', { name: /Concluir objetivo/i }),
     );
@@ -509,6 +509,17 @@ describe('Gerenciar objetivos no Mapa (T08)', () => {
       name: /Objetivo Temporário/i,
     });
     expect(within(botaoObjetivo).getByText('Concluído')).toBeTruthy();
+    expect(within(botaoObjetivo).getByText('2/2 tarefas')).toBeTruthy();
+    expect(within(botaoObjetivo).getByText('100%')).toBeTruthy();
+    expect(within(botaoObjetivo).getByText('0 tarefas restantes')).toBeTruthy();
+    expect(within(botaoObjetivo).getByText('Sem pendências')).toBeTruthy();
+    expect(
+      (
+        within(painel).getByRole('button', {
+          name: /Distribuir/i,
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
 
     // Excluir com confirmação explícita
     await user.click(
@@ -2395,5 +2406,272 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     expect(salvo.mapa.posicoes['tar:s1']).toEqual({ x: 300, y: 155 });
     expect(salvo.mapa.posicoes['tar:s2']).toEqual({ x: 300, y: 245 });
     expect(salvo.mapa.posicoes['tar:s3']).toEqual({ x: -300, y: 900 });
+  });
+
+  it('concluir objetivo conclui tarefas pendentes (preservando concluidaEm anterior), atualiza cartão/painel para 100% e remove pendências da tela Hoje (#40)', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const ontem = dataDaquiADias(-1);
+    const amanha = dataDaquiADias(1);
+    const concluidaOriginal = '2026-11-28T09:15:00.000Z';
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Curso TypeScript',
+            nomeUnidade: 'Aula',
+            primeiraUnidade: 1,
+            ultimaUnidade: 4,
+            tarefasPorUnidade: 1,
+            prazo: amanha,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-28T08:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-1',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Aula 1',
+            dataPlanejada: ontem,
+            status: 'feita',
+            concluidaEm: concluidaOriginal,
+          },
+          {
+            id: 'tar-2',
+            objetivoId: 'obj-1',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Aula 2',
+            dataPlanejada: ontem,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'tar-3',
+            objetivoId: 'obj-1',
+            unidade: 3,
+            parte: 1,
+            titulo: 'Aula 3',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'tar-4',
+            objetivoId: 'obj-1',
+            unidade: 4,
+            parte: 1,
+            titulo: 'Aula 4',
+            dataPlanejada: amanha,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: {
+          posicoes: {
+            'obj:obj-1': { x: 0, y: 0 },
+            'tar:tar-1': { x: 320, y: 0 },
+            'tar:tar-2': { x: 320, y: 90 },
+            'tar:tar-3': { x: 320, y: 180 },
+            'tar:tar-4': { x: 320, y: 270 },
+          },
+        },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Curso TypeScript/i }));
+    const painel = screen.getByRole('complementary', {
+      name: /Detalhes do objetivo/i,
+    });
+    expect(within(painel).getByText('1/4 tarefas (25%)')).toBeTruthy();
+
+    await user.click(
+      within(painel).getByRole('button', { name: /Concluir objetivo/i }),
+    );
+
+    expect(within(painel).getByText('4/4 tarefas (100%)')).toBeTruthy();
+    expect(within(painel).getByText('0 tarefas restantes')).toBeTruthy();
+    expect(within(painel).getByText('Sem pendências')).toBeTruthy();
+    expect(
+      (
+        within(painel).getByRole('button', {
+          name: /Distribuir/i,
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+
+    const botaoObjetivo = screen.getByRole('button', {
+      name: /Curso TypeScript/i,
+    });
+    expect(within(botaoObjetivo).getByText('4/4 tarefas')).toBeTruthy();
+    expect(within(botaoObjetivo).getByText('100%')).toBeTruthy();
+    expect(within(botaoObjetivo).getByText('0 tarefas restantes')).toBeTruthy();
+    expect(within(botaoObjetivo).getByText('Sem pendências')).toBeTruthy();
+    expect(within(botaoObjetivo).getByText('Concluído')).toBeTruthy();
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(salvo.tarefas.map((t: { status: string }) => t.status)).toEqual([
+      'feita',
+      'feita',
+      'feita',
+      'feita',
+    ]);
+    expect(salvo.tarefas[0].concluidaEm).toBe(concluidaOriginal);
+    for (const tarefa of salvo.tarefas.slice(1)) {
+      expect(typeof tarefa.concluidaEm).toBe('string');
+      expect(tarefa.concluidaEm.length).toBeGreaterThan(0);
+    }
+
+    // Na tela Hoje, nenhuma tarefa desse objetivo aparece pendente ou atrasada
+    const nav = screen.getByRole('navigation', { name: /Navegação principal/i });
+    await user.click(within(nav).getByRole('link', { name: /Hoje/i }));
+
+    expect(screen.queryByText(/Atrasada/i)).toBeNull();
+    expect(screen.queryByText(/Próxima melhor tarefa/i)).toBeNull();
+    expect(screen.getByText('1 de 1')).toBeTruthy();
+    const botaoConcluirHoje = screen.queryByRole('button', {
+      name: /Concluir tarefa Aula 3/i,
+    });
+    expect(botaoConcluirHoje).toBeNull();
+  });
+
+  it('concluir Meta no Mapa fecha filhos ativos e suas tarefas mantendo filhos pausados intactos (#40)', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'meta-1',
+            titulo: 'Meta Carreira',
+            paiId: null,
+            importancia: 5,
+            recompensa: 'Jantar especial',
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: hoje,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-28T08:00:00.000Z',
+          },
+          {
+            id: 'filho-ativo',
+            titulo: 'Filho Ativo',
+            paiId: 'meta-1',
+            importancia: 4,
+            recompensa: null,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: hoje,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-28T08:01:00.000Z',
+          },
+          {
+            id: 'filho-pausado',
+            titulo: 'Filho Pausado',
+            paiId: 'meta-1',
+            importancia: 2,
+            recompensa: null,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo: hoje,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'pausado',
+            criadoEm: '2026-11-28T08:02:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'ta-1',
+            objetivoId: 'filho-ativo',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Ativa 1',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'ta-2',
+            objetivoId: 'filho-ativo',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Ativa 2',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'tp-1',
+            objetivoId: 'filho-pausado',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Pausada 1',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: {
+          posicoes: {
+            'obj:meta-1': { x: 0, y: 0 },
+            'obj:filho-ativo': { x: 320, y: 0 },
+            'obj:filho-pausado': { x: 320, y: 200 },
+            'tar:ta-1': { x: 640, y: 0 },
+            'tar:ta-2': { x: 640, y: 90 },
+            'tar:tp-1': { x: 640, y: 200 },
+          },
+        },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Meta Carreira/i }));
+    const painel = screen.getByRole('complementary', {
+      name: /Detalhes do objetivo/i,
+    });
+
+    await user.click(
+      within(painel).getByRole('button', { name: /Concluir objetivo/i }),
+    );
+
+    const cardMeta = screen.getByRole('button', { name: /Meta Carreira/i });
+    const cardAtivo = screen.getByRole('button', { name: /Filho Ativo/i });
+    const cardPausado = screen.getByRole('button', { name: /Filho Pausado/i });
+
+    expect(within(cardMeta).getByText('2/2 tarefas')).toBeTruthy();
+    expect(within(cardMeta).getByText('100%')).toBeTruthy();
+    expect(within(cardMeta).getByText('Concluído')).toBeTruthy();
+
+    expect(within(cardAtivo).getByText('2/2 tarefas')).toBeTruthy();
+    expect(within(cardAtivo).getByText('Concluído')).toBeTruthy();
+
+    expect(within(cardPausado).getByText('0/1 tarefas')).toBeTruthy();
+    expect(within(cardPausado).getByText('Pausado')).toBeTruthy();
   });
 });
