@@ -297,6 +297,8 @@ describe('FormularioObjetivo — meta principal (#11)', () => {
             paiId: null,
             prioridade: 'alta',
             recompensa: null,
+            link: null,
+            iconeDataUrl: null,
             nomeUnidade: null,
             primeiraUnidade: null,
             ultimaUnidade: null,
@@ -353,6 +355,57 @@ describe('FormularioObjetivo — meta principal (#11)', () => {
       expect.objectContaining({
         titulo: 'Terminar o livro',
         recompensa: 'Ir ao cinema sem culpa',
+      }),
+    );
+  });
+
+  it('valida link opcional, aceita URL https e permite anexar ou remover imagem personalizada (#37)', async () => {
+    const user = userEvent.setup();
+    const aoCriar = vi.fn();
+    const pngValido =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    const processarArquivo = vi
+      .fn()
+      .mockResolvedValue({ ok: true as const, dataUrl: pngValido });
+
+    render(
+      <FormularioObjetivo
+        hoje="2026-12-01"
+        aoCriar={aoCriar}
+        aoFechar={vi.fn()}
+        processarIcone={processarArquivo}
+      />,
+    );
+
+    await user.type(
+      screen.getByLabelText(/Título do objetivo/i),
+      'Curso de TypeScript',
+    );
+    const campoLink = screen.getByLabelText(/Link/i);
+    await user.type(campoLink, 'javascript:alert(1)');
+    await user.click(screen.getByRole('button', { name: /Criar objetivo/i }));
+
+    expect(screen.getByRole('alert').textContent).toMatch(/https:\/\//i);
+    expect(aoCriar).not.toHaveBeenCalled();
+
+    await user.clear(campoLink);
+    await user.type(campoLink, 'https://www.typescriptlang.org/docs');
+
+    const inputArquivo = screen.getByLabelText(/Ícone do objetivo/i);
+    const arquivo = new File(['png'], 'ts.png', { type: 'image/png' });
+    await user.upload(inputArquivo, arquivo);
+
+    expect(processarArquivo).toHaveBeenCalledWith(arquivo);
+    expect(
+      screen.getByRole('button', { name: /Remover imagem/i }),
+    ).toBeDefined();
+
+    await user.click(screen.getByRole('button', { name: /Criar objetivo/i }));
+    expect(aoCriar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        titulo: 'Curso de TypeScript',
+        link: 'https://www.typescriptlang.org/docs',
+        iconeDataUrl: pngValido,
       }),
     );
   });

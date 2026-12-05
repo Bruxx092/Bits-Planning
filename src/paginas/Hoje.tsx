@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Circle,
   Clock,
+  ExternalLink,
   Map as IconeMapa,
   RefreshCw,
   Sparkles,
@@ -40,6 +41,7 @@ export function Hoje() {
     excluirTarefas,
     reabrirTarefa,
     editarTituloTarefa,
+    definirLinkTarefa,
     definirPrioridadeTarefa,
     conectarTarefaAoObjetivo,
     desconectarTarefaDoObjetivo,
@@ -298,6 +300,19 @@ export function Hoje() {
               >
                 Ver detalhes
               </button>
+              {proximaMelhor.tarefa.link && (
+                <a
+                  href={proximaMelhor.tarefa.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Abrir link de ${proximaMelhor.tarefa.titulo} em nova aba`}
+                  title={proximaMelhor.tarefa.link}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
+                >
+                  <ExternalLink size={15} strokeWidth={1.5} aria-hidden="true" />
+                  Abrir link
+                </a>
+              )}
             </div>
 
             <p className="text-xs text-text-2">
@@ -435,9 +450,26 @@ export function Hoje() {
                       )}
                     </button>
 
-                    {(tarefa.dataPlanejada ||
+                    {(tarefa.link ||
+                      tarefa.dataPlanejada ||
                       tarefa.prioridade !== 'media') && (
                       <div className="mr-1.5 flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                        {tarefa.link && (
+                          <a
+                            href={tarefa.link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Abrir link de ${tarefa.titulo} em nova aba`}
+                            title={tarefa.link}
+                            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
+                          >
+                            <ExternalLink
+                              size={16}
+                              strokeWidth={1.5}
+                              aria-hidden="true"
+                            />
+                          </a>
+                        )}
                         {tarefa.prioridade !== 'media' && (
                           <SeloPrioridade prioridade={tarefa.prioridade} />
                         )}
@@ -565,8 +597,24 @@ export function Hoje() {
                     )}
                   </button>
 
-                  {(feita || tarefa.prioridade !== 'media') && (
+                  {(tarefa.link || feita || tarefa.prioridade !== 'media') && (
                     <div className="mr-1.5 flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                      {tarefa.link && (
+                        <a
+                          href={tarefa.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Abrir link de ${tarefa.titulo} em nova aba`}
+                          title={tarefa.link}
+                          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
+                        >
+                          <ExternalLink
+                            size={16}
+                            strokeWidth={1.5}
+                            aria-hidden="true"
+                          />
+                        </a>
+                      )}
                       {!feita && tarefa.prioridade !== 'media' && (
                         <SeloPrioridade prioridade={tarefa.prioridade} />
                       )}
@@ -599,6 +647,7 @@ export function Hoje() {
           objetivos={estado.objetivos}
           contribuicoes={contribuicoesTarefaSelecionada}
           aoEditarTitulo={editarTituloTarefa}
+          aoEditarLink={definirLinkTarefa}
           aoAlterarPrioridade={definirPrioridadeTarefa}
           aoConectar={conectarTarefaAoObjetivo}
           aoDesconectar={desconectarTarefaDoObjetivo}

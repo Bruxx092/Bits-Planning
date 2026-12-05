@@ -38,6 +38,8 @@ describe('armazenamento (localStorage)', () => {
           paiId: null,
           prioridade: 'alta',
           recompensa: 'Sair para jantar',
+          link: null,
+          iconeDataUrl: null,
           nomeUnidade: 'Tarefa',
           primeiraUnidade: 1,
           ultimaUnidade: 2,
@@ -475,5 +477,134 @@ describe('armazenamento (localStorage)', () => {
       posicoes: { 'obj:obj-1': { x: 0, y: 0 } },
       recolhidos: ['obj-1'],
     });
+  });
+
+  it('migra objetivos e tarefas sem link/iconeDataUrl para null e sanitiza URLs inseguras e SVG (#37)', () => {
+    const pngValido =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-antigo',
+            titulo: 'Legado sem link nem ícone',
+            paiId: null,
+            prioridade: 'media',
+            recompensa: null,
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-20',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+          {
+            id: 'obj-valido',
+            titulo: 'Com link e ícone válidos',
+            paiId: null,
+            prioridade: 'alta',
+            recompensa: null,
+            link: '  https://react.dev/learn  ',
+            iconeDataUrl: pngValido,
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-20',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:01:00.000Z',
+          },
+          {
+            id: 'obj-inseguro',
+            titulo: 'Com payloads bloqueados',
+            paiId: null,
+            prioridade: 'media',
+            recompensa: null,
+            link: 'javascript:alert(1)',
+            iconeDataUrl: 'data:image/svg+xml;base64,PHN2Zy8+',
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-20',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:02:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-antiga',
+            objetivoId: 'obj-antigo',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Legada',
+            dataPlanejada: '2026-12-10',
+            prioridade: 'media',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'tar-valida',
+            objetivoId: 'obj-valido',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Com link',
+            dataPlanejada: '2026-12-10',
+            prioridade: 'media',
+            link: 'https://github.com/org/repo',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'tar-insegura',
+            objetivoId: 'obj-valido',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Com link data:',
+            dataPlanejada: '2026-12-11',
+            prioridade: 'media',
+            link: 'data:text/html,<script>alert(1)</script>',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+      }),
+    );
+
+    const carregado = carregarEstado();
+    expect(carregado.versao).toBe(1);
+    expect(carregado.objetivos.find((o) => o.id === 'obj-antigo')).toMatchObject(
+      {
+        link: null,
+        iconeDataUrl: null,
+      },
+    );
+    expect(carregado.objetivos.find((o) => o.id === 'obj-valido')).toMatchObject(
+      {
+        link: 'https://react.dev/learn',
+        iconeDataUrl: pngValido,
+      },
+    );
+    expect(
+      carregado.objetivos.find((o) => o.id === 'obj-inseguro'),
+    ).toMatchObject({
+      link: null,
+      iconeDataUrl: null,
+    });
+    expect(carregado.tarefas.find((t) => t.id === 'tar-antiga')?.link).toBeNull();
+    expect(carregado.tarefas.find((t) => t.id === 'tar-valida')?.link).toBe(
+      'https://github.com/org/repo',
+    );
+    expect(
+      carregado.tarefas.find((t) => t.id === 'tar-insegura')?.link,
+    ).toBeNull();
   });
 });

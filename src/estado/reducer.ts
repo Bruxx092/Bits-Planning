@@ -9,6 +9,11 @@ import {
   progressoAgregado,
 } from '../dominio/hierarquia';
 import {
+  sanitizarIconeDataUrl,
+  sanitizarLinkPersistido,
+  validarLink,
+} from '../dominio/links';
+import {
   calcularPosicaoNovaTarefaNoObjetivo,
   chaveNoObjetivo,
   chaveNoTarefa,
@@ -64,6 +69,8 @@ export interface PayloadCriarObjetivo {
   readonly paiId?: string | null;
   readonly prioridade?: NivelPrioridade;
   readonly recompensa?: string | null;
+  readonly link?: string | null;
+  readonly iconeDataUrl?: string | null;
   readonly plano: PlanoInicialObjetivo;
   readonly prazo: DataLocal;
   readonly diasAtivos?: readonly DiaDaSemana[];
@@ -85,6 +92,8 @@ export type AcaoApp =
         readonly paiId?: string | null;
         readonly prioridade?: NivelPrioridade;
         readonly recompensa?: string | null;
+        readonly link?: string | null;
+        readonly iconeDataUrl?: string | null;
         readonly prazo: DataLocal;
         readonly diasAtivos: readonly DiaDaSemana[];
       };
@@ -225,6 +234,13 @@ export type AcaoApp =
       readonly payload: {
         readonly tarefaId: string;
         readonly titulo: string;
+      };
+    }
+  | {
+      readonly type: 'DEFINIR_LINK_TAREFA';
+      readonly payload: {
+        readonly tarefaId: string;
+        readonly link: string | null;
       };
     }
   | {
@@ -722,6 +738,8 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         paiId,
         prioridade,
         recompensa,
+        link,
+        iconeDataUrl,
         plano,
         prazo,
         diasAtivos,
@@ -741,6 +759,8 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         paiId: paiNormalizado,
         prioridade: normalizarPrioridade(prioridade),
         recompensa: normalizarTextoOpcional(recompensa),
+        link: sanitizarLinkPersistido(link),
+        iconeDataUrl: sanitizarIconeDataUrl(iconeDataUrl),
         ...camposDeUnidadeDoPlano(plano),
         prazo,
         diasAtivos: normalizarDiasAtivos(diasAtivos),
@@ -775,6 +795,8 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         paiId,
         prioridade,
         recompensa,
+        link,
+        iconeDataUrl,
         prazo,
         diasAtivos,
       } = acao.payload;
@@ -819,6 +841,14 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
                   recompensa !== undefined
                     ? normalizarTextoOpcional(recompensa)
                     : objetivo.recompensa,
+                link:
+                  link !== undefined
+                    ? sanitizarLinkPersistido(link)
+                    : objetivo.link,
+                iconeDataUrl:
+                  iconeDataUrl !== undefined
+                    ? sanitizarIconeDataUrl(iconeDataUrl)
+                    : objetivo.iconeDataUrl,
                 prazo,
                 diasAtivos: diasNormalizados,
               }
@@ -1251,6 +1281,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         titulo: tituloLimpo.length > 0 ? tituloLimpo : 'Nova tarefa',
         dataPlanejada: null,
         prioridade: normalizarPrioridade(prioridade),
+        link: null,
         status: 'pendente',
         concluidaEm: null,
       };
@@ -1301,6 +1332,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         titulo: tituloLimpo.length > 0 ? tituloLimpo : 'Nova tarefa',
         dataPlanejada: null,
         prioridade: normalizarPrioridade(prioridade),
+        link: null,
         status: 'pendente',
         concluidaEm: null,
       };
@@ -1348,6 +1380,28 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         ...estado,
         tarefas: estado.tarefas.map((tarefa) =>
           tarefa.id === tarefaId ? { ...tarefa, titulo: tituloLimpo } : tarefa,
+        ),
+      };
+    }
+
+    case 'DEFINIR_LINK_TAREFA': {
+      const { tarefaId, link } = acao.payload;
+      const validacao = validarLink(link);
+      if (!validacao.ok) {
+        return estado;
+      }
+
+      const alvo = estado.tarefas.find((tarefa) => tarefa.id === tarefaId);
+      if (!alvo || alvo.link === validacao.link) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        tarefas: estado.tarefas.map((tarefa) =>
+          tarefa.id === tarefaId
+            ? { ...tarefa, link: validacao.link }
+            : tarefa,
         ),
       };
     }

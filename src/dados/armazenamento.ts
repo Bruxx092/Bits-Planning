@@ -1,6 +1,10 @@
 import { ambiente } from '../config/ambiente';
 import { normalizarPreferenciaAnimacoes } from '../dominio/conquistas';
 import { podeSerFilho } from '../dominio/hierarquia';
+import {
+  sanitizarIconeDataUrl,
+  sanitizarLinkPersistido,
+} from '../dominio/links';
 import { ehDirecaoLayoutMapa } from '../dominio/mapa';
 import {
   ehNivelPrioridade,
@@ -225,6 +229,8 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
             : null,
         prioridade,
         recompensa: sanitizarTextoOpcional(item.recompensa),
+        link: sanitizarLinkPersistido(item.link),
+        iconeDataUrl: sanitizarIconeDataUrl(item.iconeDataUrl),
       };
     });
 
@@ -236,6 +242,7 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
     .map((item) => ({
       ...(item as unknown as Tarefa),
       prioridade: normalizarPrioridade(item.prioridade),
+      link: sanitizarLinkPersistido(item.link),
     }));
 
   const objetivosNormalizados: Objetivo[] = [];

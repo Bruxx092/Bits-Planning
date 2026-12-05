@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Circle,
+  ExternalLink,
   LayoutGrid,
   PauseCircle,
   PlayCircle,
@@ -15,6 +16,11 @@ import {
   podeSerFilho,
   type ResultadoRitmoNecessario,
 } from '../dominio/hierarquia';
+import {
+  mensagemErroLink,
+  rotuloCurtoDoLink,
+  validarLink,
+} from '../dominio/links';
 import { DIRECAO_LAYOUT_PADRAO } from '../dominio/mapa';
 import type { Progresso } from '../dominio/progresso';
 import type {
@@ -27,16 +33,19 @@ import type {
 } from '../dominio/tipos';
 import type { ResultadoDistribuicaoObjetivo } from '../estado/contexto';
 import { AnelDeProgresso } from './AnelDeProgresso';
+import { AvatarObjetivo } from './AvatarObjetivo';
 import {
   formatarItensSubarvore,
   formatarRitmoNecessario,
   formatarRotuloRecolher,
   formatarTarefasRestantes,
 } from './formatadoresHierarquia';
+import type { ResultadoProcessamentoIcone } from './imagemIcone';
 import { mensagemFalhaReplanejamento } from './mensagensReplanejamento';
 import { rotuloDirecaoLayout } from './direcoesMapa';
 import { PainelLateral } from './PainelLateral';
 import { SeletorDirecaoMapa } from './SeletorDirecaoMapa';
+import { SeletorIconeObjetivo } from './SeletorIconeObjetivo';
 import { SeletorPrioridade } from './SeletorPrioridade';
 
 export interface DadosEdicaoObjetivo {
@@ -44,6 +53,8 @@ export interface DadosEdicaoObjetivo {
   readonly paiId?: string | null;
   readonly prioridade: NivelPrioridade;
   readonly recompensa?: string | null;
+  readonly link?: string | null;
+  readonly iconeDataUrl?: string | null;
   readonly prazo: DataLocal;
   readonly diasAtivos: readonly DiaDaSemana[];
 }
@@ -76,6 +87,9 @@ interface PainelObjetivoProps {
   readonly aoConcluir: (objetivoId: string) => void;
   readonly aoExcluir: (objetivoId: string) => void;
   readonly aoFechar: () => void;
+  readonly processarIcone?: (
+    arquivo: File,
+  ) => Promise<ResultadoProcessamentoIcone>;
 }
 
 const DIAS_DA_SEMANA: readonly {
@@ -129,6 +143,7 @@ export function PainelObjetivo({
   aoConcluir,
   aoExcluir,
   aoFechar,
+  processarIcone,
 }: PainelObjetivoProps) {
   const [titulo, setTitulo] = useState(objetivo.titulo);
   const [paiId, setPaiId] = useState(objetivo.paiId ?? '');
@@ -136,6 +151,10 @@ export function PainelObjetivo({
     objetivo.prioridade,
   );
   const [recompensa, setRecompensa] = useState(objetivo.recompensa ?? '');
+  const [link, setLink] = useState(objetivo.link ?? '');
+  const [iconeDataUrl, setIconeDataUrl] = useState<string | null>(
+    objetivo.iconeDataUrl,
+  );
   const [prazo, setPrazo] = useState<DataLocal>(objetivo.prazo);
   const [diasAtivos, setDiasAtivos] = useState<DiaDaSemana[]>(() =>
     Array.from(new Set(objetivo.diasAtivos)).sort((a, b) => a - b),
@@ -220,6 +239,13 @@ export function PainelObjetivo({
       return;
     }
 
+    const resultadoLink = validarLink(link);
+    if (!resultadoLink.ok) {
+      setErro(mensagemErroLink(resultadoLink.motivo));
+      setAviso(null);
+      return;
+    }
+
     const calendarioMudou =
       prazo !== objetivo.prazo || !mesmosDias(diasAtivos, objetivo.diasAtivos);
 
@@ -230,6 +256,8 @@ export function PainelObjetivo({
       ...(objetivos ? { paiId: proximoPaiId } : {}),
       prioridade,
       recompensa: recompensaLimpa.length > 0 ? recompensaLimpa : null,
+      link: resultadoLink.link,
+      iconeDataUrl,
       prazo,
       diasAtivos,
     });
@@ -324,37 +352,44 @@ export function PainelObjetivo({
       <div className="flex flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-4 sm:p-5">
         <div className="rounded-card border-[length:var(--hairline)] border-border bg-canvas p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            {concluido ? (
-              <span className="inline-flex items-center gap-[5px] rounded-pill border border-done-border bg-done-bg px-[10px] py-[3px] text-xs font-medium text-done-text">
-                <CheckCircle2
-                  size={14}
-                  strokeWidth={1.5}
-                  className="shrink-0 text-done-icon"
-                  aria-hidden="true"
-                />
-                Concluído
-              </span>
-            ) : pausado ? (
-              <span className="inline-flex items-center gap-[5px] rounded-pill border border-border bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text">
-                <PauseCircle
-                  size={14}
-                  strokeWidth={1.5}
-                  className="shrink-0 text-text-2"
-                  aria-hidden="true"
-                />
-                Pausado
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-[5px] rounded-pill bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text">
-                <Circle
-                  size={14}
-                  strokeWidth={1.5}
-                  className="shrink-0 text-text-2"
-                  aria-hidden="true"
-                />
-                Ativo
-              </span>
-            )}
+            <div className="flex items-center gap-2.5">
+              <AvatarObjetivo
+                iconeDataUrl={objetivo.iconeDataUrl}
+                ehMeta={temFilhos}
+                tamanho="sm"
+              />
+              {concluido ? (
+                <span className="inline-flex items-center gap-[5px] rounded-pill border border-done-border bg-done-bg px-[10px] py-[3px] text-xs font-medium text-done-text">
+                  <CheckCircle2
+                    size={14}
+                    strokeWidth={1.5}
+                    className="shrink-0 text-done-icon"
+                    aria-hidden="true"
+                  />
+                  Concluído
+                </span>
+              ) : pausado ? (
+                <span className="inline-flex items-center gap-[5px] rounded-pill border border-border bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text">
+                  <PauseCircle
+                    size={14}
+                    strokeWidth={1.5}
+                    className="shrink-0 text-text-2"
+                    aria-hidden="true"
+                  />
+                  Pausado
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-[5px] rounded-pill bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text">
+                  <Circle
+                    size={14}
+                    strokeWidth={1.5}
+                    className="shrink-0 text-text-2"
+                    aria-hidden="true"
+                  />
+                  Ativo
+                </span>
+              )}
+            </div>
 
             <div className="flex items-center gap-2">
               <span className="text-xs text-text-2 tabular-nums">
@@ -400,6 +435,29 @@ export function PainelObjetivo({
               </span>
             )}
           </div>
+
+          {objetivo.link && (
+            <div className="mt-3 border-t-[length:var(--hairline)] border-border pt-2.5">
+              <a
+                href={objetivo.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Abrir link de ${objetivo.titulo} em nova aba`}
+                title={objetivo.link}
+                className="inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-row px-1 text-xs font-medium text-text underline-offset-2 transition-colors hover:bg-fill-subtle hover:underline"
+              >
+                <ExternalLink
+                  size={14}
+                  strokeWidth={1.5}
+                  className="shrink-0 text-text-2"
+                  aria-hidden="true"
+                />
+                <span className="truncate">
+                  {rotuloCurtoDoLink(objetivo.link)}
+                </span>
+              </a>
+            </div>
+          )}
         </div>
 
         <form onSubmit={aoEnviar} noValidate className="flex flex-col gap-4">
@@ -526,6 +584,37 @@ export function PainelObjetivo({
               className="min-h-[44px] w-full min-w-0 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text placeholder:text-text-3"
             />
           </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="painel-objetivo-link"
+              className="text-sm font-medium text-text"
+            >
+              Link (opcional)
+            </label>
+            <input
+              id="painel-objetivo-link"
+              type="url"
+              value={link}
+              onChange={(e) => {
+                setLink(e.target.value);
+                setErro(null);
+              }}
+              placeholder="https://..."
+              className="min-h-[44px] w-full min-w-0 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text placeholder:text-text-3"
+            />
+          </div>
+
+          <SeletorIconeObjetivo
+            idInput="painel-objetivo-icone"
+            iconeDataUrl={iconeDataUrl}
+            ehMeta={temFilhos}
+            aoAlterar={(novoIcone) => {
+              setIconeDataUrl(novoIcone);
+              setErro(null);
+            }}
+            processarArquivo={processarIcone}
+          />
 
           {erroExibido && (
             <p

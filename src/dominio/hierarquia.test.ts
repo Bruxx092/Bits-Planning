@@ -23,6 +23,8 @@ function criarObjetivo(
     paiId: null,
     prioridade: 'media',
     recompensa: null,
+    link: null,
+    iconeDataUrl: null,
     nomeUnidade: 'Tarefa',
     primeiraUnidade: 1,
     ultimaUnidade: 1,
@@ -50,6 +52,7 @@ function criarTarefas(
       titulo: `Tarefa ${indice + 1}`,
       dataPlanejada: '2026-12-01',
       prioridade: 'media',
+      link: null,
       status,
       concluidaEm: status === 'feita' ? '2026-12-01T12:00:00.000Z' : null,
     };
@@ -215,6 +218,7 @@ describe('contribuicaoDaTarefa', () => {
       titulo: 'Solta',
       dataPlanejada: null,
       prioridade: 'media',
+      link: null,
       status: 'pendente',
       concluidaEm: null,
     };
@@ -351,6 +355,7 @@ describe('listarHierarquiaObjetivos e contarTarefasRestantesGlobal', () => {
         titulo: 'Solta',
         dataPlanejada: null,
         prioridade: 'media',
+        link: null,
         status: 'pendente',
         concluidaEm: null,
       }, // 1 pendente (solta)

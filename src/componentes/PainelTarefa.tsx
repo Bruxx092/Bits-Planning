@@ -4,6 +4,7 @@ import {
   Check,
   CheckCircle2,
   Circle,
+  ExternalLink,
   RotateCcw,
   Target,
   Trash2,
@@ -12,6 +13,11 @@ import {
 } from 'lucide-react';
 import { formatarDataExibicao } from '../dominio/datas';
 import type { ContribuicaoAncestral } from '../dominio/hierarquia';
+import {
+  mensagemErroLink,
+  rotuloCurtoDoLink,
+  validarLink,
+} from '../dominio/links';
 import type { NivelPrioridade, Objetivo, Tarefa } from '../dominio/tipos';
 import type { ResultadoConexaoTarefa } from '../estado/contexto';
 import { formatarFraseContribuicao } from './formatadoresHierarquia';
@@ -26,6 +32,7 @@ interface PainelTarefaProps {
   readonly objetivos?: readonly Objetivo[];
   readonly contribuicoes?: readonly ContribuicaoAncestral[];
   readonly aoEditarTitulo?: (tarefaId: string, titulo: string) => void;
+  readonly aoEditarLink?: (tarefaId: string, link: string | null) => void;
   readonly aoAlterarPrioridade?: (
     tarefaId: string,
     prioridade: NivelPrioridade,
@@ -47,6 +54,7 @@ export function PainelTarefa({
   objetivos,
   contribuicoes = [],
   aoEditarTitulo,
+  aoEditarLink,
   aoAlterarPrioridade,
   aoConectar,
   aoDesconectar,
@@ -58,10 +66,14 @@ export function PainelTarefa({
   const feita = tarefa.status === 'feita';
   const fraseContribuicao = formatarFraseContribuicao(contribuicoes);
   const podeEditarVinculo = Boolean(objetivos && (aoConectar || aoDesconectar));
-  const podeEditar = Boolean(aoEditarTitulo || podeEditarVinculo);
+  const podeEditar = Boolean(
+    aoEditarTitulo || aoEditarLink || podeEditarVinculo,
+  );
 
   const [titulo, setTitulo] = useState(tarefa.titulo);
   const [tituloAnterior, setTituloAnterior] = useState(tarefa.titulo);
+  const [link, setLink] = useState(tarefa.link ?? '');
+  const [linkAnterior, setLinkAnterior] = useState(tarefa.link);
   const [objetivoSelecionadoId, setObjetivoSelecionadoId] = useState(
     tarefa.objetivoId ?? '',
   );
@@ -75,6 +87,10 @@ export function PainelTarefa({
   if (tarefa.titulo !== tituloAnterior) {
     setTituloAnterior(tarefa.titulo);
     setTitulo(tarefa.titulo);
+  }
+  if (tarefa.link !== linkAnterior) {
+    setLinkAnterior(tarefa.link);
+    setLink(tarefa.link ?? '');
   }
   if (tarefa.objetivoId !== objetivoAnteriorId) {
     setObjetivoAnteriorId(tarefa.objetivoId);
@@ -116,6 +132,12 @@ export function PainelTarefa({
       return;
     }
 
+    const resultadoLink = aoEditarLink ? validarLink(link) : null;
+    if (resultadoLink && !resultadoLink.ok) {
+      setErro(mensagemErroLink(resultadoLink.motivo));
+      return;
+    }
+
     const proximoObjetivoId =
       objetivoSelecionadoId.length > 0 ? objetivoSelecionadoId : null;
     const mudouVinculo = proximoObjetivoId !== tarefa.objetivoId;
@@ -135,6 +157,15 @@ export function PainelTarefa({
 
     if (tituloLimpo !== tarefa.titulo) {
       aoEditarTitulo?.(tarefa.id, tituloLimpo);
+    }
+
+    if (
+      aoEditarLink &&
+      resultadoLink &&
+      resultadoLink.ok &&
+      resultadoLink.link !== tarefa.link
+    ) {
+      aoEditarLink(tarefa.id, resultadoLink.link);
     }
 
     if (mudouVinculo && proximoObjetivoId !== null) {
@@ -253,6 +284,32 @@ export function PainelTarefa({
               </dd>
             </div>
           )}
+
+          {tarefa.link && (
+            <div className="flex items-center gap-2.5">
+              <ExternalLink
+                size={15}
+                strokeWidth={1.5}
+                className="shrink-0 text-text-2"
+                aria-hidden="true"
+              />
+              <dt className="sr-only">Link da tarefa</dt>
+              <dd className="min-w-0 flex-1">
+                <a
+                  href={tarefa.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Abrir link de ${tarefa.titulo} em nova aba`}
+                  title={tarefa.link}
+                  className="inline-flex min-h-[44px] max-w-full items-center text-xs font-medium text-text underline-offset-2 hover:underline"
+                >
+                  <span className="truncate">
+                    {rotuloCurtoDoLink(tarefa.link)}
+                  </span>
+                </a>
+              </dd>
+            </div>
+          )}
         </dl>
 
         {aoAlterarPrioridade && (
@@ -285,7 +342,7 @@ export function PainelTarefa({
         )}
 
         {podeEditar && (
-          <form onSubmit={aoSubmeter} className="flex flex-col gap-4">
+          <form onSubmit={aoSubmeter} noValidate className="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor="painel-tarefa-titulo"
@@ -306,6 +363,29 @@ export function PainelTarefa({
                 className="min-h-[44px] w-full rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text transition-shadow focus:border-focus focus:shadow-[0_0_0_3px_var(--focus-halo)] focus:outline-none"
               />
             </div>
+
+            {aoEditarLink && (
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="painel-tarefa-link"
+                  className="text-xs font-medium text-text-2"
+                >
+                  Link (opcional)
+                </label>
+                <input
+                  id="painel-tarefa-link"
+                  type="url"
+                  value={link}
+                  onChange={(evento) => {
+                    setLink(evento.target.value);
+                    setErro(null);
+                    setAviso(null);
+                  }}
+                  placeholder="https://..."
+                  className="min-h-[44px] w-full rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text placeholder:text-text-3 transition-shadow focus:border-focus focus:shadow-[0_0_0_3px_var(--focus-halo)] focus:outline-none"
+                />
+              </div>
+            )}
 
             {podeEditarVinculo && objetivos && (
               <div className="flex flex-col gap-1.5">
