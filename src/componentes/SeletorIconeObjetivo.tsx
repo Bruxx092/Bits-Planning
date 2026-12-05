@@ -1,6 +1,6 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import { ImagePlus, Trash2 } from 'lucide-react';
-import { AvatarObjetivo } from './AvatarObjetivo';
+import { AvatarObjetivo, type VarianteAvatarPadrao } from './AvatarObjetivo';
 import {
   processarImagemIcone,
   type ResultadoProcessamentoIcone,
@@ -8,8 +8,10 @@ import {
 
 interface SeletorIconeObjetivoProps {
   readonly idInput: string;
+  readonly rotulo?: string;
   readonly iconeDataUrl: string | null;
   readonly ehMeta?: boolean;
+  readonly variantePadrao?: VarianteAvatarPadrao;
   readonly aoAlterar: (iconeDataUrl: string | null) => void;
   readonly processarArquivo?: (
     arquivo: File,
@@ -18,8 +20,10 @@ interface SeletorIconeObjetivoProps {
 
 export function SeletorIconeObjetivo({
   idInput,
+  rotulo = 'Ícone do objetivo (opcional)',
   iconeDataUrl,
   ehMeta = false,
+  variantePadrao,
   aoAlterar,
   processarArquivo = processarImagemIcone,
 }: SeletorIconeObjetivoProps) {
@@ -63,14 +67,13 @@ export function SeletorIconeObjetivo({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium text-text">
-        Ícone do objetivo (opcional)
-      </span>
+      <span className="text-sm font-medium text-text">{rotulo}</span>
 
       <div className="flex flex-wrap items-center gap-3 rounded-row border-[length:var(--hairline)] border-border bg-canvas p-3">
         <AvatarObjetivo
           iconeDataUrl={iconeDataUrl}
           ehMeta={ehMeta}
+          variantePadrao={variantePadrao}
           tamanho="md"
         />
 
@@ -84,7 +87,7 @@ export function SeletorIconeObjetivo({
               id={idInput}
               type="file"
               accept="image/png,image/jpeg,image/webp"
-              aria-label="Ícone do objetivo (opcional)"
+              aria-label={rotulo}
               disabled={processando}
               onChange={(evento) => {
                 void aoSelecionarArquivo(evento);

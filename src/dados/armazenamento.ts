@@ -243,6 +243,7 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
       ...(item as unknown as Tarefa),
       prioridade: normalizarPrioridade(item.prioridade),
       link: sanitizarLinkPersistido(item.link),
+      iconeDataUrl: sanitizarIconeDataUrl(item.iconeDataUrl),
     }));
 
   const objetivosNormalizados: Objetivo[] = [];

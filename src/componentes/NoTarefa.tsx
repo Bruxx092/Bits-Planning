@@ -10,6 +10,7 @@ import {
   HANDLE_TAREFA_ENTRADA_TOPO,
   type NoTarefaFlow,
 } from './adaptadorMapa';
+import { AvatarObjetivo } from './AvatarObjetivo';
 import { SeloPrioridade } from './SeloPrioridade';
 
 export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
@@ -122,12 +123,16 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
         }`}
       >
         <div
-          className={`flex items-start justify-between gap-2 ${
-            tarefa.link ? 'pr-9' : ''
-          }`}
+          className={`flex items-center gap-2 ${tarefa.link ? 'pr-9' : ''}`}
         >
+          <AvatarObjetivo
+            iconeDataUrl={tarefa.iconeDataUrl}
+            variantePadrao="tarefa"
+            tamanho="xs"
+            somentePersonalizado
+          />
           <span
-            className={`truncate text-sm font-medium leading-snug ${
+            className={`min-w-0 flex-1 truncate text-sm font-medium leading-snug ${
               feita ? 'text-text-2' : 'text-text'
             }`}
           >

@@ -559,6 +559,7 @@ describe('armazenamento (localStorage)', () => {
             dataPlanejada: '2026-12-10',
             prioridade: 'media',
             link: 'https://github.com/org/repo',
+            iconeDataUrl: pngValido,
             status: 'pendente',
             concluidaEm: null,
           },
@@ -571,6 +572,7 @@ describe('armazenamento (localStorage)', () => {
             dataPlanejada: '2026-12-11',
             prioridade: 'media',
             link: 'data:text/html,<script>alert(1)</script>',
+            iconeDataUrl: 'data:image/svg+xml;base64,PHN2Zy8+',
             status: 'pendente',
             concluidaEm: null,
           },
@@ -599,12 +601,19 @@ describe('armazenamento (localStorage)', () => {
       link: null,
       iconeDataUrl: null,
     });
-    expect(carregado.tarefas.find((t) => t.id === 'tar-antiga')?.link).toBeNull();
-    expect(carregado.tarefas.find((t) => t.id === 'tar-valida')?.link).toBe(
-      'https://github.com/org/repo',
-    );
+    expect(carregado.tarefas.find((t) => t.id === 'tar-antiga')).toMatchObject({
+      link: null,
+      iconeDataUrl: null,
+    });
+    expect(carregado.tarefas.find((t) => t.id === 'tar-valida')).toMatchObject({
+      link: 'https://github.com/org/repo',
+      iconeDataUrl: pngValido,
+    });
     expect(
-      carregado.tarefas.find((t) => t.id === 'tar-insegura')?.link,
-    ).toBeNull();
+      carregado.tarefas.find((t) => t.id === 'tar-insegura'),
+    ).toMatchObject({
+      link: null,
+      iconeDataUrl: null,
+    });
   });
 });

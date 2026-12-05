@@ -49,6 +49,7 @@ describe('gerarTarefas', () => {
       dataPlanejada: '2026-11-24',
       prioridade: 'media',
       link: null,
+      iconeDataUrl: null,
       status: 'pendente',
       concluidaEm: null,
     });
@@ -61,6 +62,7 @@ describe('gerarTarefas', () => {
       dataPlanejada: '2026-12-05',
       prioridade: 'media',
       link: null,
+      iconeDataUrl: null,
       status: 'pendente',
       concluidaEm: null,
     });
@@ -225,6 +227,7 @@ function criarTarefaBase(sobrescritas: Partial<Tarefa> = {}): Tarefa {
     dataPlanejada: '2026-11-28',
     prioridade: 'media',
     link: null,
+    iconeDataUrl: null,
     status: 'pendente',
     concluidaEm: null,
     ...sobrescritas,

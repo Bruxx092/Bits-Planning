@@ -25,9 +25,12 @@ import type {
   Tarefa,
 } from '../dominio/tipos';
 import type { ResultadoConexaoTarefa } from '../estado/contexto';
+import { AvatarObjetivo } from './AvatarObjetivo';
 import { formatarFraseContribuicao } from './formatadoresHierarquia';
+import type { ResultadoProcessamentoIcone } from './imagemIcone';
 import { mensagemFalhaConexaoTarefa } from './mensagensConexao';
 import { PainelLateral } from './PainelLateral';
+import { SeletorIconeObjetivo } from './SeletorIconeObjetivo';
 import { SeletorPrioridade } from './SeletorPrioridade';
 import { SeloPrioridade } from './SeloPrioridade';
 
@@ -42,6 +45,13 @@ interface PainelTarefaProps {
     dataPlanejada: DataLocal | null,
   ) => void;
   readonly aoEditarLink?: (tarefaId: string, link: string | null) => void;
+  readonly aoEditarIcone?: (
+    tarefaId: string,
+    iconeDataUrl: string | null,
+  ) => void;
+  readonly processarIcone?: (
+    arquivo: File,
+  ) => Promise<ResultadoProcessamentoIcone>;
   readonly aoAlterarPrioridade?: (
     tarefaId: string,
     prioridade: NivelPrioridade,
@@ -65,6 +75,8 @@ export function PainelTarefa({
   aoEditarTitulo,
   aoEditarDataPlanejada,
   aoEditarLink,
+  aoEditarIcone,
+  processarIcone,
   aoAlterarPrioridade,
   aoConectar,
   aoDesconectar,
@@ -77,7 +89,11 @@ export function PainelTarefa({
   const fraseContribuicao = formatarFraseContribuicao(contribuicoes);
   const podeEditarVinculo = Boolean(objetivos && (aoConectar || aoDesconectar));
   const podeEditar = Boolean(
-    aoEditarTitulo || aoEditarDataPlanejada || aoEditarLink || podeEditarVinculo,
+    aoEditarTitulo ||
+      aoEditarDataPlanejada ||
+      aoEditarLink ||
+      aoEditarIcone ||
+      podeEditarVinculo,
   );
 
   const [titulo, setTitulo] = useState(tarefa.titulo);
@@ -88,6 +104,12 @@ export function PainelTarefa({
   const [dataAnterior, setDataAnterior] = useState(tarefa.dataPlanejada);
   const [link, setLink] = useState(tarefa.link ?? '');
   const [linkAnterior, setLinkAnterior] = useState(tarefa.link);
+  const [iconeDataUrl, setIconeDataUrl] = useState<string | null>(
+    tarefa.iconeDataUrl,
+  );
+  const [iconeAnterior, setIconeAnterior] = useState<string | null>(
+    tarefa.iconeDataUrl,
+  );
   const [objetivoSelecionadoId, setObjetivoSelecionadoId] = useState(
     tarefa.objetivoId ?? '',
   );
@@ -109,6 +131,10 @@ export function PainelTarefa({
   if (tarefa.link !== linkAnterior) {
     setLinkAnterior(tarefa.link);
     setLink(tarefa.link ?? '');
+  }
+  if (tarefa.iconeDataUrl !== iconeAnterior) {
+    setIconeAnterior(tarefa.iconeDataUrl);
+    setIconeDataUrl(tarefa.iconeDataUrl);
   }
   if (tarefa.objetivoId !== objetivoAnteriorId) {
     setObjetivoAnteriorId(tarefa.objetivoId);
@@ -205,6 +231,10 @@ export function PainelTarefa({
       aoEditarLink(tarefa.id, resultadoLink.link);
     }
 
+    if (aoEditarIcone && iconeDataUrl !== tarefa.iconeDataUrl) {
+      aoEditarIcone(tarefa.id, iconeDataUrl);
+    }
+
     if (mudouVinculo && proximoObjetivoId !== null && !mudouData) {
       setAviso(
         'Tarefa vinculada ao objetivo. Use Distribuir no objetivo para agendar a data.',
@@ -245,9 +275,17 @@ export function PainelTarefa({
     >
       <div className="flex flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-4 sm:p-5">
         <div>
-          <h3 className="break-words text-base font-semibold tracking-[-0.015em] text-text">
-            {tarefa.titulo}
-          </h3>
+          <div className="flex items-center gap-3">
+            <AvatarObjetivo
+              iconeDataUrl={tarefa.iconeDataUrl}
+              variantePadrao="tarefa"
+              tamanho="sm"
+              somentePersonalizado
+            />
+            <h3 className="min-w-0 flex-1 break-words text-base font-semibold tracking-[-0.015em] text-text">
+              {tarefa.titulo}
+            </h3>
+          </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {feita ? (
@@ -460,6 +498,21 @@ export function PainelTarefa({
                   className="min-h-[44px] w-full rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text placeholder:text-text-3 transition-shadow focus:border-focus focus:shadow-[0_0_0_3px_var(--focus-halo)] focus:outline-none"
                 />
               </div>
+            )}
+
+            {aoEditarIcone && (
+              <SeletorIconeObjetivo
+                idInput="painel-tarefa-icone"
+                rotulo="Ícone da tarefa (opcional)"
+                variantePadrao="tarefa"
+                iconeDataUrl={iconeDataUrl}
+                aoAlterar={(novoIcone) => {
+                  setIconeDataUrl(novoIcone);
+                  setErro(null);
+                  setAviso(null);
+                }}
+                processarArquivo={processarIcone}
+              />
             )}
 
             {podeEditarVinculo && objetivos && (

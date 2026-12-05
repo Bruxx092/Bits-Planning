@@ -48,6 +48,7 @@ function criarTarefaFeita(
     dataPlanejada: null,
     prioridade: 'media',
     link: null,
+    iconeDataUrl: null,
     status: 'feita',
     concluidaEm,
   };
@@ -66,6 +67,7 @@ function criarTarefaPendente(
     dataPlanejada: '2026-12-02',
     prioridade: 'media',
     link: null,
+    iconeDataUrl: null,
     status: 'pendente',
     concluidaEm: null,
   };
@@ -118,6 +120,7 @@ describe('resumoDaConquista', () => {
         dataPlanejada: '2026-11-26',
         prioridade: 'media',
         link: null,
+        iconeDataUrl: null,
         status: 'pendente',
         concluidaEm: null,
       },

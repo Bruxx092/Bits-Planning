@@ -38,6 +38,7 @@ function criarTarefa(parcial: Partial<Tarefa> = {}): Tarefa {
     dataPlanejada: null,
     prioridade: 'media',
     link: null,
+    iconeDataUrl: null,
     status: 'pendente',
     concluidaEm: null,
     ...parcial,
@@ -331,5 +332,66 @@ describe('PainelTarefa (T26)', () => {
       screen.getByRole('button', { name: /Salvar alterações/i }),
     );
     expect(aoEditarDataPlanejada).toHaveBeenLastCalledWith('tar-data', null);
+  });
+
+  it('permite anexar e remover ícone personalizado da tarefa pelo PainelTarefa', async () => {
+    const user = userEvent.setup();
+    const aoEditarIcone = vi.fn();
+    const pngValido =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    const processarIcone = vi
+      .fn()
+      .mockResolvedValue({ ok: true as const, dataUrl: pngValido });
+
+    const { rerender } = render(
+      <PainelTarefa
+        tarefa={criarTarefa({
+          id: 'tar-icone',
+          titulo: 'Estudar Docker',
+        })}
+        objetivo={null}
+        aoEditarTitulo={vi.fn()}
+        aoEditarIcone={aoEditarIcone}
+        processarIcone={processarIcone}
+        aoConcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    const inputArquivo = screen.getByLabelText(/Ícone da tarefa/i);
+    const arquivo = new File(['png'], 'docker.png', { type: 'image/png' });
+    await user.upload(inputArquivo, arquivo);
+
+    expect(processarIcone).toHaveBeenCalledWith(arquivo);
+    expect(
+      screen.getByRole('button', { name: /Remover imagem/i }),
+    ).toBeDefined();
+
+    await user.click(
+      screen.getByRole('button', { name: /Salvar alterações/i }),
+    );
+    expect(aoEditarIcone).toHaveBeenCalledWith('tar-icone', pngValido);
+
+    rerender(
+      <PainelTarefa
+        tarefa={criarTarefa({
+          id: 'tar-icone',
+          titulo: 'Estudar Docker',
+          iconeDataUrl: pngValido,
+        })}
+        objetivo={null}
+        aoEditarTitulo={vi.fn()}
+        aoEditarIcone={aoEditarIcone}
+        processarIcone={processarIcone}
+        aoConcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Remover imagem/i }));
+    await user.click(
+      screen.getByRole('button', { name: /Salvar alterações/i }),
+    );
+    expect(aoEditarIcone).toHaveBeenLastCalledWith('tar-icone', null);
   });
 });
