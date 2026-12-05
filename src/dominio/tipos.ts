@@ -9,13 +9,13 @@ export interface PosicaoMapa {
 
 export type StatusObjetivo = 'ativo' | 'pausado' | 'concluido';
 
-export type ImportanciaObjetivo = 1 | 2 | 3 | 4 | 5;
+export type NivelPrioridade = 'baixa' | 'media' | 'alta';
 
 export interface Objetivo {
   readonly id: string;
   readonly titulo: string;
   readonly paiId: string | null;
-  readonly importancia: ImportanciaObjetivo;
+  readonly prioridade: NivelPrioridade;
   readonly recompensa: string | null;
   readonly nomeUnidade: string | null;
   readonly primeiraUnidade: number | null;
@@ -36,6 +36,7 @@ export interface Tarefa {
   readonly parte: number | null;
   readonly titulo: string;
   readonly dataPlanejada: DataLocal | null;
+  readonly prioridade: NivelPrioridade;
   readonly status: StatusTarefa;
   readonly concluidaEm: string | null;
 }

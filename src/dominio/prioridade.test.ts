@@ -2,14 +2,18 @@ import { describe, expect, it } from 'vitest';
 import {
   alocarTarefasDoDia,
   escolherProximaMelhorTarefa,
+  migrarImportanciaLegada,
+  normalizarPrioridade,
   ordenarTarefasDeHojePorPrioridade,
   pontuar,
+  pontuarTarefaNoDia,
   urgencia,
+  urgenciaAgregadaObjetivo,
 } from './prioridade';
 import type {
   DataLocal,
   DiaDaSemana,
-  ImportanciaObjetivo,
+  NivelPrioridade,
   Objetivo,
   StatusObjetivo,
   Tarefa,
@@ -20,7 +24,8 @@ const TODOS_OS_DIAS: readonly DiaDaSemana[] = [0, 1, 2, 3, 4, 5, 6];
 function criarObjetivoTeste(params: {
   id: string;
   titulo: string;
-  importancia: ImportanciaObjetivo;
+  paiId?: string | null;
+  prioridade?: NivelPrioridade;
   prazo: DataLocal;
   diasAtivos?: readonly DiaDaSemana[];
   status?: StatusObjetivo;
@@ -28,8 +33,8 @@ function criarObjetivoTeste(params: {
   return {
     id: params.id,
     titulo: params.titulo,
-    paiId: null,
-    importancia: params.importancia,
+    paiId: params.paiId ?? null,
+    prioridade: params.prioridade ?? 'media',
     recompensa: null,
     nomeUnidade: 'Tarefa',
     primeiraUnidade: 1,
@@ -46,6 +51,7 @@ function criarTarefasPendentes(
   objetivoId: string,
   quantidade: number,
   dataPlanejada: DataLocal | null = '2026-12-01',
+  prioridade: NivelPrioridade = 'media',
 ): Tarefa[] {
   return Array.from({ length: quantidade }, (_, i) => ({
     id: `${objetivoId}-t-${i + 1}`,
@@ -54,10 +60,33 @@ function criarTarefasPendentes(
     parte: 1,
     titulo: `Tarefa ${i + 1}`,
     dataPlanejada,
+    prioridade,
     status: 'pendente' as const,
     concluidaEm: null,
   }));
 }
+
+describe('normalizarPrioridade e migrarImportanciaLegada', () => {
+  it('normaliza valores validos e cai para media quando invalido', () => {
+    expect(normalizarPrioridade('baixa')).toBe('baixa');
+    expect(normalizarPrioridade('media')).toBe('media');
+    expect(normalizarPrioridade('alta')).toBe('alta');
+    expect(normalizarPrioridade('urgente')).toBe('media');
+    expect(normalizarPrioridade(5)).toBe('media');
+    expect(normalizarPrioridade(undefined)).toBe('media');
+  });
+
+  it('migra importancia legada 1-2 para baixa, 3 para media, 4-5 para alta e invalido para media', () => {
+    expect(migrarImportanciaLegada(1)).toBe('baixa');
+    expect(migrarImportanciaLegada(2)).toBe('baixa');
+    expect(migrarImportanciaLegada(3)).toBe('media');
+    expect(migrarImportanciaLegada(4)).toBe('alta');
+    expect(migrarImportanciaLegada(5)).toBe('alta');
+    expect(migrarImportanciaLegada(0)).toBe('media');
+    expect(migrarImportanciaLegada(99)).toBe('media');
+    expect(migrarImportanciaLegada(null)).toBe('media');
+  });
+});
 
 describe('urgencia', () => {
   it('classifica baixa, media, alta e critica conforme ritmo sobre a capacidade diaria', () => {
@@ -125,29 +154,106 @@ describe('urgencia', () => {
   });
 });
 
-describe('pontuar', () => {
-  it('combina importancia * 10 com o peso da urgencia (baixa 0, media 10, alta 20, critica 30)', () => {
-    expect(pontuar(5, 'media')).toBe(60);
-    expect(pontuar(2, 'alta')).toBe(40);
-    expect(pontuar(1, 'baixa')).toBe(10);
-    expect(pontuar(5, 'critica')).toBe(80);
+describe('urgenciaAgregadaObjetivo', () => {
+  it('calcula urgencia agregada em Meta pai sem tarefas diretas considerando pendentes da subarvore ativa', () => {
+    const meta = criarObjetivoTeste({
+      id: 'meta-carreira',
+      titulo: 'Carreira',
+      prioridade: 'alta',
+      prazo: '2026-12-03', // 3 dias ativos: 01, 02, 03
+    });
+    const filhoAtivo = criarObjetivoTeste({
+      id: 'obj-ativo',
+      titulo: 'Arquitetura',
+      paiId: 'meta-carreira',
+      prioridade: 'media',
+      prazo: '2026-12-03',
+    });
+    const filhoPausado = criarObjetivoTeste({
+      id: 'obj-pausado',
+      titulo: 'Pausado',
+      paiId: 'meta-carreira',
+      prioridade: 'alta',
+      prazo: '2026-12-03',
+      status: 'pausado',
+    });
+
+    const tarefas: Tarefa[] = [
+      ...criarTarefasPendentes('obj-ativo', 9), // 9 / 3 = 3 tarefas/dia -> 50% de cap 6 -> alta
+      ...criarTarefasPendentes('obj-pausado', 30), // pausado nao entra na subarvore ativa
+    ];
+
+    expect(
+      urgenciaAgregadaObjetivo({
+        objetivo: meta,
+        objetivos: [meta, filhoAtivo, filhoPausado],
+        tarefas,
+        hoje: '2026-12-01',
+        capacidadeDiaria: 6,
+      }),
+    ).toBe('alta');
+
+    // Meta pausada ou concluida nao exibe urgencia
+    expect(
+      urgenciaAgregadaObjetivo({
+        objetivo: { ...meta, status: 'pausado' },
+        objetivos: [{ ...meta, status: 'pausado' }, filhoAtivo],
+        tarefas,
+        hoje: '2026-12-01',
+        capacidadeDiaria: 6,
+      }),
+    ).toBeNull();
+  });
+
+  it('retorna null quando a subarvore ativa nao tem tarefas pendentes', () => {
+    const meta = criarObjetivoTeste({
+      id: 'meta-vazia',
+      titulo: 'Vazia',
+      prazo: '2026-12-03',
+    });
+
+    expect(
+      urgenciaAgregadaObjetivo({
+        objetivo: meta,
+        objetivos: [meta],
+        tarefas: [],
+        hoje: '2026-12-01',
+        capacidadeDiaria: 6,
+      }),
+    ).toBeNull();
+  });
+});
+
+describe('pontuar e pontuarTarefaNoDia', () => {
+  it('combina prioridade (baixa 10, media 30, alta 50) com o peso da urgencia (baixa 0, media 10, alta 20, critica 30)', () => {
+    expect(pontuar('alta', 'media')).toBe(60);
+    expect(pontuar('baixa', 'alta')).toBe(30);
+    expect(pontuar('baixa', 'baixa')).toBe(10);
+    expect(pontuar('media', 'baixa')).toBe(30);
+    expect(pontuar('alta', 'critica')).toBe(80);
+  });
+
+  it('aplica ajuste transparente da prioridade propria da tarefa sobre a pontuacao do objetivo', () => {
+    expect(pontuarTarefaNoDia(40, 'alta')).toBe(55);
+    expect(pontuarTarefaNoDia(40, 'media')).toBe(40);
+    expect(pontuarTarefaNoDia(40, 'baixa')).toBe(25);
   });
 });
 
 describe('alocarTarefasDoDia', () => {
   it('ordena por pontuacao e entrega a sobra de capacidade ao objetivo de maior prioridade', () => {
-    // hoje = 2026-12-01 (terca). A: 12 tarefas em 6 dias ativos (ate 06/12) -> ritmo 2, media, imp 5 -> 60
-    // B: 9 tarefas em 3 dias ativos (ate 03/12) -> ritmo 3, alta, imp 2 -> 40
+    // hoje = 2026-12-01 (terca). A: 12 tarefas em 6 dias ativos (ate 06/12) -> ritmo 2, media, prioridade alta -> 60
+    // B: 9 tarefas em 3 dias ativos (ate 03/12) -> ritmo 3, alta, prioridade baixa -> 30
     const objetivoA = criarObjetivoTeste({
       id: 'obj-a',
       titulo: 'Arquitetura',
-      importancia: 5,
+      prioridade: 'alta',
       prazo: '2026-12-06',
     });
     const objetivoB = criarObjetivoTeste({
       id: 'obj-b',
-      titulo: 'ingles',
-      importancia: 2,
+      titulo: 'Inglês',
+      prioridade: 'baixa',
       prazo: '2026-12-03',
     });
 
@@ -170,42 +276,44 @@ describe('alocarTarefasDoDia', () => {
     ]);
     expect(resultado.itens[0]).toMatchObject({
       objetivoId: 'obj-a',
+      prioridade: 'alta',
       pontuacao: 60,
       urgencia: 'media',
       ritmo: 2,
       alocadas: 3,
       adiadas: 0,
-      motivo: 'importância 5, precisa de 2 tarefas por dia',
+      motivo: 'prioridade alta, precisa de 2 tarefas por dia',
     });
     expect(resultado.itens[1]).toMatchObject({
       objetivoId: 'obj-b',
-      pontuacao: 40,
+      prioridade: 'baixa',
+      pontuacao: 30,
       urgencia: 'alta',
       ritmo: 3,
       alocadas: 3,
       adiadas: 0,
-      motivo: 'importância 2, precisa de 3 tarefas por dia',
+      motivo: 'prioridade baixa, precisa de 3 tarefas por dia',
     });
   });
 
   it('desempata por prazo mais proximo e depois por menos tarefas restantes', () => {
-    // Todos imp 3, ritmo ~0,5 (baixa, 0) -> pontuacao 30
+    // Todos prioridade media, ritmo ~0,5 (baixa, 0) -> pontuacao 30
     const prazoLonge = criarObjetivoTeste({
       id: 'longe',
       titulo: 'Longe',
-      importancia: 3,
+      prioridade: 'media',
       prazo: '2026-12-20',
     });
     const prazoPertoMaisTarefas = criarObjetivoTeste({
       id: 'perto-mais',
       titulo: 'Perto Mais',
-      importancia: 3,
+      prioridade: 'media',
       prazo: '2026-12-10',
     });
     const prazoPertoMenosTarefas = criarObjetivoTeste({
       id: 'perto-menos',
       titulo: 'Perto Menos',
-      importancia: 3,
+      prioridade: 'media',
       prazo: '2026-12-10',
     });
 
@@ -228,17 +336,17 @@ describe('alocarTarefasDoDia', () => {
   });
 
   it('marca sobrecarga e lista objetivos adiados quando capacidade nao cobre todos', () => {
-    // Capacidade 4; A (imp 5) precisa de 3 (9 tarefas em 3 dias); B (imp 2) precisa de 3 (9 tarefas em 3 dias)
+    // Capacidade 4; A (alta) precisa de 3 (9 tarefas em 3 dias); B (baixa) precisa de 3 (9 tarefas em 3 dias)
     const objetivoA = criarObjetivoTeste({
       id: 'obj-a',
       titulo: 'Objetivo A',
-      importancia: 5,
+      prioridade: 'alta',
       prazo: '2026-12-03',
     });
     const objetivoB = criarObjetivoTeste({
       id: 'obj-b',
       titulo: 'Objetivo B',
-      importancia: 2,
+      prioridade: 'baixa',
       prazo: '2026-12-03',
     });
 
@@ -272,32 +380,31 @@ describe('alocarTarefasDoDia', () => {
   });
 
   it('aloca 0 sem marcar como adiado quando hoje nao esta nos diasAtivos e ignora pausados, concluidos ou sem pendentes', () => {
-    // 2026-12-01 eh terca (2). Objetivo folga soh funciona seg(1) e qua(3).
     const objetivoFolga = criarObjetivoTeste({
       id: 'folga',
       titulo: 'Sem terca',
-      importancia: 5,
+      prioridade: 'alta',
       prazo: '2026-12-10',
       diasAtivos: [1, 3],
     });
     const objetivoPausado = criarObjetivoTeste({
       id: 'pausado',
       titulo: 'Pausado',
-      importancia: 5,
+      prioridade: 'alta',
       prazo: '2026-12-03',
       status: 'pausado',
     });
     const objetivoConcluido = criarObjetivoTeste({
       id: 'concluido',
       titulo: 'Concluido',
-      importancia: 5,
+      prioridade: 'alta',
       prazo: '2026-12-03',
       status: 'concluido',
     });
     const objetivoSemPendentes = criarObjetivoTeste({
       id: 'vazio',
       titulo: 'Sem tarefas pendentes',
-      importancia: 4,
+      prioridade: 'alta',
       prazo: '2026-12-05',
     });
 
@@ -319,6 +426,7 @@ describe('alocarTarefasDoDia', () => {
           parte: 1,
           titulo: 'Feita',
           dataPlanejada: '2026-12-01',
+          prioridade: 'media',
           status: 'feita',
           concluidaEm: '2026-12-01T10:00:00.000Z',
         },
@@ -343,13 +451,13 @@ describe('alocarTarefasDoDia', () => {
     const decimal = criarObjetivoTeste({
       id: 'dec',
       titulo: 'Livro',
-      importancia: 3,
+      prioridade: 'media',
       prazo: '2026-12-02', // 2 dias ativos: 01 e 02
     });
     const vencido = criarObjetivoTeste({
       id: 'venc',
       titulo: 'Entrega atrasada',
-      importancia: 4,
+      prioridade: 'alta',
       prazo: '2026-11-30',
     });
 
@@ -368,13 +476,13 @@ describe('alocarTarefasDoDia', () => {
       urgencia: 'critica',
       prazoVencido: true,
       ritmo: null,
-      motivo: 'importância 4, prazo vencido com 5 tarefas pendentes',
+      motivo: 'prioridade alta, prazo vencido com 5 tarefas pendentes',
     });
     expect(resultado.itens[1]).toMatchObject({
       objetivoId: 'dec',
       ritmo: 1.5,
       necessarioHoje: 2,
-      motivo: 'importância 3, precisa de 1,5 tarefas por dia',
+      motivo: 'prioridade média, precisa de 1,5 tarefas por dia',
     });
   });
 });
@@ -384,13 +492,13 @@ describe('priorizacao das tarefas de Hoje', () => {
     const objetivoA = criarObjetivoTeste({
       id: 'obj-a',
       titulo: 'Arquitetura',
-      importancia: 5,
+      prioridade: 'alta',
       prazo: '2026-12-06',
     });
     const objetivoB = criarObjetivoTeste({
       id: 'obj-b',
-      titulo: 'Ingles',
-      importancia: 2,
+      titulo: 'Inglês',
+      prioridade: 'baixa',
       prazo: '2026-12-03',
     });
 
@@ -400,8 +508,9 @@ describe('priorizacao das tarefas de Hoje', () => {
         objetivoId: 'obj-b',
         unidade: 1,
         parte: 1,
-        titulo: 'Ingles 1',
+        titulo: 'Inglês 1',
         dataPlanejada: '2026-12-01',
+        prioridade: 'media',
         status: 'pendente',
         concluidaEm: null,
       },
@@ -412,6 +521,7 @@ describe('priorizacao das tarefas de Hoje', () => {
         parte: 1,
         titulo: 'Arquitetura 1',
         dataPlanejada: '2026-12-01',
+        prioridade: 'media',
         status: 'feita',
         concluidaEm: '2026-12-01T09:00:00.000Z',
       },
@@ -422,6 +532,7 @@ describe('priorizacao das tarefas de Hoje', () => {
         parte: 1,
         titulo: 'Arquitetura 2',
         dataPlanejada: '2026-12-01',
+        prioridade: 'media',
         status: 'pendente',
         concluidaEm: null,
       },
@@ -449,8 +560,153 @@ describe('priorizacao das tarefas de Hoje', () => {
     const proxima = escolherProximaMelhorTarefa(ordenadas, alocacao);
     expect(proxima?.tarefa.id).toBe('t-a2');
     expect(proxima?.item.objetivoId).toBe('obj-a');
-    expect(proxima?.item.motivo).toBe(
-      'importância 5, precisa de 2 tarefas por dia',
+    expect(proxima?.motivo).toBe(
+      'prioridade alta, precisa de 2 tarefas por dia',
     );
+  });
+
+  it('sobe tarefas de prioridade alta antes de media e baixa no mesmo objetivo e explica na proxima melhor tarefa', () => {
+    const objetivo = criarObjetivoTeste({
+      id: 'obj-a',
+      titulo: 'Arquitetura',
+      prioridade: 'media',
+      prazo: '2026-12-06',
+    });
+
+    const tarefasHoje: Tarefa[] = [
+      {
+        id: 't-baixa',
+        objetivoId: 'obj-a',
+        unidade: 1,
+        parte: 1,
+        titulo: 'Leitura opcional',
+        dataPlanejada: '2026-12-01',
+        prioridade: 'baixa',
+        status: 'pendente',
+        concluidaEm: null,
+      },
+      {
+        id: 't-media',
+        objetivoId: 'obj-a',
+        unidade: 2,
+        parte: 1,
+        titulo: 'Capítulo 2',
+        dataPlanejada: '2026-12-01',
+        prioridade: 'media',
+        status: 'pendente',
+        concluidaEm: null,
+      },
+      {
+        id: 't-alta',
+        objetivoId: 'obj-a',
+        unidade: 3,
+        parte: 1,
+        titulo: 'Entregar resumo',
+        dataPlanejada: '2026-12-01',
+        prioridade: 'alta',
+        status: 'pendente',
+        concluidaEm: null,
+      },
+    ];
+
+    const alocacao = alocarTarefasDoDia({
+      objetivos: [objetivo],
+      tarefas: [...tarefasHoje, ...criarTarefasPendentes('obj-a', 9, '2026-12-02')],
+      hoje: '2026-12-01',
+      capacidadeDiaria: 6,
+    });
+
+    const ordenadas = ordenarTarefasDeHojePorPrioridade(tarefasHoje, alocacao);
+    expect(ordenadas.map((t) => t.id)).toEqual(['t-alta', 't-media', 't-baixa']);
+
+    const proxima = escolherProximaMelhorTarefa(ordenadas, alocacao);
+    expect(proxima?.tarefa.id).toBe('t-alta');
+    expect(proxima?.motivo).toBe(
+      'prioridade média, precisa de 2 tarefas por dia; tarefa de prioridade alta',
+    );
+  });
+
+  it('combina pontuacao do objetivo com prioridade da tarefa entre objetivos distintos e respeita orcamento na sugestao', () => {
+    // obj-a: media + media (ritmo 2/6) = 40
+    // obj-b: media + baixa (ritmo 1/6) = 30
+    // Tarefa alta em obj-b: 30 + 15 = 45 > Tarefa media em obj-a (40 + 0 = 40)
+    const objetivoA = criarObjetivoTeste({
+      id: 'obj-a',
+      titulo: 'Estudo A',
+      prioridade: 'media',
+      prazo: '2026-12-06',
+    });
+    const objetivoB = criarObjetivoTeste({
+      id: 'obj-b',
+      titulo: 'Estudo B',
+      prioridade: 'media',
+      prazo: '2026-12-12',
+    });
+
+    const tarefasHoje: Tarefa[] = [
+      {
+        id: 't-a-media',
+        objetivoId: 'obj-a',
+        unidade: 1,
+        parte: 1,
+        titulo: 'Tarefa A media',
+        dataPlanejada: '2026-12-01',
+        prioridade: 'media',
+        status: 'pendente',
+        concluidaEm: null,
+      },
+      {
+        id: 't-b-alta',
+        objetivoId: 'obj-b',
+        unidade: 1,
+        parte: 1,
+        titulo: 'Tarefa B alta',
+        dataPlanejada: '2026-12-01',
+        prioridade: 'alta',
+        status: 'pendente',
+        concluidaEm: null,
+      },
+    ];
+
+    const alocacaoSemSobrecarga = alocarTarefasDoDia({
+      objetivos: [objetivoA, objetivoB],
+      tarefas: [
+        ...tarefasHoje,
+        ...criarTarefasPendentes('obj-a', 11, '2026-12-02'),
+        ...criarTarefasPendentes('obj-b', 5, '2026-12-02'),
+      ],
+      hoje: '2026-12-01',
+      capacidadeDiaria: 6,
+    });
+
+    const ordenadas = ordenarTarefasDeHojePorPrioridade(
+      tarefasHoje,
+      alocacaoSemSobrecarga,
+    );
+    expect(ordenadas.map((t) => t.id)).toEqual(['t-b-alta', 't-a-media']);
+    expect(
+      escolherProximaMelhorTarefa(ordenadas, alocacaoSemSobrecarga)?.tarefa.id,
+    ).toBe('t-b-alta');
+
+    // Com sobrecarga onde obj-b fica com 0 alocadas (capacidade 2 toda vai para obj-a):
+    // a sugestao respeita os objetivos alocados no orcamento diario
+    const alocacaoComSobrecarga = alocarTarefasDoDia({
+      objetivos: [objetivoA, objetivoB],
+      tarefas: [
+        ...tarefasHoje,
+        ...criarTarefasPendentes('obj-a', 11, '2026-12-02'),
+        ...criarTarefasPendentes('obj-b', 5, '2026-12-02'),
+      ],
+      hoje: '2026-12-01',
+      capacidadeDiaria: 2,
+    });
+    expect(
+      alocacaoComSobrecarga.itens.find((i) => i.objetivoId === 'obj-b')
+        ?.alocadas,
+    ).toBe(0);
+    expect(
+      escolherProximaMelhorTarefa(tarefasHoje, alocacaoComSobrecarga)?.tarefa
+        .id,
+    ).toBe('t-a-media');
   });
 });

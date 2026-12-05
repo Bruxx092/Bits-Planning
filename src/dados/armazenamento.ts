@@ -2,7 +2,11 @@ import { ambiente } from '../config/ambiente';
 import { normalizarPreferenciaAnimacoes } from '../dominio/conquistas';
 import { podeSerFilho } from '../dominio/hierarquia';
 import { ehDirecaoLayoutMapa } from '../dominio/mapa';
-import { normalizarImportancia } from '../dominio/prioridade';
+import {
+  ehNivelPrioridade,
+  migrarImportanciaLegada,
+  normalizarPrioridade,
+} from '../dominio/prioridade';
 import type {
   Conquista,
   DirecaoLayoutMapa,
@@ -205,14 +209,33 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
       (item): item is Record<string, unknown> =>
         typeof item === 'object' && item !== null,
     )
+    .map((item) => {
+      const { importancia: importanciaLegada, ...resto } = item;
+      const prioridade = ehNivelPrioridade(item.prioridade)
+        ? item.prioridade
+        : importanciaLegada !== undefined
+          ? migrarImportanciaLegada(importanciaLegada)
+          : normalizarPrioridade(item.prioridade);
+
+      return {
+        ...(resto as unknown as Objetivo),
+        paiId:
+          typeof item.paiId === 'string' && item.paiId.trim().length > 0
+            ? item.paiId
+            : null,
+        prioridade,
+        recompensa: sanitizarTextoOpcional(item.recompensa),
+      };
+    });
+
+  const tarefasNormalizadas: Tarefa[] = dados.tarefas
+    .filter(
+      (item): item is Record<string, unknown> =>
+        typeof item === 'object' && item !== null,
+    )
     .map((item) => ({
-      ...(item as unknown as Objetivo),
-      paiId:
-        typeof item.paiId === 'string' && item.paiId.trim().length > 0
-          ? item.paiId
-          : null,
-      importancia: normalizarImportancia(item.importancia),
-      recompensa: sanitizarTextoOpcional(item.recompensa),
+      ...(item as unknown as Tarefa),
+      prioridade: normalizarPrioridade(item.prioridade),
     }));
 
   const objetivosNormalizados: Objetivo[] = [];
@@ -243,7 +266,7 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
   return {
     versao: 1,
     objetivos: objetivosNormalizados,
-    tarefas: dados.tarefas as Tarefa[],
+    tarefas: tarefasNormalizadas,
     mapa: {
       posicoes: sanitizarPosicoes(mapaBruto.posicoes),
       ...(direcoesSanitizadas ? { direcoes: direcoesSanitizadas } : {}),
