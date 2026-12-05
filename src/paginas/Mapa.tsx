@@ -122,6 +122,7 @@ function CanvasMapa() {
     criarTarefaLivre,
     criarTarefaNoObjetivo,
     editarTituloTarefa,
+    definirLinkTarefa,
     definirPrioridadeTarefa,
     definirPrioridadeTarefas,
     conectarTarefaAoObjetivo,
@@ -1161,6 +1162,7 @@ function CanvasMapa() {
             objetivos={estado.objetivos}
             contribuicoes={contribuicoesTarefaSelecionada}
             aoEditarTitulo={editarTituloTarefa}
+            aoEditarLink={definirLinkTarefa}
             aoAlterarPrioridade={definirPrioridadeTarefa}
             aoConectar={conectarTarefaAoObjetivo}
             aoDesconectar={desconectarTarefaDoObjetivo}

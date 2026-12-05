@@ -15,6 +15,8 @@ function criarObjetivo(
     paiId,
     prioridade: 'media',
     recompensa: null,
+    link: null,
+    iconeDataUrl: null,
     nomeUnidade: 'Tarefa',
     primeiraUnidade: 1,
     ultimaUnidade: 2,
@@ -35,6 +37,7 @@ function criarTarefa(parcial: Partial<Tarefa> = {}): Tarefa {
     titulo: 'Nova tarefa',
     dataPlanejada: null,
     prioridade: 'media',
+    link: null,
     status: 'pendente',
     concluidaEm: null,
     ...parcial,
@@ -239,5 +242,51 @@ describe('PainelTarefa (T26)', () => {
     baixa.focus();
     await user.keyboard(' ');
     expect(aoAlterarPrioridade).toHaveBeenCalledWith('tar-7', 'baixa');
+  });
+
+  it('exibe atalho seguro quando a tarefa tem link e permite editar, validar e limpar o link (#37)', async () => {
+    const user = userEvent.setup();
+    const aoEditarLink = vi.fn();
+
+    render(
+      <PainelTarefa
+        tarefa={criarTarefa({
+          id: 'tar-link',
+          titulo: 'Assistir aula 3',
+          link: 'https://example.com/aula-3',
+        })}
+        objetivo={null}
+        aoEditarTitulo={vi.fn()}
+        aoEditarLink={aoEditarLink}
+        aoConcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    const linkExterno = screen.getByRole('link', {
+      name: /Abrir link de Assistir aula 3 em nova aba/i,
+    });
+    expect(linkExterno.getAttribute('href')).toBe('https://example.com/aula-3');
+    expect(linkExterno.getAttribute('target')).toBe('_blank');
+    expect(linkExterno.getAttribute('rel')).toBe('noopener noreferrer');
+
+    const campoLink = screen.getByLabelText(/^Link \(opcional\)$/i);
+    await user.clear(campoLink);
+    await user.type(campoLink, 'javascript:alert(1)');
+    await user.click(
+      screen.getByRole('button', { name: /Salvar alterações/i }),
+    );
+    expect(screen.getByRole('alert').textContent).toMatch(/https:\/\//i);
+    expect(aoEditarLink).not.toHaveBeenCalled();
+
+    await user.clear(campoLink);
+    await user.type(campoLink, 'https://example.com/aula-4');
+    await user.click(
+      screen.getByRole('button', { name: /Salvar alterações/i }),
+    );
+    expect(aoEditarLink).toHaveBeenCalledWith(
+      'tar-link',
+      'https://example.com/aula-4',
+    );
   });
 });

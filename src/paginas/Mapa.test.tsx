@@ -3248,4 +3248,112 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
       reduzido.container.querySelector('.animacao-expandir-no-mapa'),
     ).toBeNull();
   });
+
+  it('exibe avatar personalizado e atalhos separados de link nos nós do Mapa sem interferir na seleção e persiste edição de link da tarefa (#37)', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const prazo = dataDaquiADias(5);
+    const pngValido =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-curso',
+            titulo: 'Curso React',
+            paiId: null,
+            prioridade: 'alta',
+            recompensa: null,
+            link: 'https://react.dev/learn',
+            iconeDataUrl: pngValido,
+            nomeUnidade: 'Aula',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-aula-1',
+            objetivoId: 'obj-curso',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Aula 1',
+            dataPlanejada: hoje,
+            prioridade: 'media',
+            link: 'https://react.dev/learn/your-first-component',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: {
+          posicoes: {
+            'obj:obj-curso': { x: 0, y: 0 },
+            'tar:tar-aula-1': { x: 320, y: 0 },
+          },
+        },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    const { container } = render(<App />);
+
+    // Avatar personalizado renderizado no NoObjetivo
+    const imagemAvatar = container.querySelector(
+      `img[src="${pngValido}"]`,
+    ) as HTMLImageElement | null;
+    expect(imagemAvatar).not.toBeNull();
+
+    // Atalho de link separado no NoObjetivo abre em nova aba e não abre o PainelObjetivo ao clicar
+    const linkObjetivo = screen.getByRole('link', {
+      name: /Abrir link de Curso React em nova aba/i,
+    });
+    expect(linkObjetivo.getAttribute('href')).toBe('https://react.dev/learn');
+    expect(linkObjetivo.getAttribute('target')).toBe('_blank');
+    expect(linkObjetivo.getAttribute('rel')).toBe('noopener noreferrer');
+    fireEvent.click(linkObjetivo);
+    expect(
+      screen.queryByRole('complementary', { name: /Detalhes do objetivo/i }),
+    ).toBeNull();
+
+    // Atalho de link separado no NoTarefa
+    const linkTarefa = screen.getByRole('link', {
+      name: /Abrir link de Aula 1 em nova aba/i,
+    });
+    expect(linkTarefa.getAttribute('href')).toBe(
+      'https://react.dev/learn/your-first-component',
+    );
+    fireEvent.click(linkTarefa);
+    expect(
+      screen.queryByRole('complementary', { name: /Detalhes da tarefa/i }),
+    ).toBeNull();
+
+    // Selecionar o nó da tarefa abre o PainelTarefa e permite editar e persistir o link
+    fireEvent.click(screen.getByRole('button', { name: /Aula 1/i }));
+    const painelTarefa = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    const campoLink = within(painelTarefa).getByLabelText(
+      /^Link \(opcional\)$/i,
+    );
+    await user.clear(campoLink);
+    await user.type(campoLink, 'https://react.dev/reference/react');
+    await user.click(
+      within(painelTarefa).getByRole('button', { name: /Salvar alterações/i }),
+    );
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(
+      salvo.tarefas.find((t: { id: string }) => t.id === 'tar-aula-1')?.link,
+    ).toBe('https://react.dev/reference/react');
+  });
 });
