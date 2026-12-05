@@ -703,7 +703,7 @@ describe('construirElementosMapa', () => {
       atrasoMs: 18,
     });
     expect(entrando.edges[0]?.className).toBe('animacao-expandir-aresta-mapa');
-    expect(entrando.edges[0]?.style?.animationDelay).toBe('188ms');
+    expect(entrando.edges[0]?.style?.animationDelay).toBe('238ms');
   });
 
   it('ordena chaves em cascata por distância do objetivo (perto -> longe ao expandir, longe -> perto ao recolher) (#34)', () => {

@@ -583,7 +583,7 @@
 }
 
 .animacao-expandir-aresta-mapa .react-flow__edge-path {
-  animation: expandir-aresta-mapa 0.24s cubic-bezier(0.16, 1, 0.3, 1) 1 both;
+  animation: expandir-aresta-mapa 0.22s cubic-bezier(0.16, 1, 0.3, 1) 1 both;
 }
 
 .animacao-recolher-aresta-mapa {
@@ -592,6 +592,15 @@
 
 .animacao-recolher-aresta-mapa .react-flow__edge-path {
   animation: recolher-aresta-mapa 0.11s ease-out 1 both;
+}
+
+.animacao-expandir-handle {
+  animation: expandir-aresta-mapa 0.22s cubic-bezier(0.16, 1, 0.3, 1) 1 both;
+}
+
+.animacao-recolher-handle {
+  animation: recolher-aresta-mapa 0.11s ease-out 1 both;
+  pointer-events: none;
 }
 
 .animacao-pilula-recolhida {
@@ -615,6 +624,8 @@
   .animacao-recolher-no-mapa,
   .animacao-expandir-aresta-mapa .react-flow__edge-path,
   .animacao-recolher-aresta-mapa .react-flow__edge-path,
+  .animacao-expandir-handle,
+  .animacao-recolher-handle,
   .animacao-pilula-recolhida {
     animation: none !important;
   }

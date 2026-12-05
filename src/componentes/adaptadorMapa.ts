@@ -177,7 +177,7 @@ function calcularAnimacaoRecolhimento(
   };
 }
 
-const ATRASO_ENTRADA_ARESTA_MS = 170;
+export const ATRASO_ENTRADA_ARESTA_MS = 220;
 
 function classeArestaParaTransicao(
   transicao: TransicaoRecolhimentoNo | undefined,

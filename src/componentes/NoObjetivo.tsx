@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { formatarDataExibicao } from '../dominio/datas';
 import {
+  ATRASO_ENTRADA_ARESTA_MS,
   HANDLE_META_ENTRADA,
   HANDLE_META_ENTRADA_BAIXO,
   HANDLE_META_ENTRADA_DIREITA,
@@ -91,12 +92,23 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
       } as CSSProperties)
     : undefined;
 
+  const classeHandleAnimacao =
+    transicaoRecolhimento?.tipo === 'saindo'
+      ? ' animacao-recolher-handle'
+      : transicaoRecolhimento?.tipo === 'entrando'
+        ? ' animacao-expandir-handle'
+        : '';
+  const estiloHandleAnimacao: CSSProperties | undefined = transicaoRecolhimento
+    ? {
+        animationDelay:
+          transicaoRecolhimento.tipo === 'saindo'
+            ? '0ms'
+            : `${transicaoRecolhimento.atrasoMs + ATRASO_ENTRADA_ARESTA_MS}ms`,
+      }
+    : undefined;
+
   return (
-    <div
-      className={`relative${classeAnimacao ? ` ${classeAnimacao}` : ''}`}
-      style={estiloAnimacao}
-      aria-hidden={saindo || undefined}
-    >
+    <div className="relative" aria-hidden={saindo || undefined}>
       <Handle
         id={HANDLE_META_ENTRADA}
         type="target"
@@ -104,7 +116,8 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
         isConnectableStart
         isConnectableEnd
         aria-label={`Conectar objetivo ${objetivo.titulo} a uma meta principal`}
-        className="!h-3 !w-3 !border !border-border !bg-surface transition-colors hover:!border-focus"
+        style={estiloHandleAnimacao}
+        className={`!h-3 !w-3 !border !border-border !bg-surface transition-colors hover:!border-focus${classeHandleAnimacao}`}
       />
       <Handle
         id={HANDLE_META_ENTRADA_DIREITA}
@@ -131,8 +144,9 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
         className="!pointer-events-none !h-2 !w-2 !border-0 !bg-transparent"
       />
 
-      <div
-        className={`w-[260px] rounded-card border bg-surface transition-shadow has-[>button:focus-visible]:border-focus has-[>button:focus-visible]:shadow-[0_0_0_3px_var(--focus-halo)] ${
+      <div className={classeAnimacao} style={estiloAnimacao}>
+        <div
+          className={`w-[260px] rounded-card border bg-surface transition-shadow has-[>button:focus-visible]:border-focus has-[>button:focus-visible]:shadow-[0_0_0_3px_var(--focus-halo)] ${
           ativo
             ? 'border-focus shadow-[0_0_0_3px_var(--focus-halo)]'
             : pausado
@@ -372,6 +386,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
             </button>
           )}
         </div>
+        </div>
       </div>
 
       <Handle
@@ -381,7 +396,8 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
         isConnectableStart
         isConnectableEnd
         aria-label={`Conectar filhos ou tarefas ao objetivo ${objetivo.titulo}`}
-        className="!h-3 !w-3 !border !border-border !bg-surface transition-colors hover:!border-focus"
+        style={estiloHandleAnimacao}
+        className={`!h-3 !w-3 !border !border-border !bg-surface transition-colors hover:!border-focus${classeHandleAnimacao}`}
       />
       <Handle
         id={HANDLE_OBJETIVO_SAIDA_ABAIXO}

@@ -3113,7 +3113,7 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     await user.click(screen.getByRole('button', { name: /Recolher tarefas/i }));
     const saindo = container.querySelector('.animacao-recolher-no-mapa');
     expect(saindo).not.toBeNull();
-    expect(saindo?.getAttribute('aria-hidden')).toBe('true');
+    expect(saindo?.closest('[aria-hidden="true"]')).not.toBeNull();
     expect(
       screen.queryByRole('button', { name: /Tarefa Animada 1/i }),
     ).toBeNull();

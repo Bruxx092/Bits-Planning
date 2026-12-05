@@ -3,6 +3,7 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { CheckCircle2, Clock, Plus } from 'lucide-react';
 import { formatarDataExibicao } from '../dominio/datas';
 import {
+  ATRASO_ENTRADA_ARESTA_MS,
   HANDLE_TAREFA_ENTRADA_BAIXO,
   HANDLE_TAREFA_ENTRADA_DIREITA,
   HANDLE_TAREFA_ENTRADA_ESQUERDA,
@@ -44,12 +45,23 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
       } as CSSProperties)
     : undefined;
 
+  const classeHandleAnimacao =
+    transicaoRecolhimento?.tipo === 'saindo'
+      ? ' animacao-recolher-handle'
+      : transicaoRecolhimento?.tipo === 'entrando'
+        ? ' animacao-expandir-handle'
+        : '';
+  const estiloHandleAnimacao: CSSProperties | undefined = transicaoRecolhimento
+    ? {
+        animationDelay:
+          transicaoRecolhimento.tipo === 'saindo'
+            ? '0ms'
+            : `${transicaoRecolhimento.atrasoMs + ATRASO_ENTRADA_ARESTA_MS}ms`,
+      }
+    : undefined;
+
   return (
-    <div
-      className={`relative${classeAnimacao ? ` ${classeAnimacao}` : ''}`}
-      style={estiloAnimacao}
-      aria-hidden={saindo || undefined}
-    >
+    <div className="relative" aria-hidden={saindo || undefined}>
       <Handle
         id={HANDLE_TAREFA_ENTRADA_ESQUERDA}
         type="target"
@@ -57,7 +69,8 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
         isConnectableStart
         isConnectableEnd
         aria-label={`Conectar tarefa ${tarefa.titulo} a um objetivo`}
-        className="!h-3 !w-3 !border !border-border !bg-surface transition-colors hover:!border-focus"
+        style={estiloHandleAnimacao}
+        className={`!h-3 !w-3 !border !border-border !bg-surface transition-colors hover:!border-focus${classeHandleAnimacao}`}
       />
       <Handle
         id={HANDLE_TAREFA_ENTRADA_DIREITA}
@@ -84,7 +97,8 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
         className="!pointer-events-none !h-2 !w-2 !border-0 !bg-transparent"
       />
 
-      <button
+      <div className={classeAnimacao} style={estiloAnimacao}>
+        <button
         type="button"
         tabIndex={saindo ? -1 : undefined}
         aria-pressed={modoSelecaoMultipla ? ativo : undefined}
@@ -170,6 +184,7 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
           <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
         </button>
       )}
+      </div>
     </div>
   );
 }
