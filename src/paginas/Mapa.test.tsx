@@ -1668,7 +1668,7 @@ describe('Prioridade e PainelResumo no Mapa (#10)', () => {
     expect(
       within(noArquitetura).getByText(/Prioridade alta/i),
     ).toBeTruthy();
-    expect(within(noArquitetura).getByText(/^Urgência alta$/i)).toBeTruthy();
+    expect(within(noArquitetura).getByText(/^Prazo apertado$/i)).toBeTruthy();
 
     // Abre PainelResumo pelo botão Resumo
     const botaoResumo = screen.getByRole('button', { name: /Resumo/i });
@@ -1770,7 +1770,7 @@ describe('Prioridade e PainelResumo no Mapa (#10)', () => {
     // Meta pai sem tarefas diretas exibe sua pílula de prioridade e urgência agregada (9 tarefas em 3 dias = 3/dia -> 50% de cap 6 -> Alta)
     const noMeta = screen.getByRole('button', { name: /Meta Carreira/i });
     expect(within(noMeta).getByText(/Prioridade alta/i)).toBeTruthy();
-    expect(within(noMeta).getByText(/^Urgência alta$/i)).toBeTruthy();
+    expect(within(noMeta).getByText(/^Prazo apertado$/i)).toBeTruthy();
 
     // Tarefa padrão Média não mostra selo de prioridade no nó
     const noModulo1 = screen.getByRole('button', { name: /Módulo 1/i });
@@ -1918,7 +1918,7 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     });
     expect(
       within(painelTarefa).getByText(
-        /Esta tarefa vale 4,2% do objetivo e 2,5% da meta/i,
+        /Esta tarefa vale 4,2% de Objetivo A e 2,5% da meta Carreira/i,
       ),
     ).toBeTruthy();
     await user.keyboard('{Escape}');
@@ -3443,5 +3443,197 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     await user.click(within(nav).getByRole('link', { name: /Hoje/i }));
     const listaHoje = screen.getByRole('list', { name: /Tarefas de hoje/i });
     expect(within(listaHoje).getByText('Escrever docs')).toBeTruthy();
+  });
+
+  it('exibe ícone personalizado da tarefa no nó do Mapa, no PainelTarefa e na tela Hoje', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const prazo = dataDaquiADias(5);
+    const pngTarefa =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Backend',
+            paiId: null,
+            prioridade: 'media',
+            recompensa: null,
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-1',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Configurar banco',
+            dataPlanejada: hoje,
+            prioridade: 'media',
+            link: null,
+            iconeDataUrl: pngTarefa,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: {
+          posicoes: {
+            'obj:obj-1': { x: 0, y: 0 },
+            'tar:tar-1': { x: 320, y: 0 },
+          },
+        },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    // Ícone personalizado aparece no NoTarefa no Mapa
+    const botaoTarefa = screen.getByRole('button', {
+      name: /Configurar banco/i,
+    });
+    expect(botaoTarefa.querySelector(`img[src="${pngTarefa}"]`)).not.toBeNull();
+
+    // Ícone aparece também na lista Hoje e na Próxima melhor tarefa
+    const nav = screen.getByRole('navigation', { name: /Navegação principal/i });
+    await user.click(within(nav).getByRole('link', { name: /Hoje/i }));
+
+    const listaHoje = screen.getByRole('list', { name: /Tarefas de hoje/i });
+    expect(listaHoje.querySelector(`img[src="${pngTarefa}"]`)).not.toBeNull();
+
+    const destaque = screen.getByRole('region', {
+      name: /Próxima melhor tarefa/i,
+    });
+    expect(destaque.querySelector(`img[src="${pngTarefa}"]`)).not.toBeNull();
+  });
+
+  it('exibe ícone padrão circular nas tarefas sem imagem no Mapa, no PainelTarefa e em Hoje (#51)', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const prazo = dataDaquiADias(5);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Estudos',
+            paiId: null,
+            prioridade: 'media',
+            recompensa: null,
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-1',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Ler capítulo 1',
+            dataPlanejada: hoje,
+            prioridade: 'media',
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: {
+          posicoes: {
+            'obj:obj-1': { x: 0, y: 0 },
+            'tar:tar-1': { x: 320, y: 0 },
+          },
+        },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    // NoTarefa exibe ícone padrão circular de tarefa
+    const botaoTarefa = screen.getByRole('button', {
+      name: /Ler capítulo 1/i,
+    });
+    expect(
+      botaoTarefa.querySelector('[data-avatar-padrao="tarefa"]'),
+    ).not.toBeNull();
+
+    // PainelTarefa também exibe o ícone padrão no cabeçalho
+    fireEvent.click(botaoTarefa);
+    const painel = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    expect(
+      painel.querySelector('h3')?.parentElement?.querySelector(
+        '[data-avatar-padrao="tarefa"]',
+      ),
+    ).not.toBeNull();
+
+    // Hoje exibe o ícone padrão na lista e na Próxima melhor tarefa
+    const nav = screen.getByRole('navigation', { name: /Navegação principal/i });
+    await user.click(within(nav).getByRole('link', { name: /Hoje/i }));
+
+    const listaHoje = screen.getByRole('list', { name: /Tarefas de hoje/i });
+    expect(
+      listaHoje.querySelector('[data-avatar-padrao="tarefa"]'),
+    ).not.toBeNull();
+
+    const destaque = screen.getByRole('region', {
+      name: /Próxima melhor tarefa/i,
+    });
+    expect(
+      destaque.querySelector('[data-avatar-padrao="tarefa"]'),
+    ).not.toBeNull();
+
+    // Escolher "Sem ícone" na tarefa oculta o ícone no Hoje e no Mapa e persiste no storage
+    await user.click(
+      within(listaHoje).getByRole('button', { name: /^Ler capítulo 1/i }),
+    );
+    const painelHoje = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    await user.click(
+      within(painelHoje).getByRole('button', { name: /Sem ícone/i }),
+    );
+    await user.click(
+      within(painelHoje).getByRole('button', { name: /Salvar alterações/i }),
+    );
+
+    expect(listaHoje.querySelector('[data-avatar-padrao="tarefa"]')).toBeNull();
+    expect(destaque.querySelector('[data-avatar-padrao="tarefa"]')).toBeNull();
+
+    await user.click(within(nav).getByRole('link', { name: /Mapa/i }));
+    const noTarefaSemIcone = screen.getByRole('button', {
+      name: /Ler capítulo 1/i,
+    });
+    expect(
+      noTarefaSemIcone.querySelector('[data-avatar-padrao="tarefa"]'),
+    ).toBeNull();
   });
 });

@@ -338,6 +338,19 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     [dispatch],
   );
 
+  const definirIconeTarefa = useCallback(
+    (tarefaId: string, iconeDataUrl: string | null) => {
+      dispatch({
+        type: 'DEFINIR_ICONE_TAREFA',
+        payload: {
+          tarefaId,
+          iconeDataUrl,
+        },
+      });
+    },
+    [dispatch],
+  );
+
   const definirPrioridadeTarefa = useCallback(
     (tarefaId: string, prioridade: NivelPrioridade) => {
       dispatch({
@@ -643,6 +656,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       editarTituloTarefa,
       definirLinkTarefa,
       definirDataPlanejadaTarefa,
+      definirIconeTarefa,
       definirPrioridadeTarefa,
       definirPrioridadeTarefas,
       conectarTarefaAoObjetivo,
@@ -686,6 +700,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       editarTituloTarefa,
       definirLinkTarefa,
       definirDataPlanejadaTarefa,
+      definirIconeTarefa,
       definirPrioridadeTarefa,
       definirPrioridadeTarefas,
       conectarTarefaAoObjetivo,

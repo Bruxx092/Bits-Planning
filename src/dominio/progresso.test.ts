@@ -12,6 +12,7 @@ function criarTarefa(id: string, status: Tarefa['status']): Tarefa {
     dataPlanejada: '2026-11-24',
     prioridade: 'media',
     link: null,
+    iconeDataUrl: null,
     status,
     concluidaEm: status === 'feita' ? '2026-11-24T15:00:00.000Z' : null,
   };

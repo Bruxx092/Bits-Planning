@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   COMPRIMENTO_MAXIMO_DATA_URL_ICONE,
   DIMENSAO_ICONE_PX,
+  ICONE_NENHUM,
   TAMANHO_MAXIMO_ICONE_BYTES,
   ehIconeDataUrlValido,
   ehTipoImagemIconePermitido,
+  ehValorIconeValido,
   mensagemErroLink,
   rotuloCurtoDoLink,
   sanitizarIconeDataUrl,
@@ -142,8 +144,12 @@ describe('links (domínio puro)', () => {
       ).toBe(false);
     });
 
-    it('sanitizarIconeDataUrl preserva data URL válida e devolve null caso contrário', () => {
+    it('sanitizarIconeDataUrl preserva data URL válida ou ICONE_NENHUM e devolve null caso contrário', () => {
       expect(sanitizarIconeDataUrl(pngValido)).toBe(pngValido);
+      expect(sanitizarIconeDataUrl(ICONE_NENHUM)).toBe(ICONE_NENHUM);
+      expect(ehValorIconeValido(ICONE_NENHUM)).toBe(true);
+      expect(ehValorIconeValido(pngValido)).toBe(true);
+      expect(ehValorIconeValido('outro')).toBe(false);
       expect(sanitizarIconeDataUrl('data:image/svg+xml;base64,PHN2Zy8+')).toBeNull();
       expect(sanitizarIconeDataUrl(null)).toBeNull();
       expect(sanitizarIconeDataUrl(42)).toBeNull();

@@ -56,6 +56,7 @@ function criarTarefa(
     dataPlanejada,
     prioridade: 'media',
     link: null,
+    iconeDataUrl: null,
     status,
     concluidaEm: status === 'feita' ? '2026-11-24T15:00:00.000Z' : null,
   };
