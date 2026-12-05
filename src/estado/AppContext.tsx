@@ -23,6 +23,7 @@ import {
   replanejarAtrasadas,
 } from '../dominio/tarefas';
 import type {
+  DataLocal,
   DirecaoLayoutMapa,
   NivelPrioridade,
   PosicaoMapa,
@@ -318,6 +319,19 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
         payload: {
           tarefaId,
           link,
+        },
+      });
+    },
+    [dispatch],
+  );
+
+  const definirDataPlanejadaTarefa = useCallback(
+    (tarefaId: string, dataPlanejada: DataLocal | null) => {
+      dispatch({
+        type: 'DEFINIR_DATA_PLANEJADA_TAREFA',
+        payload: {
+          tarefaId,
+          dataPlanejada,
         },
       });
     },
@@ -628,6 +642,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       criarTarefaNoObjetivo,
       editarTituloTarefa,
       definirLinkTarefa,
+      definirDataPlanejadaTarefa,
       definirPrioridadeTarefa,
       definirPrioridadeTarefas,
       conectarTarefaAoObjetivo,
@@ -670,6 +685,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       criarTarefaNoObjetivo,
       editarTituloTarefa,
       definirLinkTarefa,
+      definirDataPlanejadaTarefa,
       definirPrioridadeTarefa,
       definirPrioridadeTarefas,
       conectarTarefaAoObjetivo,
