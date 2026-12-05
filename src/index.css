@@ -583,7 +583,7 @@
 }
 
 .animacao-expandir-aresta-mapa .react-flow__edge-path {
-  animation: expandir-aresta-mapa 0.36s cubic-bezier(0.16, 1, 0.3, 1) 1 both;
+  animation: expandir-aresta-mapa 0.24s cubic-bezier(0.16, 1, 0.3, 1) 1 both;
 }
 
 .animacao-recolher-aresta-mapa {
@@ -591,7 +591,7 @@
 }
 
 .animacao-recolher-aresta-mapa .react-flow__edge-path {
-  animation: recolher-aresta-mapa 0.26s cubic-bezier(0.4, 0, 0.2, 1) 1 both;
+  animation: recolher-aresta-mapa 0.11s ease-out 1 both;
 }
 
 .animacao-pilula-recolhida {

@@ -677,7 +677,7 @@ describe('construirElementosMapa', () => {
       atrasoMs: 12,
     });
     expect(saindo.edges[0]?.className).toBe('animacao-recolher-aresta-mapa');
-    expect(saindo.edges[0]?.style?.animationDelay).toBe('12ms');
+    expect(saindo.edges[0]?.style?.animationDelay).toBe('0ms');
 
     // Entrando: objetivo expandido recebe animação de entrada vindo do objetivo
     const entrando = construirElementosMapa({
@@ -703,7 +703,7 @@ describe('construirElementosMapa', () => {
       atrasoMs: 18,
     });
     expect(entrando.edges[0]?.className).toBe('animacao-expandir-aresta-mapa');
-    expect(entrando.edges[0]?.style?.animationDelay).toBe('18ms');
+    expect(entrando.edges[0]?.style?.animationDelay).toBe('188ms');
   });
 
   it('ordena chaves em cascata por distância do objetivo (perto -> longe ao expandir, longe -> perto ao recolher) (#34)', () => {

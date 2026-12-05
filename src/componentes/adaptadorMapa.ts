@@ -177,6 +177,8 @@ function calcularAnimacaoRecolhimento(
   };
 }
 
+const ATRASO_ENTRADA_ARESTA_MS = 170;
+
 function classeArestaParaTransicao(
   transicao: TransicaoRecolhimentoNo | undefined,
 ): string | undefined {
@@ -186,6 +188,17 @@ function classeArestaParaTransicao(
   return transicao.tipo === 'saindo'
     ? 'animacao-recolher-aresta-mapa'
     : 'animacao-expandir-aresta-mapa';
+}
+
+function atrasoArestaParaTransicao(
+  transicao: TransicaoRecolhimentoNo | undefined,
+): string | undefined {
+  if (!transicao) {
+    return undefined;
+  }
+  return transicao.tipo === 'saindo'
+    ? '0ms'
+    : `${transicao.atrasoMs + ATRASO_ENTRADA_ARESTA_MS}ms`;
 }
 
 export interface DadosNoObjetivo extends Record<string, unknown> {
@@ -577,6 +590,7 @@ export function construirElementosMapa({
           ? transicaoAlvo
           : undefined;
     const classeAresta = classeArestaParaTransicao(transicaoAresta);
+    const atrasoAresta = atrasoArestaParaTransicao(transicaoAresta);
     const selecionadaAresta = !estaOculto && idAresta === arestaSelecionadaId;
     edges.push({
       id: idAresta,
@@ -590,9 +604,7 @@ export function construirElementosMapa({
       style: {
         stroke: selecionadaAresta ? 'var(--focus)' : 'var(--border)',
         strokeWidth: selecionadaAresta ? 2 : 1.5,
-        ...(transicaoAresta
-          ? { animationDelay: `${transicaoAresta.atrasoMs}ms` }
-          : {}),
+        ...(atrasoAresta ? { animationDelay: atrasoAresta } : {}),
       },
     });
   }
@@ -666,6 +678,7 @@ export function construirElementosMapa({
       );
       const idAresta = `aresta:${origem}->${chave}`;
       const classeAresta = classeArestaParaTransicao(transicaoAtiva);
+      const atrasoAresta = atrasoArestaParaTransicao(transicaoAtiva);
       const selecionadaAresta = !saindo && idAresta === arestaSelecionadaId;
       edges.push({
         id: idAresta,
@@ -679,9 +692,7 @@ export function construirElementosMapa({
         style: {
           stroke: selecionadaAresta ? 'var(--focus)' : 'var(--border)',
           strokeWidth: selecionadaAresta ? 2 : 1.5,
-          ...(transicaoAtiva
-            ? { animationDelay: `${transicaoAtiva.atrasoMs}ms` }
-            : {}),
+          ...(atrasoAresta ? { animationDelay: atrasoAresta } : {}),
         },
       });
     }

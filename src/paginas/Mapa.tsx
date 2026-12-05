@@ -89,7 +89,7 @@ const nodeTypes: NodeTypes = {
 const TECLAS_APAGAR_ARESTA = ['Backspace', 'Delete'];
 const TECLAS_SELECAO_MULTIPLA = ['Meta', 'Control'];
 const DURACAO_SAIDA_RECOLHIMENTO_MS = 460;
-const DURACAO_ENTRADA_RECOLHIMENTO_MS = 580;
+const DURACAO_ENTRADA_RECOLHIMENTO_MS = 620;
 
 function ehCampoEditavel(alvo: EventTarget | null): boolean {
   if (!(alvo instanceof HTMLElement)) {
