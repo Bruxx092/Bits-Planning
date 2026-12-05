@@ -20,7 +20,7 @@ import {
   organizarSelecaoNoMapa,
   organizarTarefasDoObjetivo,
 } from '../dominio/mapa';
-import { normalizarImportancia } from '../dominio/prioridade';
+import { normalizarPrioridade } from '../dominio/prioridade';
 import {
   extrairMotivoFalhaReplanejamento,
   gerarTarefas,
@@ -33,8 +33,8 @@ import type {
   DiaDaSemana,
   DirecaoLayoutMapa,
   EstadoApp,
-  ImportanciaObjetivo,
   MapaEstado,
+  NivelPrioridade,
   Objetivo,
   PosicaoMapa,
   PreferenciaAnimacoes,
@@ -62,7 +62,7 @@ export interface PayloadCriarObjetivo {
   readonly idObjetivo: string;
   readonly titulo: string;
   readonly paiId?: string | null;
-  readonly importancia?: ImportanciaObjetivo;
+  readonly prioridade?: NivelPrioridade;
   readonly recompensa?: string | null;
   readonly plano: PlanoInicialObjetivo;
   readonly prazo: DataLocal;
@@ -83,7 +83,7 @@ export type AcaoApp =
         readonly objetivoId: string;
         readonly titulo: string;
         readonly paiId?: string | null;
-        readonly importancia?: ImportanciaObjetivo;
+        readonly prioridade?: NivelPrioridade;
         readonly recompensa?: string | null;
         readonly prazo: DataLocal;
         readonly diasAtivos: readonly DiaDaSemana[];
@@ -207,6 +207,7 @@ export type AcaoApp =
       readonly payload: {
         readonly idTarefa: string;
         readonly titulo: string;
+        readonly prioridade?: NivelPrioridade;
         readonly posicao?: PosicaoMapa;
       };
     }
@@ -216,6 +217,7 @@ export type AcaoApp =
         readonly idTarefa: string;
         readonly objetivoId: string;
         readonly titulo: string;
+        readonly prioridade?: NivelPrioridade;
       };
     }
   | {
@@ -223,6 +225,20 @@ export type AcaoApp =
       readonly payload: {
         readonly tarefaId: string;
         readonly titulo: string;
+      };
+    }
+  | {
+      readonly type: 'DEFINIR_PRIORIDADE_TAREFA';
+      readonly payload: {
+        readonly tarefaId: string;
+        readonly prioridade: NivelPrioridade;
+      };
+    }
+  | {
+      readonly type: 'DEFINIR_PRIORIDADE_TAREFAS';
+      readonly payload: {
+        readonly tarefaIds: readonly string[];
+        readonly prioridade: NivelPrioridade;
       };
     }
   | {
@@ -704,7 +720,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         idObjetivo,
         titulo,
         paiId,
-        importancia,
+        prioridade,
         recompensa,
         plano,
         prazo,
@@ -723,7 +739,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         id: idObjetivo,
         titulo: titulo.trim(),
         paiId: paiNormalizado,
-        importancia: normalizarImportancia(importancia),
+        prioridade: normalizarPrioridade(prioridade),
         recompensa: normalizarTextoOpcional(recompensa),
         ...camposDeUnidadeDoPlano(plano),
         prazo,
@@ -757,7 +773,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         objetivoId,
         titulo,
         paiId,
-        importancia,
+        prioridade,
         recompensa,
         prazo,
         diasAtivos,
@@ -795,10 +811,10 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
                 ...objetivo,
                 titulo: tituloLimpo,
                 paiId: proximoPaiId,
-                importancia:
-                  importancia !== undefined
-                    ? normalizarImportancia(importancia)
-                    : objetivo.importancia,
+                prioridade:
+                  prioridade !== undefined
+                    ? normalizarPrioridade(prioridade)
+                    : objetivo.prioridade,
                 recompensa:
                   recompensa !== undefined
                     ? normalizarTextoOpcional(recompensa)
@@ -1225,7 +1241,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
     }
 
     case 'CRIAR_TAREFA_LIVRE': {
-      const { idTarefa, titulo, posicao } = acao.payload;
+      const { idTarefa, titulo, prioridade, posicao } = acao.payload;
       const tituloLimpo = titulo.trim();
       const novaTarefa: Tarefa = {
         id: idTarefa,
@@ -1234,6 +1250,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         parte: null,
         titulo: tituloLimpo.length > 0 ? tituloLimpo : 'Nova tarefa',
         dataPlanejada: null,
+        prioridade: normalizarPrioridade(prioridade),
         status: 'pendente',
         concluidaEm: null,
       };
@@ -1261,7 +1278,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
     }
 
     case 'CRIAR_TAREFA_NO_OBJETIVO': {
-      const { idTarefa, objetivoId, titulo } = acao.payload;
+      const { idTarefa, objetivoId, titulo, prioridade } = acao.payload;
       const objetivoAlvo = estado.objetivos.find(
         (objetivo) => objetivo.id === objetivoId,
       );
@@ -1283,6 +1300,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         parte: null,
         titulo: tituloLimpo.length > 0 ? tituloLimpo : 'Nova tarefa',
         dataPlanejada: null,
+        prioridade: normalizarPrioridade(prioridade),
         status: 'pendente',
         concluidaEm: null,
       };
@@ -1331,6 +1349,49 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         tarefas: estado.tarefas.map((tarefa) =>
           tarefa.id === tarefaId ? { ...tarefa, titulo: tituloLimpo } : tarefa,
         ),
+      };
+    }
+
+    case 'DEFINIR_PRIORIDADE_TAREFA': {
+      const { tarefaId } = acao.payload;
+      const prioridade = normalizarPrioridade(acao.payload.prioridade);
+      const alvo = estado.tarefas.find((tarefa) => tarefa.id === tarefaId);
+      if (!alvo || alvo.prioridade === prioridade) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        tarefas: estado.tarefas.map((tarefa) =>
+          tarefa.id === tarefaId ? { ...tarefa, prioridade } : tarefa,
+        ),
+      };
+    }
+
+    case 'DEFINIR_PRIORIDADE_TAREFAS': {
+      const { tarefaIds } = acao.payload;
+      if (tarefaIds.length === 0) {
+        return estado;
+      }
+
+      const prioridade = normalizarPrioridade(acao.payload.prioridade);
+      const idsUnicos = new Set(tarefaIds);
+      let mudouAlguma = false;
+      const novasTarefas = estado.tarefas.map((tarefa) => {
+        if (!idsUnicos.has(tarefa.id) || tarefa.prioridade === prioridade) {
+          return tarefa;
+        }
+        mudouAlguma = true;
+        return { ...tarefa, prioridade };
+      });
+
+      if (!mudouAlguma) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        tarefas: novasTarefas,
       };
     }
 

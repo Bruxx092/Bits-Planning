@@ -16,7 +16,7 @@ import {
   organizarPorDia,
 } from '../dominio/mapa';
 import {
-  alocarTarefasDoDia,
+  urgenciaAgregadaObjetivo,
   type NivelUrgencia,
   type ResultadoAlocacaoDia,
 } from '../dominio/prioridade';
@@ -401,7 +401,6 @@ export interface ElementosMapa {
 export function construirElementosMapa({
   estado,
   hoje,
-  alocacao: alocacaoInformada,
   posicoesArrasto,
   nosSelecionados,
   modoSelecaoMultipla = false,
@@ -433,17 +432,7 @@ export function construirElementosMapa({
     estado.objetivos.map((objetivo) => [objetivo.id, objetivo.titulo]),
   );
 
-  const alocacao =
-    alocacaoInformada ??
-    alocarTarefasDoDia({
-      objetivos: estado.objetivos,
-      tarefas: estado.tarefas,
-      hoje,
-      capacidadeDiaria: estado.configuracoes.limiteDiarioTarefas,
-    });
-  const urgenciaPorObjetivo = new Map<string, NivelUrgencia>(
-    alocacao.itens.map((item) => [item.objetivoId, item.urgencia]),
-  );
+  const capacidadeDiaria = estado.configuracoes.limiteDiarioTarefas;
 
   const idsObjetivos = new Set(estado.objetivos.map((objetivo) => objetivo.id));
   const quantidadeFilhosPorPai = new Map<string, number>();
@@ -542,7 +531,13 @@ export function construirElementosMapa({
         tarefasRestantes,
         ritmo,
         quantidadeFilhos: quantidadeFilhosPorPai.get(objetivo.id) ?? 0,
-        urgencia: urgenciaPorObjetivo.get(objetivo.id) ?? null,
+        urgencia: urgenciaAgregadaObjetivo({
+          objetivo,
+          objetivos: estado.objetivos,
+          tarefas: estado.tarefas,
+          hoje,
+          capacidadeDiaria,
+        }),
         temPendentes: temPendentesDiretas,
         temTarefasDiretas: ultimaTarefaPorObjetivo.has(objetivo.id),
         recolhido: recolhidosSet.has(objetivo.id),

@@ -189,14 +189,27 @@ describe('construirElementosMapa', () => {
     expect(noTar2?.type === 'tarefa' && noTar2.data.selecionada).toBe(true);
   });
 
-  it('deriva a urgencia de cada objetivo ativo no adaptador do Mapa conforme a capacidade diaria (#10)', () => {
+  it('deriva a urgencia de cada objetivo ativo e urgencia agregada em Meta pai sem tarefas diretas (#10, #46)', () => {
     let seq = 0;
-    const estado = estadoReducer(criarEstadoInicial(6), {
+    let estado = estadoReducer(criarEstadoInicial(6), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'meta-carreira',
+        titulo: 'Carreira',
+        prioridade: 'alta',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-03',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T09:50:00.000Z',
+      },
+    });
+    estado = estadoReducer(estado, {
       type: 'CRIAR_OBJETIVO',
       payload: {
         idObjetivo: 'obj-alta',
         titulo: 'Objetivo Alta',
-        importancia: 4,
+        paiId: 'meta-carreira',
+        prioridade: 'alta',
         plano: { modo: 'quantidade', quantidadeTarefas: 9 },
         prazo: '2026-12-03',
         hoje: '2026-12-01',
@@ -215,7 +228,9 @@ describe('construirElementosMapa', () => {
       aoDistribuirObjetivo: () => {},
     });
 
+    const noMeta = nodes.find((no) => no.id === 'obj:meta-carreira');
     const noObj = nodes.find((no) => no.id === 'obj:obj-alta');
+    expect(noMeta?.type === 'objetivo' && noMeta.data.urgencia).toBe('alta');
     expect(noObj?.type === 'objetivo' && noObj.data.urgencia).toBe('alta');
   });
 

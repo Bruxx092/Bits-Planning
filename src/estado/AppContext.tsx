@@ -17,6 +17,7 @@ import {
 } from '../dominio/tarefas';
 import type {
   DirecaoLayoutMapa,
+  NivelPrioridade,
   PosicaoMapa,
   PreferenciaAnimacoes,
 } from '../dominio/tipos';
@@ -71,7 +72,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
           idObjetivo: crypto.randomUUID(),
           titulo: entrada.titulo,
           paiId: entrada.paiId,
-          importancia: entrada.importancia,
+          prioridade: entrada.prioridade,
           recompensa: entrada.recompensa,
           plano: entrada.plano,
           prazo: entrada.prazo,
@@ -271,6 +272,35 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
         payload: {
           tarefaId,
           titulo,
+        },
+      });
+    },
+    [dispatch],
+  );
+
+  const definirPrioridadeTarefa = useCallback(
+    (tarefaId: string, prioridade: NivelPrioridade) => {
+      dispatch({
+        type: 'DEFINIR_PRIORIDADE_TAREFA',
+        payload: {
+          tarefaId,
+          prioridade,
+        },
+      });
+    },
+    [dispatch],
+  );
+
+  const definirPrioridadeTarefas = useCallback(
+    (tarefaIds: readonly string[], prioridade: NivelPrioridade) => {
+      if (tarefaIds.length === 0) {
+        return;
+      }
+      dispatch({
+        type: 'DEFINIR_PRIORIDADE_TAREFAS',
+        payload: {
+          tarefaIds,
+          prioridade,
         },
       });
     },
@@ -549,6 +579,8 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       criarTarefaLivre,
       criarTarefaNoObjetivo,
       editarTituloTarefa,
+      definirPrioridadeTarefa,
+      definirPrioridadeTarefas,
       conectarTarefaAoObjetivo,
       conectarTarefasAoObjetivo,
       desconectarTarefaDoObjetivo,
@@ -586,6 +618,8 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       criarTarefaLivre,
       criarTarefaNoObjetivo,
       editarTituloTarefa,
+      definirPrioridadeTarefa,
+      definirPrioridadeTarefas,
       conectarTarefaAoObjetivo,
       conectarTarefasAoObjetivo,
       desconectarTarefaDoObjetivo,
