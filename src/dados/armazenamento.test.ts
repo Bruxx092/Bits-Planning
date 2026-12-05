@@ -36,7 +36,7 @@ describe('armazenamento (localStorage)', () => {
           id: 'obj-1',
           titulo: 'Aprender TypeScript',
           paiId: null,
-          importancia: 4,
+          prioridade: 'alta',
           recompensa: 'Sair para jantar',
           nomeUnidade: 'Tarefa',
           primeiraUnidade: 1,
@@ -103,15 +103,80 @@ describe('armazenamento (localStorage)', () => {
     ).toBe(false);
   });
 
-  it('aplica importancia padrao 3 ao carregar objetivos salvos sem o campo ou com valor invalido', () => {
+  it('migra importancia legada (1-2 baixa, 3 media, 4-5 alta) e tarefas antigas sem prioridade para media sanitizando valores invalidos', () => {
     window.localStorage.setItem(
       ambiente.storageKey,
       JSON.stringify({
         versao: 1,
         objetivos: [
           {
+            id: 'obj-imp-1',
+            titulo: 'Importancia 1',
+            importancia: 1,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-10',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-24T12:00:00.000Z',
+          },
+          {
+            id: 'obj-imp-2',
+            titulo: 'Importancia 2',
+            importancia: 2,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-10',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-24T12:00:00.000Z',
+          },
+          {
+            id: 'obj-imp-3',
+            titulo: 'Importancia 3',
+            importancia: 3,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-10',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-24T12:00:00.000Z',
+          },
+          {
+            id: 'obj-imp-4',
+            titulo: 'Importancia 4',
+            importancia: 4,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-10',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-24T12:00:00.000Z',
+          },
+          {
+            id: 'obj-imp-5',
+            titulo: 'Importancia 5',
+            importancia: 5,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-10',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-11-24T12:00:00.000Z',
+          },
+          {
             id: 'obj-legado',
-            titulo: 'Objetivo legado',
+            titulo: 'Objetivo legado sem campo',
             nomeUnidade: 'Tarefa',
             primeiraUnidade: 1,
             ultimaUnidade: 2,
@@ -123,7 +188,8 @@ describe('armazenamento (localStorage)', () => {
           },
           {
             id: 'obj-invalido',
-            titulo: 'Importancia fora do intervalo',
+            titulo: 'Prioridade e importancia invalidas',
+            prioridade: 'critica',
             importancia: 99,
             nomeUnidade: 'Tarefa',
             primeiraUnidade: 1,
@@ -135,17 +201,62 @@ describe('armazenamento (localStorage)', () => {
             criadoEm: '2026-11-24T12:00:00.000Z',
           },
         ],
-        tarefas: [],
+        tarefas: [
+          {
+            id: 'tar-legada',
+            objetivoId: 'obj-imp-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Sem prioridade',
+            dataPlanejada: '2026-12-10',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'tar-invalida',
+            objetivoId: 'obj-imp-1',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Prioridade invalida',
+            dataPlanejada: '2026-12-10',
+            prioridade: 'urgente',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'tar-alta',
+            objetivoId: 'obj-imp-1',
+            unidade: 3,
+            parte: 1,
+            titulo: 'Prioridade alta',
+            dataPlanejada: '2026-12-10',
+            prioridade: 'alta',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
         mapa: { posicoes: {} },
         configuracoes: { limiteDiarioTarefas: 6 },
       }),
     );
 
     const estado = carregarEstado();
-    expect(estado.objetivos[0]?.importancia).toBe(3);
-    expect(estado.objetivos[1]?.importancia).toBe(3);
-    expect(estado.objetivos[0]?.paiId).toBeNull();
-    expect(estado.objetivos[1]?.paiId).toBeNull();
+    expect(estado.objetivos.map((o) => o.prioridade)).toEqual([
+      'baixa',
+      'baixa',
+      'media',
+      'alta',
+      'alta',
+      'media',
+      'media',
+    ]);
+    expect('importancia' in (estado.objetivos[0] as object)).toBe(false);
+    expect(estado.objetivos[5]?.paiId).toBeNull();
+    expect(estado.tarefas.map((t) => t.prioridade)).toEqual([
+      'media',
+      'media',
+      'alta',
+    ]);
   });
 
   it('preserva paiId valido e normaliza paiId invalido, auto-referencia ou ciclo para null ao carregar', () => {

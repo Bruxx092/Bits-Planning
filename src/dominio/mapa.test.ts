@@ -26,7 +26,7 @@ function criarObjetivo(
     id,
     titulo,
     paiId,
-    importancia: 3,
+    prioridade: 'media',
     recompensa: null,
     nomeUnidade: 'Tarefa',
     primeiraUnidade: 1,
@@ -52,6 +52,7 @@ function criarTarefa(
     parte: null,
     titulo: `Tarefa ${id}`,
     dataPlanejada,
+    prioridade: 'media',
     status,
     concluidaEm: status === 'feita' ? '2026-11-24T15:00:00.000Z' : null,
   };

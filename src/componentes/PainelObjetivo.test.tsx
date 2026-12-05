@@ -10,7 +10,7 @@ function criarObjetivo(parcial: Partial<Objetivo> = {}): Objetivo {
     id: 'obj-1',
     titulo: 'Fundamentos de Arquitetura',
     paiId: null,
-    importancia: 3,
+    prioridade: 'media',
     recompensa: null,
     nomeUnidade: 'Capítulo',
     primeiraUnidade: 4,
@@ -73,7 +73,7 @@ describe('PainelObjetivo (T08)', () => {
 
     expect(aoSalvar).toHaveBeenCalledWith({
       titulo: 'Arquitetura Limpa',
-      importancia: 3,
+      prioridade: 'media',
       recompensa: null,
       prazo: '2026-12-10',
       diasAtivos: [1, 2, 3, 4, 5],
@@ -88,7 +88,7 @@ describe('PainelObjetivo (T08)', () => {
 
     expect(aoSalvar).toHaveBeenLastCalledWith({
       titulo: 'Arquitetura Limpa',
-      importancia: 3,
+      prioridade: 'media',
       recompensa: null,
       prazo: '2026-12-20',
       diasAtivos: [1, 2, 3, 4, 5, 6],
@@ -314,13 +314,13 @@ describe('PainelObjetivo (T08)', () => {
     );
   });
 
-  it('permite editar a importância do objetivo (1 a 5) e salvar sem pedir redistribuição (#10)', async () => {
+  it('permite editar a prioridade do objetivo (Baixa/Média/Alta) e salvar sem pedir redistribuição (#10, #46)', async () => {
     const user = userEvent.setup();
     const aoSalvar = vi.fn();
 
     render(
       <PainelObjetivo
-        objetivo={criarObjetivo({ importancia: 2 })}
+        objetivo={criarObjetivo({ prioridade: 'baixa' })}
         progresso={PROGRESSO_PADRAO}
         aoSalvar={aoSalvar}
         aoPausar={vi.fn()}
@@ -331,16 +331,16 @@ describe('PainelObjetivo (T08)', () => {
       />,
     );
 
-    const imp2 = screen.getByRole('radio', { name: /Importância 2/i });
-    expect((imp2 as HTMLInputElement).checked).toBe(true);
+    const baixa = screen.getByRole('radio', { name: /^Baixa$/i });
+    expect((baixa as HTMLInputElement).checked).toBe(true);
 
-    await user.click(screen.getByRole('radio', { name: /Importância 5/i }));
+    await user.click(screen.getByRole('radio', { name: /^Alta$/i }));
     await user.click(screen.getByRole('button', { name: /Salvar alterações/i }));
 
     expect(aoSalvar).toHaveBeenCalledWith(
       expect.objectContaining({
         titulo: 'Fundamentos de Arquitetura',
-        importancia: 5,
+        prioridade: 'alta',
         prazo: '2026-12-10',
         diasAtivos: [1, 2, 3, 4, 5],
       }),

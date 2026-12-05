@@ -69,7 +69,7 @@ describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
             id: 'obj-1',
             titulo: 'Projeto Principal',
             paiId: null,
-            importancia: 5,
+            prioridade: 'alta',
             nomeUnidade: 'Tarefa',
             primeiraUnidade: 1,
             ultimaUnidade: 4,
@@ -83,7 +83,7 @@ describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
             id: 'obj-2',
             titulo: 'Leitura Extra',
             paiId: null,
-            importancia: 2,
+            prioridade: 'media',
             nomeUnidade: 'Tarefa',
             primeiraUnidade: 1,
             ultimaUnidade: 4,
@@ -121,11 +121,23 @@ describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
       }),
     );
 
-    // 1. Verifica contraste das pílulas neutras no Mapa (NoObjetivo, PainelObjetivo, PainelTarefa)
+    // 1. Verifica contraste das pílulas no Mapa (NoObjetivo, PainelObjetivo, PainelTarefa)
     render(<App />);
-    const pilulaImp = screen.getByText('Imp. 5/5').closest('span');
-    expect(pilulaImp?.parentElement?.className).toContain('text-text');
-    expect(pilulaImp?.parentElement?.className).not.toContain('text-text-2');
+    const pilulaPrioridadeAlta = screen
+      .getByText('Prioridade alta')
+      .closest('span');
+    expect(pilulaPrioridadeAlta?.parentElement?.className).toContain(
+      'text-priority-text',
+    );
+    const pilulaPrioridadeMedia = screen
+      .getByText('Prioridade média')
+      .closest('span');
+    expect(pilulaPrioridadeMedia?.parentElement?.className).toContain(
+      'text-text',
+    );
+    expect(pilulaPrioridadeMedia?.parentElement?.className).not.toContain(
+      'text-text-2',
+    );
 
     fireEvent.click(screen.getByRole('button', { name: /Projeto Principal/i }));
     const painelObjetivo = screen.getByRole('complementary', {
@@ -175,7 +187,7 @@ describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
             id: 'obj-1',
             titulo: 'Meta Calma',
             paiId: null,
-            importancia: 3,
+            prioridade: 'media',
             nomeUnidade: 'Tarefa',
             primeiraUnidade: 1,
             ultimaUnidade: 2,

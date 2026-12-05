@@ -13,7 +13,7 @@ function criarEstadoComTarefaConcluida(
         id: 'obj-1',
         titulo: 'Aprender TypeScript',
         paiId: null,
-        importancia: 3,
+        prioridade: 'media',
         recompensa: null,
         nomeUnidade: 'Tarefa',
         primeiraUnidade: 1,
@@ -33,6 +33,7 @@ function criarEstadoComTarefaConcluida(
         parte: 1,
         titulo: 'Tarefa 1',
         dataPlanejada: '2026-11-28',
+        prioridade: 'media',
         status: 'feita',
         concluidaEm: '2026-11-28T14:00:00.000Z',
       },
@@ -101,7 +102,7 @@ describe('estadoReducer — CRIAR_OBJETIVO (T04)', () => {
       id: 'obj-qtd',
       titulo: 'Estudar TypeScript',
       paiId: null,
-      importancia: 3,
+      prioridade: 'media',
       recompensa: null,
       nomeUnidade: 'Tarefa',
       primeiraUnidade: 1,
@@ -641,7 +642,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           id: 'obj-1',
           titulo: 'Arquitetura',
           paiId: null,
-          importancia: 3,
+          prioridade: 'media',
           recompensa: null,
           nomeUnidade: 'Tarefa',
           primeiraUnidade: 1,
@@ -661,6 +662,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           parte: 1,
           titulo: 'Tarefa 1',
           dataPlanejada: '2026-11-28',
+          prioridade: 'media',
           status: 'feita',
           concluidaEm: '2026-11-28T10:00:00.000Z',
         },
@@ -671,6 +673,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           parte: 1,
           titulo: 'Tarefa 2',
           dataPlanejada: '2026-11-29',
+          prioridade: 'media',
           status: 'pendente',
           concluidaEm: null,
         },
@@ -681,6 +684,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           parte: 1,
           titulo: 'Tarefa 3',
           dataPlanejada: null,
+          prioridade: 'media',
           status: 'pendente',
           concluidaEm: null,
         },
@@ -744,7 +748,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           id: 'obj-valido',
           titulo: 'Válido',
           paiId: null,
-          importancia: 3,
+          prioridade: 'media',
           recompensa: null,
           nomeUnidade: 'Tarefa',
           primeiraUnidade: 1,
@@ -759,7 +763,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           id: 'obj-vencido',
           titulo: 'Vencido',
           paiId: null,
-          importancia: 3,
+          prioridade: 'media',
           recompensa: null,
           nomeUnidade: 'Tarefa',
           primeiraUnidade: 1,
@@ -779,6 +783,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           parte: 1,
           titulo: 'Tarefa 1',
           dataPlanejada: '2026-11-27',
+          prioridade: 'media',
           status: 'pendente',
           concluidaEm: null,
         },
@@ -789,6 +794,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           parte: 1,
           titulo: 'Tarefa 2',
           dataPlanejada: '2026-11-28',
+          prioridade: 'media',
           status: 'pendente',
           concluidaEm: null,
         },
@@ -799,6 +805,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           parte: 1,
           titulo: 'Tarefa Vencida',
           dataPlanejada: '2026-11-27',
+          prioridade: 'media',
           status: 'pendente',
           concluidaEm: null,
         },
@@ -852,6 +859,7 @@ describe('estadoReducer — tarefas livres e conexões (T26)', () => {
         parte: null,
         titulo: 'Pesquisar referências',
         dataPlanejada: null,
+        prioridade: 'media',
         status: 'pendente',
         concluidaEm: null,
       },
@@ -945,6 +953,7 @@ describe('estadoReducer — tarefas livres e conexões (T26)', () => {
           parte: null,
           titulo: 'Tarefa 2',
           dataPlanejada: '2026-12-01',
+          prioridade: 'media',
           status: 'pendente',
           concluidaEm: null,
         },
@@ -1018,6 +1027,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           parte: null,
           titulo: 'Solta',
           dataPlanejada: null,
+          prioridade: 'media',
           status: 'pendente',
           concluidaEm: null,
         },
@@ -1028,6 +1038,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           parte: 1,
           titulo: 'De Obj 2',
           dataPlanejada: '2026-12-01',
+          prioridade: 'media',
           status: 'pendente',
           concluidaEm: null,
         },
@@ -1080,6 +1091,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           parte: null,
           titulo: 'P1',
           dataPlanejada: '2026-12-01',
+          prioridade: 'media',
           status: 'pendente',
           concluidaEm: null,
         },
@@ -1090,6 +1102,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           parte: null,
           titulo: 'P2',
           dataPlanejada: '2026-12-02',
+          prioridade: 'media',
           status: 'pendente',
           concluidaEm: null,
         },
@@ -1185,6 +1198,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           parte: 1,
           titulo: 'Pendente',
           dataPlanejada: '2026-12-01',
+          prioridade: 'media',
           status: 'pendente',
           concluidaEm: null,
         },
@@ -1195,6 +1209,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           parte: null,
           titulo: 'Solta',
           dataPlanejada: null,
+          prioridade: 'media',
           status: 'pendente',
           concluidaEm: null,
         },
@@ -1222,43 +1237,43 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
   });
 });
 
-describe('estadoReducer — importância e capacidade diária (#10)', () => {
-  it('CRIAR_OBJETIVO usa importância padrão 3 quando omitida e salva o valor informado', () => {
+describe('estadoReducer — prioridade unificada e capacidade diária (#10, #46)', () => {
+  it('CRIAR_OBJETIVO usa prioridade padrão media quando omitida e salva o valor informado', () => {
     const comPadrao = estadoReducer(criarEstadoInicial(), {
       type: 'CRIAR_OBJETIVO',
       payload: {
         idObjetivo: 'obj-padrao',
-        titulo: 'Sem importância explícita',
+        titulo: 'Sem prioridade explícita',
         plano: { modo: 'livre' },
         prazo: '2026-12-10',
         hoje: '2026-12-01',
         criadoEm: '2026-12-01T10:00:00.000Z',
       },
     });
-    expect(comPadrao.objetivos[0]?.importancia).toBe(3);
+    expect(comPadrao.objetivos[0]?.prioridade).toBe('media');
 
     const comAlta = estadoReducer(comPadrao, {
       type: 'CRIAR_OBJETIVO',
       payload: {
         idObjetivo: 'obj-alta',
         titulo: 'Muito importante',
-        importancia: 5,
+        prioridade: 'alta',
         plano: { modo: 'livre' },
         prazo: '2026-12-10',
         hoje: '2026-12-01',
         criadoEm: '2026-12-01T10:05:00.000Z',
       },
     });
-    expect(comAlta.objetivos[1]?.importancia).toBe(5);
+    expect(comAlta.objetivos[1]?.prioridade).toBe('alta');
   });
 
-  it('EDITAR_OBJETIVO atualiza a importância do objetivo sem alterar tarefas', () => {
+  it('EDITAR_OBJETIVO atualiza a prioridade do objetivo sem alterar tarefas', () => {
     const inicial = estadoReducer(criarEstadoInicial(), {
       type: 'CRIAR_OBJETIVO',
       payload: {
         idObjetivo: 'obj-1',
         titulo: 'Objetivo 1',
-        importancia: 2,
+        prioridade: 'baixa',
         plano: { modo: 'quantidade', quantidadeTarefas: 2 },
         prazo: '2026-12-10',
         hoje: '2026-12-01',
@@ -1271,14 +1286,73 @@ describe('estadoReducer — importância e capacidade diária (#10)', () => {
       payload: {
         objetivoId: 'obj-1',
         titulo: 'Objetivo 1',
-        importancia: 5,
+        prioridade: 'alta',
         prazo: '2026-12-10',
         diasAtivos: [0, 1, 2, 3, 4, 5, 6],
       },
     });
 
-    expect(editado.objetivos[0]?.importancia).toBe(5);
+    expect(editado.objetivos[0]?.prioridade).toBe('alta');
     expect(editado.tarefas).toEqual(inicial.tarefas);
+  });
+
+  it('cria tarefas com prioridade padrão media e atualiza individualmente ou em lote via DEFINIR_PRIORIDADE_TAREFA(S) (#46)', () => {
+    let seq = 0;
+    let estado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-1',
+        titulo: 'Objetivo 1',
+        plano: { modo: 'quantidade', quantidadeTarefas: 2 },
+        prazo: '2026-12-10',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+        criarIdTarefa: () => `tar-${++seq}`,
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_TAREFA_LIVRE',
+      payload: { idTarefa: 'tar-livre', titulo: 'Ideia' },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_TAREFA_NO_OBJETIVO',
+      payload: { idTarefa: 'tar-extra', objetivoId: 'obj-1', titulo: 'Extra' },
+    });
+
+    expect(estado.tarefas.every((t) => t.prioridade === 'media')).toBe(true);
+
+    const aposIndividual = estadoReducer(estado, {
+      type: 'DEFINIR_PRIORIDADE_TAREFA',
+      payload: { tarefaId: 'tar-1', prioridade: 'alta' },
+    });
+    expect(
+      aposIndividual.tarefas.find((t) => t.id === 'tar-1')?.prioridade,
+    ).toBe('alta');
+    expect(
+      aposIndividual.tarefas.find((t) => t.id === 'tar-2')?.prioridade,
+    ).toBe('media');
+
+    // Repetir mesmo valor retorna mesma referência
+    expect(
+      estadoReducer(aposIndividual, {
+        type: 'DEFINIR_PRIORIDADE_TAREFA',
+        payload: { tarefaId: 'tar-1', prioridade: 'alta' },
+      }),
+    ).toBe(aposIndividual);
+
+    const aposLote = estadoReducer(aposIndividual, {
+      type: 'DEFINIR_PRIORIDADE_TAREFAS',
+      payload: { tarefaIds: ['tar-2', 'tar-livre'], prioridade: 'baixa' },
+    });
+    expect(aposLote.tarefas.find((t) => t.id === 'tar-2')?.prioridade).toBe(
+      'baixa',
+    );
+    expect(aposLote.tarefas.find((t) => t.id === 'tar-livre')?.prioridade).toBe(
+      'baixa',
+    );
+    expect(aposLote.tarefas.find((t) => t.id === 'tar-1')?.prioridade).toBe(
+      'alta',
+    );
   });
 
   it('ATUALIZAR_LIMITE_DIARIO_TAREFAS atualiza para inteiro >= 1 e ignora valores inválidos', () => {

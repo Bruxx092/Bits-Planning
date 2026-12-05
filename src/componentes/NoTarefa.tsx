@@ -10,6 +10,7 @@ import {
   HANDLE_TAREFA_ENTRADA_TOPO,
   type NoTarefaFlow,
 } from './adaptadorMapa';
+import { SeloPrioridade } from './SeloPrioridade';
 
 export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
   const {
@@ -129,7 +130,7 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
           </span>
         </div>
 
-        <div className="mt-1.5 flex items-center justify-between gap-2">
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5">
           <span className="truncate text-xs text-text-2 tabular-nums">
             {tarefa.objetivoId === null
               ? 'Solta'
@@ -138,28 +139,36 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
                 : 'Sem data'}
           </span>
 
-          {feita && (
-            <span className="inline-flex shrink-0 items-center gap-[5px] rounded-pill border border-done-border bg-done-bg px-[10px] py-[3px] text-xs font-medium text-done-text">
-              <CheckCircle2
-                size={14}
-                strokeWidth={1.5}
-                className="shrink-0 text-done-icon"
-                aria-hidden="true"
-              />
-              Concluída
-            </span>
-          )}
+          {(feita || atrasada || tarefa.prioridade !== 'media') && (
+            <div className="flex flex-wrap items-center justify-end gap-1.5">
+              {!feita && tarefa.prioridade !== 'media' && (
+                <SeloPrioridade prioridade={tarefa.prioridade} />
+              )}
 
-          {!feita && atrasada && (
-            <span className="inline-flex shrink-0 items-center gap-[5px] rounded-pill border border-late-border bg-late-bg px-[10px] py-[3px] text-xs font-medium text-late-text">
-              <Clock
-                size={14}
-                strokeWidth={1.5}
-                className="shrink-0 text-late-icon"
-                aria-hidden="true"
-              />
-              Atrasada
-            </span>
+              {feita && (
+                <span className="inline-flex shrink-0 items-center gap-[5px] rounded-pill border border-done-border bg-done-bg px-[10px] py-[3px] text-xs font-medium text-done-text">
+                  <CheckCircle2
+                    size={14}
+                    strokeWidth={1.5}
+                    className="shrink-0 text-done-icon"
+                    aria-hidden="true"
+                  />
+                  Concluída
+                </span>
+              )}
+
+              {!feita && atrasada && (
+                <span className="inline-flex shrink-0 items-center gap-[5px] rounded-pill border border-late-border bg-late-bg px-[10px] py-[3px] text-xs font-medium text-late-text">
+                  <Clock
+                    size={14}
+                    strokeWidth={1.5}
+                    className="shrink-0 text-late-icon"
+                    aria-hidden="true"
+                  />
+                  Atrasada
+                </span>
+              )}
+            </div>
           )}
         </div>
       </button>

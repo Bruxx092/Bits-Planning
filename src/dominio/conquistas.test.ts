@@ -18,7 +18,7 @@ function criarObjetivo(
     id,
     titulo,
     paiId: null,
-    importancia: 3,
+    prioridade: 'media',
     recompensa: null,
     nomeUnidade: 'Tarefa',
     primeiraUnidade: 1,
@@ -44,6 +44,7 @@ function criarTarefaFeita(
     parte: null,
     titulo: `Tarefa ${id}`,
     dataPlanejada: null,
+    prioridade: 'media',
     status: 'feita',
     concluidaEm,
   };
@@ -60,6 +61,7 @@ function criarTarefaPendente(
     parte: null,
     titulo: `Tarefa ${id}`,
     dataPlanejada: '2026-12-02',
+    prioridade: 'media',
     status: 'pendente',
     concluidaEm: null,
   };
@@ -110,6 +112,7 @@ describe('resumoDaConquista', () => {
         parte: null,
         titulo: 'Pendente',
         dataPlanejada: '2026-11-26',
+        prioridade: 'media',
         status: 'pendente',
         concluidaEm: null,
       },

@@ -10,7 +10,7 @@ import type {
   DiaDaSemana,
   DirecaoLayoutMapa,
   EstadoApp,
-  ImportanciaObjetivo,
+  NivelPrioridade,
   PosicaoMapa,
   PreferenciaAnimacoes,
 } from '../dominio/tipos';
@@ -45,7 +45,7 @@ export type ResultadoHierarquiaObjetivo =
 export interface EntradaCriarObjetivo {
   readonly titulo: string;
   readonly paiId?: string | null;
-  readonly importancia?: ImportanciaObjetivo;
+  readonly prioridade?: NivelPrioridade;
   readonly recompensa?: string | null;
   readonly plano: PlanoInicialObjetivo;
   readonly prazo: DataLocal;
@@ -56,7 +56,7 @@ export interface EntradaEditarObjetivo {
   readonly objetivoId: string;
   readonly titulo: string;
   readonly paiId?: string | null;
-  readonly importancia?: ImportanciaObjetivo;
+  readonly prioridade?: NivelPrioridade;
   readonly recompensa?: string | null;
   readonly prazo: DataLocal;
   readonly diasAtivos: readonly DiaDaSemana[];
@@ -115,6 +115,14 @@ export interface ValorAppContext {
     titulo?: string,
   ) => string;
   readonly editarTituloTarefa: (tarefaId: string, titulo: string) => void;
+  readonly definirPrioridadeTarefa: (
+    tarefaId: string,
+    prioridade: NivelPrioridade,
+  ) => void;
+  readonly definirPrioridadeTarefas: (
+    tarefaIds: readonly string[],
+    prioridade: NivelPrioridade,
+  ) => void;
   readonly conectarTarefaAoObjetivo: (
     tarefaId: string,
     objetivoId: string,

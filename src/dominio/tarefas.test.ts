@@ -14,7 +14,7 @@ function criarObjetivoBase(sobrescritas: Partial<Objetivo> = {}): Objetivo {
     id: 'obj-1',
     titulo: 'Ler livro de arquitetura',
     paiId: null,
-    importancia: 3,
+    prioridade: 'media',
     recompensa: null,
     nomeUnidade: 'Tarefa',
     primeiraUnidade: 1,
@@ -45,6 +45,7 @@ describe('gerarTarefas', () => {
       parte: 1,
       titulo: 'Tarefa 1',
       dataPlanejada: '2026-11-24',
+      prioridade: 'media',
       status: 'pendente',
       concluidaEm: null,
     });
@@ -55,6 +56,7 @@ describe('gerarTarefas', () => {
       parte: 1,
       titulo: 'Tarefa 24',
       dataPlanejada: '2026-12-05',
+      prioridade: 'media',
       status: 'pendente',
       concluidaEm: null,
     });
@@ -217,6 +219,7 @@ function criarTarefaBase(sobrescritas: Partial<Tarefa> = {}): Tarefa {
     parte: 1,
     titulo: 'Tarefa 1',
     dataPlanejada: '2026-11-28',
+    prioridade: 'media',
     status: 'pendente',
     concluidaEm: null,
     ...sobrescritas,

@@ -21,7 +21,7 @@ import type {
   DataLocal,
   DiaDaSemana,
   DirecaoLayoutMapa,
-  ImportanciaObjetivo,
+  NivelPrioridade,
   Objetivo,
   PreferenciaAnimacoes,
 } from '../dominio/tipos';
@@ -37,11 +37,12 @@ import { mensagemFalhaReplanejamento } from './mensagensReplanejamento';
 import { rotuloDirecaoLayout } from './direcoesMapa';
 import { PainelLateral } from './PainelLateral';
 import { SeletorDirecaoMapa } from './SeletorDirecaoMapa';
+import { SeletorPrioridade } from './SeletorPrioridade';
 
 export interface DadosEdicaoObjetivo {
   readonly titulo: string;
   readonly paiId?: string | null;
-  readonly importancia: ImportanciaObjetivo;
+  readonly prioridade: NivelPrioridade;
   readonly recompensa?: string | null;
   readonly prazo: DataLocal;
   readonly diasAtivos: readonly DiaDaSemana[];
@@ -91,8 +92,6 @@ const DIAS_DA_SEMANA: readonly {
   { valor: 6, sigla: 'Sáb', nome: 'Sábado' },
 ];
 
-const NIVEIS_IMPORTANCIA: readonly ImportanciaObjetivo[] = [1, 2, 3, 4, 5];
-
 function mesmosDias(
   a: readonly DiaDaSemana[],
   b: readonly DiaDaSemana[],
@@ -133,8 +132,8 @@ export function PainelObjetivo({
 }: PainelObjetivoProps) {
   const [titulo, setTitulo] = useState(objetivo.titulo);
   const [paiId, setPaiId] = useState(objetivo.paiId ?? '');
-  const [importancia, setImportancia] = useState<ImportanciaObjetivo>(
-    objetivo.importancia,
+  const [prioridade, setPrioridade] = useState<NivelPrioridade>(
+    objetivo.prioridade,
   );
   const [recompensa, setRecompensa] = useState(objetivo.recompensa ?? '');
   const [prazo, setPrazo] = useState<DataLocal>(objetivo.prazo);
@@ -229,7 +228,7 @@ export function PainelObjetivo({
     aoSalvar({
       titulo: tituloLimpo,
       ...(objetivos ? { paiId: proximoPaiId } : {}),
-      importancia,
+      prioridade,
       recompensa: recompensaLimpa.length > 0 ? recompensaLimpa : null,
       prazo,
       diasAtivos,
@@ -451,43 +450,14 @@ export function PainelObjetivo({
             </div>
           )}
 
-          <fieldset className="flex flex-col gap-1.5 border-0 p-0">
-            <legend className="mb-1.5 text-sm font-medium text-text">
-              Importância
-            </legend>
-            <div className="grid grid-cols-5 gap-1.5">
-              {NIVEIS_IMPORTANCIA.map((nivel) => {
-                const selecionado = importancia === nivel;
-                return (
-                  <label
-                    key={nivel}
-                    className={`relative flex min-h-[44px] cursor-pointer items-center justify-center rounded-row border text-sm font-medium tabular-nums transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${
-                      selecionado
-                        ? 'border-btn-primary-bg bg-btn-primary-bg text-btn-primary-text'
-                        : 'border-border bg-canvas text-text-2 hover:bg-fill-subtle hover:text-text'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="painel-objetivo-importancia"
-                      value={nivel}
-                      checked={selecionado}
-                      onChange={() => {
-                        setImportancia(nivel);
-                        setErro(null);
-                      }}
-                      aria-label={`Importância ${nivel}`}
-                      className="sr-only"
-                    />
-                    <span aria-hidden="true">{nivel}</span>
-                  </label>
-                );
-              })}
-            </div>
-            <p className="text-xs text-text-2">
-              De 1 (menor) a 5 (máxima).
-            </p>
-          </fieldset>
+          <SeletorPrioridade
+            nomeGrupo="painel-objetivo-prioridade"
+            valor={prioridade}
+            aoAlterar={(novaPrioridade) => {
+              setPrioridade(novaPrioridade);
+              setErro(null);
+            }}
+          />
 
           <div className="flex flex-col gap-1.5">
             <label

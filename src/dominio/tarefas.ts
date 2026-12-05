@@ -1,4 +1,5 @@
 import { distribuirTarefas, type DistribuicaoDia } from './distribuicao';
+import { PRIORIDADE_PADRAO } from './prioridade';
 import type { DataLocal, Objetivo, Tarefa } from './tipos';
 
 function expandirDatas(distribuicao: readonly DistribuicaoDia[]): DataLocal[] {
@@ -72,6 +73,7 @@ export function gerarTarefas(
         parte,
         titulo,
         dataPlanejada: datasExpandidas[indiceData] ?? null,
+        prioridade: PRIORIDADE_PADRAO,
         status: 'pendente',
         concluidaEm: null,
       });

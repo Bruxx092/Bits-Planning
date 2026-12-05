@@ -1,16 +1,17 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { formatarDataLocal, TODOS_OS_DIAS } from '../dominio/datas';
 import { distribuirTarefas } from '../dominio/distribuicao';
-import { IMPORTANCIA_PADRAO } from '../dominio/prioridade';
+import { PRIORIDADE_PADRAO } from '../dominio/prioridade';
 import type {
   DataLocal,
   DiaDaSemana,
-  ImportanciaObjetivo,
+  NivelPrioridade,
   Objetivo,
 } from '../dominio/tipos';
 import type { EntradaCriarObjetivo } from '../estado/contexto';
 import type { PlanoInicialObjetivo } from '../estado/reducer';
 import { BotaoFecharPainel, PainelLateral } from './PainelLateral';
+import { SeletorPrioridade } from './SeletorPrioridade';
 
 export type DadosFormularioObjetivo = EntradaCriarObjetivo;
 
@@ -36,8 +37,6 @@ const DIAS_DA_SEMANA: readonly {
   { valor: 5, sigla: 'Sex', nome: 'Sexta-feira' },
   { valor: 6, sigla: 'Sáb', nome: 'Sábado' },
 ];
-
-const NIVEIS_IMPORTANCIA: readonly ImportanciaObjetivo[] = [1, 2, 3, 4, 5];
 
 const OPCOES_MODO: readonly {
   readonly valor: ModoCriacao;
@@ -191,8 +190,8 @@ export function FormularioObjetivo({
 
   const [titulo, setTitulo] = useState('');
   const [paiId, setPaiId] = useState('');
-  const [importancia, setImportancia] =
-    useState<ImportanciaObjetivo>(IMPORTANCIA_PADRAO);
+  const [prioridade, setPrioridade] =
+    useState<NivelPrioridade>(PRIORIDADE_PADRAO);
   const [recompensa, setRecompensa] = useState('');
   const [modo, setModo] = useState<ModoCriacao>('quantidade');
   const [quantidadeTexto, setQuantidadeTexto] = useState('12');
@@ -257,7 +256,7 @@ export function FormularioObjetivo({
     aoCriar({
       titulo: tituloLimpo,
       paiId: paiId.length > 0 ? paiId : null,
-      importancia,
+      prioridade,
       recompensa: recompensaLimpa.length > 0 ? recompensaLimpa : null,
       plano: resultadoPlano.plano,
       prazo,
@@ -323,40 +322,12 @@ export function FormularioObjetivo({
           </div>
         )}
 
-        <fieldset className="flex flex-col gap-1.5 border-0 p-0">
-          <legend className="mb-1.5 text-sm font-medium text-text">
-            Importância
-          </legend>
-          <div className="grid grid-cols-5 gap-1.5">
-            {NIVEIS_IMPORTANCIA.map((nivel) => {
-              const selecionado = importancia === nivel;
-              return (
-                <label
-                  key={nivel}
-                  className={`relative flex min-h-[44px] cursor-pointer items-center justify-center rounded-row border text-sm font-medium tabular-nums transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${
-                    selecionado
-                      ? 'border-btn-primary-bg bg-btn-primary-bg text-btn-primary-text'
-                      : 'border-border bg-canvas text-text-2 hover:bg-fill-subtle hover:text-text'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="objetivo-importancia"
-                    value={nivel}
-                    checked={selecionado}
-                    onChange={() => setImportancia(nivel)}
-                    aria-label={`Importância ${nivel}`}
-                    className="sr-only"
-                  />
-                  <span aria-hidden="true">{nivel}</span>
-                </label>
-              );
-            })}
-          </div>
-          <p className="text-xs text-text-2">
-            De 1 (menor) a 5 (máxima). Ajuda a ordenar suas tarefas do dia.
-          </p>
-        </fieldset>
+        <SeletorPrioridade
+          nomeGrupo="objetivo-prioridade"
+          valor={prioridade}
+          descricao="Ajuda a ordenar suas tarefas do dia junto com a urgência do prazo."
+          aoAlterar={setPrioridade}
+        />
 
         <fieldset className="flex flex-col gap-2 border-0 p-0">
           <legend className="mb-1.5 text-sm font-medium text-text">

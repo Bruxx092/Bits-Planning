@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   ChevronDown,
   EyeOff,
-  Flag,
   Layers,
   PauseCircle,
   Plus,
@@ -33,6 +32,7 @@ import {
   formatarRotuloRecolher,
   formatarTarefasRestantes,
 } from './formatadoresHierarquia';
+import { SeloPrioridade } from './SeloPrioridade';
 import { SeloUrgencia } from './SeloUrgencia';
 
 export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
@@ -283,15 +283,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
                       </span>
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-[5px] rounded-pill border border-border bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text tabular-nums">
-                    <Flag
-                      size={13}
-                      strokeWidth={1.5}
-                      className="shrink-0 text-text-2"
-                      aria-hidden="true"
-                    />
-                    <span>Imp. {objetivo.importancia}/5</span>
-                  </span>
+                  <SeloPrioridade prioridade={objetivo.prioridade} />
                   {urgencia !== null && <SeloUrgencia urgencia={urgencia} />}
                 </div>
               )}
