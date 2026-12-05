@@ -2330,5 +2330,11 @@ describe('estadoReducer — links e ícone personalizado (#37)', () => {
       payload: { tarefaId: 'tar-1', iconeDataUrl: null },
     });
     expect(removido.tarefas[0]?.iconeDataUrl).toBeNull();
+
+    const semIcone = estadoReducer(removido, {
+      type: 'DEFINIR_ICONE_TAREFA',
+      payload: { tarefaId: 'tar-1', iconeDataUrl: 'nenhum' },
+    });
+    expect(semIcone.tarefas[0]?.iconeDataUrl).toBe('nenhum');
   });
 });

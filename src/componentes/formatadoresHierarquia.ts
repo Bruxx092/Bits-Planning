@@ -51,10 +51,10 @@ export function formatarFraseContribuicao(
     contribuicoes.length > 1 ? contribuicoes[contribuicoes.length - 1] : null;
 
   if (metaPrincipal) {
-    return `Esta tarefa vale ${formatarPercentualUmaCasa(objetivoDireto.percentual)} do objetivo e ${formatarPercentualUmaCasa(metaPrincipal.percentual)} da meta`;
+    return `Esta tarefa vale ${formatarPercentualUmaCasa(objetivoDireto.percentual)} de ${objetivoDireto.titulo} e ${formatarPercentualUmaCasa(metaPrincipal.percentual)} da meta ${metaPrincipal.titulo}`;
   }
 
-  return `Esta tarefa vale ${formatarPercentualUmaCasa(objetivoDireto.percentual)} do objetivo`;
+  return `Esta tarefa vale ${formatarPercentualUmaCasa(objetivoDireto.percentual)} de ${objetivoDireto.titulo}`;
 }
 
 export function formatarItensSubarvore(

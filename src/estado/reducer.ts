@@ -13,7 +13,7 @@ import {
   progressoAgregado,
 } from '../dominio/hierarquia';
 import {
-  ehIconeDataUrlValido,
+  ehValorIconeValido,
   sanitizarIconeDataUrl,
   sanitizarLinkPersistido,
   validarLink,
@@ -1455,7 +1455,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
 
     case 'DEFINIR_ICONE_TAREFA': {
       const { tarefaId, iconeDataUrl } = acao.payload;
-      if (iconeDataUrl !== null && !ehIconeDataUrlValido(iconeDataUrl)) {
+      if (iconeDataUrl !== null && !ehValorIconeValido(iconeDataUrl)) {
         return estado;
       }
 

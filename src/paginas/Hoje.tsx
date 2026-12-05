@@ -282,7 +282,6 @@ export function Hoje() {
                 iconeDataUrl={proximaMelhor.tarefa.iconeDataUrl}
                 variantePadrao="tarefa"
                 tamanho="sm"
-                somentePersonalizado
               />
               <div className="min-w-0 flex-1">
                 <p className="break-words text-base font-semibold tracking-[-0.015em] text-text">
@@ -456,7 +455,6 @@ export function Hoje() {
                         iconeDataUrl={tarefa.iconeDataUrl}
                         variantePadrao="tarefa"
                         tamanho="xs"
-                        somentePersonalizado
                       />
                       <div className="flex min-w-0 flex-1 flex-col justify-center">
                         <span className="truncate text-sm font-medium leading-snug text-text">
@@ -607,7 +605,6 @@ export function Hoje() {
                       iconeDataUrl={tarefa.iconeDataUrl}
                       variantePadrao="tarefa"
                       tamanho="xs"
-                      somentePersonalizado
                     />
                     <div className="flex min-w-0 flex-1 flex-col justify-center">
                       <span

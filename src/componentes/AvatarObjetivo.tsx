@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { CheckSquare, Layers, Target } from 'lucide-react';
-import { ehIconeDataUrlValido } from '../dominio/links';
+import { Ban, CheckSquare, Layers, Target } from 'lucide-react';
+import { ehIconeDataUrlValido, ICONE_NENHUM } from '../dominio/links';
 
 export type VarianteAvatarPadrao = 'objetivo' | 'meta' | 'tarefa';
 
@@ -9,7 +9,7 @@ interface AvatarObjetivoProps {
   readonly ehMeta?: boolean;
   readonly variantePadrao?: VarianteAvatarPadrao;
   readonly tamanho?: 'xs' | 'sm' | 'md';
-  readonly somentePersonalizado?: boolean;
+  readonly mostrarPlaceholderSemIcone?: boolean;
 }
 
 export function AvatarObjetivo({
@@ -17,16 +17,9 @@ export function AvatarObjetivo({
   ehMeta = false,
   variantePadrao,
   tamanho = 'sm',
-  somentePersonalizado = false,
+  mostrarPlaceholderSemIcone = false,
 }: AvatarObjetivoProps) {
   const [urlComErro, setUrlComErro] = useState<string | null>(null);
-
-  const urlValida =
-    iconeDataUrl !== null &&
-    urlComErro !== iconeDataUrl &&
-    ehIconeDataUrlValido(iconeDataUrl)
-      ? iconeDataUrl
-      : null;
 
   const classeTamanho =
     tamanho === 'md'
@@ -35,6 +28,29 @@ export function AvatarObjetivo({
         ? 'h-7 w-7'
         : 'h-9 w-9';
   const tamanhoIcone = tamanho === 'md' ? 20 : tamanho === 'xs' ? 14 : 16;
+
+  if (iconeDataUrl === ICONE_NENHUM) {
+    if (!mostrarPlaceholderSemIcone) {
+      return null;
+    }
+
+    return (
+      <span
+        data-avatar-padrao="nenhum"
+        className={`inline-flex ${classeTamanho} shrink-0 items-center justify-center rounded-pill border border-dashed border-border bg-canvas text-text-3`}
+        aria-hidden="true"
+      >
+        <Ban size={tamanhoIcone} strokeWidth={1.5} />
+      </span>
+    );
+  }
+
+  const urlValida =
+    iconeDataUrl !== null &&
+    urlComErro !== iconeDataUrl &&
+    ehIconeDataUrlValido(iconeDataUrl)
+      ? iconeDataUrl
+      : null;
 
   if (urlValida !== null) {
     return (
@@ -52,14 +68,11 @@ export function AvatarObjetivo({
     );
   }
 
-  if (somentePersonalizado) {
-    return null;
-  }
-
   const variante = variantePadrao ?? (ehMeta ? 'meta' : 'objetivo');
 
   return (
     <span
+      data-avatar-padrao={variante}
       className={`inline-flex ${classeTamanho} shrink-0 items-center justify-center rounded-pill bg-fill-subtle text-text-2`}
       aria-hidden="true"
     >

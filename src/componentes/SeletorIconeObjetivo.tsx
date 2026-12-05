@@ -1,5 +1,6 @@
 import { useRef, useState, type ChangeEvent } from 'react';
-import { ImagePlus, Trash2 } from 'lucide-react';
+import { Ban, ImagePlus, RotateCcw, Trash2 } from 'lucide-react';
+import { ehIconeDataUrlValido, ICONE_NENHUM } from '../dominio/links';
 import { AvatarObjetivo, type VarianteAvatarPadrao } from './AvatarObjetivo';
 import {
   processarImagemIcone,
@@ -31,6 +32,9 @@ export function SeletorIconeObjetivo({
   const [erro, setErro] = useState<string | null>(null);
   const refInput = useRef<HTMLInputElement>(null);
 
+  const semIcone = iconeDataUrl === ICONE_NENHUM;
+  const temImagemPersonalizada = ehIconeDataUrlValido(iconeDataUrl);
+
   async function aoSelecionarArquivo(evento: ChangeEvent<HTMLInputElement>) {
     const arquivo = evento.target.files?.[0];
     if (!arquivo) {
@@ -57,9 +61,17 @@ export function SeletorIconeObjetivo({
     }
   }
 
-  function aoRemover() {
+  function aoUsarPadrao() {
     setErro(null);
     aoAlterar(null);
+    if (refInput.current) {
+      refInput.current.value = '';
+    }
+  }
+
+  function aoDeixarSemIcone() {
+    setErro(null);
+    aoAlterar(ICONE_NENHUM);
     if (refInput.current) {
       refInput.current.value = '';
     }
@@ -75,6 +87,7 @@ export function SeletorIconeObjetivo({
           ehMeta={ehMeta}
           variantePadrao={variantePadrao}
           tamanho="md"
+          mostrarPlaceholderSemIcone
         />
 
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
@@ -98,20 +111,40 @@ export function SeletorIconeObjetivo({
             <span>
               {processando
                 ? 'Processando...'
-                : iconeDataUrl
+                : temImagemPersonalizada
                   ? 'Trocar imagem'
                   : 'Escolher imagem'}
             </span>
           </label>
 
-          {iconeDataUrl && (
+          {temImagemPersonalizada && (
             <button
               type="button"
-              onClick={aoRemover}
+              onClick={aoUsarPadrao}
               className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-3.5 text-xs font-medium text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
             >
               <Trash2 size={14} strokeWidth={1.5} aria-hidden="true" />
               Remover imagem
+            </button>
+          )}
+
+          {semIcone ? (
+            <button
+              type="button"
+              onClick={aoUsarPadrao}
+              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-3.5 text-xs font-medium text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
+            >
+              <RotateCcw size={14} strokeWidth={1.5} aria-hidden="true" />
+              Usar ícone padrão
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={aoDeixarSemIcone}
+              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-3.5 text-xs font-medium text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
+            >
+              <Ban size={14} strokeWidth={1.5} aria-hidden="true" />
+              Sem ícone
             </button>
           )}
         </div>

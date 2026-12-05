@@ -779,7 +779,7 @@ describe('Hierarquia e contribuição em Hoje (#11)', () => {
     const listaHoje = screen.getByRole('list', { name: /Tarefas de hoje/i });
     expect(
       within(listaHoje).getByText(
-        /Esta tarefa vale 4,2% do objetivo e 2,5% da meta/i,
+        /Esta tarefa vale 4,2% de Objetivo A e 2,5% da meta Carreira/i,
       ),
     ).toBeTruthy();
 
@@ -791,7 +791,7 @@ describe('Hierarquia e contribuição em Hoje (#11)', () => {
     });
     expect(
       within(painelTarefa).getByText(
-        /Esta tarefa vale 4,2% do objetivo e 2,5% da meta/i,
+        /Esta tarefa vale 4,2% de Objetivo A e 2,5% da meta Carreira/i,
       ),
     ).toBeTruthy();
   });
@@ -1133,7 +1133,7 @@ describe('Hierarquia e contribuição em Hoje (#11)', () => {
     });
     expect(destaque.textContent).toMatch(/Capítulo 3/i);
     expect(destaque.textContent).toMatch(/Objetivo:\s*Arquitetura/i);
-    expect(destaque.textContent).toMatch(/Urgência baixa/i);
+    expect(destaque.textContent).toMatch(/Prazo folgado/i);
     expect(destaque.textContent).toMatch(
       /tarefa de prioridade alta · objetivo com prioridade média/i,
     );
