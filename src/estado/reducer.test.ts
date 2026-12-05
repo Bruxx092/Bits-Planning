@@ -15,6 +15,8 @@ function criarEstadoComTarefaConcluida(
         paiId: null,
         prioridade: 'media',
         recompensa: null,
+        link: null,
+        iconeDataUrl: null,
         nomeUnidade: 'Tarefa',
         primeiraUnidade: 1,
         ultimaUnidade: 1,
@@ -34,6 +36,7 @@ function criarEstadoComTarefaConcluida(
         titulo: 'Tarefa 1',
         dataPlanejada: '2026-11-28',
         prioridade: 'media',
+        link: null,
         status: 'feita',
         concluidaEm: '2026-11-28T14:00:00.000Z',
       },
@@ -104,6 +107,8 @@ describe('estadoReducer — CRIAR_OBJETIVO (T04)', () => {
       paiId: null,
       prioridade: 'media',
       recompensa: null,
+      link: null,
+      iconeDataUrl: null,
       nomeUnidade: 'Tarefa',
       primeiraUnidade: 1,
       ultimaUnidade: 3,
@@ -644,6 +649,8 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           paiId: null,
           prioridade: 'media',
           recompensa: null,
+          link: null,
+          iconeDataUrl: null,
           nomeUnidade: 'Tarefa',
           primeiraUnidade: 1,
           ultimaUnidade: 4,
@@ -663,6 +670,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           titulo: 'Tarefa 1',
           dataPlanejada: '2026-11-28',
           prioridade: 'media',
+          link: null,
           status: 'feita',
           concluidaEm: '2026-11-28T10:00:00.000Z',
         },
@@ -674,6 +682,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           titulo: 'Tarefa 2',
           dataPlanejada: '2026-11-29',
           prioridade: 'media',
+          link: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -685,6 +694,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           titulo: 'Tarefa 3',
           dataPlanejada: null,
           prioridade: 'media',
+          link: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -750,6 +760,8 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           paiId: null,
           prioridade: 'media',
           recompensa: null,
+          link: null,
+          iconeDataUrl: null,
           nomeUnidade: 'Tarefa',
           primeiraUnidade: 1,
           ultimaUnidade: 2,
@@ -765,6 +777,8 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           paiId: null,
           prioridade: 'media',
           recompensa: null,
+          link: null,
+          iconeDataUrl: null,
           nomeUnidade: 'Tarefa',
           primeiraUnidade: 1,
           ultimaUnidade: 1,
@@ -784,6 +798,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           titulo: 'Tarefa 1',
           dataPlanejada: '2026-11-27',
           prioridade: 'media',
+          link: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -795,6 +810,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           titulo: 'Tarefa 2',
           dataPlanejada: '2026-11-28',
           prioridade: 'media',
+          link: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -806,6 +822,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           titulo: 'Tarefa Vencida',
           dataPlanejada: '2026-11-27',
           prioridade: 'media',
+          link: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -860,6 +877,7 @@ describe('estadoReducer — tarefas livres e conexões (T26)', () => {
         titulo: 'Pesquisar referências',
         dataPlanejada: null,
         prioridade: 'media',
+        link: null,
         status: 'pendente',
         concluidaEm: null,
       },
@@ -954,6 +972,7 @@ describe('estadoReducer — tarefas livres e conexões (T26)', () => {
           titulo: 'Tarefa 2',
           dataPlanejada: '2026-12-01',
           prioridade: 'media',
+          link: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -1028,6 +1047,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           titulo: 'Solta',
           dataPlanejada: null,
           prioridade: 'media',
+          link: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -1039,6 +1059,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           titulo: 'De Obj 2',
           dataPlanejada: '2026-12-01',
           prioridade: 'media',
+          link: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -1092,6 +1113,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           titulo: 'P1',
           dataPlanejada: '2026-12-01',
           prioridade: 'media',
+          link: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -1103,6 +1125,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           titulo: 'P2',
           dataPlanejada: '2026-12-02',
           prioridade: 'media',
+          link: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -1199,6 +1222,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           titulo: 'Pendente',
           dataPlanejada: '2026-12-01',
           prioridade: 'media',
+          link: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -1210,6 +1234,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           titulo: 'Solta',
           dataPlanejada: null,
           prioridade: 'media',
+          link: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -2120,5 +2145,120 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
       payload: { objetivoId: 'nao-existe' },
     });
     expect(semMudanca).toBe(estado);
+  });
+});
+
+describe('estadoReducer — links e ícone personalizado (#37)', () => {
+  const pngValido =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+  it('CRIAR_OBJETIVO e EDITAR_OBJETIVO salvam, atualizam e limpam link e iconeDataUrl com sanitização', () => {
+    let seq = 0;
+    const criado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-1',
+        titulo: 'Curso React',
+        link: '  https://react.dev/learn  ',
+        iconeDataUrl: pngValido,
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-20',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+        criarIdTarefa: () => `tar-${++seq}`,
+      },
+    });
+
+    expect(criado.objetivos[0]).toMatchObject({
+      link: 'https://react.dev/learn',
+      iconeDataUrl: pngValido,
+    });
+    expect(criado.tarefas[0]?.link).toBeNull();
+
+    const editado = estadoReducer(criado, {
+      type: 'EDITAR_OBJETIVO',
+      payload: {
+        objetivoId: 'obj-1',
+        titulo: 'Curso React',
+        link: 'https://beta.react.dev',
+        iconeDataUrl: null,
+        prazo: '2026-12-20',
+        diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+      },
+    });
+
+    expect(editado.objetivos[0]).toMatchObject({
+      link: 'https://beta.react.dev/',
+      iconeDataUrl: null,
+    });
+
+    // Preserva link e ícone quando omitidos no payload de edição
+    const preservado = estadoReducer(criado, {
+      type: 'EDITAR_OBJETIVO',
+      payload: {
+        objetivoId: 'obj-1',
+        titulo: 'Curso React Avançado',
+        prazo: '2026-12-20',
+        diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+      },
+    });
+    expect(preservado.objetivos[0]).toMatchObject({
+      link: 'https://react.dev/learn',
+      iconeDataUrl: pngValido,
+    });
+
+    // Rejeita/sanitiza protocolos inseguros e SVG
+    const sanitizado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-2',
+        titulo: 'Inseguro',
+        link: 'javascript:alert(1)',
+        iconeDataUrl: 'data:image/svg+xml;base64,PHN2Zy8+',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-20',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+      },
+    });
+    expect(sanitizado.objetivos[0]).toMatchObject({
+      link: null,
+      iconeDataUrl: null,
+    });
+  });
+
+  it('DEFINIR_LINK_TAREFA define, normaliza, limpa e ignora URLs inválidas ou inseguras', () => {
+    const comTarefa = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_TAREFA_LIVRE',
+      payload: { idTarefa: 'tar-1', titulo: 'Ler documentação' },
+    });
+    expect(comTarefa.tarefas[0]?.link).toBeNull();
+
+    const comLink = estadoReducer(comTarefa, {
+      type: 'DEFINIR_LINK_TAREFA',
+      payload: {
+        tarefaId: 'tar-1',
+        link: '  https://vitest.dev/guide/  ',
+      },
+    });
+    expect(comLink.tarefas[0]?.link).toBe('https://vitest.dev/guide/');
+
+    const recusado = estadoReducer(comLink, {
+      type: 'DEFINIR_LINK_TAREFA',
+      payload: {
+        tarefaId: 'tar-1',
+        link: 'javascript:alert(1)',
+      },
+    });
+    expect(recusado).toBe(comLink);
+
+    const limpo = estadoReducer(comLink, {
+      type: 'DEFINIR_LINK_TAREFA',
+      payload: {
+        tarefaId: 'tar-1',
+        link: '   ',
+      },
+    });
+    expect(limpo.tarefas[0]?.link).toBeNull();
   });
 });

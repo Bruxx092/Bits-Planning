@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import { CheckCircle2, Clock, Plus } from 'lucide-react';
+import { CheckCircle2, Clock, ExternalLink, Plus } from 'lucide-react';
 import { formatarDataExibicao } from '../dominio/datas';
 import {
   ATRASO_ENTRADA_ARESTA_MS,
@@ -99,6 +99,7 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
       />
 
       <div className={classeAnimacao} style={estiloAnimacao}>
+        <div className="relative">
         <button
         type="button"
         tabIndex={saindo ? -1 : undefined}
@@ -120,7 +121,11 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
               : 'border-border hover:border-text-3'
         }`}
       >
-        <div className="flex items-start justify-between gap-2">
+        <div
+          className={`flex items-start justify-between gap-2 ${
+            tarefa.link ? 'pr-9' : ''
+          }`}
+        >
           <span
             className={`truncate text-sm font-medium leading-snug ${
               feita ? 'text-text-2' : 'text-text'
@@ -172,6 +177,26 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
           )}
         </div>
       </button>
+
+      {tarefa.link && !saindo && (
+        <a
+          href={tarefa.link}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Abrir link de ${tarefa.titulo} em nova aba`}
+          title={tarefa.link}
+          onMouseDown={(evento) => {
+            evento.stopPropagation();
+          }}
+          onClick={(evento) => {
+            evento.stopPropagation();
+          }}
+          className="nodrag nopan absolute top-0.5 right-0.5 inline-flex h-11 w-11 items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text focus-visible:border-focus focus-visible:shadow-[0_0_0_3px_var(--focus-halo)] focus-visible:outline-none"
+        >
+          <ExternalLink size={14} strokeWidth={1.5} aria-hidden="true" />
+        </a>
+      )}
+      </div>
 
       {mostrarBotaoAdicionar && tarefa.objetivoId !== null && (
         <button

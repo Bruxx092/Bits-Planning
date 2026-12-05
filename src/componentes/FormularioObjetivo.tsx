@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { formatarDataLocal, TODOS_OS_DIAS } from '../dominio/datas';
 import { distribuirTarefas } from '../dominio/distribuicao';
+import { mensagemErroLink, validarLink } from '../dominio/links';
 import { PRIORIDADE_PADRAO } from '../dominio/prioridade';
 import type {
   DataLocal,
@@ -10,7 +11,9 @@ import type {
 } from '../dominio/tipos';
 import type { EntradaCriarObjetivo } from '../estado/contexto';
 import type { PlanoInicialObjetivo } from '../estado/reducer';
+import type { ResultadoProcessamentoIcone } from './imagemIcone';
 import { BotaoFecharPainel, PainelLateral } from './PainelLateral';
+import { SeletorIconeObjetivo } from './SeletorIconeObjetivo';
 import { SeletorPrioridade } from './SeletorPrioridade';
 
 export type DadosFormularioObjetivo = EntradaCriarObjetivo;
@@ -22,6 +25,9 @@ interface FormularioObjetivoProps {
   readonly objetivos?: readonly Objetivo[];
   readonly aoCriar: (dados: DadosFormularioObjetivo) => void;
   readonly aoFechar: () => void;
+  readonly processarIcone?: (
+    arquivo: File,
+  ) => Promise<ResultadoProcessamentoIcone>;
 }
 
 const DIAS_DA_SEMANA: readonly {
@@ -185,6 +191,7 @@ export function FormularioObjetivo({
   objetivos = [],
   aoCriar,
   aoFechar,
+  processarIcone,
 }: FormularioObjetivoProps) {
   const hoje = hojeProp ?? formatarDataLocal(new Date());
 
@@ -193,6 +200,8 @@ export function FormularioObjetivo({
   const [prioridade, setPrioridade] =
     useState<NivelPrioridade>(PRIORIDADE_PADRAO);
   const [recompensa, setRecompensa] = useState('');
+  const [link, setLink] = useState('');
+  const [iconeDataUrl, setIconeDataUrl] = useState<string | null>(null);
   const [modo, setModo] = useState<ModoCriacao>('quantidade');
   const [quantidadeTexto, setQuantidadeTexto] = useState('12');
   const [nomeUnidade, setNomeUnidade] = useState('Capítulo');
@@ -251,6 +260,12 @@ export function FormularioObjetivo({
       return;
     }
 
+    const resultadoLink = validarLink(link);
+    if (!resultadoLink.ok) {
+      setErro(mensagemErroLink(resultadoLink.motivo));
+      return;
+    }
+
     const recompensaLimpa = recompensa.trim();
     setErro(null);
     aoCriar({
@@ -258,6 +273,8 @@ export function FormularioObjetivo({
       paiId: paiId.length > 0 ? paiId : null,
       prioridade,
       recompensa: recompensaLimpa.length > 0 ? recompensaLimpa : null,
+      link: resultadoLink.link,
+      iconeDataUrl,
       plano: resultadoPlano.plano,
       prazo,
       diasAtivos,
@@ -538,6 +555,39 @@ export function FormularioObjetivo({
             Aparece na celebração ao concluir este objetivo ou meta.
           </p>
         </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="objetivo-link"
+            className="text-sm font-medium text-text"
+          >
+            Link (opcional)
+          </label>
+          <input
+            id="objetivo-link"
+            type="url"
+            value={link}
+            onChange={(e) => {
+              setLink(e.target.value);
+              setErro(null);
+            }}
+            placeholder="https://..."
+            className="min-h-[44px] w-full min-w-0 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text placeholder:text-text-3"
+          />
+          <p className="text-xs text-text-2">
+            Opcional: link do curso, repositório ou página deste objetivo.
+          </p>
+        </div>
+
+        <SeletorIconeObjetivo
+          idInput="objetivo-icone"
+          iconeDataUrl={iconeDataUrl}
+          aoAlterar={(novoIcone) => {
+            setIconeDataUrl(novoIcone);
+            setErro(null);
+          }}
+          processarArquivo={processarIcone}
+        />
 
         {erro && (
           <p

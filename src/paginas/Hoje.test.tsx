@@ -1140,4 +1140,112 @@ describe('Hierarquia e contribuição em Hoje (#11)', () => {
       salvo.tarefas.find((t: { id: string }) => t.id === 't-3')?.prioridade,
     ).toBe('alta');
   });
+
+  it('exibe atalho discreto de link em Hoje, em atrasadas e na Próxima melhor tarefa e permite editar pelo PainelTarefa (#37)', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const ontem = dataDaquiADias(-1);
+    const prazo = dataDaquiADias(5);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-docs',
+            titulo: 'Estudar Vite',
+            paiId: null,
+            prioridade: 'alta',
+            recompensa: null,
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: 'Guia',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T08:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 't-atrasada',
+            objetivoId: 'obj-docs',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Guia 1',
+            dataPlanejada: ontem,
+            prioridade: 'media',
+            link: 'https://vite.dev/guide/',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-hoje',
+            objetivoId: 'obj-docs',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Guia 2',
+            dataPlanejada: hoje,
+            prioridade: 'alta',
+            link: 'https://vite.dev/config/',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    const listaAtrasadas = screen.getByRole('list', {
+      name: /Tarefas de dias anteriores/i,
+    });
+    const linkAtrasada = within(listaAtrasadas).getByRole('link', {
+      name: /Abrir link de Guia 1 em nova aba/i,
+    });
+    expect(linkAtrasada.getAttribute('href')).toBe('https://vite.dev/guide/');
+    expect(linkAtrasada.getAttribute('target')).toBe('_blank');
+    expect(linkAtrasada.getAttribute('rel')).toBe('noopener noreferrer');
+
+    const listaHoje = screen.getByRole('list', { name: /Tarefas de hoje/i });
+    const linkHoje = within(listaHoje).getByRole('link', {
+      name: /Abrir link de Guia 2 em nova aba/i,
+    });
+    expect(linkHoje.getAttribute('href')).toBe('https://vite.dev/config/');
+
+    const destaque = screen.getByRole('region', {
+      name: /Próxima melhor tarefa/i,
+    });
+    const linkDestaque = within(destaque).getByRole('link', {
+      name: /Abrir link de Guia 2 em nova aba/i,
+    });
+    expect(linkDestaque.getAttribute('href')).toBe('https://vite.dev/config/');
+
+    // Editar link da tarefa pelo PainelTarefa aberto a partir de Hoje
+    await user.click(
+      within(listaHoje).getByRole('button', { name: /^Guia 2/i }),
+    );
+    const painel = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    const campoLink = within(painel).getByLabelText(/^Link \(opcional\)$/i);
+    await user.clear(campoLink);
+    await user.type(campoLink, 'https://vite.dev/plugins/');
+    await user.click(
+      within(painel).getByRole('button', { name: /Salvar alterações/i }),
+    );
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(
+      salvo.tarefas.find((t: { id: string }) => t.id === 't-hoje')?.link,
+    ).toBe('https://vite.dev/plugins/');
+  });
 });

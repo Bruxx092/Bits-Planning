@@ -4,12 +4,12 @@ import {
   Calendar,
   CheckCircle2,
   ChevronDown,
+  ExternalLink,
   EyeOff,
   Layers,
   PauseCircle,
   Plus,
   RefreshCw,
-  Target,
 } from 'lucide-react';
 import { formatarDataExibicao } from '../dominio/datas';
 import {
@@ -25,6 +25,7 @@ import {
   type NoObjetivoFlow,
 } from './adaptadorMapa';
 import { AnelDeProgresso } from './AnelDeProgresso';
+import { AvatarObjetivo } from './AvatarObjetivo';
 import {
   formatarIndicadorOcultos,
   formatarItensSubarvore,
@@ -146,7 +147,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
 
       <div className={classeAnimacao} style={estiloAnimacao}>
         <div
-          className={`w-[260px] rounded-card border bg-surface transition-shadow has-[>button:focus-visible]:border-focus has-[>button:focus-visible]:shadow-[0_0_0_3px_var(--focus-halo)] ${
+          className={`relative w-[260px] rounded-card border bg-surface transition-shadow has-[>button:focus-visible]:border-focus has-[>button:focus-visible]:shadow-[0_0_0_3px_var(--focus-halo)] ${
           ativo
             ? 'border-focus shadow-[0_0_0_3px_var(--focus-halo)]'
             : pausado
@@ -171,18 +172,15 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
         >
           <div className={pausado ? 'opacity-65' : undefined}>
             <div className="flex items-start gap-3">
-              <span
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-pill bg-fill-subtle text-text-2"
-                aria-hidden="true"
-              >
-                {ehMeta ? (
-                  <Layers size={16} strokeWidth={1.5} />
-                ) : (
-                  <Target size={16} strokeWidth={1.5} />
-                )}
-              </span>
+              <AvatarObjetivo
+                iconeDataUrl={objetivo.iconeDataUrl}
+                ehMeta={ehMeta}
+                tamanho="sm"
+              />
 
-              <div className="min-w-0 flex-1">
+              <div
+                className={`min-w-0 flex-1 ${objetivo.link ? 'pr-9' : ''}`}
+              >
                 <span
                   id={idTitulo}
                   className="block truncate text-sm font-semibold tracking-[-0.015em] text-text"
@@ -315,6 +313,25 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
             </div>
           </div>
         </button>
+
+        {objetivo.link && !saindo && (
+          <a
+            href={objetivo.link}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Abrir link de ${objetivo.titulo} em nova aba`}
+            title={objetivo.link}
+            onMouseDown={(evento) => {
+              evento.stopPropagation();
+            }}
+            onClick={(evento) => {
+              evento.stopPropagation();
+            }}
+            className="nodrag nopan absolute top-2 right-2 inline-flex h-11 w-11 items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text focus-visible:border-focus focus-visible:shadow-[0_0_0_3px_var(--focus-halo)] focus-visible:outline-none"
+          >
+            <ExternalLink size={15} strokeWidth={1.5} aria-hidden="true" />
+          </a>
+        )}
 
         <div className="flex items-center gap-1.5 border-t-[length:var(--hairline)] border-border px-3 py-2">
           <button

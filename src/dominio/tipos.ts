@@ -17,6 +17,8 @@ export interface Objetivo {
   readonly paiId: string | null;
   readonly prioridade: NivelPrioridade;
   readonly recompensa: string | null;
+  readonly link: string | null;
+  readonly iconeDataUrl: string | null;
   readonly nomeUnidade: string | null;
   readonly primeiraUnidade: number | null;
   readonly ultimaUnidade: number | null;
@@ -37,6 +39,7 @@ export interface Tarefa {
   readonly titulo: string;
   readonly dataPlanejada: DataLocal | null;
   readonly prioridade: NivelPrioridade;
+  readonly link: string | null;
   readonly status: StatusTarefa;
   readonly concluidaEm: string | null;
 }

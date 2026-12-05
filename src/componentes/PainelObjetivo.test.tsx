@@ -12,6 +12,8 @@ function criarObjetivo(parcial: Partial<Objetivo> = {}): Objetivo {
     paiId: null,
     prioridade: 'media',
     recompensa: null,
+    link: null,
+    iconeDataUrl: null,
     nomeUnidade: 'Capítulo',
     primeiraUnidade: 4,
     ultimaUnidade: 27,
@@ -75,6 +77,8 @@ describe('PainelObjetivo (T08)', () => {
       titulo: 'Arquitetura Limpa',
       prioridade: 'media',
       recompensa: null,
+      link: null,
+      iconeDataUrl: null,
       prazo: '2026-12-10',
       diasAtivos: [1, 2, 3, 4, 5],
     });
@@ -90,6 +94,8 @@ describe('PainelObjetivo (T08)', () => {
       titulo: 'Arquitetura Limpa',
       prioridade: 'media',
       recompensa: null,
+      link: null,
+      iconeDataUrl: null,
       prazo: '2026-12-20',
       diasAtivos: [1, 2, 3, 4, 5, 6],
     });
@@ -549,5 +555,61 @@ describe('PainelObjetivo (T08)', () => {
     expect(
       screen.queryByRole('button', { name: /Recolher|Mostrar .* no Mapa/i }),
     ).toBeNull();
+  });
+
+  it('exibe link externo seguro, valida e salva edição de link e permite trocar ou remover ícone personalizado (#37)', async () => {
+    const user = userEvent.setup();
+    const aoSalvar = vi.fn();
+    const pngInicial =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+    render(
+      <PainelObjetivo
+        objetivo={criarObjetivo({
+          titulo: 'Livro Arquitetura',
+          link: 'https://martinfowler.com/architecture/',
+          iconeDataUrl: pngInicial,
+        })}
+        progresso={PROGRESSO_PADRAO}
+        aoSalvar={aoSalvar}
+        aoPausar={vi.fn()}
+        aoRetomar={vi.fn()}
+        aoConcluir={vi.fn()}
+        aoExcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    const linkExterno = screen.getByRole('link', {
+      name: /Abrir link de Livro Arquitetura em nova aba/i,
+    });
+    expect(linkExterno.getAttribute('href')).toBe(
+      'https://martinfowler.com/architecture/',
+    );
+    expect(linkExterno.getAttribute('target')).toBe('_blank');
+    expect(linkExterno.getAttribute('rel')).toBe('noopener noreferrer');
+
+    const campoLink = screen.getByLabelText(/^Link \(opcional\)$/i);
+    await user.clear(campoLink);
+    await user.type(campoLink, 'file:///C:/segredo.txt');
+    await user.click(
+      screen.getByRole('button', { name: /Salvar alterações/i }),
+    );
+    expect(screen.getByRole('alert').textContent).toMatch(/https:\/\//i);
+    expect(aoSalvar).not.toHaveBeenCalled();
+
+    await user.clear(campoLink);
+    await user.type(campoLink, 'https://react.dev/learn');
+    await user.click(screen.getByRole('button', { name: /Remover imagem/i }));
+    await user.click(
+      screen.getByRole('button', { name: /Salvar alterações/i }),
+    );
+
+    expect(aoSalvar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        link: 'https://react.dev/learn',
+        iconeDataUrl: null,
+      }),
+    );
   });
 });
