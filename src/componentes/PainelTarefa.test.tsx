@@ -13,7 +13,7 @@ function criarObjetivo(
     id,
     titulo,
     paiId,
-    importancia: 3,
+    prioridade: 'media',
     recompensa: null,
     nomeUnidade: 'Tarefa',
     primeiraUnidade: 1,
@@ -34,6 +34,7 @@ function criarTarefa(parcial: Partial<Tarefa> = {}): Tarefa {
     parte: null,
     titulo: 'Nova tarefa',
     dataPlanejada: null,
+    prioridade: 'media',
     status: 'pendente',
     concluidaEm: null,
     ...parcial,
@@ -209,5 +210,34 @@ describe('PainelTarefa (T26)', () => {
       screen.getByRole('button', { name: /Confirmar exclusão/i }),
     );
     expect(aoExcluir).toHaveBeenCalledWith('tar-9');
+  });
+
+  it('permite alterar a prioridade da tarefa com salvamento imediato e por teclado (#46)', async () => {
+    const user = userEvent.setup();
+    const aoAlterarPrioridade = vi.fn();
+
+    render(
+      <PainelTarefa
+        tarefa={criarTarefa({ id: 'tar-7', prioridade: 'media' })}
+        objetivo={null}
+        aoAlterarPrioridade={aoAlterarPrioridade}
+        aoConcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    const media = screen.getByRole('radio', {
+      name: /^Média$/i,
+    }) as HTMLInputElement;
+    expect(media.checked).toBe(true);
+
+    const alta = screen.getByRole('radio', { name: /^Alta$/i });
+    await user.click(alta);
+    expect(aoAlterarPrioridade).toHaveBeenCalledWith('tar-7', 'alta');
+
+    const baixa = screen.getByRole('radio', { name: /^Baixa$/i });
+    baixa.focus();
+    await user.keyboard(' ');
+    expect(aoAlterarPrioridade).toHaveBeenCalledWith('tar-7', 'baixa');
   });
 });

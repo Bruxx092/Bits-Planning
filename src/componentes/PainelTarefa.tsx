@@ -12,11 +12,13 @@ import {
 } from 'lucide-react';
 import { formatarDataExibicao } from '../dominio/datas';
 import type { ContribuicaoAncestral } from '../dominio/hierarquia';
-import type { Objetivo, Tarefa } from '../dominio/tipos';
+import type { NivelPrioridade, Objetivo, Tarefa } from '../dominio/tipos';
 import type { ResultadoConexaoTarefa } from '../estado/contexto';
 import { formatarFraseContribuicao } from './formatadoresHierarquia';
 import { mensagemFalhaConexaoTarefa } from './mensagensConexao';
 import { PainelLateral } from './PainelLateral';
+import { SeletorPrioridade } from './SeletorPrioridade';
+import { SeloPrioridade } from './SeloPrioridade';
 
 interface PainelTarefaProps {
   readonly tarefa: Tarefa;
@@ -24,6 +26,10 @@ interface PainelTarefaProps {
   readonly objetivos?: readonly Objetivo[];
   readonly contribuicoes?: readonly ContribuicaoAncestral[];
   readonly aoEditarTitulo?: (tarefaId: string, titulo: string) => void;
+  readonly aoAlterarPrioridade?: (
+    tarefaId: string,
+    prioridade: NivelPrioridade,
+  ) => void;
   readonly aoConectar?: (
     tarefaId: string,
     objetivoId: string,
@@ -41,6 +47,7 @@ export function PainelTarefa({
   objetivos,
   contribuicoes = [],
   aoEditarTitulo,
+  aoAlterarPrioridade,
   aoConectar,
   aoDesconectar,
   aoConcluir,
@@ -195,6 +202,9 @@ export function PainelTarefa({
                 Pendente
               </span>
             )}
+            {tarefa.prioridade !== 'media' && (
+              <SeloPrioridade prioridade={tarefa.prioridade} />
+            )}
           </div>
         </div>
 
@@ -244,6 +254,35 @@ export function PainelTarefa({
             </div>
           )}
         </dl>
+
+        {aoAlterarPrioridade && (
+          <>
+            <SeletorPrioridade
+            nomeGrupo="painel-tarefa-prioridade"
+            valor={tarefa.prioridade}
+            descricao="Salva imediatamente e influencia a ordem das tarefas em Hoje."
+            aoAlterar={(novaPrioridade) => {
+              setErro(null);
+              aoAlterarPrioridade(tarefa.id, novaPrioridade);
+              const texto =
+                novaPrioridade === 'alta'
+                  ? 'alta'
+                  : novaPrioridade === 'baixa'
+                    ? 'baixa'
+                    : 'média';
+              setAviso(`Prioridade atualizada para ${texto}.`);
+            }}
+          />
+          {!podeEditar && aviso && (
+            <p
+              role="status"
+              className="rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 py-2.5 text-sm text-text-2"
+            >
+              {aviso}
+            </p>
+          )}
+        </>
+        )}
 
         {podeEditar && (
           <form onSubmit={aoSubmeter} className="flex flex-col gap-4">

@@ -493,8 +493,8 @@ describe('Prioridade, próxima melhor tarefa e sobrecarga em Hoje (#10)', () => 
     const prazo6Dias = dataDaquiADias(5);
     const prazo3Dias = dataDaquiADias(2);
 
-    // A: imp 5, 12 tarefas em 6 dias ativos -> ritmo 2, media, pont 60
-    // B: imp 2, 9 tarefas em 3 dias ativos -> ritmo 3, alta, pont 40
+    // A: prioridade alta, 12 tarefas em 6 dias ativos -> ritmo 2, media, pont 60
+    // B: prioridade baixa, 9 tarefas em 3 dias ativos -> ritmo 3, alta, pont 30
     // B é salvo antes de A para garantir que a ordenação vem do ranking
     window.localStorage.setItem(
       ambiente.storageKey,
@@ -504,7 +504,7 @@ describe('Prioridade, próxima melhor tarefa e sobrecarga em Hoje (#10)', () => 
           {
             id: 'obj-b',
             titulo: 'Inglês',
-            importancia: 2,
+            prioridade: 'baixa',
             nomeUnidade: 'Tarefa',
             primeiraUnidade: 1,
             ultimaUnidade: 9,
@@ -517,7 +517,7 @@ describe('Prioridade, próxima melhor tarefa e sobrecarga em Hoje (#10)', () => 
           {
             id: 'obj-a',
             titulo: 'Arquitetura',
-            importancia: 5,
+            prioridade: 'alta',
             nomeUnidade: 'Tarefa',
             primeiraUnidade: 1,
             ultimaUnidade: 12,
@@ -583,7 +583,7 @@ describe('Prioridade, próxima melhor tarefa e sobrecarga em Hoje (#10)', () => 
     });
     expect(destaque.textContent).toMatch(/Arquitetura 1/i);
     expect(destaque.textContent).toMatch(
-      /importância 5, precisa de 2 tarefas por dia/i,
+      /prioridade alta, precisa de 2 tarefas por dia/i,
     );
 
     // Lista de hoje ordenada pelo ranking: Arquitetura 1 antes de Inglês 1
@@ -1035,5 +1035,109 @@ describe('Hierarquia e contribuição em Hoje (#11)', () => {
     ]);
     expect(salvo.mapa.posicoes['tar:tar-apagar']).toBeUndefined();
     expect(salvo.objetivos[0].status).toBe('concluido');
+  });
+
+  it('exibe indicadores de prioridade Alta/Baixa nas tarefas de Hoje, reordena ao editar no PainelTarefa e destaca tarefa alta na sugestão (#46)', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const prazo6Dias = dataDaquiADias(5);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-a',
+            titulo: 'Arquitetura',
+            paiId: null,
+            prioridade: 'media',
+            recompensa: null,
+            nomeUnidade: 'Capítulo',
+            primeiraUnidade: 1,
+            ultimaUnidade: 3,
+            tarefasPorUnidade: 1,
+            prazo: prazo6Dias,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 't-1',
+            objetivoId: 'obj-a',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Capítulo 1',
+            dataPlanejada: hoje,
+            prioridade: 'media',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-2',
+            objetivoId: 'obj-a',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Capítulo 2',
+            dataPlanejada: hoje,
+            prioridade: 'baixa',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-3',
+            objetivoId: 'obj-a',
+            unidade: 3,
+            parte: 1,
+            titulo: 'Capítulo 3',
+            dataPlanejada: hoje,
+            prioridade: 'media',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    const listaHoje = screen.getByRole('list', { name: /Tarefas de hoje/i });
+    const itensIniciais = within(listaHoje).getAllByRole('listitem');
+    // Média antes de Baixa; tarefas Média não exibem pílula de prioridade
+    expect(itensIniciais.map((li) => li.textContent)).toEqual([
+      expect.stringMatching(/Capítulo 1/i),
+      expect.stringMatching(/Capítulo 3/i),
+      expect.stringMatching(/Capítulo 2.*Prioridade baixa/i),
+    ]);
+    expect(within(itensIniciais[0]!).queryByText(/Prioridade/i)).toBeNull();
+
+    // Abre PainelTarefa de Capítulo 3 e marca prioridade Alta (salva imediatamente)
+    await user.click(screen.getByRole('button', { name: /^Capítulo 3/i }));
+    const painel = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    await user.click(within(painel).getByRole('radio', { name: /^Alta$/i }));
+
+    // Capítulo 3 sobe para 1º lugar na lista e vira Próxima melhor tarefa explicada
+    const itensAtualizados = within(listaHoje).getAllByRole('listitem');
+    expect(itensAtualizados[0]?.textContent).toMatch(
+      /Capítulo 3.*Prioridade alta/i,
+    );
+    const destaque = screen.getByRole('region', {
+      name: /Próxima melhor tarefa/i,
+    });
+    expect(destaque.textContent).toMatch(/Capítulo 3/i);
+    expect(destaque.textContent).toMatch(/tarefa de prioridade alta/i);
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(
+      salvo.tarefas.find((t: { id: string }) => t.id === 't-3')?.prioridade,
+    ).toBe('alta');
   });
 });

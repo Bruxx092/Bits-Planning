@@ -15,6 +15,7 @@ import { Celebracao } from '../componentes/Celebracao';
 import { formatarFraseContribuicao } from '../componentes/formatadoresHierarquia';
 import { mensagemFalhaReplanejamento } from '../componentes/mensagensReplanejamento';
 import { PainelTarefa } from '../componentes/PainelTarefa';
+import { SeloPrioridade } from '../componentes/SeloPrioridade';
 import { SeloUrgencia } from '../componentes/SeloUrgencia';
 import { formatarDataExibicao, formatarDataLocal } from '../dominio/datas';
 import { contribuicaoDaTarefa } from '../dominio/hierarquia';
@@ -39,6 +40,7 @@ export function Hoje() {
     excluirTarefas,
     reabrirTarefa,
     editarTituloTarefa,
+    definirPrioridadeTarefa,
     conectarTarefaAoObjetivo,
     desconectarTarefaDoObjetivo,
     replanejarTarefasAtrasadas,
@@ -262,7 +264,12 @@ export function Hoje() {
                   Próxima melhor tarefa
                 </h3>
               </div>
-              <SeloUrgencia urgencia={proximaMelhor.item.urgencia} />
+              <div className="flex flex-wrap items-center gap-1.5">
+                {proximaMelhor.tarefa.prioridade !== 'media' && (
+                  <SeloPrioridade prioridade={proximaMelhor.tarefa.prioridade} />
+                )}
+                <SeloUrgencia urgencia={proximaMelhor.item.urgencia} />
+              </div>
             </div>
 
             <div className="min-w-0">
@@ -270,7 +277,7 @@ export function Hoje() {
                 {proximaMelhor.item.titulo} · {proximaMelhor.tarefa.titulo}
               </p>
               <p className="mt-1 text-xs text-text-2">
-                Motivo: {proximaMelhor.item.motivo}
+                Motivo: {proximaMelhor.motivo}
               </p>
             </div>
 
@@ -428,16 +435,24 @@ export function Hoje() {
                       )}
                     </button>
 
-                    {tarefa.dataPlanejada && (
-                      <span className="mr-1.5 inline-flex shrink-0 items-center gap-[5px] rounded-pill border border-late-border bg-late-bg px-[10px] py-[3px] text-xs font-medium text-late-text tabular-nums">
-                        <Clock
-                          size={14}
-                          strokeWidth={1.5}
-                          className="shrink-0 text-late-icon"
-                          aria-hidden="true"
-                        />
-                        {formatarDataExibicao(tarefa.dataPlanejada)}
-                      </span>
+                    {(tarefa.dataPlanejada ||
+                      tarefa.prioridade !== 'media') && (
+                      <div className="mr-1.5 flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                        {tarefa.prioridade !== 'media' && (
+                          <SeloPrioridade prioridade={tarefa.prioridade} />
+                        )}
+                        {tarefa.dataPlanejada && (
+                          <span className="inline-flex shrink-0 items-center gap-[5px] rounded-pill border border-late-border bg-late-bg px-[10px] py-[3px] text-xs font-medium text-late-text tabular-nums">
+                            <Clock
+                              size={14}
+                              strokeWidth={1.5}
+                              className="shrink-0 text-late-icon"
+                              aria-hidden="true"
+                            />
+                            {formatarDataExibicao(tarefa.dataPlanejada)}
+                          </span>
+                        )}
+                      </div>
                     )}
                   </li>
                 );
@@ -550,16 +565,23 @@ export function Hoje() {
                     )}
                   </button>
 
-                  {feita && (
-                    <span className="mr-1.5 inline-flex shrink-0 items-center gap-[5px] rounded-pill border border-done-border bg-done-bg px-[10px] py-[3px] text-xs font-medium text-done-text">
-                      <CheckCircle2
-                        size={14}
-                        strokeWidth={1.5}
-                        className="shrink-0 text-done-icon"
-                        aria-hidden="true"
-                      />
-                      Concluída
-                    </span>
+                  {(feita || tarefa.prioridade !== 'media') && (
+                    <div className="mr-1.5 flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                      {!feita && tarefa.prioridade !== 'media' && (
+                        <SeloPrioridade prioridade={tarefa.prioridade} />
+                      )}
+                      {feita && (
+                        <span className="inline-flex shrink-0 items-center gap-[5px] rounded-pill border border-done-border bg-done-bg px-[10px] py-[3px] text-xs font-medium text-done-text">
+                          <CheckCircle2
+                            size={14}
+                            strokeWidth={1.5}
+                            className="shrink-0 text-done-icon"
+                            aria-hidden="true"
+                          />
+                          Concluída
+                        </span>
+                      )}
+                    </div>
                   )}
                 </li>
               );
@@ -577,6 +599,7 @@ export function Hoje() {
           objetivos={estado.objetivos}
           contribuicoes={contribuicoesTarefaSelecionada}
           aoEditarTitulo={editarTituloTarefa}
+          aoAlterarPrioridade={definirPrioridadeTarefa}
           aoConectar={conectarTarefaAoObjetivo}
           aoDesconectar={desconectarTarefaDoObjetivo}
           aoConcluir={concluirTarefa}

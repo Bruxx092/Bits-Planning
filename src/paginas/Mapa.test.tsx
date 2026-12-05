@@ -1599,8 +1599,8 @@ describe('Prioridade e PainelResumo no Mapa (#10)', () => {
     const hoje = dataDaquiADias(0);
     const prazo3Dias = dataDaquiADias(2);
 
-    // Capacidade 4; A (imp 5) com 9 tarefas em 3 dias (ritmo 3 -> alta, pont 70);
-    // B (imp 2) com 9 tarefas em 3 dias (ritmo 3 -> alta, pont 40) -> sobrecarga (B adiado com 2)
+    // Capacidade 4; A (prioridade alta) com 9 tarefas em 3 dias (ritmo 3 -> alta, pont 70);
+    // B (prioridade baixa) com 9 tarefas em 3 dias (ritmo 3 -> alta, pont 30) -> sobrecarga (B adiado com 2)
     window.localStorage.setItem(
       ambiente.storageKey,
       JSON.stringify({
@@ -1609,7 +1609,7 @@ describe('Prioridade e PainelResumo no Mapa (#10)', () => {
           {
             id: 'obj-b',
             titulo: 'Inglês',
-            importancia: 2,
+            prioridade: 'baixa',
             nomeUnidade: 'Tarefa',
             primeiraUnidade: 1,
             ultimaUnidade: 9,
@@ -1622,7 +1622,7 @@ describe('Prioridade e PainelResumo no Mapa (#10)', () => {
           {
             id: 'obj-a',
             titulo: 'Arquitetura',
-            importancia: 5,
+            prioridade: 'alta',
             nomeUnidade: 'Tarefa',
             primeiraUnidade: 1,
             ultimaUnidade: 9,
@@ -1664,8 +1664,10 @@ describe('Prioridade e PainelResumo no Mapa (#10)', () => {
 
     // Selo discreto no nó do objetivo
     const noArquitetura = screen.getByRole('button', { name: /Arquitetura/i });
-    expect(within(noArquitetura).getByText(/Imp\. 5\/5/i)).toBeTruthy();
-    expect(within(noArquitetura).getByText(/Alta/i)).toBeTruthy();
+    expect(
+      within(noArquitetura).getByText(/Prioridade alta/i),
+    ).toBeTruthy();
+    expect(within(noArquitetura).getByText(/^Alta$/i)).toBeTruthy();
 
     // Abre PainelResumo pelo botão Resumo
     const botaoResumo = screen.getByRole('button', { name: /Resumo/i });
@@ -1688,12 +1690,14 @@ describe('Prioridade e PainelResumo no Mapa (#10)', () => {
     const itensRanking = within(listaRanking).getAllByRole('listitem');
     expect(itensRanking).toHaveLength(2);
     expect(itensRanking[0]?.textContent).toMatch(/Arquitetura/i);
+    expect(itensRanking[0]?.textContent).toMatch(/Prioridade alta/i);
     expect(itensRanking[0]?.textContent).toMatch(
-      /importância 5, precisa de 3 tarefas por dia/i,
+      /prioridade alta, precisa de 3 tarefas por dia/i,
     );
     expect(itensRanking[1]?.textContent).toMatch(/Inglês/i);
+    expect(itensRanking[1]?.textContent).toMatch(/Prioridade baixa/i);
     expect(itensRanking[1]?.textContent).toMatch(
-      /importância 2, precisa de 3 tarefas por dia/i,
+      /prioridade baixa, precisa de 3 tarefas por dia/i,
     );
 
     // Clicar em um objetivo no ranking abre o PainelObjetivo correspondente
@@ -1702,6 +1706,111 @@ describe('Prioridade e PainelResumo no Mapa (#10)', () => {
     );
     expect(
       screen.getByRole('complementary', { name: /Detalhes do objetivo/i }),
+    ).toBeTruthy();
+  });
+
+  it('exibe urgência agregada em Meta pai sem tarefas diretas e permite editar prioridade de tarefa individualmente e em lote (#46)', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const prazo3Dias = dataDaquiADias(2);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'meta-carreira',
+            titulo: 'Meta Carreira',
+            paiId: null,
+            prioridade: 'alta',
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: prazo3Dias,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:00:00.000Z',
+          },
+          {
+            id: 'obj-ts',
+            titulo: 'Curso TypeScript',
+            paiId: 'meta-carreira',
+            prioridade: 'media',
+            nomeUnidade: 'Módulo',
+            primeiraUnidade: 1,
+            ultimaUnidade: 9,
+            tarefasPorUnidade: 1,
+            prazo: prazo3Dias,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:05:00.000Z',
+          },
+        ],
+        tarefas: Array.from({ length: 9 }, (_, i) => ({
+          id: `ts-${i + 1}`,
+          objetivoId: 'obj-ts',
+          unidade: i + 1,
+          parte: 1,
+          titulo: `Módulo ${i + 1}`,
+          dataPlanejada: hoje,
+          prioridade: 'media',
+          status: 'pendente',
+          concluidaEm: null,
+        })),
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    // Meta pai sem tarefas diretas exibe sua pílula de prioridade e urgência agregada (9 tarefas em 3 dias = 3/dia -> 50% de cap 6 -> Alta)
+    const noMeta = screen.getByRole('button', { name: /Meta Carreira/i });
+    expect(within(noMeta).getByText(/Prioridade alta/i)).toBeTruthy();
+    expect(within(noMeta).getByText(/^Alta$/i)).toBeTruthy();
+
+    // Tarefa padrão Média não mostra selo de prioridade no nó
+    const noModulo1 = screen.getByRole('button', { name: /Módulo 1/i });
+    expect(within(noModulo1).queryByText(/Prioridade/i)).toBeNull();
+
+    // Alterar prioridade individual no PainelTarefa reflete imediatamente no NoTarefa
+    fireEvent.click(noModulo1);
+    const painelTarefa = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    await user.click(
+      within(painelTarefa).getByRole('radio', { name: /^Alta$/i }),
+    );
+    expect(
+      within(screen.getByRole('button', { name: /Módulo 1/i })).getByText(
+        /Prioridade alta/i,
+      ),
+    ).toBeTruthy();
+
+    // Alterar prioridade em lote no PainelSelecaoLote
+    await user.click(
+      screen.getByRole('button', { name: /Selecionar vários/i }),
+    );
+    const painelLote = screen.getByRole('complementary', {
+      name: /Seleção em lote/i,
+    });
+    await user.click(within(painelLote).getByLabelText(/Módulo 2/i));
+    await user.click(within(painelLote).getByLabelText(/Módulo 3/i));
+    await user.click(
+      within(painelLote).getByRole('radio', { name: /^Baixa$/i }),
+    );
+
+    expect(
+      within(screen.getByRole('button', { name: /Módulo 2/i })).getByText(
+        /Prioridade baixa/i,
+      ),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByRole('button', { name: /Módulo 3/i })).getByText(
+        /Prioridade baixa/i,
+      ),
     ).toBeTruthy();
   });
 });

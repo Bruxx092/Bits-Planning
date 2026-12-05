@@ -5,12 +5,18 @@ import {
   chaveNoTarefa,
   DIRECAO_LAYOUT_PADRAO,
 } from '../dominio/mapa';
-import type { DirecaoLayoutMapa, Objetivo, Tarefa } from '../dominio/tipos';
+import type {
+  DirecaoLayoutMapa,
+  NivelPrioridade,
+  Objetivo,
+  Tarefa,
+} from '../dominio/tipos';
 import type { ResultadoConexaoTarefa } from '../estado/contexto';
 import { mensagemFalhaConexaoTarefasLote } from './mensagensConexao';
 import { rotuloDirecaoLayout } from './direcoesMapa';
 import { PainelLateral } from './PainelLateral';
 import { SeletorDirecaoMapa } from './SeletorDirecaoMapa';
+import { SeletorPrioridade } from './SeletorPrioridade';
 
 interface PainelSelecaoLoteProps {
   readonly objetivos: readonly Objetivo[];
@@ -22,6 +28,10 @@ interface PainelSelecaoLoteProps {
   readonly aoOrganizarSelecao?: (
     chavesSelecionadas: readonly string[],
     direcao: DirecaoLayoutMapa,
+  ) => void;
+  readonly aoDefinirPrioridadeTarefas?: (
+    tarefaIds: readonly string[],
+    prioridade: NivelPrioridade,
   ) => void;
   readonly aoConectarTarefas: (
     tarefaIds: readonly string[],
@@ -70,6 +80,7 @@ export function PainelSelecaoLote({
   aoAlternarChave,
   aoLimparSelecao,
   aoOrganizarSelecao,
+  aoDefinirPrioridadeTarefas,
   aoConectarTarefas,
   aoDesconectarTarefas,
   aoConcluirTarefas,
@@ -143,6 +154,36 @@ export function PainelSelecaoLote({
     () => new Map(objetivos.map((item) => [item.id, item.titulo])),
     [objetivos],
   );
+
+  const prioridadeComumTarefas = useMemo<NivelPrioridade | null>(() => {
+    if (tarefasSelecionadas.length === 0) {
+      return null;
+    }
+    const primeira = tarefasSelecionadas[0].prioridade;
+    return tarefasSelecionadas.every((tarefa) => tarefa.prioridade === primeira)
+      ? primeira
+      : null;
+  }, [tarefasSelecionadas]);
+
+  function aoAlterarPrioridadeLote(novaPrioridade: NivelPrioridade) {
+    setErro(null);
+    setConfirmandoExclusao(false);
+    if (!aoDefinirPrioridadeTarefas || tarefasSelecionadas.length === 0) {
+      return;
+    }
+
+    const ids = tarefasSelecionadas.map((tarefa) => tarefa.id);
+    aoDefinirPrioridadeTarefas(ids, novaPrioridade);
+    const rotulo =
+      novaPrioridade === 'alta'
+        ? 'alta'
+        : novaPrioridade === 'baixa'
+          ? 'baixa'
+          : 'média';
+    setAviso(
+      `Prioridade ${rotulo} aplicada a ${ids.length} ${ids.length === 1 ? 'tarefa' : 'tarefas'}.`,
+    );
+  }
 
   function aoVincularLote() {
     setErro(null);
@@ -307,6 +348,15 @@ export function PainelSelecaoLote({
             aria-label="Ações em lote nas tarefas"
             className="flex flex-col gap-3 rounded-card border-[length:var(--hairline)] border-border bg-canvas p-4"
           >
+            {aoDefinirPrioridadeTarefas && (
+              <SeletorPrioridade
+                nomeGrupo="painel-lote-prioridade-tarefas"
+                legenda="Prioridade das tarefas"
+                valor={prioridadeComumTarefas}
+                aoAlterar={aoAlterarPrioridadeLote}
+              />
+            )}
+
             {objetivos.length > 0 && (
               <div className="flex flex-col gap-2">
                 <label

@@ -28,6 +28,7 @@ import type {
 } from '../dominio/tipos';
 import { formatarTarefasRestantes } from './formatadoresHierarquia';
 import { PainelLateral } from './PainelLateral';
+import { SeloPrioridade } from './SeloPrioridade';
 import { SeloUrgencia } from './SeloUrgencia';
 
 interface PainelResumoProps {
@@ -363,14 +364,17 @@ export function PainelResumo({
                     onClick={() => aoSelecionarObjetivo(item.objetivoId)}
                     className="flex min-h-[44px] w-full cursor-pointer flex-col gap-2 rounded-row border-[length:var(--hairline)] border-border bg-canvas p-3.5 text-left transition-colors hover:bg-fill-subtle"
                   >
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
                       <span className="min-w-0 flex-1 break-words text-sm font-semibold text-text">
                         <span className="mr-1.5 text-text-2 tabular-nums">
                           {indice + 1}.
                         </span>
                         {item.titulo}
                       </span>
-                      <SeloUrgencia urgencia={item.urgencia} />
+                      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                        <SeloPrioridade prioridade={item.prioridade} />
+                        <SeloUrgencia urgencia={item.urgencia} />
+                      </div>
                     </div>
 
                     <p className="text-xs text-text-2">{item.motivo}</p>

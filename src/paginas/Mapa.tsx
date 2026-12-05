@@ -122,6 +122,8 @@ function CanvasMapa() {
     criarTarefaLivre,
     criarTarefaNoObjetivo,
     editarTituloTarefa,
+    definirPrioridadeTarefa,
+    definirPrioridadeTarefas,
     conectarTarefaAoObjetivo,
     conectarTarefasAoObjetivo,
     desconectarTarefaDoObjetivo,
@@ -1159,6 +1161,7 @@ function CanvasMapa() {
             objetivos={estado.objetivos}
             contribuicoes={contribuicoesTarefaSelecionada}
             aoEditarTitulo={editarTituloTarefa}
+            aoAlterarPrioridade={definirPrioridadeTarefa}
             aoConectar={conectarTarefaAoObjetivo}
             aoDesconectar={desconectarTarefaDoObjetivo}
             aoConcluir={concluirTarefa}
@@ -1189,6 +1192,7 @@ function CanvasMapa() {
             aoAlternarChave={alternarChaveSelecionada}
             aoLimparSelecao={limparSelecao}
             aoOrganizarSelecao={aoOrganizarSelecaoNoMapa}
+            aoDefinirPrioridadeTarefas={definirPrioridadeTarefas}
             aoConectarTarefas={conectarTarefasAoObjetivo}
             aoDesconectarTarefas={desconectarTarefasDoObjetivo}
             aoConcluirTarefas={concluirTarefas}

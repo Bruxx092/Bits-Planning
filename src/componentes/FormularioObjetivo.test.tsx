@@ -250,8 +250,8 @@ describe('FormularioObjetivo — dias ativos e erros de distribuição (T03)', (
   });
 });
 
-describe('FormularioObjetivo — importância (#10)', () => {
-  it('inicia com importância 3 e envia a importância escolhida ao criar o objetivo', async () => {
+describe('FormularioObjetivo — prioridade (#10, #46)', () => {
+  it('inicia com prioridade Média e envia a prioridade escolhida ao criar o objetivo', async () => {
     const user = userEvent.setup();
     const aoCriar = vi.fn();
 
@@ -263,20 +263,20 @@ describe('FormularioObjetivo — importância (#10)', () => {
       />,
     );
 
-    const imp3 = screen.getByRole('radio', { name: /Importância 3/i });
-    expect((imp3 as HTMLInputElement).checked).toBe(true);
+    const media = screen.getByRole('radio', { name: /^Média$/i });
+    expect((media as HTMLInputElement).checked).toBe(true);
 
     await user.type(
       screen.getByLabelText(/Título do objetivo/i),
       'TCC prioritário',
     );
-    await user.click(screen.getByRole('radio', { name: /Importância 5/i }));
+    await user.click(screen.getByRole('radio', { name: /^Alta$/i }));
     await user.click(screen.getByRole('button', { name: /Criar objetivo/i }));
 
     expect(aoCriar).toHaveBeenCalledWith(
       expect.objectContaining({
         titulo: 'TCC prioritário',
-        importancia: 5,
+        prioridade: 'alta',
       }),
     );
   });
@@ -295,7 +295,7 @@ describe('FormularioObjetivo — meta principal (#11)', () => {
             id: 'carreira',
             titulo: 'Carreira',
             paiId: null,
-            importancia: 4,
+            prioridade: 'alta',
             recompensa: null,
             nomeUnidade: null,
             primeiraUnidade: null,
