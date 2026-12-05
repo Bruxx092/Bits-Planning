@@ -19,6 +19,7 @@ import {
   HANDLE_TAREFA_ENTRADA_TOPO,
   interpretarConexaoHierarquia,
   interpretarConexaoTarefaObjetivo,
+  ordenarChavesPorDistanciaDaOrigem,
 } from './adaptadorMapa';
 
 describe('construirElementosMapa', () => {
@@ -421,6 +422,315 @@ describe('construirElementosMapa', () => {
       sourceHandle: HANDLE_OBJETIVO_SAIDA_ACIMA,
       targetHandle: HANDLE_META_ENTRADA_BAIXO,
     });
+  });
+
+  it('oculta tarefas e arestas do objetivo recolhido preservando demais objetivos, tarefas soltas e posições salvas ao expandir (#34)', () => {
+    let seq = 0;
+    let estado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-a',
+        titulo: 'Objetivo A',
+        plano: { modo: 'quantidade', quantidadeTarefas: 2 },
+        prazo: '2026-12-03',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+        criarIdTarefa: () => `tar-${++seq}`,
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-b',
+        titulo: 'Objetivo B',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-03',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:01:00.000Z',
+        criarIdTarefa: () => `tar-${++seq}`,
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_TAREFA_LIVRE',
+      payload: {
+        idTarefa: 'solta-1',
+        titulo: 'Tarefa solta',
+        posicao: { x: 720, y: 180 },
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'MOVER_NOS',
+      payload: {
+        posicoes: {
+          'tar:tar-1': { x: 510, y: 42 },
+          'tar:tar-2': { x: 750, y: 128 },
+        },
+      },
+    });
+
+    const recolhido = estadoReducer(estado, {
+      type: 'ALTERNAR_RECOLHIMENTO_OBJETIVO',
+      payload: { objetivoId: 'obj-a' },
+    });
+
+    const elementosRecolhido = construirElementosMapa({
+      estado: recolhido,
+      hoje: '2026-12-01',
+      posicoesArrasto: {},
+      nosSelecionados: new Set(),
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+
+    expect(elementosRecolhido.nodes.map((n) => n.id).sort()).toEqual([
+      'obj:obj-a',
+      'obj:obj-b',
+      'tar:solta-1',
+      'tar:tar-3',
+    ]);
+    expect(elementosRecolhido.edges.map((e) => e.id)).toEqual([
+      'aresta:obj:obj-b->tar:tar-3',
+    ]);
+
+    const noObjA = elementosRecolhido.nodes.find((n) => n.id === 'obj:obj-a');
+    expect(noObjA?.type === 'objetivo' && noObjA.data.recolhido).toBe(true);
+    expect(
+      noObjA?.type === 'objetivo' && noObjA.data.quantidadeTarefasSubarvore,
+    ).toBe(2);
+
+    const expandido = estadoReducer(recolhido, {
+      type: 'ALTERNAR_RECOLHIMENTO_OBJETIVO',
+      payload: { objetivoId: 'obj-a' },
+    });
+
+    const elementosExpandido = construirElementosMapa({
+      estado: expandido,
+      hoje: '2026-12-01',
+      posicoesArrasto: {},
+      nosSelecionados: new Set(),
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+
+    expect(elementosExpandido.nodes).toHaveLength(6);
+    expect(elementosExpandido.edges).toHaveLength(3);
+    expect(
+      elementosExpandido.nodes.find((n) => n.id === 'tar:tar-1')?.position,
+    ).toEqual({ x: 510, y: 42 });
+    expect(
+      elementosExpandido.nodes.find((n) => n.id === 'tar:tar-2')?.position,
+    ).toEqual({ x: 750, y: 128 });
+  });
+
+  it('oculta toda a subárvore de uma Meta pai recolhida e restaura estado individual dos filhos ao expandir (#34)', () => {
+    let seq = 0;
+    let estado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'meta',
+        titulo: 'Carreira',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-10',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'f1',
+        titulo: 'Objetivo 1',
+        paiId: 'meta',
+        plano: { modo: 'quantidade', quantidadeTarefas: 2 },
+        prazo: '2026-12-10',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:01:00.000Z',
+        criarIdTarefa: () => `t-${++seq}`,
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'f2',
+        titulo: 'Objetivo 2',
+        paiId: 'meta',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-10',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:02:00.000Z',
+        criarIdTarefa: () => `t-${++seq}`,
+      },
+    });
+
+    // Recolhe f1, depois recolhe meta
+    estado = estadoReducer(estado, {
+      type: 'ALTERNAR_RECOLHIMENTO_OBJETIVO',
+      payload: { objetivoId: 'f1' },
+    });
+    estado = estadoReducer(estado, {
+      type: 'ALTERNAR_RECOLHIMENTO_OBJETIVO',
+      payload: { objetivoId: 'meta' },
+    });
+
+    const comMetaRecolhida = construirElementosMapa({
+      estado,
+      hoje: '2026-12-01',
+      posicoesArrasto: {},
+      nosSelecionados: new Set(),
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+
+    expect(comMetaRecolhida.nodes.map((n) => n.id)).toEqual(['obj:meta']);
+    expect(comMetaRecolhida.edges).toEqual([]);
+    const noMeta = comMetaRecolhida.nodes[0];
+    expect(
+      noMeta?.type === 'objetivo' && {
+        recolhido: noMeta.data.recolhido,
+        objetivos: noMeta.data.quantidadeObjetivosDescendentes,
+        tarefas: noMeta.data.quantidadeTarefasSubarvore,
+      },
+    ).toEqual({ recolhido: true, objetivos: 2, tarefas: 3 });
+
+    // Expande meta: f1 continua recolhido, f2 aparece com sua tarefa t-3
+    const comMetaExpandida = estadoReducer(estado, {
+      type: 'ALTERNAR_RECOLHIMENTO_OBJETIVO',
+      payload: { objetivoId: 'meta' },
+    });
+    const elementosExpandida = construirElementosMapa({
+      estado: comMetaExpandida,
+      hoje: '2026-12-01',
+      posicoesArrasto: {},
+      nosSelecionados: new Set(),
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+
+    expect(elementosExpandida.nodes.map((n) => n.id).sort()).toEqual([
+      'obj:f1',
+      'obj:f2',
+      'obj:meta',
+      'tar:t-3',
+    ]);
+    expect(elementosExpandida.edges.map((e) => e.id).sort()).toEqual([
+      'aresta:obj:f2->tar:t-3',
+      'aresta:obj:meta->obj:f1',
+      'aresta:obj:meta->obj:f2',
+    ]);
+  });
+
+  it('aplica metadados de animação direcional ao recolher (saindo) e expandir (entrando) nós e arestas (#34)', () => {
+    let seq = 0;
+    let estado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-1',
+        titulo: 'Objetivo 1',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-03',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+        criarIdTarefa: () => `tar-${++seq}`,
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'MOVER_NOS',
+      payload: {
+        posicoes: {
+          'obj:obj-1': { x: 100, y: 200 },
+          'tar:tar-1': { x: 420, y: 200 },
+        },
+      },
+    });
+
+    // Saindo: objetivo já está recolhido no estado, mas tarefa permanece em saída animada para esquerda (em direção ao objetivo)
+    const recolhido = estadoReducer(estado, {
+      type: 'ALTERNAR_RECOLHIMENTO_OBJETIVO',
+      payload: { objetivoId: 'obj-1' },
+    });
+    const saindo = construirElementosMapa({
+      estado: recolhido,
+      hoje: '2026-12-01',
+      posicoesArrasto: {},
+      nosSelecionados: new Set(),
+      transicoesRecolhimento: new Map([
+        ['tar:tar-1', { tipo: 'saindo', origemId: 'obj-1', atrasoMs: 12 }],
+      ]),
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+
+    const noSaindo = saindo.nodes.find((n) => n.id === 'tar:tar-1');
+    expect(noSaindo?.draggable).toBe(false);
+    expect(noSaindo?.selectable).toBe(false);
+    expect(
+      noSaindo?.type === 'tarefa' && noSaindo.data.transicaoRecolhimento,
+    ).toEqual({
+      tipo: 'saindo',
+      deslocamentoX: -186,
+      deslocamentoY: 0,
+      atrasoMs: 12,
+    });
+    expect(saindo.edges[0]?.className).toBe('animacao-recolher-aresta-mapa');
+    expect(saindo.edges[0]?.style?.animationDelay).toBe('0ms');
+
+    // Entrando: objetivo expandido recebe animação de entrada vindo do objetivo
+    const entrando = construirElementosMapa({
+      estado,
+      hoje: '2026-12-01',
+      posicoesArrasto: {},
+      nosSelecionados: new Set(),
+      transicoesRecolhimento: new Map([
+        ['tar:tar-1', { tipo: 'entrando', origemId: 'obj-1', atrasoMs: 18 }],
+      ]),
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+
+    const noEntrando = entrando.nodes.find((n) => n.id === 'tar:tar-1');
+    expect(
+      noEntrando?.type === 'tarefa' && noEntrando.data.transicaoRecolhimento,
+    ).toEqual({
+      tipo: 'entrando',
+      deslocamentoX: -186,
+      deslocamentoY: 0,
+      atrasoMs: 18,
+    });
+    expect(entrando.edges[0]?.className).toBe('animacao-expandir-aresta-mapa');
+    expect(entrando.edges[0]?.style?.animationDelay).toBe('238ms');
+  });
+
+  it('ordena chaves em cascata por distância do objetivo (perto -> longe ao expandir, longe -> perto ao recolher) (#34)', () => {
+    const posicoes = {
+      'obj:obj-1': { x: 0, y: 0 },
+      'tar:longe': { x: 760, y: 0 },
+      'tar:perto': { x: 320, y: 0 },
+      'tar:medio': { x: 540, y: 0 },
+    };
+
+    expect(
+      ordenarChavesPorDistanciaDaOrigem(
+        ['tar:longe', 'tar:perto', 'tar:medio'],
+        'obj-1',
+        posicoes,
+        'mais-perto-primeiro',
+      ),
+    ).toEqual(['tar:perto', 'tar:medio', 'tar:longe']);
+
+    expect(
+      ordenarChavesPorDistanciaDaOrigem(
+        ['tar:perto', 'tar:medio', 'tar:longe'],
+        'obj-1',
+        posicoes,
+        'mais-longe-primeiro',
+      ),
+    ).toEqual(['tar:longe', 'tar:medio', 'tar:perto']);
   });
 });
 

@@ -56,3 +56,62 @@ export function formatarFraseContribuicao(
 
   return `Esta tarefa vale ${formatarPercentualUmaCasa(objetivoDireto.percentual)} do objetivo`;
 }
+
+export function formatarItensSubarvore(
+  objetivosDescendentes: number,
+  tarefasSubarvore: number,
+): string {
+  const partes: string[] = [];
+
+  if (objetivosDescendentes > 0) {
+    partes.push(
+      objetivosDescendentes === 1
+        ? '1 objetivo'
+        : `${objetivosDescendentes} objetivos`,
+    );
+  }
+
+  if (tarefasSubarvore > 0) {
+    partes.push(
+      tarefasSubarvore === 1 ? '1 tarefa' : `${tarefasSubarvore} tarefas`,
+    );
+  }
+
+  return partes.join(' e ');
+}
+
+export function formatarRotuloRecolher(
+  objetivosDescendentes: number,
+  tarefasSubarvore: number,
+): string {
+  if (objetivosDescendentes > 0 && tarefasSubarvore > 0) {
+    return 'objetivos e tarefas';
+  }
+  if (objetivosDescendentes > 0) {
+    return 'objetivos';
+  }
+  return 'tarefas';
+}
+
+export function formatarIndicadorOcultos(
+  objetivosDescendentes: number,
+  tarefasSubarvore: number,
+): string {
+  if (objetivosDescendentes === 0 && tarefasSubarvore > 0) {
+    return tarefasSubarvore === 1
+      ? '1 tarefa oculta'
+      : `${tarefasSubarvore} tarefas ocultas`;
+  }
+
+  if (objetivosDescendentes > 0 && tarefasSubarvore === 0) {
+    return objetivosDescendentes === 1
+      ? '1 objetivo oculto'
+      : `${objetivosDescendentes} objetivos ocultos`;
+  }
+
+  if (objetivosDescendentes > 0 && tarefasSubarvore > 0) {
+    return `${formatarItensSubarvore(objetivosDescendentes, tarefasSubarvore)} ocultos`;
+  }
+
+  return '';
+}

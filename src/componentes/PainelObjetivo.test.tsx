@@ -476,4 +476,78 @@ describe('PainelObjetivo (T08)', () => {
       /Objetivos organizados \(Abaixo\)/i,
     );
   });
+
+  it('exibe controle acessível com aria-expanded para recolher/mostrar itens no Mapa e oculta quando não há itens (#34)', async () => {
+    const user = userEvent.setup();
+    const aoAlternarRecolhimento = vi.fn();
+
+    const { rerender } = render(
+      <PainelObjetivo
+        objetivo={criarObjetivo({ id: 'obj-1', titulo: 'Curso TS' })}
+        progresso={{ feitos: 1, total: 3, percentual: 33 }}
+        recolhido={false}
+        quantidadeObjetivosDescendentes={0}
+        quantidadeTarefasSubarvore={3}
+        aoSalvar={vi.fn()}
+        aoAlternarRecolhimento={aoAlternarRecolhimento}
+        aoPausar={vi.fn()}
+        aoRetomar={vi.fn()}
+        aoConcluir={vi.fn()}
+        aoExcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    const botaoRecolher = screen.getByRole('button', {
+      name: /Recolher tarefas no Mapa/i,
+    });
+    expect(botaoRecolher.getAttribute('aria-expanded')).toBe('true');
+
+    botaoRecolher.focus();
+    await user.keyboard('{Enter}');
+    expect(aoAlternarRecolhimento).toHaveBeenCalledWith('obj-1');
+
+    rerender(
+      <PainelObjetivo
+        objetivo={criarObjetivo({ id: 'obj-1', titulo: 'Curso TS' })}
+        progresso={{ feitos: 1, total: 3, percentual: 33 }}
+        recolhido={true}
+        quantidadeObjetivosDescendentes={0}
+        quantidadeTarefasSubarvore={3}
+        aoSalvar={vi.fn()}
+        aoAlternarRecolhimento={aoAlternarRecolhimento}
+        aoPausar={vi.fn()}
+        aoRetomar={vi.fn()}
+        aoConcluir={vi.fn()}
+        aoExcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    const botaoMostrar = screen.getByRole('button', {
+      name: /Mostrar 3 tarefas no Mapa/i,
+    });
+    expect(botaoMostrar.getAttribute('aria-expanded')).toBe('false');
+
+    rerender(
+      <PainelObjetivo
+        objetivo={criarObjetivo({ id: 'obj-1', titulo: 'Vazio' })}
+        progresso={{ feitos: 0, total: 0, percentual: 0 }}
+        recolhido={false}
+        quantidadeObjetivosDescendentes={0}
+        quantidadeTarefasSubarvore={0}
+        aoSalvar={vi.fn()}
+        aoAlternarRecolhimento={aoAlternarRecolhimento}
+        aoPausar={vi.fn()}
+        aoRetomar={vi.fn()}
+        aoConcluir={vi.fn()}
+        aoExcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.queryByRole('button', { name: /Recolher|Mostrar .* no Mapa/i }),
+    ).toBeNull();
+  });
 });

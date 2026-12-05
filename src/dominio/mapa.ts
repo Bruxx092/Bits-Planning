@@ -1386,3 +1386,119 @@ export function calcularPosicaoNovaTarefaNoObjetivo(
     y: Math.round(posObj.y),
   };
 }
+
+export interface EntradaVisibilidadeMapa {
+  readonly objetivos: readonly Objetivo[];
+  readonly tarefas: readonly Tarefa[];
+  readonly recolhidos?: readonly string[];
+}
+
+export interface ResumoSubarvoreMapa {
+  readonly objetivosDescendentes: number;
+  readonly tarefasSubarvore: number;
+}
+
+export interface VisibilidadeMapa {
+  readonly objetivosOcultos: ReadonlySet<string>;
+  readonly tarefasOcultas: ReadonlySet<string>;
+  readonly contagemSubarvorePorObjetivo: ReadonlyMap<
+    string,
+    ResumoSubarvoreMapa
+  >;
+}
+
+export function calcularVisibilidadeMapa({
+  objetivos,
+  tarefas,
+  recolhidos,
+}: EntradaVisibilidadeMapa): VisibilidadeMapa {
+  const { porId, filhosPorPai } = indexarHierarquiaObjetivos(objetivos);
+  const tarefasDiretasPorObjetivo = new Map<string, number>();
+
+  for (const tarefa of tarefas) {
+    if (tarefa.objetivoId !== null && porId.has(tarefa.objetivoId)) {
+      tarefasDiretasPorObjetivo.set(
+        tarefa.objetivoId,
+        (tarefasDiretasPorObjetivo.get(tarefa.objetivoId) ?? 0) + 1,
+      );
+    }
+  }
+
+  const contagemSubarvorePorObjetivo = new Map<string, ResumoSubarvoreMapa>();
+
+  function calcularResumoSubarvore(
+    objetivoId: string,
+    caminho: Set<string>,
+  ): ResumoSubarvoreMapa {
+    const cache = contagemSubarvorePorObjetivo.get(objetivoId);
+    if (cache) {
+      return cache;
+    }
+
+    caminho.add(objetivoId);
+    let objetivosDescendentes = 0;
+    let tarefasSubarvore = tarefasDiretasPorObjetivo.get(objetivoId) ?? 0;
+
+    for (const filho of filhosPorPai.get(objetivoId) ?? []) {
+      if (caminho.has(filho.id)) {
+        continue;
+      }
+      const resumoFilho = calcularResumoSubarvore(filho.id, caminho);
+      objetivosDescendentes += 1 + resumoFilho.objetivosDescendentes;
+      tarefasSubarvore += resumoFilho.tarefasSubarvore;
+    }
+
+    caminho.delete(objetivoId);
+    const resumo: ResumoSubarvoreMapa = {
+      objetivosDescendentes,
+      tarefasSubarvore,
+    };
+    contagemSubarvorePorObjetivo.set(objetivoId, resumo);
+    return resumo;
+  }
+
+  for (const objetivo of objetivos) {
+    calcularResumoSubarvore(objetivo.id, new Set());
+  }
+
+  const recolhidosValidos = new Set<string>();
+  for (const id of recolhidos ?? []) {
+    if (porId.has(id)) {
+      recolhidosValidos.add(id);
+    }
+  }
+
+  const objetivosOcultos = new Set<string>();
+  for (const raizId of recolhidosValidos) {
+    const fila = [...(filhosPorPai.get(raizId) ?? [])];
+    while (fila.length > 0) {
+      const atual = fila.shift();
+      if (!atual || objetivosOcultos.has(atual.id)) {
+        continue;
+      }
+      objetivosOcultos.add(atual.id);
+      for (const filho of filhosPorPai.get(atual.id) ?? []) {
+        if (!objetivosOcultos.has(filho.id)) {
+          fila.push(filho);
+        }
+      }
+    }
+  }
+
+  const tarefasOcultas = new Set<string>();
+  for (const tarefa of tarefas) {
+    if (
+      tarefa.objetivoId !== null &&
+      (recolhidosValidos.has(tarefa.objetivoId) ||
+        objetivosOcultos.has(tarefa.objetivoId))
+    ) {
+      tarefasOcultas.add(tarefa.id);
+    }
+  }
+
+  return {
+    objetivosOcultos,
+    tarefasOcultas,
+    contagemSubarvorePorObjetivo,
+  };
+}

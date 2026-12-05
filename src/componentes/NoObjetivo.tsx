@@ -1,7 +1,10 @@
+import type { CSSProperties } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import {
   Calendar,
   CheckCircle2,
+  ChevronDown,
+  EyeOff,
   Flag,
   Layers,
   PauseCircle,
@@ -11,6 +14,7 @@ import {
 } from 'lucide-react';
 import { formatarDataExibicao } from '../dominio/datas';
 import {
+  ATRASO_ENTRADA_ARESTA_MS,
   HANDLE_META_ENTRADA,
   HANDLE_META_ENTRADA_BAIXO,
   HANDLE_META_ENTRADA_DIREITA,
@@ -23,7 +27,10 @@ import {
 } from './adaptadorMapa';
 import { AnelDeProgresso } from './AnelDeProgresso';
 import {
+  formatarIndicadorOcultos,
+  formatarItensSubarvore,
   formatarRitmoNecessario,
+  formatarRotuloRecolher,
   formatarTarefasRestantes,
 } from './formatadoresHierarquia';
 import { SeloUrgencia } from './SeloUrgencia';
@@ -38,6 +45,10 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
     urgencia,
     temPendentes,
     temTarefasDiretas,
+    recolhido,
+    quantidadeObjetivosDescendentes,
+    quantidadeTarefasSubarvore,
+    transicaoRecolhimento,
     selecionado,
     modoSelecaoMultipla,
     marcoRecente,
@@ -45,17 +56,59 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
     aoSelecionar,
     aoDistribuir,
     aoAdicionarTarefa,
+    aoAlternarRecolhimento,
   } = data;
   const concluido = objetivo.status === 'concluido';
   const pausado = objetivo.status === 'pausado';
   const ativo = selecionado || selected;
   const ehMeta = quantidadeFilhos > 0;
+  const saindo = transicaoRecolhimento?.tipo === 'saindo';
+  const temItensParaRecolher =
+    quantidadeObjetivosDescendentes > 0 || quantidadeTarefasSubarvore > 0;
+  const mostrarBotaoRecolher =
+    temItensParaRecolher && aoAlternarRecolhimento !== undefined;
+  const resumoItens = formatarItensSubarvore(
+    quantidadeObjetivosDescendentes,
+    quantidadeTarefasSubarvore,
+  );
+  const rotuloRecolher = formatarRotuloRecolher(
+    quantidadeObjetivosDescendentes,
+    quantidadeTarefasSubarvore,
+  );
   const mostrarBotaoAdicionar =
-    !temTarefasDiretas && !ehMeta && aoAdicionarTarefa !== undefined;
+    !saindo && !temTarefasDiretas && !ehMeta && aoAdicionarTarefa !== undefined;
   const idTitulo = `no-objetivo-titulo-${objetivo.id}`;
+  const classeAnimacao =
+    transicaoRecolhimento?.tipo === 'saindo'
+      ? 'animacao-recolher-no-mapa'
+      : transicaoRecolhimento?.tipo === 'entrando'
+        ? 'animacao-expandir-no-mapa'
+        : undefined;
+  const estiloAnimacao: CSSProperties | undefined = transicaoRecolhimento
+    ? ({
+        '--origem-recolhimento-x': `${transicaoRecolhimento.deslocamentoX}px`,
+        '--origem-recolhimento-y': `${transicaoRecolhimento.deslocamentoY}px`,
+        animationDelay: `${transicaoRecolhimento.atrasoMs}ms`,
+      } as CSSProperties)
+    : undefined;
+
+  const classeHandleAnimacao =
+    transicaoRecolhimento?.tipo === 'saindo'
+      ? ' animacao-recolher-handle'
+      : transicaoRecolhimento?.tipo === 'entrando'
+        ? ' animacao-expandir-handle'
+        : '';
+  const estiloHandleAnimacao: CSSProperties | undefined = transicaoRecolhimento
+    ? {
+        animationDelay:
+          transicaoRecolhimento.tipo === 'saindo'
+            ? '0ms'
+            : `${transicaoRecolhimento.atrasoMs + ATRASO_ENTRADA_ARESTA_MS}ms`,
+      }
+    : undefined;
 
   return (
-    <div className="relative">
+    <div className="relative" aria-hidden={saindo || undefined}>
       <Handle
         id={HANDLE_META_ENTRADA}
         type="target"
@@ -63,7 +116,8 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
         isConnectableStart
         isConnectableEnd
         aria-label={`Conectar objetivo ${objetivo.titulo} a uma meta principal`}
-        className="!h-3 !w-3 !border !border-border !bg-surface transition-colors hover:!border-focus"
+        style={estiloHandleAnimacao}
+        className={`!h-3 !w-3 !border !border-border !bg-surface transition-colors hover:!border-focus${classeHandleAnimacao}`}
       />
       <Handle
         id={HANDLE_META_ENTRADA_DIREITA}
@@ -90,8 +144,9 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
         className="!pointer-events-none !h-2 !w-2 !border-0 !bg-transparent"
       />
 
-      <div
-        className={`w-[260px] rounded-card border bg-surface transition-shadow has-[>button:focus-visible]:border-focus has-[>button:focus-visible]:shadow-[0_0_0_3px_var(--focus-halo)] ${
+      <div className={classeAnimacao} style={estiloAnimacao}>
+        <div
+          className={`w-[260px] rounded-card border bg-surface transition-shadow has-[>button:focus-visible]:border-focus has-[>button:focus-visible]:shadow-[0_0_0_3px_var(--focus-halo)] ${
           ativo
             ? 'border-focus shadow-[0_0_0_3px_var(--focus-halo)]'
             : pausado
@@ -101,6 +156,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
       >
         <button
           type="button"
+          tabIndex={saindo ? -1 : undefined}
           aria-pressed={modoSelecaoMultipla ? ativo : undefined}
           data-selecionado={ativo ? 'true' : undefined}
           onClick={(evento) => {
@@ -239,13 +295,39 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
                   {urgencia !== null && <SeloUrgencia urgencia={urgencia} />}
                 </div>
               )}
+
+              {recolhido && temItensParaRecolher && (
+                <div className="mt-2">
+                  <span
+                    className={`inline-flex items-center gap-[5px] rounded-pill border border-border bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text tabular-nums${
+                      modoAnimacao === 'normal'
+                        ? ' animacao-pilula-recolhida'
+                        : ''
+                    }`}
+                  >
+                    <EyeOff
+                      size={13}
+                      strokeWidth={1.5}
+                      className="shrink-0 text-text-2"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {formatarIndicadorOcultos(
+                        quantidadeObjetivosDescendentes,
+                        quantidadeTarefasSubarvore,
+                      )}
+                    </span>
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         </button>
 
-        <div className="border-t-[length:var(--hairline)] border-border px-3 py-2">
+        <div className="flex items-center gap-1.5 border-t-[length:var(--hairline)] border-border px-3 py-2">
           <button
             type="button"
+            tabIndex={saindo ? -1 : undefined}
             disabled={!temPendentes}
             aria-describedby={idTitulo}
             title={`Distribuir tarefas de ${objetivo.titulo}`}
@@ -253,11 +335,57 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
               evento.stopPropagation();
               aoDistribuir(objetivo.id);
             }}
-            className="nodrag nopan inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-canvas px-3 text-xs font-medium text-text transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-50"
+            className="nodrag nopan inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-canvas px-2.5 text-xs font-medium text-text transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RefreshCw size={14} strokeWidth={1.5} aria-hidden="true" />
             Distribuir
           </button>
+
+          {mostrarBotaoRecolher && (
+            <button
+              type="button"
+              tabIndex={saindo ? -1 : undefined}
+              aria-expanded={!recolhido}
+              aria-label={
+                recolhido
+                  ? `Mostrar ${resumoItens}`
+                  : `Recolher ${rotuloRecolher}`
+              }
+              aria-describedby={idTitulo}
+              title={
+                recolhido
+                  ? `Mostrar ${resumoItens} de ${objetivo.titulo}`
+                  : `Recolher ${rotuloRecolher} de ${objetivo.titulo}`
+              }
+              onMouseDown={(evento) => {
+                evento.stopPropagation();
+              }}
+              onClick={(evento) => {
+                evento.stopPropagation();
+                aoAlternarRecolhimento(objetivo.id);
+              }}
+              className="nodrag nopan inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-canvas px-2.5 text-xs font-medium text-text tabular-nums transition-colors hover:bg-fill-subtle"
+            >
+              <ChevronDown
+                size={14}
+                strokeWidth={1.5}
+                aria-hidden="true"
+                className={`shrink-0 ${
+                  modoAnimacao === 'normal'
+                    ? 'transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none'
+                    : ''
+                } ${recolhido ? 'rotate-0' : 'rotate-180'}`}
+              />
+              <span>
+                {recolhido
+                  ? quantidadeObjetivosDescendentes === 0
+                    ? `Mostrar ${quantidadeTarefasSubarvore}`
+                    : 'Mostrar'
+                  : 'Recolher'}
+              </span>
+            </button>
+          )}
+        </div>
         </div>
       </div>
 
@@ -268,7 +396,8 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
         isConnectableStart
         isConnectableEnd
         aria-label={`Conectar filhos ou tarefas ao objetivo ${objetivo.titulo}`}
-        className="!h-3 !w-3 !border !border-border !bg-surface transition-colors hover:!border-focus"
+        style={estiloHandleAnimacao}
+        className={`!h-3 !w-3 !border !border-border !bg-surface transition-colors hover:!border-focus${classeHandleAnimacao}`}
       />
       <Handle
         id={HANDLE_OBJETIVO_SAIDA_ABAIXO}

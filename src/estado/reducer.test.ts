@@ -1956,4 +1956,95 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
       estado.mapa.posicoes['obj:obj-a'].x,
     );
   });
+
+  it('ALTERNAR_RECOLHIMENTO_OBJETIVO persiste, preserva em ações do mapa, expande ao criar tarefa no objetivo e limpa ao excluir (#34)', () => {
+    let seq = 0;
+    let estado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'meta-1',
+        titulo: 'Carreira',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-20',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-1',
+        titulo: 'Livro',
+        paiId: 'meta-1',
+        plano: { modo: 'quantidade', quantidadeTarefas: 2 },
+        prazo: '2026-12-10',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:01:00.000Z',
+        criarIdTarefa: () => `tar-${++seq}`,
+      },
+    });
+
+    const tarefasAntes = estado.tarefas;
+    const posicoesAntes = estado.mapa.posicoes;
+
+    // Recolhe obj-1 sem alterar tarefas nem posições
+    estado = estadoReducer(estado, {
+      type: 'ALTERNAR_RECOLHIMENTO_OBJETIVO',
+      payload: { objetivoId: 'obj-1' },
+    });
+    expect(estado.mapa.recolhidos).toEqual(['obj-1']);
+    expect(estado.tarefas).toBe(tarefasAntes);
+    expect(estado.mapa.posicoes).toEqual(posicoesAntes);
+
+    // Recolhe meta-1 e preserva ambos após MOVER_NO
+    estado = estadoReducer(estado, {
+      type: 'ALTERNAR_RECOLHIMENTO_OBJETIVO',
+      payload: { objetivoId: 'meta-1' },
+    });
+    expect(estado.mapa.recolhidos).toEqual(['obj-1', 'meta-1']);
+
+    estado = estadoReducer(estado, {
+      type: 'MOVER_NO',
+      payload: { chaveNo: 'obj:meta-1', posicao: { x: 40, y: 80 } },
+    });
+    expect(estado.mapa.recolhidos).toEqual(['obj-1', 'meta-1']);
+
+    // EXPANDIR_OBJETIVOS expande apenas os IDs pedidos
+    estado = estadoReducer(estado, {
+      type: 'EXPANDIR_OBJETIVOS',
+      payload: { objetivoIds: ['meta-1'] },
+    });
+    expect(estado.mapa.recolhidos).toEqual(['obj-1']);
+
+    // CRIAR_TAREFA_NO_OBJETIVO expande automaticamente o objetivo alvo para revelar a nova tarefa
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_TAREFA_NO_OBJETIVO',
+      payload: {
+        idTarefa: 'tar-nova',
+        objetivoId: 'obj-1',
+        titulo: 'Nova tarefa',
+      },
+    });
+    expect(estado.mapa.recolhidos).toBeUndefined();
+
+    // Recolhe de novo e exclui objetivo: limpa mapa.recolhidos
+    estado = estadoReducer(estado, {
+      type: 'ALTERNAR_RECOLHIMENTO_OBJETIVO',
+      payload: { objetivoId: 'obj-1' },
+    });
+    expect(estado.mapa.recolhidos).toEqual(['obj-1']);
+
+    estado = estadoReducer(estado, {
+      type: 'EXCLUIR_OBJETIVO',
+      payload: { objetivoId: 'obj-1' },
+    });
+    expect(estado.mapa.recolhidos).toBeUndefined();
+
+    // Alternar objetivo inexistente não muta o estado
+    const semMudanca = estadoReducer(estado, {
+      type: 'ALTERNAR_RECOLHIMENTO_OBJETIVO',
+      payload: { objetivoId: 'nao-existe' },
+    });
+    expect(semMudanca).toBe(estado);
+  });
 });

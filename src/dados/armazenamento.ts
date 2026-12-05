@@ -93,6 +93,24 @@ function sanitizarDirecoes(
   return temAlguma ? direcoes : undefined;
 }
 
+function sanitizarRecolhidos(
+  bruto: unknown,
+  idsObjetivosValidos: ReadonlySet<string>,
+): string[] | undefined {
+  if (!Array.isArray(bruto)) {
+    return undefined;
+  }
+
+  const unicos = new Set<string>();
+  for (const item of bruto) {
+    if (typeof item === 'string' && idsObjetivosValidos.has(item)) {
+      unicos.add(item);
+    }
+  }
+
+  return unicos.size > 0 ? Array.from(unicos) : undefined;
+}
+
 function sanitizarTextoOpcional(bruto: unknown): string | null {
   if (typeof bruto !== 'string') {
     return null;
@@ -214,6 +232,13 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
   }
 
   const direcoesSanitizadas = sanitizarDirecoes(mapaBruto.direcoes);
+  const idsObjetivosValidos = new Set(
+    objetivosNormalizados.map((objetivo) => objetivo.id),
+  );
+  const recolhidosSanitizados = sanitizarRecolhidos(
+    mapaBruto.recolhidos,
+    idsObjetivosValidos,
+  );
 
   return {
     versao: 1,
@@ -222,6 +247,7 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
     mapa: {
       posicoes: sanitizarPosicoes(mapaBruto.posicoes),
       ...(direcoesSanitizadas ? { direcoes: direcoesSanitizadas } : {}),
+      ...(recolhidosSanitizados ? { recolhidos: recolhidosSanitizados } : {}),
     },
     conquistas: sanitizarConquistas(dados.conquistas),
     configuracoes: {

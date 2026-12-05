@@ -2810,4 +2810,333 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     // Direção interna de Meta Carreira não foi sobrescrita ao alinhar metas entre si
     expect(salvo.mapa.direcoes).toEqual({ 'meta-1': 'abaixo' });
   });
+
+  it('recolhe e expande tarefas de objetivo e subárvore de Meta no Mapa com persistência, mantendo Hoje, progresso e prioridade intactos (#34)', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const prazo = dataDaquiADias(4);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'meta-carreira',
+            titulo: 'Meta Carreira',
+            paiId: null,
+            importancia: 5,
+            recompensa: null,
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+          {
+            id: 'obj-ts',
+            titulo: 'Curso TypeScript',
+            paiId: 'meta-carreira',
+            importancia: 4,
+            recompensa: null,
+            nomeUnidade: 'Aula',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:01:00.000Z',
+          },
+          {
+            id: 'obj-saude',
+            titulo: 'Corrida',
+            paiId: null,
+            importancia: 3,
+            recompensa: null,
+            nomeUnidade: 'Treino',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:02:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 't-ts-1',
+            objetivoId: 'obj-ts',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Aula TS 1',
+            dataPlanejada: hoje,
+            status: 'feita',
+            concluidaEm: '2026-12-01T11:00:00.000Z',
+          },
+          {
+            id: 't-ts-2',
+            objetivoId: 'obj-ts',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Aula TS 2',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-saude-1',
+            objetivoId: 'obj-saude',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Treino 5km',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-solta',
+            objetivoId: null,
+            unidade: null,
+            parte: null,
+            titulo: 'Tarefa Solta Visível',
+            dataPlanejada: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: {
+          posicoes: {
+            'obj:meta-carreira': { x: 0, y: 0 },
+            'obj:obj-ts': { x: 320, y: 0 },
+            'tar:t-ts-1': { x: 640, y: 0 },
+            'tar:t-ts-2': { x: 860, y: 44 },
+            'obj:obj-saude': { x: 0, y: 340 },
+            'tar:t-saude-1': { x: 320, y: 340 },
+            'tar:t-solta': { x: 640, y: 340 },
+          },
+        },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    const { unmount } = render(<App />);
+
+    // Todas as tarefas estão visíveis inicialmente
+    expect(screen.getByRole('button', { name: /Aula TS 1/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Aula TS 2/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Treino 5km/i })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /Tarefa Solta Visível/i }),
+    ).toBeTruthy();
+
+    // 1. Recolhe Curso TypeScript direto no card do objetivo
+    const botaoRecolherTs = screen
+      .getAllByRole('button', { name: /Recolher/i })
+      .find(
+        (botao) =>
+          botao.getAttribute('title') ===
+          'Recolher tarefas de Curso TypeScript',
+      );
+    expect(botaoRecolherTs).toBeTruthy();
+    expect(botaoRecolherTs?.getAttribute('aria-expanded')).toBe('true');
+
+    await user.click(botaoRecolherTs!);
+
+    // Tarefas de Curso TypeScript somem do canvas; progresso, demais objetivos e tarefa solta permanecem
+    expect(screen.queryByRole('button', { name: /Aula TS 1/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Aula TS 2/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /Treino 5km/i })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /Tarefa Solta Visível/i }),
+    ).toBeTruthy();
+
+    const cardTs = screen.getByRole('button', { name: /Curso TypeScript/i });
+    expect(within(cardTs).getByText('1/2 tarefas')).toBeTruthy();
+    expect(within(cardTs).getByText('50%')).toBeTruthy();
+    expect(within(cardTs).getByText(/2 tarefas ocultas/i)).toBeTruthy();
+
+    const botaoMostrarTs = screen.getByRole('button', {
+      name: /Mostrar 2 tarefas/i,
+    });
+    expect(botaoMostrarTs.getAttribute('aria-expanded')).toBe('false');
+
+    // Estado recolhido é persistido no localStorage sem perder posições das tarefas ocultas
+    const salvoAposRecolher = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(salvoAposRecolher.mapa.recolhidos).toEqual(['obj-ts']);
+    expect(salvoAposRecolher.mapa.posicoes['tar:t-ts-2']).toEqual({
+      x: 860,
+      y: 44,
+    });
+
+    // 2. Navegar para Hoje continua exibindo normalmente a tarefa pendente de Curso TypeScript
+    await user.click(screen.getByRole('link', { name: /^Hoje$/i }));
+    expect(screen.getByText('Aula TS 2')).toBeTruthy();
+    expect(screen.getByText('Treino 5km')).toBeTruthy();
+
+    // Voltar para o Mapa preserva o objetivo recolhido
+    await user.click(screen.getByRole('link', { name: /^Mapa$/i }));
+    expect(screen.queryByRole('button', { name: /Aula TS 2/i })).toBeNull();
+
+    // Recarregar o app também preserva o estado recolhido
+    unmount();
+    render(<App />);
+    expect(screen.queryByRole('button', { name: /Aula TS 2/i })).toBeNull();
+
+    // 3. Expandir pelo teclado (Enter no botão Mostrar) traz as tarefas de volta
+    const botaoMostrarAposReload = screen.getByRole('button', {
+      name: /Mostrar 2 tarefas/i,
+    });
+    botaoMostrarAposReload.focus();
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByRole('button', { name: /Aula TS 1/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Aula TS 2/i })).toBeTruthy();
+
+    // 4. Recolher Meta Carreira oculta o objetivo filho e suas tarefas, preservando Corrida e tarefa solta
+    const botaoRecolherMeta = screen
+      .getAllByRole('button', { name: /Recolher/i })
+      .find(
+        (botao) =>
+          botao.getAttribute('title') ===
+          'Recolher objetivos e tarefas de Meta Carreira',
+      );
+    expect(botaoRecolherMeta).toBeTruthy();
+    await user.click(botaoRecolherMeta!);
+
+    expect(
+      screen.queryByRole('button', { name: /Curso TypeScript/i }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /Aula TS 2/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /Corrida/i })).toBeTruthy();
+
+    const cardMeta = screen.getByRole('button', { name: /Meta Carreira/i });
+    expect(
+      within(cardMeta).getByText(/1 objetivo e 2 tarefas ocultos/i),
+    ).toBeTruthy();
+
+    // 5. Ranking de prioridade no PainelResumo continua considerando Curso TypeScript e clicar nele expande a Meta pai
+    await user.click(screen.getByRole('button', { name: /Resumo/i }));
+    const painelResumo = screen.getByRole('complementary', {
+      name: /Resumo de prioridade/i,
+    });
+    const listaRanking = within(painelResumo).getByRole('list', {
+      name: /Ranking de prioridade/i,
+    });
+    expect(within(listaRanking).getByText(/Curso TypeScript/i)).toBeTruthy();
+
+    await user.click(
+      within(listaRanking).getByRole('button', { name: /Curso TypeScript/i }),
+    );
+    const painelObjetivoTs = screen.getByRole('complementary', {
+      name: /Detalhes do objetivo/i,
+    });
+    expect(
+      screen.getByRole('button', { name: /Curso TypeScript/i }),
+    ).toBeTruthy();
+
+    // 6. Equivalente acessível no PainelObjetivo recolhe e reexibe as tarefas pelo painel
+    await user.click(
+      within(painelObjetivoTs).getByRole('button', {
+        name: /Recolher tarefas no Mapa/i,
+      }),
+    );
+    expect(screen.queryByRole('button', { name: /Aula TS 2/i })).toBeNull();
+    await user.click(
+      within(painelObjetivoTs).getByRole('button', {
+        name: /Mostrar 2 tarefas no Mapa/i,
+      }),
+    );
+    expect(screen.getByRole('button', { name: /Aula TS 2/i })).toBeTruthy();
+  });
+
+  it('anima saída e entrada dos nós ao recolher/expandir no modo normal e desativa movimento quando animações estão reduzidas (#34)', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const prazo = dataDaquiADias(4);
+
+    function semear(animacoes: 'normal' | 'reduzida') {
+      window.localStorage.setItem(
+        ambiente.storageKey,
+        JSON.stringify({
+          versao: 1,
+          objetivos: [
+            {
+              id: 'obj-1',
+              titulo: 'Objetivo Animado',
+              paiId: null,
+              importancia: 3,
+              recompensa: null,
+              nomeUnidade: 'Tarefa',
+              primeiraUnidade: 1,
+              ultimaUnidade: 1,
+              tarefasPorUnidade: 1,
+              prazo,
+              diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+              status: 'ativo',
+              criadoEm: '2026-12-01T10:00:00.000Z',
+            },
+          ],
+          tarefas: [
+            {
+              id: 't1',
+              objetivoId: 'obj-1',
+              unidade: 1,
+              parte: 1,
+              titulo: 'Tarefa Animada 1',
+              dataPlanejada: hoje,
+              status: 'pendente',
+              concluidaEm: null,
+            },
+          ],
+          mapa: {
+            posicoes: {
+              'obj:obj-1': { x: 0, y: 0 },
+              'tar:t1': { x: 320, y: 0 },
+            },
+          },
+          configuracoes: { limiteDiarioTarefas: 6, animacoes },
+        }),
+      );
+    }
+
+    // 1. Modo normal: recolher aplica classe de saída com aria-hidden; expandir aplica classe de entrada
+    semear('normal');
+    const { container, unmount } = render(<App />);
+
+    await user.click(screen.getByRole('button', { name: /Recolher tarefas/i }));
+    const saindo = container.querySelector('.animacao-recolher-no-mapa');
+    expect(saindo).not.toBeNull();
+    expect(saindo?.closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /Tarefa Animada 1/i }),
+    ).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: /Mostrar 1 tarefa/i }));
+    expect(container.querySelector('.animacao-expandir-no-mapa')).not.toBeNull();
+    expect(
+      screen.getByRole('button', { name: /Tarefa Animada 1/i }),
+    ).toBeTruthy();
+
+    // 2. Modo reduzida: não renderiza nós em transição nem classes de animação de recolhimento
+    unmount();
+    semear('reduzida');
+    const reduzido = render(<App />);
+
+    await user.click(screen.getByRole('button', { name: /Recolher tarefas/i }));
+    expect(
+      reduzido.container.querySelector('.animacao-recolher-no-mapa'),
+    ).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: /Mostrar 1 tarefa/i }));
+    expect(
+      reduzido.container.querySelector('.animacao-expandir-no-mapa'),
+    ).toBeNull();
+  });
 });

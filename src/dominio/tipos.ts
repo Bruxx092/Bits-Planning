@@ -70,6 +70,7 @@ export type DirecaoLayoutMapa =
 export interface MapaEstado {
   readonly posicoes: Readonly<Record<string, PosicaoMapa>>;
   readonly direcoes?: Readonly<Record<string, DirecaoLayoutMapa>>;
+  readonly recolhidos?: readonly string[];
 }
 
 export interface EstadoApp {

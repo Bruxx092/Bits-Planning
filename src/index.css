@@ -436,6 +436,70 @@
   }
 }
 
+@keyframes expandir-no-mapa {
+  0% {
+    opacity: 0;
+    transform: translate3d(
+        var(--origem-recolhimento-x, 0px),
+        var(--origem-recolhimento-y, 0px),
+        0
+      )
+      scale(0.78);
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes recolher-no-mapa {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(
+        var(--origem-recolhimento-x, 0px),
+        var(--origem-recolhimento-y, 0px),
+        0
+      )
+      scale(0.78);
+  }
+}
+
+@keyframes expandir-aresta-mapa {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes recolher-aresta-mapa {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes entrada-pilula-recolhida {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .animacao-entrada-aviso {
   animation: entrada-aviso-spring 0.45s cubic-bezier(0.22, 1.28, 0.36, 1) 1 both;
 }
@@ -507,6 +571,42 @@
   animation: metrica-cascata 0.4s ease-out 1 both;
 }
 
+.animacao-expandir-no-mapa {
+  will-change: transform, opacity;
+  animation: expandir-no-mapa 0.38s cubic-bezier(0.16, 1, 0.3, 1) 1 both;
+}
+
+.animacao-recolher-no-mapa {
+  will-change: transform, opacity;
+  animation: recolher-no-mapa 0.3s cubic-bezier(0.4, 0, 0.2, 1) 1 both;
+  pointer-events: none;
+}
+
+.animacao-expandir-aresta-mapa .react-flow__edge-path {
+  animation: expandir-aresta-mapa 0.22s cubic-bezier(0.16, 1, 0.3, 1) 1 both;
+}
+
+.animacao-recolher-aresta-mapa {
+  pointer-events: none;
+}
+
+.animacao-recolher-aresta-mapa .react-flow__edge-path {
+  animation: recolher-aresta-mapa 0.11s ease-out 1 both;
+}
+
+.animacao-expandir-handle {
+  animation: expandir-aresta-mapa 0.22s cubic-bezier(0.16, 1, 0.3, 1) 1 both;
+}
+
+.animacao-recolher-handle {
+  animation: recolher-aresta-mapa 0.11s ease-out 1 both;
+  pointer-events: none;
+}
+
+.animacao-pilula-recolhida {
+  animation: entrada-pilula-recolhida 0.32s cubic-bezier(0.16, 1, 0.3, 1) 1 both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animacao-entrada-aviso,
   .animacao-entrada-celebracao,
@@ -519,7 +619,14 @@
   .animacao-brilho-celebracao,
   .animacao-selo-conquista,
   .animacao-raio-burst,
-  .animacao-metrica-cascata {
+  .animacao-metrica-cascata,
+  .animacao-expandir-no-mapa,
+  .animacao-recolher-no-mapa,
+  .animacao-expandir-aresta-mapa .react-flow__edge-path,
+  .animacao-recolher-aresta-mapa .react-flow__edge-path,
+  .animacao-expandir-handle,
+  .animacao-recolher-handle,
+  .animacao-pilula-recolhida {
     animation: none !important;
   }
 
