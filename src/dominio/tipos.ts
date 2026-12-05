@@ -40,6 +40,7 @@ export interface Tarefa {
   readonly dataPlanejada: DataLocal | null;
   readonly prioridade: NivelPrioridade;
   readonly link: string | null;
+  readonly iconeDataUrl: string | null;
   readonly status: StatusTarefa;
   readonly concluidaEm: string | null;
 }

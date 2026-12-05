@@ -37,6 +37,7 @@ function criarEstadoComTarefaConcluida(
         dataPlanejada: '2026-11-28',
         prioridade: 'media',
         link: null,
+        iconeDataUrl: null,
         status: 'feita',
         concluidaEm: '2026-11-28T14:00:00.000Z',
       },
@@ -671,6 +672,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           dataPlanejada: '2026-11-28',
           prioridade: 'media',
           link: null,
+          iconeDataUrl: null,
           status: 'feita',
           concluidaEm: '2026-11-28T10:00:00.000Z',
         },
@@ -683,6 +685,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           dataPlanejada: '2026-11-29',
           prioridade: 'media',
           link: null,
+          iconeDataUrl: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -695,6 +698,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           dataPlanejada: null,
           prioridade: 'media',
           link: null,
+          iconeDataUrl: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -799,6 +803,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           dataPlanejada: '2026-11-27',
           prioridade: 'media',
           link: null,
+          iconeDataUrl: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -811,6 +816,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           dataPlanejada: '2026-11-28',
           prioridade: 'media',
           link: null,
+          iconeDataUrl: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -823,6 +829,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           dataPlanejada: '2026-11-27',
           prioridade: 'media',
           link: null,
+          iconeDataUrl: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -878,6 +885,7 @@ describe('estadoReducer — tarefas livres e conexões (T26)', () => {
         dataPlanejada: null,
         prioridade: 'media',
         link: null,
+        iconeDataUrl: null,
         status: 'pendente',
         concluidaEm: null,
       },
@@ -973,6 +981,7 @@ describe('estadoReducer — tarefas livres e conexões (T26)', () => {
           dataPlanejada: '2026-12-01',
           prioridade: 'media',
           link: null,
+          iconeDataUrl: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -1048,6 +1057,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           dataPlanejada: null,
           prioridade: 'media',
           link: null,
+          iconeDataUrl: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -1060,6 +1070,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           dataPlanejada: '2026-12-01',
           prioridade: 'media',
           link: null,
+          iconeDataUrl: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -1114,6 +1125,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           dataPlanejada: '2026-12-01',
           prioridade: 'media',
           link: null,
+          iconeDataUrl: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -1126,6 +1138,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           dataPlanejada: '2026-12-02',
           prioridade: 'media',
           link: null,
+          iconeDataUrl: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -1223,6 +1236,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           dataPlanejada: '2026-12-01',
           prioridade: 'media',
           link: null,
+          iconeDataUrl: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -1235,6 +1249,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           dataPlanejada: null,
           prioridade: 'media',
           link: null,
+          iconeDataUrl: null,
           status: 'pendente',
           concluidaEm: null,
         },
@@ -2286,5 +2301,34 @@ describe('estadoReducer — links e ícone personalizado (#37)', () => {
       payload: { tarefaId: 'tar-1', dataPlanejada: null },
     });
     expect(limpa.tarefas[0]?.dataPlanejada).toBeNull();
+  });
+
+  it('DEFINIR_ICONE_TAREFA define imagem raster válida, rejeita SVG/inválida e permite remover', () => {
+    const comTarefa = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_TAREFA_LIVRE',
+      payload: { idTarefa: 'tar-1', titulo: 'Assistir aula' },
+    });
+    expect(comTarefa.tarefas[0]?.iconeDataUrl).toBeNull();
+
+    const comIcone = estadoReducer(comTarefa, {
+      type: 'DEFINIR_ICONE_TAREFA',
+      payload: { tarefaId: 'tar-1', iconeDataUrl: pngValido },
+    });
+    expect(comIcone.tarefas[0]?.iconeDataUrl).toBe(pngValido);
+
+    const recusado = estadoReducer(comIcone, {
+      type: 'DEFINIR_ICONE_TAREFA',
+      payload: {
+        tarefaId: 'tar-1',
+        iconeDataUrl: 'data:image/svg+xml;base64,PHN2Zy8+',
+      },
+    });
+    expect(recusado).toBe(comIcone);
+
+    const removido = estadoReducer(comIcone, {
+      type: 'DEFINIR_ICONE_TAREFA',
+      payload: { tarefaId: 'tar-1', iconeDataUrl: null },
+    });
+    expect(removido.tarefas[0]?.iconeDataUrl).toBeNull();
   });
 });
