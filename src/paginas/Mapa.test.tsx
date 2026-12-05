@@ -434,7 +434,8 @@ describe('Gerenciar objetivos no Mapa (T08)', () => {
     ).toBe('ativo');
 
     await user.click(within(nav).getByRole('link', { name: /Hoje/i }));
-    expect(screen.getByText('Escrever testes')).toBeTruthy();
+    const listaHoje = screen.getByRole('list', { name: /Tarefas de hoje/i });
+    expect(within(listaHoje).getByText('Escrever testes')).toBeTruthy();
   });
 
   it('permite concluir manualmente e excluir com confirmação limpando tarefas e posições no storage', async () => {
@@ -1667,7 +1668,7 @@ describe('Prioridade e PainelResumo no Mapa (#10)', () => {
     expect(
       within(noArquitetura).getByText(/Prioridade alta/i),
     ).toBeTruthy();
-    expect(within(noArquitetura).getByText(/^Alta$/i)).toBeTruthy();
+    expect(within(noArquitetura).getByText(/^Urgência alta$/i)).toBeTruthy();
 
     // Abre PainelResumo pelo botão Resumo
     const botaoResumo = screen.getByRole('button', { name: /Resumo/i });
@@ -1769,7 +1770,7 @@ describe('Prioridade e PainelResumo no Mapa (#10)', () => {
     // Meta pai sem tarefas diretas exibe sua pílula de prioridade e urgência agregada (9 tarefas em 3 dias = 3/dia -> 50% de cap 6 -> Alta)
     const noMeta = screen.getByRole('button', { name: /Meta Carreira/i });
     expect(within(noMeta).getByText(/Prioridade alta/i)).toBeTruthy();
-    expect(within(noMeta).getByText(/^Alta$/i)).toBeTruthy();
+    expect(within(noMeta).getByText(/^Urgência alta$/i)).toBeTruthy();
 
     // Tarefa padrão Média não mostra selo de prioridade no nó
     const noModulo1 = screen.getByRole('button', { name: /Módulo 1/i });
@@ -3086,8 +3087,11 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
 
     // 2. Navegar para Hoje continua exibindo normalmente a tarefa pendente de Curso TypeScript
     await user.click(screen.getByRole('link', { name: /^Hoje$/i }));
-    expect(screen.getByText('Aula TS 2')).toBeTruthy();
-    expect(screen.getByText('Treino 5km')).toBeTruthy();
+    const listaHojeRecolhido = screen.getByRole('list', {
+      name: /Tarefas de hoje/i,
+    });
+    expect(within(listaHojeRecolhido).getByText('Aula TS 2')).toBeTruthy();
+    expect(within(listaHojeRecolhido).getByText('Treino 5km')).toBeTruthy();
 
     // Voltar para o Mapa preserva o objetivo recolhido
     await user.click(screen.getByRole('link', { name: /^Mapa$/i }));
@@ -3355,5 +3359,89 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     expect(
       salvo.tarefas.find((t: { id: string }) => t.id === 'tar-aula-1')?.link,
     ).toBe('https://react.dev/reference/react');
+  });
+
+  it('permite modificar a data planejada da tarefa pelo PainelTarefa refletindo no Mapa e em Hoje', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const amanha = dataDaquiADias(1);
+    const prazo = dataDaquiADias(5);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Projeto',
+            paiId: null,
+            prioridade: 'media',
+            recompensa: null,
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-1',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Escrever docs',
+            dataPlanejada: amanha,
+            prioridade: 'media',
+            link: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: {
+          posicoes: {
+            'obj:obj-1': { x: 0, y: 0 },
+            'tar:tar-1': { x: 320, y: 0 },
+          },
+        },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Escrever docs/i }));
+    const painel = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    const campoData = within(painel).getByLabelText(
+      /Data planejada \(opcional\)/i,
+    ) as HTMLInputElement;
+    expect(campoData.value).toBe(amanha);
+
+    await user.clear(campoData);
+    await user.type(campoData, hoje);
+    await user.click(
+      within(painel).getByRole('button', { name: /Salvar alterações/i }),
+    );
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(
+      salvo.tarefas.find((t: { id: string }) => t.id === 'tar-1')?.dataPlanejada,
+    ).toBe(hoje);
+
+    // Ao navegar para Hoje, a tarefa agora aparece na lista de hoje
+    const nav = screen.getByRole('navigation', { name: /Navegação principal/i });
+    await user.click(within(nav).getByRole('link', { name: /Hoje/i }));
+    const listaHoje = screen.getByRole('list', { name: /Tarefas de hoje/i });
+    expect(within(listaHoje).getByText('Escrever docs')).toBeTruthy();
   });
 });

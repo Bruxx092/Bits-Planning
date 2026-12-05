@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   diaDaSemanaLocal,
+  ehDataLocalValida,
   extrairDataLocal,
   formatarDataExibicao,
   formatarDataLocal,
@@ -59,5 +60,15 @@ describe('datas locais', () => {
     expect(extrairDataLocal('')).toBeNull();
     expect(extrairDataLocal('data-invalida')).toBeNull();
     expect(TODOS_OS_DIAS).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  });
+
+  it('valida datas locais reais no formato YYYY-MM-DD rejeitando datas inexistentes', () => {
+    expect(ehDataLocalValida('2026-12-04')).toBe(true);
+    expect(ehDataLocalValida('2024-02-29')).toBe(true);
+    expect(ehDataLocalValida('2026-02-29')).toBe(false);
+    expect(ehDataLocalValida('2026-02-30')).toBe(false);
+    expect(ehDataLocalValida('2026-13-01')).toBe(false);
+    expect(ehDataLocalValida('04/12/2026')).toBe(false);
+    expect(ehDataLocalValida('')).toBe(false);
   });
 });

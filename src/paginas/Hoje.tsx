@@ -41,6 +41,7 @@ export function Hoje() {
     excluirTarefas,
     reabrirTarefa,
     editarTituloTarefa,
+    definirDataPlanejadaTarefa,
     definirLinkTarefa,
     definirPrioridadeTarefa,
     conectarTarefaAoObjetivo,
@@ -276,9 +277,15 @@ export function Hoje() {
 
             <div className="min-w-0">
               <p className="break-words text-base font-semibold tracking-[-0.015em] text-text">
-                {proximaMelhor.item.titulo} · {proximaMelhor.tarefa.titulo}
+                {proximaMelhor.tarefa.titulo}
               </p>
-              <p className="mt-1 text-xs text-text-2">
+              <p className="mt-0.5 text-xs text-text-2">
+                Objetivo:{' '}
+                <span className="font-medium text-text">
+                  {proximaMelhor.item.titulo}
+                </span>
+              </p>
+              <p className="mt-1.5 text-xs text-text-2">
                 Motivo: {proximaMelhor.motivo}
               </p>
             </div>
@@ -647,6 +654,7 @@ export function Hoje() {
           objetivos={estado.objetivos}
           contribuicoes={contribuicoesTarefaSelecionada}
           aoEditarTitulo={editarTituloTarefa}
+          aoEditarDataPlanejada={definirDataPlanejadaTarefa}
           aoEditarLink={definirLinkTarefa}
           aoAlterarPrioridade={definirPrioridadeTarefa}
           aoConectar={conectarTarefaAoObjetivo}

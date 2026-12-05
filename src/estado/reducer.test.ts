@@ -2261,4 +2261,30 @@ describe('estadoReducer — links e ícone personalizado (#37)', () => {
     });
     expect(limpo.tarefas[0]?.link).toBeNull();
   });
+
+  it('DEFINIR_DATA_PLANEJADA_TAREFA atualiza data válida, permite limpar para null e ignora datas inválidas', () => {
+    const comTarefa = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_TAREFA_LIVRE',
+      payload: { idTarefa: 'tar-1', titulo: 'Revisar PR' },
+    });
+    expect(comTarefa.tarefas[0]?.dataPlanejada).toBeNull();
+
+    const agendada = estadoReducer(comTarefa, {
+      type: 'DEFINIR_DATA_PLANEJADA_TAREFA',
+      payload: { tarefaId: 'tar-1', dataPlanejada: '2026-12-10' },
+    });
+    expect(agendada.tarefas[0]?.dataPlanejada).toBe('2026-12-10');
+
+    const recusada = estadoReducer(agendada, {
+      type: 'DEFINIR_DATA_PLANEJADA_TAREFA',
+      payload: { tarefaId: 'tar-1', dataPlanejada: '2026-02-30' },
+    });
+    expect(recusada).toBe(agendada);
+
+    const limpa = estadoReducer(agendada, {
+      type: 'DEFINIR_DATA_PLANEJADA_TAREFA',
+      payload: { tarefaId: 'tar-1', dataPlanejada: null },
+    });
+    expect(limpa.tarefas[0]?.dataPlanejada).toBeNull();
+  });
 });

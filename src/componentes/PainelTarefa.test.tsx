@@ -289,4 +289,47 @@ describe('PainelTarefa (T26)', () => {
       'https://example.com/aula-4',
     );
   });
+
+  it('permite alterar e limpar a data planejada da tarefa pelo PainelTarefa', async () => {
+    const user = userEvent.setup();
+    const aoEditarDataPlanejada = vi.fn();
+
+    render(
+      <PainelTarefa
+        tarefa={criarTarefa({
+          id: 'tar-data',
+          objetivoId: 'obj-a',
+          titulo: 'Ler capítulo 5',
+          dataPlanejada: '2026-12-08',
+        })}
+        objetivo={criarObjetivo('obj-a', 'Livro')}
+        aoEditarTitulo={vi.fn()}
+        aoEditarDataPlanejada={aoEditarDataPlanejada}
+        aoConcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    const campoData = screen.getByLabelText(
+      /Data planejada \(opcional\)/i,
+    ) as HTMLInputElement;
+    expect(campoData.value).toBe('2026-12-08');
+
+    await user.clear(campoData);
+    await user.type(campoData, '2026-12-15');
+    await user.click(
+      screen.getByRole('button', { name: /Salvar alterações/i }),
+    );
+    expect(aoEditarDataPlanejada).toHaveBeenCalledWith(
+      'tar-data',
+      '2026-12-15',
+    );
+
+    await user.click(screen.getByRole('button', { name: /Limpar data/i }));
+    expect(campoData.value).toBe('');
+    await user.click(
+      screen.getByRole('button', { name: /Salvar alterações/i }),
+    );
+    expect(aoEditarDataPlanejada).toHaveBeenLastCalledWith('tar-data', null);
+  });
 });
