@@ -3610,5 +3610,30 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     expect(
       destaque.querySelector('[data-avatar-padrao="tarefa"]'),
     ).not.toBeNull();
+
+    // Escolher "Sem ícone" na tarefa oculta o ícone no Hoje e no Mapa e persiste no storage
+    await user.click(
+      within(listaHoje).getByRole('button', { name: /^Ler capítulo 1/i }),
+    );
+    const painelHoje = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    await user.click(
+      within(painelHoje).getByRole('button', { name: /Sem ícone/i }),
+    );
+    await user.click(
+      within(painelHoje).getByRole('button', { name: /Salvar alterações/i }),
+    );
+
+    expect(listaHoje.querySelector('[data-avatar-padrao="tarefa"]')).toBeNull();
+    expect(destaque.querySelector('[data-avatar-padrao="tarefa"]')).toBeNull();
+
+    await user.click(within(nav).getByRole('link', { name: /Mapa/i }));
+    const noTarefaSemIcone = screen.getByRole('button', {
+      name: /Ler capítulo 1/i,
+    });
+    expect(
+      noTarefaSemIcone.querySelector('[data-avatar-padrao="tarefa"]'),
+    ).toBeNull();
   });
 });

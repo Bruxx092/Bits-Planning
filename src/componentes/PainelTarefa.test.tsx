@@ -395,5 +395,27 @@ describe('PainelTarefa (T26)', () => {
       screen.getByRole('button', { name: /Salvar alterações/i }),
     );
     expect(aoEditarIcone).toHaveBeenLastCalledWith('tar-icone', null);
+
+    rerender(
+      <PainelTarefa
+        tarefa={criarTarefa({
+          id: 'tar-icone',
+          titulo: 'Estudar Docker',
+          iconeDataUrl: null,
+        })}
+        objetivo={null}
+        aoEditarTitulo={vi.fn()}
+        aoEditarIcone={aoEditarIcone}
+        processarIcone={processarIcone}
+        aoConcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Sem ícone/i }));
+    await user.click(
+      screen.getByRole('button', { name: /Salvar alterações/i }),
+    );
+    expect(aoEditarIcone).toHaveBeenLastCalledWith('tar-icone', 'nenhum');
   });
 });
