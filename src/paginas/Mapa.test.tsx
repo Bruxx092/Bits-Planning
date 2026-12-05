@@ -3444,4 +3444,80 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     const listaHoje = screen.getByRole('list', { name: /Tarefas de hoje/i });
     expect(within(listaHoje).getByText('Escrever docs')).toBeTruthy();
   });
+
+  it('exibe ícone personalizado da tarefa no nó do Mapa, no PainelTarefa e na tela Hoje', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const prazo = dataDaquiADias(5);
+    const pngTarefa =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Backend',
+            paiId: null,
+            prioridade: 'media',
+            recompensa: null,
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-1',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Configurar banco',
+            dataPlanejada: hoje,
+            prioridade: 'media',
+            link: null,
+            iconeDataUrl: pngTarefa,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: {
+          posicoes: {
+            'obj:obj-1': { x: 0, y: 0 },
+            'tar:tar-1': { x: 320, y: 0 },
+          },
+        },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    // Ícone personalizado aparece no NoTarefa no Mapa
+    const botaoTarefa = screen.getByRole('button', {
+      name: /Configurar banco/i,
+    });
+    expect(botaoTarefa.querySelector(`img[src="${pngTarefa}"]`)).not.toBeNull();
+
+    // Ícone aparece também na lista Hoje e na Próxima melhor tarefa
+    const nav = screen.getByRole('navigation', { name: /Navegação principal/i });
+    await user.click(within(nav).getByRole('link', { name: /Hoje/i }));
+
+    const listaHoje = screen.getByRole('list', { name: /Tarefas de hoje/i });
+    expect(listaHoje.querySelector(`img[src="${pngTarefa}"]`)).not.toBeNull();
+
+    const destaque = screen.getByRole('region', {
+      name: /Próxima melhor tarefa/i,
+    });
+    expect(destaque.querySelector(`img[src="${pngTarefa}"]`)).not.toBeNull();
+  });
 });
