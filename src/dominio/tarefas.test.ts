@@ -16,6 +16,8 @@ function criarObjetivoBase(sobrescritas: Partial<Objetivo> = {}): Objetivo {
     paiId: null,
     prioridade: 'media',
     recompensa: null,
+    link: null,
+    iconeDataUrl: null,
     nomeUnidade: 'Tarefa',
     primeiraUnidade: 1,
     ultimaUnidade: 24,
@@ -46,6 +48,7 @@ describe('gerarTarefas', () => {
       titulo: 'Tarefa 1',
       dataPlanejada: '2026-11-24',
       prioridade: 'media',
+      link: null,
       status: 'pendente',
       concluidaEm: null,
     });
@@ -57,6 +60,7 @@ describe('gerarTarefas', () => {
       titulo: 'Tarefa 24',
       dataPlanejada: '2026-12-05',
       prioridade: 'media',
+      link: null,
       status: 'pendente',
       concluidaEm: null,
     });
@@ -220,6 +224,7 @@ function criarTarefaBase(sobrescritas: Partial<Tarefa> = {}): Tarefa {
     titulo: 'Tarefa 1',
     dataPlanejada: '2026-11-28',
     prioridade: 'media',
+    link: null,
     status: 'pendente',
     concluidaEm: null,
     ...sobrescritas,
