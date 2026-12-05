@@ -280,7 +280,6 @@ export function PainelTarefa({
               iconeDataUrl={tarefa.iconeDataUrl}
               variantePadrao="tarefa"
               tamanho="sm"
-              somentePersonalizado
             />
             <h3 className="min-w-0 flex-1 break-words text-base font-semibold tracking-[-0.015em] text-text">
               {tarefa.titulo}

@@ -129,7 +129,6 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
             iconeDataUrl={tarefa.iconeDataUrl}
             variantePadrao="tarefa"
             tamanho="xs"
-            somentePersonalizado
           />
           <span
             className={`min-w-0 flex-1 truncate text-sm font-medium leading-snug ${

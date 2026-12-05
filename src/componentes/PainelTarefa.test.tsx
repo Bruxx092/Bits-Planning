@@ -171,7 +171,9 @@ describe('PainelTarefa (T26)', () => {
     );
 
     expect(
-      screen.getByText(/Esta tarefa vale 4,2% do objetivo e 2,5% da meta/i),
+      screen.getByText(
+        /Esta tarefa vale 4,2% de Objetivo A e 2,5% da meta Carreira/i,
+      ),
     ).toBeTruthy();
   });
 

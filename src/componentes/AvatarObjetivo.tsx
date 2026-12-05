@@ -9,7 +9,6 @@ interface AvatarObjetivoProps {
   readonly ehMeta?: boolean;
   readonly variantePadrao?: VarianteAvatarPadrao;
   readonly tamanho?: 'xs' | 'sm' | 'md';
-  readonly somentePersonalizado?: boolean;
 }
 
 export function AvatarObjetivo({
@@ -17,7 +16,6 @@ export function AvatarObjetivo({
   ehMeta = false,
   variantePadrao,
   tamanho = 'sm',
-  somentePersonalizado = false,
 }: AvatarObjetivoProps) {
   const [urlComErro, setUrlComErro] = useState<string | null>(null);
 
@@ -52,14 +50,11 @@ export function AvatarObjetivo({
     );
   }
 
-  if (somentePersonalizado) {
-    return null;
-  }
-
   const variante = variantePadrao ?? (ehMeta ? 'meta' : 'objetivo');
 
   return (
     <span
+      data-avatar-padrao={variante}
       className={`inline-flex ${classeTamanho} shrink-0 items-center justify-center rounded-pill bg-fill-subtle text-text-2`}
       aria-hidden="true"
     >
