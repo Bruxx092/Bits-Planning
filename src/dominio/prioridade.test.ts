@@ -568,7 +568,7 @@ describe('priorizacao das tarefas de Hoje', () => {
     expect(proxima?.tarefa.id).toBe('t-a2');
     expect(proxima?.item.objetivoId).toBe('obj-a');
     expect(proxima?.motivo).toBe(
-      'prioridade alta, precisa de 2 tarefas por dia',
+      'objetivo com prioridade alta, precisa de 2 tarefas por dia',
     );
   });
 
@@ -632,7 +632,7 @@ describe('priorizacao das tarefas de Hoje', () => {
     const proxima = escolherProximaMelhorTarefa(ordenadas, alocacao);
     expect(proxima?.tarefa.id).toBe('t-alta');
     expect(proxima?.motivo).toBe(
-      'prioridade média, precisa de 2 tarefas por dia; tarefa de prioridade alta',
+      'tarefa de prioridade alta · objetivo com prioridade média, precisa de 2 tarefas por dia',
     );
   });
 
