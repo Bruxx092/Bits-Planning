@@ -20,6 +20,12 @@
 
 ---
 
+## Aplicação publicada
+
+- **Produção (Vercel):** https://bits-planning.vercel.app
+
+A aplicação é publicada como SPA estática na Vercel (origem própria para o `localStorage` e rotas via `HashRouter`: `#/`, `#/hoje` e `#/ajustes`), com as variáveis públicas definidas em `.env.example` configuradas diretamente no painel da Vercel (`VITE_APP_BASE=/`, `VITE_STORAGE_KEY=bits-planning` e `VITE_LIMITE_DIARIO_TAREFAS_PADRAO=6`), sem alterar o código-fonte.
+
 ## Como rodar localmente
 
 Requisitos: Node.js 22+ e npm.
