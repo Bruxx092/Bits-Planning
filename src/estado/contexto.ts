@@ -47,6 +47,8 @@ export interface EntradaCriarObjetivo {
   readonly paiId?: string | null;
   readonly prioridade?: NivelPrioridade;
   readonly recompensa?: string | null;
+  readonly link?: string | null;
+  readonly iconeDataUrl?: string | null;
   readonly plano: PlanoInicialObjetivo;
   readonly prazo: DataLocal;
   readonly diasAtivos?: readonly DiaDaSemana[];
@@ -58,6 +60,8 @@ export interface EntradaEditarObjetivo {
   readonly paiId?: string | null;
   readonly prioridade?: NivelPrioridade;
   readonly recompensa?: string | null;
+  readonly link?: string | null;
+  readonly iconeDataUrl?: string | null;
   readonly prazo: DataLocal;
   readonly diasAtivos: readonly DiaDaSemana[];
 }
@@ -95,6 +99,8 @@ export interface FeedbackAtivo {
 export interface ValorAppContext {
   readonly estado: EstadoApp;
   readonly feedback: FeedbackAtivo;
+  readonly erroArmazenamento: string | null;
+  readonly dispensarErroArmazenamento: () => void;
   readonly criarObjetivo: (entrada: EntradaCriarObjetivo) => void;
   readonly editarObjetivo: (entrada: EntradaEditarObjetivo) => void;
   readonly definirPaiObjetivo: (
@@ -115,6 +121,7 @@ export interface ValorAppContext {
     titulo?: string,
   ) => string;
   readonly editarTituloTarefa: (tarefaId: string, titulo: string) => void;
+  readonly definirLinkTarefa: (tarefaId: string, link: string | null) => void;
   readonly definirPrioridadeTarefa: (
     tarefaId: string,
     prioridade: NivelPrioridade,

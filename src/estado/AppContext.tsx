@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import type { ReactNode } from 'react';
 import { carregarEstado, salvarEstado } from '../dados/armazenamento';
 import { formatarDataLocal } from '../dominio/datas';
@@ -44,6 +51,9 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     }),
   );
   const estadoAnteriorRef = useRef(estado);
+  const [erroArmazenamento, setErroArmazenamento] = useState<string | null>(
+    null,
+  );
 
   const dispatch = useCallback((acao: AcaoApp, eventoId?: string) => {
     dispatchProvider({
@@ -60,8 +70,29 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     }
 
     estadoAnteriorRef.current = estado;
-    salvarEstado(estado);
+    const salvou = salvarEstado(estado);
+    let ativo = true;
+    queueMicrotask(() => {
+      if (!ativo) {
+        return;
+      }
+      if (!salvou) {
+        setErroArmazenamento(
+          'Não foi possível salvar no navegador (espaço local esgotado ou bloqueado). Remova alguma imagem personalizada ou dados antigos para liberar espaço.',
+        );
+      } else {
+        setErroArmazenamento((atual) => (atual !== null ? null : atual));
+      }
+    });
+
+    return () => {
+      ativo = false;
+    };
   }, [estado]);
+
+  const dispensarErroArmazenamento = useCallback(() => {
+    setErroArmazenamento(null);
+  }, []);
 
   const criarObjetivo = useCallback(
     (entrada: EntradaCriarObjetivo) => {
@@ -74,6 +105,8 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
           paiId: entrada.paiId,
           prioridade: entrada.prioridade,
           recompensa: entrada.recompensa,
+          link: entrada.link,
+          iconeDataUrl: entrada.iconeDataUrl,
           plano: entrada.plano,
           prazo: entrada.prazo,
           diasAtivos: entrada.diasAtivos,
@@ -272,6 +305,19 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
         payload: {
           tarefaId,
           titulo,
+        },
+      });
+    },
+    [dispatch],
+  );
+
+  const definirLinkTarefa = useCallback(
+    (tarefaId: string, link: string | null) => {
+      dispatch({
+        type: 'DEFINIR_LINK_TAREFA',
+        payload: {
+          tarefaId,
+          link,
         },
       });
     },
@@ -565,6 +611,8 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     () => ({
       estado,
       feedback,
+      erroArmazenamento,
+      dispensarErroArmazenamento,
       criarObjetivo,
       editarObjetivo,
       definirPaiObjetivo,
@@ -579,6 +627,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       criarTarefaLivre,
       criarTarefaNoObjetivo,
       editarTituloTarefa,
+      definirLinkTarefa,
       definirPrioridadeTarefa,
       definirPrioridadeTarefas,
       conectarTarefaAoObjetivo,
@@ -604,6 +653,8 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     [
       estado,
       feedback,
+      erroArmazenamento,
+      dispensarErroArmazenamento,
       criarObjetivo,
       editarObjetivo,
       definirPaiObjetivo,
@@ -618,6 +669,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       criarTarefaLivre,
       criarTarefaNoObjetivo,
       editarTituloTarefa,
+      definirLinkTarefa,
       definirPrioridadeTarefa,
       definirPrioridadeTarefas,
       conectarTarefaAoObjetivo,
