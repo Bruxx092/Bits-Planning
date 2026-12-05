@@ -16,22 +16,22 @@ const CONFIG_URGENCIA: Readonly<
   >
 > = {
   critica: {
-    rotulo: 'Crítica',
+    rotulo: 'Prazo crítico',
     classePilula: 'border-late-border bg-late-bg text-late-text',
     classeIcone: 'text-late-icon',
   },
   alta: {
-    rotulo: 'Alta',
+    rotulo: 'Prazo apertado',
     classePilula: 'border-priority-border bg-priority-bg text-priority-text',
     classeIcone: 'text-priority-icon',
   },
   media: {
-    rotulo: 'Média',
+    rotulo: 'Ritmo moderado',
     classePilula: 'border-border bg-fill-subtle text-text',
     classeIcone: 'text-text-2',
   },
   baixa: {
-    rotulo: 'Baixa',
+    rotulo: 'Prazo folgado',
     classePilula: 'border-border bg-canvas text-text-2',
     classeIcone: 'text-text-2',
   },

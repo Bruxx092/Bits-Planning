@@ -11,18 +11,26 @@ import {
   TrendingUp,
   Unlink,
 } from 'lucide-react';
-import { formatarDataExibicao } from '../dominio/datas';
+import { ehDataLocalValida, formatarDataExibicao } from '../dominio/datas';
 import type { ContribuicaoAncestral } from '../dominio/hierarquia';
 import {
   mensagemErroLink,
   rotuloCurtoDoLink,
   validarLink,
 } from '../dominio/links';
-import type { NivelPrioridade, Objetivo, Tarefa } from '../dominio/tipos';
+import type {
+  DataLocal,
+  NivelPrioridade,
+  Objetivo,
+  Tarefa,
+} from '../dominio/tipos';
 import type { ResultadoConexaoTarefa } from '../estado/contexto';
+import { AvatarObjetivo } from './AvatarObjetivo';
 import { formatarFraseContribuicao } from './formatadoresHierarquia';
+import type { ResultadoProcessamentoIcone } from './imagemIcone';
 import { mensagemFalhaConexaoTarefa } from './mensagensConexao';
 import { PainelLateral } from './PainelLateral';
+import { SeletorIconeObjetivo } from './SeletorIconeObjetivo';
 import { SeletorPrioridade } from './SeletorPrioridade';
 import { SeloPrioridade } from './SeloPrioridade';
 
@@ -32,7 +40,18 @@ interface PainelTarefaProps {
   readonly objetivos?: readonly Objetivo[];
   readonly contribuicoes?: readonly ContribuicaoAncestral[];
   readonly aoEditarTitulo?: (tarefaId: string, titulo: string) => void;
+  readonly aoEditarDataPlanejada?: (
+    tarefaId: string,
+    dataPlanejada: DataLocal | null,
+  ) => void;
   readonly aoEditarLink?: (tarefaId: string, link: string | null) => void;
+  readonly aoEditarIcone?: (
+    tarefaId: string,
+    iconeDataUrl: string | null,
+  ) => void;
+  readonly processarIcone?: (
+    arquivo: File,
+  ) => Promise<ResultadoProcessamentoIcone>;
   readonly aoAlterarPrioridade?: (
     tarefaId: string,
     prioridade: NivelPrioridade,
@@ -54,7 +73,10 @@ export function PainelTarefa({
   objetivos,
   contribuicoes = [],
   aoEditarTitulo,
+  aoEditarDataPlanejada,
   aoEditarLink,
+  aoEditarIcone,
+  processarIcone,
   aoAlterarPrioridade,
   aoConectar,
   aoDesconectar,
@@ -67,13 +89,27 @@ export function PainelTarefa({
   const fraseContribuicao = formatarFraseContribuicao(contribuicoes);
   const podeEditarVinculo = Boolean(objetivos && (aoConectar || aoDesconectar));
   const podeEditar = Boolean(
-    aoEditarTitulo || aoEditarLink || podeEditarVinculo,
+    aoEditarTitulo ||
+      aoEditarDataPlanejada ||
+      aoEditarLink ||
+      aoEditarIcone ||
+      podeEditarVinculo,
   );
 
   const [titulo, setTitulo] = useState(tarefa.titulo);
   const [tituloAnterior, setTituloAnterior] = useState(tarefa.titulo);
+  const [dataPlanejada, setDataPlanejada] = useState(
+    tarefa.dataPlanejada ?? '',
+  );
+  const [dataAnterior, setDataAnterior] = useState(tarefa.dataPlanejada);
   const [link, setLink] = useState(tarefa.link ?? '');
   const [linkAnterior, setLinkAnterior] = useState(tarefa.link);
+  const [iconeDataUrl, setIconeDataUrl] = useState<string | null>(
+    tarefa.iconeDataUrl,
+  );
+  const [iconeAnterior, setIconeAnterior] = useState<string | null>(
+    tarefa.iconeDataUrl,
+  );
   const [objetivoSelecionadoId, setObjetivoSelecionadoId] = useState(
     tarefa.objetivoId ?? '',
   );
@@ -88,9 +124,17 @@ export function PainelTarefa({
     setTituloAnterior(tarefa.titulo);
     setTitulo(tarefa.titulo);
   }
+  if (tarefa.dataPlanejada !== dataAnterior) {
+    setDataAnterior(tarefa.dataPlanejada);
+    setDataPlanejada(tarefa.dataPlanejada ?? '');
+  }
   if (tarefa.link !== linkAnterior) {
     setLinkAnterior(tarefa.link);
     setLink(tarefa.link ?? '');
+  }
+  if (tarefa.iconeDataUrl !== iconeAnterior) {
+    setIconeAnterior(tarefa.iconeDataUrl);
+    setIconeDataUrl(tarefa.iconeDataUrl);
   }
   if (tarefa.objetivoId !== objetivoAnteriorId) {
     setObjetivoAnteriorId(tarefa.objetivoId);
@@ -132,6 +176,18 @@ export function PainelTarefa({
       return;
     }
 
+    const dataLimpa = dataPlanejada.trim();
+    const proximaData: DataLocal | null =
+      dataLimpa.length > 0 ? dataLimpa : null;
+    if (
+      aoEditarDataPlanejada &&
+      proximaData !== null &&
+      !ehDataLocalValida(proximaData)
+    ) {
+      setErro('Informe uma data planejada válida.');
+      return;
+    }
+
     const resultadoLink = aoEditarLink ? validarLink(link) : null;
     if (resultadoLink && !resultadoLink.ok) {
       setErro(mensagemErroLink(resultadoLink.motivo));
@@ -159,6 +215,13 @@ export function PainelTarefa({
       aoEditarTitulo?.(tarefa.id, tituloLimpo);
     }
 
+    const mudouData =
+      aoEditarDataPlanejada !== undefined &&
+      proximaData !== tarefa.dataPlanejada;
+    if (mudouData) {
+      aoEditarDataPlanejada(tarefa.id, proximaData);
+    }
+
     if (
       aoEditarLink &&
       resultadoLink &&
@@ -168,7 +231,11 @@ export function PainelTarefa({
       aoEditarLink(tarefa.id, resultadoLink.link);
     }
 
-    if (mudouVinculo && proximoObjetivoId !== null) {
+    if (aoEditarIcone && iconeDataUrl !== tarefa.iconeDataUrl) {
+      aoEditarIcone(tarefa.id, iconeDataUrl);
+    }
+
+    if (mudouVinculo && proximoObjetivoId !== null && !mudouData) {
       setAviso(
         'Tarefa vinculada ao objetivo. Use Distribuir no objetivo para agendar a data.',
       );
@@ -193,6 +260,7 @@ export function PainelTarefa({
     }
 
     setObjetivoSelecionadoId('');
+    setDataPlanejada('');
     setAviso('Tarefa desligada do objetivo.');
   }
 
@@ -207,9 +275,16 @@ export function PainelTarefa({
     >
       <div className="flex flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-4 sm:p-5">
         <div>
-          <h3 className="break-words text-base font-semibold tracking-[-0.015em] text-text">
-            {tarefa.titulo}
-          </h3>
+          <div className="flex items-center gap-3">
+            <AvatarObjetivo
+              iconeDataUrl={tarefa.iconeDataUrl}
+              variantePadrao="tarefa"
+              tamanho="sm"
+            />
+            <h3 className="min-w-0 flex-1 break-words text-base font-semibold tracking-[-0.015em] text-text">
+              {tarefa.titulo}
+            </h3>
+          </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {feita ? (
@@ -364,6 +439,43 @@ export function PainelTarefa({
               />
             </div>
 
+            {aoEditarDataPlanejada && (
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="painel-tarefa-data"
+                  className="text-xs font-medium text-text-2"
+                >
+                  Data planejada (opcional)
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="painel-tarefa-data"
+                    type="date"
+                    value={dataPlanejada}
+                    onChange={(evento) => {
+                      setDataPlanejada(evento.target.value);
+                      setErro(null);
+                      setAviso(null);
+                    }}
+                    className="min-h-[44px] min-w-0 flex-1 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text tabular-nums transition-shadow focus:border-focus focus:shadow-[0_0_0_3px_var(--focus-halo)] focus:outline-none"
+                  />
+                  {dataPlanejada.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDataPlanejada('');
+                        setErro(null);
+                        setAviso(null);
+                      }}
+                      className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center rounded-row border-[length:var(--hairline)] border-border bg-surface px-3 text-xs font-medium text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
+                    >
+                      Limpar data
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
             {aoEditarLink && (
               <div className="flex flex-col gap-1.5">
                 <label
@@ -385,6 +497,21 @@ export function PainelTarefa({
                   className="min-h-[44px] w-full rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text placeholder:text-text-3 transition-shadow focus:border-focus focus:shadow-[0_0_0_3px_var(--focus-halo)] focus:outline-none"
                 />
               </div>
+            )}
+
+            {aoEditarIcone && (
+              <SeletorIconeObjetivo
+                idInput="painel-tarefa-icone"
+                rotulo="Ícone da tarefa (opcional)"
+                variantePadrao="tarefa"
+                iconeDataUrl={iconeDataUrl}
+                aoAlterar={(novoIcone) => {
+                  setIconeDataUrl(novoIcone);
+                  setErro(null);
+                  setAviso(null);
+                }}
+                processarArquivo={processarIcone}
+              />
             )}
 
             {podeEditarVinculo && objetivos && (

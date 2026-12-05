@@ -1,19 +1,49 @@
 import { useState } from 'react';
-import { Layers, Target } from 'lucide-react';
-import { ehIconeDataUrlValido } from '../dominio/links';
+import { Ban, CheckSquare, Layers, Target } from 'lucide-react';
+import { ehIconeDataUrlValido, ICONE_NENHUM } from '../dominio/links';
+
+export type VarianteAvatarPadrao = 'objetivo' | 'meta' | 'tarefa';
 
 interface AvatarObjetivoProps {
   readonly iconeDataUrl: string | null;
   readonly ehMeta?: boolean;
-  readonly tamanho?: 'sm' | 'md';
+  readonly variantePadrao?: VarianteAvatarPadrao;
+  readonly tamanho?: 'xs' | 'sm' | 'md';
+  readonly mostrarPlaceholderSemIcone?: boolean;
 }
 
 export function AvatarObjetivo({
   iconeDataUrl,
   ehMeta = false,
+  variantePadrao,
   tamanho = 'sm',
+  mostrarPlaceholderSemIcone = false,
 }: AvatarObjetivoProps) {
   const [urlComErro, setUrlComErro] = useState<string | null>(null);
+
+  const classeTamanho =
+    tamanho === 'md'
+      ? 'h-12 w-12'
+      : tamanho === 'xs'
+        ? 'h-7 w-7'
+        : 'h-9 w-9';
+  const tamanhoIcone = tamanho === 'md' ? 20 : tamanho === 'xs' ? 14 : 16;
+
+  if (iconeDataUrl === ICONE_NENHUM) {
+    if (!mostrarPlaceholderSemIcone) {
+      return null;
+    }
+
+    return (
+      <span
+        data-avatar-padrao="nenhum"
+        className={`inline-flex ${classeTamanho} shrink-0 items-center justify-center rounded-pill border border-dashed border-border bg-canvas text-text-3`}
+        aria-hidden="true"
+      >
+        <Ban size={tamanhoIcone} strokeWidth={1.5} />
+      </span>
+    );
+  }
 
   const urlValida =
     iconeDataUrl !== null &&
@@ -21,9 +51,6 @@ export function AvatarObjetivo({
     ehIconeDataUrlValido(iconeDataUrl)
       ? iconeDataUrl
       : null;
-
-  const classeTamanho = tamanho === 'md' ? 'h-12 w-12' : 'h-9 w-9';
-  const tamanhoIcone = tamanho === 'md' ? 20 : 16;
 
   if (urlValida !== null) {
     return (
@@ -41,13 +68,18 @@ export function AvatarObjetivo({
     );
   }
 
+  const variante = variantePadrao ?? (ehMeta ? 'meta' : 'objetivo');
+
   return (
     <span
+      data-avatar-padrao={variante}
       className={`inline-flex ${classeTamanho} shrink-0 items-center justify-center rounded-pill bg-fill-subtle text-text-2`}
       aria-hidden="true"
     >
-      {ehMeta ? (
+      {variante === 'meta' ? (
         <Layers size={tamanhoIcone} strokeWidth={1.5} />
+      ) : variante === 'tarefa' ? (
+        <CheckSquare size={tamanhoIcone} strokeWidth={1.5} />
       ) : (
         <Target size={tamanhoIcone} strokeWidth={1.5} />
       )}

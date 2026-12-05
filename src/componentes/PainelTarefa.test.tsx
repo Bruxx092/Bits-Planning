@@ -38,6 +38,7 @@ function criarTarefa(parcial: Partial<Tarefa> = {}): Tarefa {
     dataPlanejada: null,
     prioridade: 'media',
     link: null,
+    iconeDataUrl: null,
     status: 'pendente',
     concluidaEm: null,
     ...parcial,
@@ -170,7 +171,9 @@ describe('PainelTarefa (T26)', () => {
     );
 
     expect(
-      screen.getByText(/Esta tarefa vale 4,2% do objetivo e 2,5% da meta/i),
+      screen.getByText(
+        /Esta tarefa vale 4,2% de Objetivo A e 2,5% da meta Carreira/i,
+      ),
     ).toBeTruthy();
   });
 
@@ -288,5 +291,131 @@ describe('PainelTarefa (T26)', () => {
       'tar-link',
       'https://example.com/aula-4',
     );
+  });
+
+  it('permite alterar e limpar a data planejada da tarefa pelo PainelTarefa', async () => {
+    const user = userEvent.setup();
+    const aoEditarDataPlanejada = vi.fn();
+
+    render(
+      <PainelTarefa
+        tarefa={criarTarefa({
+          id: 'tar-data',
+          objetivoId: 'obj-a',
+          titulo: 'Ler capítulo 5',
+          dataPlanejada: '2026-12-08',
+        })}
+        objetivo={criarObjetivo('obj-a', 'Livro')}
+        aoEditarTitulo={vi.fn()}
+        aoEditarDataPlanejada={aoEditarDataPlanejada}
+        aoConcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    const campoData = screen.getByLabelText(
+      /Data planejada \(opcional\)/i,
+    ) as HTMLInputElement;
+    expect(campoData.value).toBe('2026-12-08');
+
+    await user.clear(campoData);
+    await user.type(campoData, '2026-12-15');
+    await user.click(
+      screen.getByRole('button', { name: /Salvar alterações/i }),
+    );
+    expect(aoEditarDataPlanejada).toHaveBeenCalledWith(
+      'tar-data',
+      '2026-12-15',
+    );
+
+    await user.click(screen.getByRole('button', { name: /Limpar data/i }));
+    expect(campoData.value).toBe('');
+    await user.click(
+      screen.getByRole('button', { name: /Salvar alterações/i }),
+    );
+    expect(aoEditarDataPlanejada).toHaveBeenLastCalledWith('tar-data', null);
+  });
+
+  it('permite anexar e remover ícone personalizado da tarefa pelo PainelTarefa', async () => {
+    const user = userEvent.setup();
+    const aoEditarIcone = vi.fn();
+    const pngValido =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    const processarIcone = vi
+      .fn()
+      .mockResolvedValue({ ok: true as const, dataUrl: pngValido });
+
+    const { rerender } = render(
+      <PainelTarefa
+        tarefa={criarTarefa({
+          id: 'tar-icone',
+          titulo: 'Estudar Docker',
+        })}
+        objetivo={null}
+        aoEditarTitulo={vi.fn()}
+        aoEditarIcone={aoEditarIcone}
+        processarIcone={processarIcone}
+        aoConcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    const inputArquivo = screen.getByLabelText(/Ícone da tarefa/i);
+    const arquivo = new File(['png'], 'docker.png', { type: 'image/png' });
+    await user.upload(inputArquivo, arquivo);
+
+    expect(processarIcone).toHaveBeenCalledWith(arquivo);
+    expect(
+      screen.getByRole('button', { name: /Remover imagem/i }),
+    ).toBeDefined();
+
+    await user.click(
+      screen.getByRole('button', { name: /Salvar alterações/i }),
+    );
+    expect(aoEditarIcone).toHaveBeenCalledWith('tar-icone', pngValido);
+
+    rerender(
+      <PainelTarefa
+        tarefa={criarTarefa({
+          id: 'tar-icone',
+          titulo: 'Estudar Docker',
+          iconeDataUrl: pngValido,
+        })}
+        objetivo={null}
+        aoEditarTitulo={vi.fn()}
+        aoEditarIcone={aoEditarIcone}
+        processarIcone={processarIcone}
+        aoConcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Remover imagem/i }));
+    await user.click(
+      screen.getByRole('button', { name: /Salvar alterações/i }),
+    );
+    expect(aoEditarIcone).toHaveBeenLastCalledWith('tar-icone', null);
+
+    rerender(
+      <PainelTarefa
+        tarefa={criarTarefa({
+          id: 'tar-icone',
+          titulo: 'Estudar Docker',
+          iconeDataUrl: null,
+        })}
+        objetivo={null}
+        aoEditarTitulo={vi.fn()}
+        aoEditarIcone={aoEditarIcone}
+        processarIcone={processarIcone}
+        aoConcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Sem ícone/i }));
+    await user.click(
+      screen.getByRole('button', { name: /Salvar alterações/i }),
+    );
+    expect(aoEditarIcone).toHaveBeenLastCalledWith('tar-icone', 'nenhum');
   });
 });
