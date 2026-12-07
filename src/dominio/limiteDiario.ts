@@ -93,6 +93,23 @@ export function contarTarefasPendentesPorDia({
   return contagem;
 }
 
+export function extrairDatasPendentesDoObjetivo(
+  tarefas: readonly Pick<Tarefa, 'objetivoId' | 'status' | 'dataPlanejada'>[],
+  objetivoId: string,
+): DataLocal[] {
+  const datas: DataLocal[] = [];
+  for (const tarefa of tarefas) {
+    if (
+      tarefa.objetivoId === objetivoId &&
+      tarefa.status === 'pendente' &&
+      tarefa.dataPlanejada !== null
+    ) {
+      datas.push(tarefa.dataPlanejada);
+    }
+  }
+  return datas;
+}
+
 export function verificarLimiteAoPlanejarDatas({
   objetivos,
   tarefas,

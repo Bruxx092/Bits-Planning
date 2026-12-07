@@ -1,20 +1,11 @@
-import { distribuirTarefas, type DistribuicaoDia } from './distribuicao';
+import { distribuirTarefas, expandirDistribuicao } from './distribuicao';
 import {
+  extrairDatasPendentesDoObjetivo,
   verificarLimiteAoPlanejarDatas,
   type ViolacaoLimiteDiario,
 } from './limiteDiario';
 import { PRIORIDADE_PADRAO } from './prioridade';
 import type { DataLocal, Objetivo, Tarefa } from './tipos';
-
-function expandirDatas(distribuicao: readonly DistribuicaoDia[]): DataLocal[] {
-  const datasExpandidas: DataLocal[] = [];
-  for (const item of distribuicao) {
-    for (let i = 0; i < item.quantidade; i += 1) {
-      datasExpandidas.push(item.data);
-    }
-  }
-  return datasExpandidas;
-}
 
 export function gerarTarefas(
   objetivo: Objetivo,
@@ -52,7 +43,7 @@ export function gerarTarefas(
     diasAtivos: objetivo.diasAtivos,
   });
 
-  const datasExpandidas = expandirDatas(distribuicao);
+  const datasExpandidas = expandirDistribuicao(distribuicao);
 
   const nomeLimpo = objetivo.nomeUnidade?.trim() ?? '';
   const prefixo = nomeLimpo.length > 0 ? nomeLimpo : 'Tarefa';
@@ -194,14 +185,10 @@ export function replanejarAtrasadas(
     try {
       const proximasTarefas = replanejar(objetivo, tarefasAtuais, hoje);
       if (limiteDiario !== undefined) {
-        const novasDatas = proximasTarefas
-          .filter(
-            (tarefa) =>
-              tarefa.objetivoId === objetivo.id &&
-              tarefa.status === 'pendente' &&
-              tarefa.dataPlanejada !== null,
-          )
-          .map((tarefa) => tarefa.dataPlanejada as DataLocal);
+        const novasDatas = extrairDatasPendentesDoObjetivo(
+          proximasTarefas,
+          objetivo.id,
+        );
 
         const verificacao = verificarLimiteAoPlanejarDatas({
           objetivos,
@@ -272,7 +259,7 @@ export function replanejar(
     diasAtivos: objetivo.diasAtivos,
   });
 
-  const datasExpandidas = expandirDatas(distribuicao);
+  const datasExpandidas = expandirDistribuicao(distribuicao);
   const novaDataPorId = new Map<string, DataLocal>();
   filaPendentes.forEach((tarefa, indice) => {
     const novaData = datasExpandidas[indice];
