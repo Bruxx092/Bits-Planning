@@ -49,3 +49,15 @@ export function distribuirTarefas({
     }))
     .filter((item) => item.quantidade > 0);
 }
+
+export function expandirDistribuicao(
+  distribuicao: readonly DistribuicaoDia[],
+): DataLocal[] {
+  const datasExpandidas: DataLocal[] = [];
+  for (const item of distribuicao) {
+    for (let i = 0; i < item.quantidade; i += 1) {
+      datasExpandidas.push(item.data);
+    }
+  }
+  return datasExpandidas;
+}

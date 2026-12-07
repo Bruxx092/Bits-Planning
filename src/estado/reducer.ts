@@ -13,6 +13,11 @@ import {
   progressoAgregado,
 } from '../dominio/hierarquia';
 import {
+  extrairDatasPendentesDoObjetivo,
+  verificarLimiteAoAgendarTarefa,
+  verificarLimiteAoPlanejarDatas,
+} from '../dominio/limiteDiario';
+import {
   ehValorIconeValido,
   sanitizarIconeDataUrl,
   sanitizarLinkPersistido,
@@ -788,6 +793,19 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       };
 
       const tarefasGeradas = gerarTarefas(novoObjetivo, hoje, criarIdTarefa);
+      const datasGeradas = tarefasGeradas
+        .map((tarefa) => tarefa.dataPlanejada)
+        .filter((data): data is DataLocal => data !== null);
+      const verificacaoLimite = verificarLimiteAoPlanejarDatas({
+        objetivos: estado.objetivos,
+        tarefas: estado.tarefas,
+        novasDatas: datasGeradas,
+        limiteDiario: estado.configuracoes.limiteDiarioTarefas,
+      });
+      if (!verificacaoLimite.ok) {
+        return estado;
+      }
+
       const novosObjetivos = [...estado.objetivos, novoObjetivo];
       const novasTarefas = [...estado.tarefas, ...tarefasGeradas];
       const posicoesOrganizadas = organizarPorDia({
@@ -1252,6 +1270,21 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         throw erro;
       }
 
+      const novasDatasObjetivo = extrairDatasPendentesDoObjetivo(
+        novasTarefas,
+        objetivoId,
+      );
+      const verificacaoLimite = verificarLimiteAoPlanejarDatas({
+        objetivos: estado.objetivos,
+        tarefas: estado.tarefas,
+        novasDatas: novasDatasObjetivo,
+        limiteDiario: estado.configuracoes.limiteDiarioTarefas,
+        ignorarObjetivoId: objetivoId,
+      });
+      if (!verificacaoLimite.ok) {
+        return estado;
+      }
+
       const novasPosicoes = atualizarPosicoesAposReplanejamento(
         estado,
         novasTarefas,
@@ -1271,6 +1304,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         estado.objetivos,
         estado.tarefas,
         hoje,
+        estado.configuracoes.limiteDiarioTarefas,
       );
       if (resultado.replanejados.length === 0) {
         return estado;
@@ -1440,6 +1474,17 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
 
       const alvo = estado.tarefas.find((tarefa) => tarefa.id === tarefaId);
       if (!alvo || alvo.dataPlanejada === dataNormalizada) {
+        return estado;
+      }
+
+      const verificacaoLimite = verificarLimiteAoAgendarTarefa({
+        objetivos: estado.objetivos,
+        tarefas: estado.tarefas,
+        tarefaId,
+        novaData: dataNormalizada,
+        limiteDiario: estado.configuracoes.limiteDiarioTarefas,
+      });
+      if (!verificacaoLimite.ok) {
         return estado;
       }
 

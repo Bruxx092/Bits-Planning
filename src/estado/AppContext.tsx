@@ -8,8 +8,18 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import { carregarEstado, salvarEstado } from '../dados/armazenamento';
-import { formatarDataLocal } from '../dominio/datas';
+import {
+  ehDataLocalValida,
+  formatarDataLocal,
+  TODOS_OS_DIAS,
+} from '../dominio/datas';
+import { distribuirTarefas, expandirDistribuicao } from '../dominio/distribuicao';
 import { podeSerFilho } from '../dominio/hierarquia';
+import {
+  extrairDatasPendentesDoObjetivo,
+  verificarLimiteAoAgendarTarefa,
+  verificarLimiteAoPlanejarDatas,
+} from '../dominio/limiteDiario';
 import {
   conectarTarefa,
   conectarTarefas,
@@ -34,7 +44,9 @@ import {
   type EntradaCriarObjetivo,
   type EntradaCriarTarefaLivre,
   type EntradaEditarObjetivo,
+  type ResultadoAgendamentoTarefa,
   type ResultadoConexaoTarefa,
+  type ResultadoCriarObjetivo,
   type ResultadoDistribuicaoObjetivo,
   type ResultadoHierarquiaObjetivo,
   type ResultadoReplanejarAtrasadas,
@@ -96,8 +108,55 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
   }, []);
 
   const criarObjetivo = useCallback(
-    (entrada: EntradaCriarObjetivo) => {
+    (entrada: EntradaCriarObjetivo): ResultadoCriarObjetivo => {
       const agora = new Date();
+      const hoje = formatarDataLocal(agora);
+      const diasAtivos =
+        entrada.diasAtivos !== undefined
+          ? Array.from(new Set(entrada.diasAtivos)).sort((a, b) => a - b)
+          : [...TODOS_OS_DIAS];
+
+      const totalTarefas =
+        entrada.plano.modo === 'livre'
+          ? 0
+          : entrada.plano.modo === 'quantidade'
+            ? entrada.plano.quantidadeTarefas
+            : (entrada.plano.ultimaUnidade - entrada.plano.primeiraUnidade + 1) *
+              entrada.plano.tarefasPorUnidade;
+
+      if (totalTarefas > 0) {
+        let datasGeradas: DataLocal[];
+        try {
+          const distribuicao = distribuirTarefas({
+            tarefasRestantes: totalTarefas,
+            dataInicio: hoje,
+            prazo: entrada.prazo,
+            diasAtivos,
+          });
+          datasGeradas = expandirDistribuicao(distribuicao);
+        } catch (erro) {
+          const motivo = extrairMotivoFalhaReplanejamento(erro);
+          if (motivo !== null) {
+            return { ok: false, motivo };
+          }
+          throw erro;
+        }
+
+        const verificacao = verificarLimiteAoPlanejarDatas({
+          objetivos: estado.objetivos,
+          tarefas: estado.tarefas,
+          novasDatas: datasGeradas,
+          limiteDiario: estado.configuracoes.limiteDiarioTarefas,
+        });
+        if (!verificacao.ok) {
+          return {
+            ok: false,
+            motivo: 'LIMITE_DIARIO_EXCEDIDO',
+            violacoesLimite: verificacao.violacoes,
+          };
+        }
+      }
+
       dispatch({
         type: 'CRIAR_OBJETIVO',
         payload: {
@@ -111,12 +170,18 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
           plano: entrada.plano,
           prazo: entrada.prazo,
           diasAtivos: entrada.diasAtivos,
-          hoje: formatarDataLocal(agora),
+          hoje,
           criadoEm: agora.toISOString(),
         },
       });
+      return { ok: true };
     },
-    [dispatch],
+    [
+      dispatch,
+      estado.configuracoes.limiteDiarioTarefas,
+      estado.objetivos,
+      estado.tarefas,
+    ],
   );
 
   const editarObjetivo = useCallback(
@@ -326,16 +391,49 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
   );
 
   const definirDataPlanejadaTarefa = useCallback(
-    (tarefaId: string, dataPlanejada: DataLocal | null) => {
+    (
+      tarefaId: string,
+      dataPlanejada: DataLocal | null,
+    ): ResultadoAgendamentoTarefa => {
+      const dataNormalizada =
+        dataPlanejada === null || dataPlanejada.trim() === ''
+          ? null
+          : dataPlanejada.trim();
+
+      if (dataNormalizada !== null && !ehDataLocalValida(dataNormalizada)) {
+        return { ok: false, motivo: 'DATA_INVALIDA' };
+      }
+
+      const verificacao = verificarLimiteAoAgendarTarefa({
+        objetivos: estado.objetivos,
+        tarefas: estado.tarefas,
+        tarefaId,
+        novaData: dataNormalizada,
+        limiteDiario: estado.configuracoes.limiteDiarioTarefas,
+      });
+      if (!verificacao.ok) {
+        return {
+          ok: false,
+          motivo: 'LIMITE_DIARIO_EXCEDIDO',
+          violacoesLimite: verificacao.violacoes,
+        };
+      }
+
       dispatch({
         type: 'DEFINIR_DATA_PLANEJADA_TAREFA',
         payload: {
           tarefaId,
-          dataPlanejada,
+          dataPlanejada: dataNormalizada,
         },
       });
+      return { ok: true };
     },
-    [dispatch],
+    [
+      dispatch,
+      estado.configuracoes.limiteDiarioTarefas,
+      estado.objetivos,
+      estado.tarefas,
+    ],
   );
 
   const definirIconeTarefa = useCallback(
@@ -557,8 +655,9 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       }
 
       const hoje = formatarDataLocal(new Date());
+      let novasTarefas;
       try {
-        replanejar(objetivo, estado.tarefas, hoje);
+        novasTarefas = replanejar(objetivo, estado.tarefas, hoje);
       } catch (erro) {
         const motivo = extrairMotivoFalhaReplanejamento(erro);
         if (motivo !== null) {
@@ -567,18 +666,47 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
         throw erro;
       }
 
+      const novasDatasObjetivo = extrairDatasPendentesDoObjetivo(
+        novasTarefas,
+        objetivoId,
+      );
+      const verificacao = verificarLimiteAoPlanejarDatas({
+        objetivos: estado.objetivos,
+        tarefas: estado.tarefas,
+        novasDatas: novasDatasObjetivo,
+        limiteDiario: estado.configuracoes.limiteDiarioTarefas,
+        ignorarObjetivoId: objetivoId,
+      });
+      if (!verificacao.ok) {
+        return {
+          ok: false,
+          motivo: 'LIMITE_DIARIO_EXCEDIDO',
+          violacoesLimite: verificacao.violacoes,
+        };
+      }
+
       dispatch({
         type: 'DISTRIBUIR_OBJETIVO',
         payload: { objetivoId, hoje },
       });
       return { ok: true };
     },
-    [dispatch, estado.objetivos, estado.tarefas],
+    [
+      dispatch,
+      estado.configuracoes.limiteDiarioTarefas,
+      estado.objetivos,
+      estado.tarefas,
+    ],
   );
 
   const replanejarTarefasAtrasadas = useCallback((): ResultadoReplanejarAtrasadas => {
     const hoje = formatarDataLocal(new Date());
-    const resultado = replanejarAtrasadas(estado.objetivos, estado.tarefas, hoje);
+    const resultado = replanejarAtrasadas(
+      estado.objetivos,
+      estado.tarefas,
+      hoje,
+      estado.configuracoes.limiteDiarioTarefas,
+    );
     if (resultado.replanejados.length > 0) {
       dispatch({
         type: 'REPLANEJAR_ATRASADAS',
@@ -590,7 +718,12 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       replanejados: resultado.replanejados,
       falhas: resultado.falhas,
     };
-  }, [dispatch, estado.objetivos, estado.tarefas]);
+  }, [
+    dispatch,
+    estado.configuracoes.limiteDiarioTarefas,
+    estado.objetivos,
+    estado.tarefas,
+  ]);
 
   const atualizarLimiteDiarioTarefas = useCallback(
     (limiteDiarioTarefas: number) => {

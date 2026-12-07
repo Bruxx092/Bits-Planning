@@ -361,6 +361,8 @@ export function Hoje() {
                   {mensagemFalhaReplanejamento(
                     falha.objetivoTitulo,
                     falha.motivo,
+                    falha.violacoesLimite,
+                    'replanejar',
                   )}
                 </p>
                 <Link
@@ -675,6 +677,8 @@ export function Hoje() {
           tarefa={tarefaSelecionada}
           objetivo={objetivoDaTarefa}
           objetivos={estado.objetivos}
+          tarefas={estado.tarefas}
+          limiteDiario={estado.configuracoes.limiteDiarioTarefas}
           contribuicoes={contribuicoesTarefaSelecionada}
           aoEditarTitulo={editarTituloTarefa}
           aoEditarDataPlanejada={definirDataPlanejadaTarefa}

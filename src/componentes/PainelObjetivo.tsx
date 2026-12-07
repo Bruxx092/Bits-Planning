@@ -336,7 +336,14 @@ export function PainelObjetivo({
       setAviso('Tarefas distribuídas a partir de hoje.');
     } else {
       setAviso(null);
-      setErro(mensagemFalhaReplanejamento(objetivo.titulo, resultado.motivo));
+      setErro(
+        mensagemFalhaReplanejamento(
+          objetivo.titulo,
+          resultado.motivo,
+          resultado.violacoesLimite,
+          'distribuir',
+        ),
+      );
     }
   }
 

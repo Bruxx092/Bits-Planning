@@ -1253,4 +1253,105 @@ describe('Hierarquia e contribuição em Hoje (#11)', () => {
       salvo.tarefas.find((t: { id: string }) => t.id === 't-hoje')?.link,
     ).toBe('https://vite.dev/plugins/');
   });
+
+  it('bloqueia Replanejar em Hoje quando redistribuir atrasadas ultrapassa o limite diário (#55)', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const ontem = dataDaquiADias(-1);
+    window.location.hash = '#/hoje';
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-hoje',
+            titulo: 'Foco de Hoje',
+            paiId: null,
+            prioridade: 'alta',
+            recompensa: null,
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo: hoje,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+          {
+            id: 'obj-atrasado',
+            titulo: 'Pendência Antiga',
+            paiId: null,
+            prioridade: 'media',
+            recompensa: null,
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo: hoje,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 't-hoje',
+            objetivoId: 'obj-hoje',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Tarefa já em hoje',
+            dataPlanejada: hoje,
+            prioridade: 'media',
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-atrasada',
+            objetivoId: 'obj-atrasado',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Tarefa atrasada',
+            dataPlanejada: ontem,
+            prioridade: 'media',
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 1 },
+      }),
+    );
+
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: /^Replanejar$/i }));
+
+    const alertas = screen.getAllByRole('alert');
+    expect(
+      alertas.some((alerta) =>
+        /Não foi possível replanejar Pendência Antiga/i.test(
+          alerta.textContent ?? '',
+        ),
+      ),
+    ).toBe(true);
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(
+      salvo.tarefas.find((t: { id: string }) => t.id === 't-atrasada')
+        ?.dataPlanejada,
+    ).toBe(ontem);
+  });
 });

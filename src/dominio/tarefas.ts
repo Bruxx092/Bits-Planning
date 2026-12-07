@@ -1,16 +1,11 @@
-import { distribuirTarefas, type DistribuicaoDia } from './distribuicao';
+import { distribuirTarefas, expandirDistribuicao } from './distribuicao';
+import {
+  extrairDatasPendentesDoObjetivo,
+  verificarLimiteAoPlanejarDatas,
+  type ViolacaoLimiteDiario,
+} from './limiteDiario';
 import { PRIORIDADE_PADRAO } from './prioridade';
 import type { DataLocal, Objetivo, Tarefa } from './tipos';
-
-function expandirDatas(distribuicao: readonly DistribuicaoDia[]): DataLocal[] {
-  const datasExpandidas: DataLocal[] = [];
-  for (const item of distribuicao) {
-    for (let i = 0; i < item.quantidade; i += 1) {
-      datasExpandidas.push(item.data);
-    }
-  }
-  return datasExpandidas;
-}
 
 export function gerarTarefas(
   objetivo: Objetivo,
@@ -48,7 +43,7 @@ export function gerarTarefas(
     diasAtivos: objetivo.diasAtivos,
   });
 
-  const datasExpandidas = expandirDatas(distribuicao);
+  const datasExpandidas = expandirDistribuicao(distribuicao);
 
   const nomeLimpo = objetivo.nomeUnidade?.trim() ?? '';
   const prefixo = nomeLimpo.length > 0 ? nomeLimpo : 'Tarefa';
@@ -135,12 +130,14 @@ export function listarTarefasAtrasadas(
 
 export type MotivoFalhaReplanejamento =
   | 'PRAZO_INVALIDO'
-  | 'SEM_DIAS_DISPONIVEIS';
+  | 'SEM_DIAS_DISPONIVEIS'
+  | 'LIMITE_DIARIO_EXCEDIDO';
 
 export interface FalhaReplanejamento {
   readonly objetivoId: string;
   readonly objetivoTitulo: string;
   readonly motivo: MotivoFalhaReplanejamento;
+  readonly violacoesLimite?: readonly ViolacaoLimiteDiario[];
 }
 
 export interface ResultadoReplanejamentoLote {
@@ -167,6 +164,7 @@ export function replanejarAtrasadas(
   objetivos: readonly Objetivo[],
   tarefas: readonly Tarefa[],
   hoje: DataLocal,
+  limiteDiario?: number,
 ): ResultadoReplanejamentoLote {
   const atrasadas = listarTarefasAtrasadas(objetivos, tarefas, hoje);
   const idsObjetivosComAtraso = new Set(
@@ -185,7 +183,33 @@ export function replanejarAtrasadas(
     }
 
     try {
-      tarefasAtuais = replanejar(objetivo, tarefasAtuais, hoje);
+      const proximasTarefas = replanejar(objetivo, tarefasAtuais, hoje);
+      if (limiteDiario !== undefined) {
+        const novasDatas = extrairDatasPendentesDoObjetivo(
+          proximasTarefas,
+          objetivo.id,
+        );
+
+        const verificacao = verificarLimiteAoPlanejarDatas({
+          objetivos,
+          tarefas: tarefasAtuais,
+          novasDatas,
+          limiteDiario,
+          ignorarObjetivoId: objetivo.id,
+        });
+
+        if (!verificacao.ok) {
+          falhas.push({
+            objetivoId: objetivo.id,
+            objetivoTitulo: objetivo.titulo,
+            motivo: 'LIMITE_DIARIO_EXCEDIDO',
+            violacoesLimite: verificacao.violacoes,
+          });
+          continue;
+        }
+      }
+
+      tarefasAtuais = proximasTarefas;
       replanejados.push(objetivo.id);
     } catch (erro) {
       const motivo = extrairMotivoFalhaReplanejamento(erro);
@@ -235,7 +259,7 @@ export function replanejar(
     diasAtivos: objetivo.diasAtivos,
   });
 
-  const datasExpandidas = expandirDatas(distribuicao);
+  const datasExpandidas = expandirDistribuicao(distribuicao);
   const novaDataPorId = new Map<string, DataLocal>();
   filaPendentes.forEach((tarefa, indice) => {
     const novaData = datasExpandidas[indice];

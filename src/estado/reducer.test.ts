@@ -2338,3 +2338,104 @@ describe('estadoReducer — links e ícone personalizado (#37)', () => {
     expect(semIcone.tarefas[0]?.iconeDataUrl).toBe('nenhum');
   });
 });
+
+describe('estadoReducer — Verificador de limite diário de tarefas (#55)', () => {
+  it('bloqueia DEFINIR_DATA_PLANEJADA_TAREFA, CRIAR_OBJETIVO, DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS acima do limiteDiarioTarefas', () => {
+    let estado = estadoReducer(criarEstadoInicial(), {
+      type: 'ATUALIZAR_LIMITE_DIARIO_TAREFAS',
+      payload: { limiteDiarioTarefas: 1 },
+    });
+
+    // Cria objetivo A com 1 tarefa em 2026-12-08 (cabe no limite 1)
+    let seq = 0;
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-a',
+        titulo: 'Objetivo A',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-08',
+        hoje: '2026-12-08',
+        criadoEm: '2026-12-08T10:00:00.000Z',
+        criarIdTarefa: () => `tar-${++seq}`,
+      },
+    });
+    expect(estado.objetivos).toHaveLength(1);
+    expect(estado.tarefas[0]?.dataPlanejada).toBe('2026-12-08');
+
+    // Recusa CRIAR_OBJETIVO que colocaria tarefa em 2026-12-08 (excederia limite 1)
+    const criacaoBloqueada = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-bloqueado',
+        titulo: 'Objetivo Bloqueado',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-08',
+        hoje: '2026-12-08',
+        criadoEm: '2026-12-08T10:05:00.000Z',
+        criarIdTarefa: () => 'tar-bloq',
+      },
+    });
+    expect(criacaoBloqueada).toBe(estado);
+
+    // Cria tarefa livre sem data e tenta agendar no dia cheio (recusado) vs dia vago (aceito)
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_TAREFA_LIVRE',
+      payload: { idTarefa: 'tar-livre', titulo: 'Tarefa Livre' },
+    });
+
+    const agendamentoBloqueado = estadoReducer(estado, {
+      type: 'DEFINIR_DATA_PLANEJADA_TAREFA',
+      payload: { tarefaId: 'tar-livre', dataPlanejada: '2026-12-08' },
+    });
+    expect(agendamentoBloqueado).toBe(estado);
+
+    const agendamentoPermitido = estadoReducer(estado, {
+      type: 'DEFINIR_DATA_PLANEJADA_TAREFA',
+      payload: { tarefaId: 'tar-livre', dataPlanejada: '2026-12-09' },
+    });
+    expect(
+      agendamentoPermitido.tarefas.find((t) => t.id === 'tar-livre')
+        ?.dataPlanejada,
+    ).toBe('2026-12-09');
+
+    // Cria objetivo livre B com 2 tarefas sem data e prazo de 1 dia (2026-12-09 já ocupado) -> DISTRIBUIR_OBJETIVO recusado
+    let comObjB = estadoReducer(agendamentoPermitido, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-b',
+        titulo: 'Objetivo B',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-09',
+        hoje: '2026-12-08',
+        criadoEm: '2026-12-08T10:10:00.000Z',
+      },
+    });
+    comObjB = estadoReducer(comObjB, {
+      type: 'CRIAR_TAREFA_NO_OBJETIVO',
+      payload: {
+        idTarefa: 'tar-b1',
+        objetivoId: 'obj-b',
+        titulo: 'Tarefa B1',
+      },
+    });
+    const distribuicaoBloqueada = estadoReducer(comObjB, {
+      type: 'DISTRIBUIR_OBJETIVO',
+      payload: { objetivoId: 'obj-b', hoje: '2026-12-08' },
+    });
+    expect(distribuicaoBloqueada).toBe(comObjB);
+
+    // REPLANEJAR_ATRASADAS respeita limiteDiarioTarefas (obj-a atrasado em 2026-12-08, hoje=2026-12-09 já ocupado por tar-livre)
+    const comObjAAtrasado: typeof comObjB = {
+      ...agendamentoPermitido,
+      objetivos: agendamentoPermitido.objetivos.map((o) =>
+        o.id === 'obj-a' ? { ...o, prazo: '2026-12-09' } : o,
+      ),
+    };
+    const replanejamentoBloqueado = estadoReducer(comObjAAtrasado, {
+      type: 'REPLANEJAR_ATRASADAS',
+      payload: { hoje: '2026-12-09' },
+    });
+    expect(replanejamentoBloqueado).toBe(comObjAAtrasado);
+  });
+});

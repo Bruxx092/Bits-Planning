@@ -345,6 +345,8 @@ function CanvasMapa() {
         erroDistribuicao: mensagemFalhaReplanejamento(
           objetivo?.titulo ?? 'este objetivo',
           resultado.motivo,
+          resultado.violacoesLimite,
+          'distribuir',
         ),
       });
     },
@@ -789,11 +791,15 @@ function CanvasMapa() {
 
   const aoCriarObjetivo = useCallback(
     (dados: DadosFormularioObjetivo) => {
-      criarObjetivo(dados);
+      const resultado = criarObjetivo(dados);
+      if (!resultado.ok) {
+        return resultado;
+      }
       dispatchUi({ type: 'FECHAR_FORMULARIO' });
       requestAnimationFrame(() => {
         void fitView({ padding: 0.2, duration: duracaoTransicaoMapa });
       });
+      return resultado;
     },
     [criarObjetivo, fitView, duracaoTransicaoMapa],
   );
@@ -1162,6 +1168,8 @@ function CanvasMapa() {
             tarefa={tarefaSelecionada}
             objetivo={objetivoDaTarefa}
             objetivos={estado.objetivos}
+            tarefas={estado.tarefas}
+            limiteDiario={estado.configuracoes.limiteDiarioTarefas}
             contribuicoes={contribuicoesTarefaSelecionada}
             aoEditarTitulo={editarTituloTarefa}
             aoEditarDataPlanejada={definirDataPlanejadaTarefa}
