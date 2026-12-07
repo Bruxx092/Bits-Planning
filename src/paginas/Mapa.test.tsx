@@ -3636,4 +3636,184 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
       noTarefaSemIcone.querySelector('[data-avatar-padrao="tarefa"]'),
     ).toBeNull();
   });
+
+  it('bloqueia com alerta criar objetivo, agendar tarefa e distribuir quando um dia ultrapassa o limite diário (#55)', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const amanha = dataDaquiADias(1);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Objetivo Atual',
+            paiId: null,
+            prioridade: 'media',
+            recompensa: null,
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo: hoje,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+          {
+            id: 'obj-2',
+            titulo: 'Objetivo Para Distribuir',
+            paiId: null,
+            prioridade: 'media',
+            recompensa: null,
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: hoje,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:05:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-1',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Tarefa de Hoje',
+            dataPlanejada: hoje,
+            prioridade: 'media',
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'tar-2',
+            objetivoId: 'obj-2',
+            unidade: null,
+            parte: null,
+            titulo: 'Tarefa Sem Data',
+            dataPlanejada: null,
+            prioridade: 'media',
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: {
+          posicoes: {
+            'obj:obj-1': { x: 0, y: 0 },
+            'tar:tar-1': { x: 320, y: 0 },
+            'obj:obj-2': { x: 0, y: 320 },
+            'tar:tar-2': { x: 320, y: 320 },
+          },
+        },
+        configuracoes: { limiteDiarioTarefas: 1 },
+      }),
+    );
+
+    render(<App />);
+
+    // 1) Criar objetivo com 1 tarefa para hoje (limite 1 já ocupado) -> bloqueado com alerta e formulário segue aberto
+    await user.click(screen.getByRole('button', { name: /Novo objetivo/i }));
+    const formNovo = screen.getByRole('complementary', {
+      name: /Novo objetivo/i,
+    });
+    await user.type(
+      within(formNovo).getByLabelText(/Título do objetivo/i),
+      'Objetivo Bloqueado',
+    );
+    const campoQtd = within(formNovo).getByLabelText(/Quantidade de tarefas/i);
+    await user.clear(campoQtd);
+    await user.type(campoQtd, '1');
+    const campoPrazo = within(formNovo).getByLabelText(/Prazo/i);
+    await user.clear(campoPrazo);
+    await user.type(campoPrazo, hoje);
+    await user.click(
+      within(formNovo).getByRole('button', { name: /Criar objetivo/i }),
+    );
+
+    expect(within(formNovo).getByRole('alert').textContent).toMatch(
+      /ultrapassa seu limite diário/i,
+    );
+    expect(screen.queryByText('Objetivo Bloqueado')).toBeNull();
+    await user.click(
+      within(formNovo).getByRole('button', { name: /Fechar formulário/i }),
+    );
+
+    // 2) Tentar agendar Tarefa Sem Data para hoje -> alerta bloqueante; mudar para amanhã -> salva
+    fireEvent.click(screen.getByRole('button', { name: /Tarefa Sem Data/i }));
+    const painelTar = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    const campoData = within(painelTar).getByLabelText(
+      /Data planejada \(opcional\)/i,
+    );
+    await user.type(campoData, hoje);
+    expect(within(painelTar).getByRole('alert').textContent).toMatch(
+      /Limite diário atingido/i,
+    );
+    await user.click(
+      within(painelTar).getByRole('button', { name: /Salvar alterações/i }),
+    );
+    expect(within(painelTar).queryByText(/Alterações salvas/i)).toBeNull();
+
+    // Tentar Distribuir obj-2 (prazo = hoje, já cheio) -> alerta bloqueante no PainelObjetivo
+    await user.click(
+      within(painelTar).getByRole('button', {
+        name: /Fechar painel da tarefa/i,
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: /Objetivo Para Distribuir/i }),
+    );
+    const painelObj = screen.getByRole('complementary', {
+      name: /Detalhes do objetivo/i,
+    });
+    await user.click(
+      within(painelObj).getByRole('button', { name: /^Distribuir$/i }),
+    );
+    expect(within(painelObj).getByRole('alert').textContent).toMatch(
+      /Não foi possível distribuir Objetivo Para Distribuir/i,
+    );
+
+    // Agendar Tarefa Sem Data para amanhã (livre) -> permitido e salvo
+    await user.click(
+      within(painelObj).getByRole('button', {
+        name: /Fechar painel do objetivo/i,
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Tarefa Sem Data/i }));
+    const painelTar2 = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    await user.type(
+      within(painelTar2).getByLabelText(/Data planejada \(opcional\)/i),
+      amanha,
+    );
+    await user.click(
+      within(painelTar2).getByRole('button', { name: /Salvar alterações/i }),
+    );
+    expect(within(painelTar2).getByRole('status').textContent).toMatch(
+      /Alterações salvas/i,
+    );
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(
+      salvo.tarefas.find((t: { id: string }) => t.id === 'tar-2')
+        ?.dataPlanejada,
+    ).toBe(amanha);
+  });
 });

@@ -9,9 +9,14 @@ import type {
   NivelPrioridade,
   Objetivo,
 } from '../dominio/tipos';
-import type { EntradaCriarObjetivo } from '../estado/contexto';
+import type {
+  EntradaCriarObjetivo,
+  ResultadoCriarObjetivo,
+} from '../estado/contexto';
 import type { PlanoInicialObjetivo } from '../estado/reducer';
 import type { ResultadoProcessamentoIcone } from './imagemIcone';
+import { mensagemLimiteAoPlanejarObjetivo } from './mensagensLimiteDiario';
+import { mensagemFalhaReplanejamento } from './mensagensReplanejamento';
 import { BotaoFecharPainel, PainelLateral } from './PainelLateral';
 import { SeletorIconeObjetivo } from './SeletorIconeObjetivo';
 import { SeletorPrioridade } from './SeletorPrioridade';
@@ -23,7 +28,9 @@ type ModoCriacao = PlanoInicialObjetivo['modo'];
 interface FormularioObjetivoProps {
   readonly hoje?: DataLocal;
   readonly objetivos?: readonly Objetivo[];
-  readonly aoCriar: (dados: DadosFormularioObjetivo) => void;
+  readonly aoCriar: (
+    dados: DadosFormularioObjetivo,
+  ) => ResultadoCriarObjetivo | void;
   readonly aoFechar: () => void;
   readonly processarIcone?: (
     arquivo: File,
@@ -268,7 +275,7 @@ export function FormularioObjetivo({
 
     const recompensaLimpa = recompensa.trim();
     setErro(null);
-    aoCriar({
+    const resultado = aoCriar({
       titulo: tituloLimpo,
       paiId: paiId.length > 0 ? paiId : null,
       prioridade,
@@ -279,6 +286,19 @@ export function FormularioObjetivo({
       prazo,
       diasAtivos,
     });
+    if (resultado && !resultado.ok) {
+      if (resultado.motivo === 'LIMITE_DIARIO_EXCEDIDO') {
+        setErro(
+          mensagemLimiteAoPlanejarObjetivo(
+            resultado.violacoesLimite ?? [],
+            'criar',
+            tituloLimpo,
+          ),
+        );
+      } else {
+        setErro(mensagemFalhaReplanejamento(tituloLimpo, resultado.motivo));
+      }
+    }
   }
 
   return (
@@ -392,7 +412,10 @@ export function FormularioObjetivo({
               min={1}
               step={1}
               value={quantidadeTexto}
-              onChange={(e) => setQuantidadeTexto(e.target.value)}
+              onChange={(e) => {
+                setQuantidadeTexto(e.target.value);
+                setErro(null);
+              }}
               className="min-h-[44px] w-full min-w-0 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text tabular-nums"
             />
             <p className="text-xs text-text-2">
@@ -499,7 +522,10 @@ export function FormularioObjetivo({
             type="date"
             min={hoje}
             value={prazo}
-            onChange={(e) => setPrazo(e.target.value)}
+            onChange={(e) => {
+              setPrazo(e.target.value);
+              setErro(null);
+            }}
             className="min-h-[44px] w-full min-w-0 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text tabular-nums"
           />
         </div>

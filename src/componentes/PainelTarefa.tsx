@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
+  AlertTriangle,
   Calendar,
   Check,
   CheckCircle2,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { ehDataLocalValida, formatarDataExibicao } from '../dominio/datas';
 import type { ContribuicaoAncestral } from '../dominio/hierarquia';
+import { verificarLimiteAoAgendarTarefa } from '../dominio/limiteDiario';
 import {
   mensagemErroLink,
   rotuloCurtoDoLink,
@@ -24,11 +26,15 @@ import type {
   Objetivo,
   Tarefa,
 } from '../dominio/tipos';
-import type { ResultadoConexaoTarefa } from '../estado/contexto';
+import type {
+  ResultadoAgendamentoTarefa,
+  ResultadoConexaoTarefa,
+} from '../estado/contexto';
 import { AvatarObjetivo } from './AvatarObjetivo';
 import { formatarFraseContribuicao } from './formatadoresHierarquia';
 import type { ResultadoProcessamentoIcone } from './imagemIcone';
 import { mensagemFalhaConexaoTarefa } from './mensagensConexao';
+import { mensagemLimiteAoAgendarTarefa } from './mensagensLimiteDiario';
 import { PainelLateral } from './PainelLateral';
 import { SeletorIconeObjetivo } from './SeletorIconeObjetivo';
 import { SeletorPrioridade } from './SeletorPrioridade';
@@ -38,12 +44,14 @@ interface PainelTarefaProps {
   readonly tarefa: Tarefa;
   readonly objetivo: Objetivo | null;
   readonly objetivos?: readonly Objetivo[];
+  readonly tarefas?: readonly Tarefa[];
+  readonly limiteDiario?: number;
   readonly contribuicoes?: readonly ContribuicaoAncestral[];
   readonly aoEditarTitulo?: (tarefaId: string, titulo: string) => void;
   readonly aoEditarDataPlanejada?: (
     tarefaId: string,
     dataPlanejada: DataLocal | null,
-  ) => void;
+  ) => ResultadoAgendamentoTarefa | void;
   readonly aoEditarLink?: (tarefaId: string, link: string | null) => void;
   readonly aoEditarIcone?: (
     tarefaId: string,
@@ -71,6 +79,8 @@ export function PainelTarefa({
   tarefa,
   objetivo,
   objetivos,
+  tarefas,
+  limiteDiario,
   contribuicoes = [],
   aoEditarTitulo,
   aoEditarDataPlanejada,
@@ -165,6 +175,25 @@ export function PainelTarefa({
     return false;
   }, [confirmandoExclusao]);
 
+  const dataLimpaAtual = dataPlanejada.trim();
+  const violacaoLimiteData =
+    aoEditarDataPlanejada &&
+    tarefas !== undefined &&
+    limiteDiario !== undefined &&
+    dataLimpaAtual.length > 0 &&
+    ehDataLocalValida(dataLimpaAtual)
+      ? (() => {
+          const verificacao = verificarLimiteAoAgendarTarefa({
+            objetivos: objetivos ?? [],
+            tarefas,
+            tarefaId: tarefa.id,
+            novaData: dataLimpaAtual,
+            limiteDiario,
+          });
+          return verificacao.ok ? null : (verificacao.violacoes[0] ?? null);
+        })()
+      : null;
+
   function aoSubmeter(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     setErro(null);
@@ -185,6 +214,10 @@ export function PainelTarefa({
       !ehDataLocalValida(proximaData)
     ) {
       setErro('Informe uma data planejada válida.');
+      return;
+    }
+
+    if (violacaoLimiteData !== null) {
       return;
     }
 
@@ -211,15 +244,28 @@ export function PainelTarefa({
       }
     }
 
-    if (tituloLimpo !== tarefa.titulo) {
-      aoEditarTitulo?.(tarefa.id, tituloLimpo);
-    }
-
     const mudouData =
       aoEditarDataPlanejada !== undefined &&
       proximaData !== tarefa.dataPlanejada;
     if (mudouData) {
-      aoEditarDataPlanejada(tarefa.id, proximaData);
+      const resultadoData = aoEditarDataPlanejada(tarefa.id, proximaData);
+      if (resultadoData && !resultadoData.ok) {
+        if (resultadoData.motivo === 'LIMITE_DIARIO_EXCEDIDO') {
+          const violacao = resultadoData.violacoesLimite[0];
+          setErro(
+            violacao
+              ? mensagemLimiteAoAgendarTarefa(violacao)
+              : 'Limite diário de tarefas atingido para esta data.',
+          );
+        } else {
+          setErro('Informe uma data planejada válida.');
+        }
+        return;
+      }
+    }
+
+    if (tituloLimpo !== tarefa.titulo) {
+      aoEditarTitulo?.(tarefa.id, tituloLimpo);
     }
 
     if (
@@ -473,6 +519,20 @@ export function PainelTarefa({
                     </button>
                   )}
                 </div>
+                {violacaoLimiteData && (
+                  <p
+                    role="alert"
+                    className="flex items-start gap-2 rounded-row border border-late-border bg-late-bg px-3.5 py-2.5 text-xs font-medium text-late-text"
+                  >
+                    <AlertTriangle
+                      size={15}
+                      strokeWidth={1.5}
+                      className="mt-0.5 shrink-0 text-late-icon"
+                      aria-hidden="true"
+                    />
+                    <span>{mensagemLimiteAoAgendarTarefa(violacaoLimiteData)}</span>
+                  </p>
+                )}
               </div>
             )}
 

@@ -409,4 +409,40 @@ describe('FormularioObjetivo — meta principal (#11)', () => {
       }),
     );
   });
+
+  it('exibe alerta claro quando aoCriar bloqueia por exceder o limite diário (#55)', async () => {
+    const user = userEvent.setup();
+    const aoCriar = vi.fn().mockReturnValue({
+      ok: false as const,
+      motivo: 'LIMITE_DIARIO_EXCEDIDO' as const,
+      violacoesLimite: [
+        {
+          data: '2026-12-08',
+          existentes: 1,
+          adicionadas: 1,
+          totalResultante: 2,
+          limite: 1,
+        },
+      ],
+    });
+
+    render(
+      <FormularioObjetivo
+        hoje="2026-12-08"
+        aoCriar={aoCriar}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    await user.type(
+      screen.getByLabelText(/Título do objetivo/i),
+      'Preparar pitch',
+    );
+    await user.click(screen.getByRole('button', { name: /Criar objetivo/i }));
+
+    const alerta = screen.getByRole('alert');
+    expect(alerta.textContent).toMatch(/08\/12\/2026/);
+    expect(alerta.textContent).toMatch(/1 tarefa\/dia/i);
+    expect(alerta.textContent).toMatch(/Ajustes/i);
+  });
 });

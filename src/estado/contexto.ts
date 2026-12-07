@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { ResumoConquista } from '../dominio/conquistas';
+import type { ViolacaoLimiteDiario } from '../dominio/limiteDiario';
 import type { MotivoFalhaConexaoTarefa } from '../dominio/mapa';
 import type {
   FalhaReplanejamento,
@@ -18,7 +19,22 @@ import type { PlanoInicialObjetivo } from './reducer';
 
 export type ResultadoDistribuicaoObjetivo =
   | { readonly ok: true }
-  | { readonly ok: false; readonly motivo: MotivoFalhaReplanejamento };
+  | {
+      readonly ok: false;
+      readonly motivo: MotivoFalhaReplanejamento;
+      readonly violacoesLimite?: readonly ViolacaoLimiteDiario[];
+    };
+
+export type ResultadoCriarObjetivo = ResultadoDistribuicaoObjetivo;
+
+export type ResultadoAgendamentoTarefa =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly motivo: 'DATA_INVALIDA' }
+  | {
+      readonly ok: false;
+      readonly motivo: 'LIMITE_DIARIO_EXCEDIDO';
+      readonly violacoesLimite: readonly ViolacaoLimiteDiario[];
+    };
 
 export type ResultadoConexaoTarefa =
   | { readonly ok: true }
@@ -101,7 +117,7 @@ export interface ValorAppContext {
   readonly feedback: FeedbackAtivo;
   readonly erroArmazenamento: string | null;
   readonly dispensarErroArmazenamento: () => void;
-  readonly criarObjetivo: (entrada: EntradaCriarObjetivo) => void;
+  readonly criarObjetivo: (entrada: EntradaCriarObjetivo) => ResultadoCriarObjetivo;
   readonly editarObjetivo: (entrada: EntradaEditarObjetivo) => void;
   readonly definirPaiObjetivo: (
     objetivoId: string,
@@ -125,7 +141,7 @@ export interface ValorAppContext {
   readonly definirDataPlanejadaTarefa: (
     tarefaId: string,
     dataPlanejada: DataLocal | null,
-  ) => void;
+  ) => ResultadoAgendamentoTarefa;
   readonly definirIconeTarefa: (
     tarefaId: string,
     iconeDataUrl: string | null,

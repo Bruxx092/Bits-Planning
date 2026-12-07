@@ -418,4 +418,67 @@ describe('PainelTarefa (T26)', () => {
     );
     expect(aoEditarIcone).toHaveBeenLastCalledWith('tar-icone', 'nenhum');
   });
+
+  it('exibe alerta e impede salvar quando a data escolhida ultrapassa o limite diário (#55)', async () => {
+    const user = userEvent.setup();
+    const aoEditarTitulo = vi.fn();
+    const aoEditarDataPlanejada = vi.fn().mockReturnValue({
+      ok: false as const,
+      motivo: 'LIMITE_DIARIO_EXCEDIDO' as const,
+      violacoesLimite: [
+        {
+          data: '2026-12-10',
+          existentes: 1,
+          adicionadas: 1,
+          totalResultante: 2,
+          limite: 1,
+        },
+      ],
+    });
+    const obj = criarObjetivo('obj-1', 'Projeto Pitch');
+    const tarefaAtual = criarTarefa({
+      id: 'tar-2',
+      objetivoId: 'obj-1',
+      titulo: 'Ensaiar pitch',
+      dataPlanejada: null,
+    });
+    const tarefaExistente = criarTarefa({
+      id: 'tar-1',
+      objetivoId: 'obj-1',
+      titulo: 'Montar roteiro',
+      dataPlanejada: '2026-12-10',
+    });
+
+    render(
+      <PainelTarefa
+        tarefa={tarefaAtual}
+        objetivo={obj}
+        objetivos={[obj]}
+        tarefas={[tarefaExistente, tarefaAtual]}
+        limiteDiario={1}
+        aoEditarTitulo={aoEditarTitulo}
+        aoEditarDataPlanejada={aoEditarDataPlanejada}
+        aoConcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    const campoData = screen.getByLabelText(
+      /Data planejada \(opcional\)/i,
+    ) as HTMLInputElement;
+    await user.type(campoData, '2026-12-10');
+
+    // Alerta imediato ao selecionar dia cheio
+    const alerta = screen.getByRole('alert');
+    expect(alerta.textContent).toMatch(/10\/12\/2026/);
+    expect(alerta.textContent).toMatch(/limite/i);
+
+    await user.click(
+      screen.getByRole('button', { name: /Salvar alterações/i }),
+    );
+
+    expect(aoEditarDataPlanejada).not.toHaveBeenCalled();
+    expect(aoEditarTitulo).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Alterações salvas/i)).toBeNull();
+  });
 });
