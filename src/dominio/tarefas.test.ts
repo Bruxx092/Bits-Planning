@@ -581,4 +581,64 @@ describe('replanejarAtrasadas (T06)', () => {
       ['tar-pausada', '2026-11-19'],
     ]);
   });
+
+  it('recusa replanejar objetivo quando a redistribuição ultrapassa limiteDiario considerando tarefas já alocadas (#55)', () => {
+    const objetivos: Objetivo[] = [
+      criarObjetivoBase({
+        id: 'obj-a',
+        titulo: 'Objetivo A',
+        prazo: '2026-12-09',
+        diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+      }),
+      criarObjetivoBase({
+        id: 'obj-b',
+        titulo: 'Objetivo B',
+        prazo: '2026-12-08',
+        diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+      }),
+    ];
+
+    const tarefas: Tarefa[] = [
+      criarTarefaBase({
+        id: 'tar-a1',
+        objetivoId: 'obj-a',
+        dataPlanejada: '2026-12-06',
+      }),
+      criarTarefaBase({
+        id: 'tar-a2',
+        objetivoId: 'obj-a',
+        dataPlanejada: '2026-12-07',
+      }),
+      criarTarefaBase({
+        id: 'tar-b1',
+        objetivoId: 'obj-b',
+        dataPlanejada: '2026-12-07',
+      }),
+    ];
+
+    const resultado = replanejarAtrasadas(objetivos, tarefas, '2026-12-08', 1);
+
+    expect(resultado.replanejados).toEqual(['obj-a']);
+    expect(resultado.falhas).toEqual([
+      {
+        objetivoId: 'obj-b',
+        objetivoTitulo: 'Objetivo B',
+        motivo: 'LIMITE_DIARIO_EXCEDIDO',
+        violacoesLimite: [
+          {
+            data: '2026-12-08',
+            existentes: 1,
+            adicionadas: 1,
+            totalResultante: 2,
+            limite: 1,
+          },
+        ],
+      },
+    ]);
+    expect(resultado.tarefas.map((t) => [t.id, t.dataPlanejada])).toEqual([
+      ['tar-a1', '2026-12-08'],
+      ['tar-a2', '2026-12-09'],
+      ['tar-b1', '2026-12-07'],
+    ]);
+  });
 });

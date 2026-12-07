@@ -1,4 +1,8 @@
 import { distribuirTarefas, type DistribuicaoDia } from './distribuicao';
+import {
+  verificarLimiteAoPlanejarDatas,
+  type ViolacaoLimiteDiario,
+} from './limiteDiario';
 import { PRIORIDADE_PADRAO } from './prioridade';
 import type { DataLocal, Objetivo, Tarefa } from './tipos';
 
@@ -135,12 +139,14 @@ export function listarTarefasAtrasadas(
 
 export type MotivoFalhaReplanejamento =
   | 'PRAZO_INVALIDO'
-  | 'SEM_DIAS_DISPONIVEIS';
+  | 'SEM_DIAS_DISPONIVEIS'
+  | 'LIMITE_DIARIO_EXCEDIDO';
 
 export interface FalhaReplanejamento {
   readonly objetivoId: string;
   readonly objetivoTitulo: string;
   readonly motivo: MotivoFalhaReplanejamento;
+  readonly violacoesLimite?: readonly ViolacaoLimiteDiario[];
 }
 
 export interface ResultadoReplanejamentoLote {
@@ -167,6 +173,7 @@ export function replanejarAtrasadas(
   objetivos: readonly Objetivo[],
   tarefas: readonly Tarefa[],
   hoje: DataLocal,
+  limiteDiario?: number,
 ): ResultadoReplanejamentoLote {
   const atrasadas = listarTarefasAtrasadas(objetivos, tarefas, hoje);
   const idsObjetivosComAtraso = new Set(
@@ -185,7 +192,37 @@ export function replanejarAtrasadas(
     }
 
     try {
-      tarefasAtuais = replanejar(objetivo, tarefasAtuais, hoje);
+      const proximasTarefas = replanejar(objetivo, tarefasAtuais, hoje);
+      if (limiteDiario !== undefined) {
+        const novasDatas = proximasTarefas
+          .filter(
+            (tarefa) =>
+              tarefa.objetivoId === objetivo.id &&
+              tarefa.status === 'pendente' &&
+              tarefa.dataPlanejada !== null,
+          )
+          .map((tarefa) => tarefa.dataPlanejada as DataLocal);
+
+        const verificacao = verificarLimiteAoPlanejarDatas({
+          objetivos,
+          tarefas: tarefasAtuais,
+          novasDatas,
+          limiteDiario,
+          ignorarObjetivoId: objetivo.id,
+        });
+
+        if (!verificacao.ok) {
+          falhas.push({
+            objetivoId: objetivo.id,
+            objetivoTitulo: objetivo.titulo,
+            motivo: 'LIMITE_DIARIO_EXCEDIDO',
+            violacoesLimite: verificacao.violacoes,
+          });
+          continue;
+        }
+      }
+
+      tarefasAtuais = proximasTarefas;
       replanejados.push(objetivo.id);
     } catch (erro) {
       const motivo = extrairMotivoFalhaReplanejamento(erro);
