@@ -21,6 +21,7 @@ describe('armazenamento (localStorage)', () => {
       tarefas: [],
       mapa: { posicoes: {} },
       conquistas: [],
+      focosSemanais: {},
       configuracoes: {
         limiteDiarioTarefas: ambiente.limiteDiarioTarefasPadrao,
         animacoes: 'normal',
@@ -614,6 +615,89 @@ describe('armazenamento (localStorage)', () => {
     ).toMatchObject({
       link: null,
       iconeDataUrl: null,
+    });
+  });
+
+  it('migra dados antigos sem focosSemanais e sanitiza chaves inválidas e objetivos órfãos (#56)', () => {
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Projeto',
+            paiId: null,
+            prioridade: 'alta',
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-20',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [],
+        mapa: { posicoes: {} },
+      }),
+    );
+
+    expect(carregarEstado().focosSemanais).toEqual({});
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Projeto',
+            paiId: null,
+            prioridade: 'alta',
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-20',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [],
+        mapa: { posicoes: {} },
+        focosSemanais: {
+          '2026-12-09': {
+            objetivoId: 'obj-1',
+            texto: '  Entregar quadro semanal  ',
+          },
+          '2026-12-14': {
+            objetivoId: 'obj-inexistente',
+            texto: 'Só texto',
+          },
+          '2026-12-21': {
+            objetivoId: 'obj-inexistente',
+            texto: '   ',
+          },
+          'data-invalida': {
+            objetivoId: 'obj-1',
+            texto: 'Ignorar',
+          },
+        },
+      }),
+    );
+
+    expect(carregarEstado().focosSemanais).toEqual({
+      '2026-12-07': {
+        objetivoId: 'obj-1',
+        texto: 'Entregar quadro semanal',
+      },
+      '2026-12-14': {
+        objetivoId: null,
+        texto: 'Só texto',
+      },
     });
   });
 });

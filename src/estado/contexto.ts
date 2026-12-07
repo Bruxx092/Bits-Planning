@@ -191,6 +191,12 @@ export interface ValorAppContext {
     conquistaId: string,
     reflexao: string | null,
   ) => void;
+  readonly definirFocoSemanal: (
+    inicioSemana: DataLocal,
+    objetivoId: string | null,
+    texto: string | null,
+  ) => void;
+  readonly limparFocoSemanal: (inicioSemana: DataLocal) => void;
   readonly dispensarAvisoTarefa: () => void;
   readonly dispensarMarco: (id?: string) => void;
   readonly dispensarCelebracao: (conquistaId?: string) => void;
