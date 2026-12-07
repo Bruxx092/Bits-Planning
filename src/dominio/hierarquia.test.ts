@@ -53,6 +53,7 @@ function criarTarefas(
       dataPlanejada: '2026-12-01',
       prioridade: 'media',
       link: null,
+      iconeDataUrl: null,
       status,
       concluidaEm: status === 'feita' ? '2026-12-01T12:00:00.000Z' : null,
     };
@@ -219,6 +220,7 @@ describe('contribuicaoDaTarefa', () => {
       dataPlanejada: null,
       prioridade: 'media',
       link: null,
+      iconeDataUrl: null,
       status: 'pendente',
       concluidaEm: null,
     };
@@ -356,6 +358,7 @@ describe('listarHierarquiaObjetivos e contarTarefasRestantesGlobal', () => {
         dataPlanejada: null,
         prioridade: 'media',
         link: null,
+        iconeDataUrl: null,
         status: 'pendente',
         concluidaEm: null,
       }, // 1 pendente (solta)

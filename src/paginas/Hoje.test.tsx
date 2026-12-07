@@ -158,8 +158,9 @@ describe('Navegação e tela Hoje (T07)', () => {
     expect(screen.getByText(/Tarefas feitas hoje:/i).textContent).toContain(
       '0 de 2',
     );
-    expect(screen.getByText('Tarefa 1')).toBeTruthy();
-    expect(screen.getByText('Tarefa 2')).toBeTruthy();
+    const listaHoje = screen.getByRole('list', { name: /Tarefas de hoje/i });
+    expect(within(listaHoje).getByText('Tarefa 1')).toBeTruthy();
+    expect(within(listaHoje).getByText('Tarefa 2')).toBeTruthy();
     expect(screen.queryByText('Tarefa 3')).toBeNull();
     expect(screen.queryByText('Tarefa Pausada')).toBeNull();
 
@@ -778,7 +779,7 @@ describe('Hierarquia e contribuição em Hoje (#11)', () => {
     const listaHoje = screen.getByRole('list', { name: /Tarefas de hoje/i });
     expect(
       within(listaHoje).getByText(
-        /Esta tarefa vale 4,2% do objetivo e 2,5% da meta/i,
+        /Esta tarefa vale 4,2% de Objetivo A e 2,5% da meta Carreira/i,
       ),
     ).toBeTruthy();
 
@@ -790,7 +791,7 @@ describe('Hierarquia e contribuição em Hoje (#11)', () => {
     });
     expect(
       within(painelTarefa).getByText(
-        /Esta tarefa vale 4,2% do objetivo e 2,5% da meta/i,
+        /Esta tarefa vale 4,2% de Objetivo A e 2,5% da meta Carreira/i,
       ),
     ).toBeTruthy();
   });
@@ -1131,7 +1132,11 @@ describe('Hierarquia e contribuição em Hoje (#11)', () => {
       name: /Próxima melhor tarefa/i,
     });
     expect(destaque.textContent).toMatch(/Capítulo 3/i);
-    expect(destaque.textContent).toMatch(/tarefa de prioridade alta/i);
+    expect(destaque.textContent).toMatch(/Objetivo:\s*Arquitetura/i);
+    expect(destaque.textContent).toMatch(/Prazo folgado/i);
+    expect(destaque.textContent).toMatch(
+      /tarefa de prioridade alta · objetivo com prioridade média/i,
+    );
 
     const salvo = JSON.parse(
       window.localStorage.getItem(ambiente.storageKey) ?? '{}',

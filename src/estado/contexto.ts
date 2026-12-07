@@ -122,6 +122,14 @@ export interface ValorAppContext {
   ) => string;
   readonly editarTituloTarefa: (tarefaId: string, titulo: string) => void;
   readonly definirLinkTarefa: (tarefaId: string, link: string | null) => void;
+  readonly definirDataPlanejadaTarefa: (
+    tarefaId: string,
+    dataPlanejada: DataLocal | null,
+  ) => void;
+  readonly definirIconeTarefa: (
+    tarefaId: string,
+    iconeDataUrl: string | null,
+  ) => void;
   readonly definirPrioridadeTarefa: (
     tarefaId: string,
     prioridade: NivelPrioridade,

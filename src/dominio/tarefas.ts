@@ -75,6 +75,7 @@ export function gerarTarefas(
         dataPlanejada: datasExpandidas[indiceData] ?? null,
         prioridade: PRIORIDADE_PADRAO,
         link: null,
+        iconeDataUrl: null,
         status: 'pendente',
         concluidaEm: null,
       });

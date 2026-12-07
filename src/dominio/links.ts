@@ -10,6 +10,7 @@ export type TipoImagemIconePermitido =
 export const DIMENSAO_ICONE_PX = 96;
 export const TAMANHO_MAXIMO_ICONE_BYTES = 32 * 1024;
 export const COMPRIMENTO_MAXIMO_DATA_URL_ICONE = 48_000;
+export const ICONE_NENHUM = 'nenhum';
 
 export type MotivoLinkInvalido = 'PROTOCOLO_NAO_PERMITIDO' | 'URL_INVALIDA';
 
@@ -129,6 +130,10 @@ export function ehIconeDataUrlValido(bruto: unknown): bruto is string {
   return bytes > 0 && bytes <= TAMANHO_MAXIMO_ICONE_BYTES;
 }
 
+export function ehValorIconeValido(bruto: unknown): bruto is string {
+  return bruto === ICONE_NENHUM || ehIconeDataUrlValido(bruto);
+}
+
 export function sanitizarIconeDataUrl(bruto: unknown): string | null {
-  return ehIconeDataUrlValido(bruto) ? bruto : null;
+  return ehValorIconeValido(bruto) ? bruto : null;
 }

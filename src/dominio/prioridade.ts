@@ -459,10 +459,14 @@ function montarMotivoProximaMelhor(
   tarefa: Tarefa,
 ): string {
   const prioridadeTarefa = normalizarPrioridade(tarefa.prioridade);
+  const motivoObjetivo = `objetivo com ${item.motivo}`;
   if (prioridadeTarefa === 'alta') {
-    return `${item.motivo}; tarefa de prioridade alta`;
+    return `tarefa de prioridade alta · ${motivoObjetivo}`;
   }
-  return item.motivo;
+  if (prioridadeTarefa === 'baixa') {
+    return `${motivoObjetivo} · tarefa de prioridade baixa`;
+  }
+  return motivoObjetivo;
 }
 
 export function escolherProximaMelhorTarefa(

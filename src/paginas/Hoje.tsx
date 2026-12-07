@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { AvatarObjetivo } from '../componentes/AvatarObjetivo';
 import { Celebracao } from '../componentes/Celebracao';
 import { formatarFraseContribuicao } from '../componentes/formatadoresHierarquia';
 import { mensagemFalhaReplanejamento } from '../componentes/mensagensReplanejamento';
@@ -41,7 +42,9 @@ export function Hoje() {
     excluirTarefas,
     reabrirTarefa,
     editarTituloTarefa,
+    definirDataPlanejadaTarefa,
     definirLinkTarefa,
+    definirIconeTarefa,
     definirPrioridadeTarefa,
     conectarTarefaAoObjetivo,
     desconectarTarefaDoObjetivo,
@@ -274,13 +277,26 @@ export function Hoje() {
               </div>
             </div>
 
-            <div className="min-w-0">
-              <p className="break-words text-base font-semibold tracking-[-0.015em] text-text">
-                {proximaMelhor.item.titulo} · {proximaMelhor.tarefa.titulo}
-              </p>
-              <p className="mt-1 text-xs text-text-2">
-                Motivo: {proximaMelhor.motivo}
-              </p>
+            <div className="flex items-start gap-3">
+              <AvatarObjetivo
+                iconeDataUrl={proximaMelhor.tarefa.iconeDataUrl}
+                variantePadrao="tarefa"
+                tamanho="sm"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="break-words text-base font-semibold tracking-[-0.015em] text-text">
+                  {proximaMelhor.tarefa.titulo}
+                </p>
+                <p className="mt-0.5 text-xs text-text-2">
+                  Objetivo:{' '}
+                  <span className="font-medium text-text">
+                    {proximaMelhor.item.titulo}
+                  </span>
+                </p>
+                <p className="mt-1.5 text-xs text-text-2">
+                  Motivo: {proximaMelhor.motivo}
+                </p>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -433,21 +449,28 @@ export function Hoje() {
                     <button
                       type="button"
                       onClick={() => setTarefaSelecionadaId(tarefa.id)}
-                      className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer flex-col justify-center rounded-row px-1.5 py-1 text-left transition-colors hover:bg-fill-subtle/50"
+                      className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-row px-1.5 py-1 text-left transition-colors hover:bg-fill-subtle/50"
                     >
-                      <span className="truncate text-sm font-medium leading-snug text-text">
-                        {tarefa.titulo}
-                      </span>
-                      {objetivo && (
-                        <span className="truncate text-xs text-text-2">
-                          {objetivo.titulo}
+                      <AvatarObjetivo
+                        iconeDataUrl={tarefa.iconeDataUrl}
+                        variantePadrao="tarefa"
+                        tamanho="xs"
+                      />
+                      <div className="flex min-w-0 flex-1 flex-col justify-center">
+                        <span className="truncate text-sm font-medium leading-snug text-text">
+                          {tarefa.titulo}
                         </span>
-                      )}
-                      {fraseContribuicao && (
-                        <span className="mt-0.5 text-xs text-text-2 tabular-nums">
-                          {fraseContribuicao}
-                        </span>
-                      )}
+                        {objetivo && (
+                          <span className="truncate text-xs text-text-2">
+                            {objetivo.titulo}
+                          </span>
+                        )}
+                        {fraseContribuicao && (
+                          <span className="mt-0.5 text-xs text-text-2 tabular-nums">
+                            {fraseContribuicao}
+                          </span>
+                        )}
+                      </div>
                     </button>
 
                     {(tarefa.link ||
@@ -576,25 +599,32 @@ export function Hoje() {
                   <button
                     type="button"
                     onClick={() => setTarefaSelecionadaId(tarefa.id)}
-                    className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer flex-col justify-center rounded-row px-1.5 py-1 text-left transition-colors hover:bg-fill-subtle/50"
+                    className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-row px-1.5 py-1 text-left transition-colors hover:bg-fill-subtle/50"
                   >
-                    <span
-                      className={`truncate text-sm font-medium leading-snug ${
-                        feita ? 'text-text-2' : 'text-text'
-                      }`}
-                    >
-                      {tarefa.titulo}
-                    </span>
-                    {objetivo && (
-                      <span className="truncate text-xs text-text-2">
-                        {objetivo.titulo}
+                    <AvatarObjetivo
+                      iconeDataUrl={tarefa.iconeDataUrl}
+                      variantePadrao="tarefa"
+                      tamanho="xs"
+                    />
+                    <div className="flex min-w-0 flex-1 flex-col justify-center">
+                      <span
+                        className={`truncate text-sm font-medium leading-snug ${
+                          feita ? 'text-text-2' : 'text-text'
+                        }`}
+                      >
+                        {tarefa.titulo}
                       </span>
-                    )}
-                    {fraseContribuicao && (
-                      <span className="mt-0.5 text-xs text-text-2 tabular-nums">
-                        {fraseContribuicao}
-                      </span>
-                    )}
+                      {objetivo && (
+                        <span className="truncate text-xs text-text-2">
+                          {objetivo.titulo}
+                        </span>
+                      )}
+                      {fraseContribuicao && (
+                        <span className="mt-0.5 text-xs text-text-2 tabular-nums">
+                          {fraseContribuicao}
+                        </span>
+                      )}
+                    </div>
                   </button>
 
                   {(tarefa.link || feita || tarefa.prioridade !== 'media') && (
@@ -647,7 +677,9 @@ export function Hoje() {
           objetivos={estado.objetivos}
           contribuicoes={contribuicoesTarefaSelecionada}
           aoEditarTitulo={editarTituloTarefa}
+          aoEditarDataPlanejada={definirDataPlanejadaTarefa}
           aoEditarLink={definirLinkTarefa}
+          aoEditarIcone={definirIconeTarefa}
           aoAlterarPrioridade={definirPrioridadeTarefa}
           aoConectar={conectarTarefaAoObjetivo}
           aoDesconectar={desconectarTarefaDoObjetivo}

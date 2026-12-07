@@ -9,9 +9,27 @@ export function formatarDataLocal(data: Date): DataLocal {
   return `${ano}-${mes}-${dia}`;
 }
 
+export function ehDataLocalValida(texto: string): texto is DataLocal {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) {
+    return false;
+  }
+
+  const [ano, mes, dia] = texto.split('-').map(Number);
+  if (mes < 1 || mes > 12 || dia < 1 || dia > 31) {
+    return false;
+  }
+
+  const data = new Date(ano, mes - 1, dia, 12);
+  return (
+    data.getFullYear() === ano &&
+    data.getMonth() === mes - 1 &&
+    data.getDate() === dia
+  );
+}
+
 export function extrairDataLocal(texto: string): DataLocal | null {
   const limpo = texto.trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(limpo)) {
+  if (ehDataLocalValida(limpo)) {
     return limpo;
   }
 

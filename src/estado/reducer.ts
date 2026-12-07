@@ -2,13 +2,18 @@ import {
   detectarNovasConquistas,
   normalizarPreferenciaAnimacoes,
 } from '../dominio/conquistas';
-import { extrairDataLocal, TODOS_OS_DIAS } from '../dominio/datas';
+import {
+  ehDataLocalValida,
+  extrairDataLocal,
+  TODOS_OS_DIAS,
+} from '../dominio/datas';
 import {
   coletarIdsSubarvore,
   podeSerFilho,
   progressoAgregado,
 } from '../dominio/hierarquia';
 import {
+  ehValorIconeValido,
   sanitizarIconeDataUrl,
   sanitizarLinkPersistido,
   validarLink,
@@ -241,6 +246,20 @@ export type AcaoApp =
       readonly payload: {
         readonly tarefaId: string;
         readonly link: string | null;
+      };
+    }
+  | {
+      readonly type: 'DEFINIR_DATA_PLANEJADA_TAREFA';
+      readonly payload: {
+        readonly tarefaId: string;
+        readonly dataPlanejada: DataLocal | null;
+      };
+    }
+  | {
+      readonly type: 'DEFINIR_ICONE_TAREFA';
+      readonly payload: {
+        readonly tarefaId: string;
+        readonly iconeDataUrl: string | null;
       };
     }
   | {
@@ -1282,6 +1301,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         dataPlanejada: null,
         prioridade: normalizarPrioridade(prioridade),
         link: null,
+        iconeDataUrl: null,
         status: 'pendente',
         concluidaEm: null,
       };
@@ -1333,6 +1353,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         dataPlanejada: null,
         prioridade: normalizarPrioridade(prioridade),
         link: null,
+        iconeDataUrl: null,
         status: 'pendente',
         concluidaEm: null,
       };
@@ -1402,6 +1423,51 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
           tarefa.id === tarefaId
             ? { ...tarefa, link: validacao.link }
             : tarefa,
+        ),
+      };
+    }
+
+    case 'DEFINIR_DATA_PLANEJADA_TAREFA': {
+      const { tarefaId, dataPlanejada } = acao.payload;
+      const dataNormalizada =
+        dataPlanejada === null || dataPlanejada.trim() === ''
+          ? null
+          : dataPlanejada.trim();
+
+      if (dataNormalizada !== null && !ehDataLocalValida(dataNormalizada)) {
+        return estado;
+      }
+
+      const alvo = estado.tarefas.find((tarefa) => tarefa.id === tarefaId);
+      if (!alvo || alvo.dataPlanejada === dataNormalizada) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        tarefas: estado.tarefas.map((tarefa) =>
+          tarefa.id === tarefaId
+            ? { ...tarefa, dataPlanejada: dataNormalizada }
+            : tarefa,
+        ),
+      };
+    }
+
+    case 'DEFINIR_ICONE_TAREFA': {
+      const { tarefaId, iconeDataUrl } = acao.payload;
+      if (iconeDataUrl !== null && !ehValorIconeValido(iconeDataUrl)) {
+        return estado;
+      }
+
+      const alvo = estado.tarefas.find((tarefa) => tarefa.id === tarefaId);
+      if (!alvo || alvo.iconeDataUrl === iconeDataUrl) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        tarefas: estado.tarefas.map((tarefa) =>
+          tarefa.id === tarefaId ? { ...tarefa, iconeDataUrl } : tarefa,
         ),
       };
     }
