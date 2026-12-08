@@ -398,7 +398,7 @@ describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
 
     await user.click(within(nav).getByRole('link', { name: /Semana/i }));
     verificarAcessibilidadeControles(container);
-    await user.click(screen.getByRole('button', { name: /Personalizar/i }));
+    await user.click(screen.getByRole('button', { name: /^Manual$/i }));
     verificarAcessibilidadeControles(container);
     await user.click(screen.getByRole('button', { name: /Cancelar/i }));
 

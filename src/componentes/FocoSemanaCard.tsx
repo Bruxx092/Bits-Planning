@@ -9,14 +9,16 @@ import {
   Target,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { progressoAgregado } from '../dominio/hierarquia';
 import type { FocoSemanalResolvido } from '../dominio/semana';
-import type { DataLocal, Objetivo } from '../dominio/tipos';
+import type { DataLocal, Objetivo, Tarefa } from '../dominio/tipos';
 import { AvatarObjetivo } from './AvatarObjetivo';
 import { SeloPrioridade } from './SeloPrioridade';
 
 interface FocoSemanaCardProps {
   readonly foco: FocoSemanalResolvido;
   readonly objetivos: readonly Objetivo[];
+  readonly tarefas: readonly Tarefa[];
   readonly aoSalvar: (
     inicioSemana: DataLocal,
     objetivoId: string | null,
@@ -38,6 +40,7 @@ function rotuloOpcaoObjetivo(objetivo: Objetivo): string {
 export function FocoSemanaCard({
   foco,
   objetivos,
+  tarefas,
   aoSalvar,
   aoLimpar,
 }: FocoSemanaCardProps) {
@@ -49,10 +52,33 @@ export function FocoSemanaCard({
     foco.modo === 'manual' ? (foco.texto ?? '') : '',
   );
 
+  const ehManual = foco.modo === 'manual';
+  const modoManualSelecionado = editando || ehManual;
+
+  const objetivoFocado =
+    foco.modo === 'manual'
+      ? foco.objetivo
+      : foco.modo === 'automatico'
+        ? foco.objetivo
+        : null;
+
+  const progressoFoco = objetivoFocado
+    ? progressoAgregado(objetivoFocado.id, objetivos, tarefas)
+    : null;
+
   function aoAbrirEdicao() {
     setObjetivoId(foco.modo === 'manual' ? (foco.objetivo?.id ?? '') : '');
     setTexto(foco.modo === 'manual' ? (foco.texto ?? '') : '');
     setEditando(true);
+  }
+
+  function aoEscolherAutomatico() {
+    if (ehManual) {
+      aoLimpar(foco.inicioSemana);
+    }
+    setObjetivoId('');
+    setTexto('');
+    setEditando(false);
   }
 
   function aoSubmeter(evento: FormEvent<HTMLFormElement>) {
@@ -67,35 +93,43 @@ export function FocoSemanaCard({
     setEditando(false);
   }
 
-  function aoClicarLimpar() {
-    aoLimpar(foco.inicioSemana);
-    setObjetivoId('');
-    setTexto('');
-    setEditando(false);
-  }
+  const estiloBordaCard =
+    foco.modo === 'automatico' && !editando
+      ? 'border-priority-border/80 border-l-[3px] border-l-priority-icon'
+      : modoManualSelecionado
+        ? 'border-focus/45 border-l-[3px] border-l-focus'
+        : 'border-border';
 
   return (
     <section
       aria-labelledby="titulo-foco-semana"
-      className="flex flex-col gap-3 rounded-card border-[length:var(--hairline)] border-border bg-surface p-4 sm:p-5"
+      className={`flex flex-col gap-3.5 rounded-card border bg-surface p-4 shadow-xs sm:p-5 ${estiloBordaCard}`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          {foco.modo === 'automatico' ? (
-            <Sparkles
-              size={16}
-              strokeWidth={1.5}
-              className="shrink-0 text-priority-icon"
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {foco.modo === 'automatico' && !editando ? (
+            <span
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-pill border border-priority-border bg-priority-bg text-priority-icon"
               aria-hidden="true"
-            />
+            >
+              <Sparkles size={15} strokeWidth={1.5} />
+            </span>
+          ) : modoManualSelecionado ? (
+            <span
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-pill border border-focus/40 bg-focus-halo/40 text-focus"
+              aria-hidden="true"
+            >
+              <Pin size={15} strokeWidth={1.5} />
+            </span>
           ) : (
-            <Target
-              size={16}
-              strokeWidth={1.5}
-              className="shrink-0 text-text-2"
+            <span
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-pill bg-fill-subtle text-text-2"
               aria-hidden="true"
-            />
+            >
+              <Target size={15} strokeWidth={1.5} />
+            </span>
           )}
+
           <h3
             id="titulo-foco-semana"
             className="text-sm font-semibold tracking-[-0.015em] text-text"
@@ -103,7 +137,7 @@ export function FocoSemanaCard({
             Foco da semana
           </h3>
 
-          {foco.modo === 'automatico' && (
+          {foco.modo === 'automatico' && !editando && (
             <span className="inline-flex items-center gap-[5px] rounded-pill border border-priority-border bg-priority-bg px-[10px] py-[3px] text-xs font-medium text-priority-text">
               <Sparkles
                 size={13}
@@ -114,42 +148,69 @@ export function FocoSemanaCard({
               Sugestão automática
             </span>
           )}
-
-          {foco.modo === 'manual' && (
-            <span className="inline-flex items-center gap-[5px] rounded-pill border-[length:var(--hairline)] border-border bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text">
-              <Pin
-                size={13}
-                strokeWidth={1.5}
-                className="shrink-0 text-text-2"
-                aria-hidden="true"
-              />
-              Manual
-            </span>
-          )}
         </div>
 
-        {!editando && (
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label="Modo do foco da semana"
+            className="inline-flex items-center rounded-pill border-[length:var(--hairline)] border-border bg-canvas p-0.5"
+          >
+            <button
+              type="button"
+              onClick={aoEscolherAutomatico}
+              aria-pressed={!modoManualSelecionado}
+              className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-pill px-3.5 text-xs font-medium transition-colors ${
+                !modoManualSelecionado
+                  ? 'border border-priority-border bg-priority-bg text-priority-text'
+                  : 'text-text-2 hover:bg-fill-subtle hover:text-text'
+              }`}
+            >
+              <Sparkles
+                size={13}
+                strokeWidth={1.5}
+                className={
+                  !modoManualSelecionado
+                    ? 'shrink-0 text-priority-icon'
+                    : 'shrink-0'
+                }
+                aria-hidden="true"
+              />
+              Automático
+            </button>
             <button
               type="button"
               onClick={aoAbrirEdicao}
-              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-3.5 text-xs font-medium text-text transition-colors hover:bg-fill-subtle"
+              aria-pressed={modoManualSelecionado}
+              className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-pill px-3.5 text-xs font-medium transition-colors ${
+                modoManualSelecionado
+                  ? 'border border-focus/40 bg-focus-halo/35 text-text'
+                  : 'text-text-2 hover:bg-fill-subtle hover:text-text'
+              }`}
+            >
+              <Pin
+                size={13}
+                strokeWidth={1.5}
+                className={
+                  modoManualSelecionado ? 'shrink-0 text-focus' : 'shrink-0'
+                }
+                aria-hidden="true"
+              />
+              Manual
+            </button>
+          </div>
+
+          {ehManual && !editando && (
+            <button
+              type="button"
+              onClick={aoAbrirEdicao}
+              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-xs font-medium text-text transition-colors hover:bg-fill-subtle"
             >
               <Pencil size={14} strokeWidth={1.5} aria-hidden="true" />
-              {foco.modo === 'manual' ? 'Editar foco' : 'Personalizar'}
+              Editar foco
             </button>
-            {foco.modo === 'manual' && (
-              <button
-                type="button"
-                onClick={aoClicarLimpar}
-                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-xs font-medium text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
-              >
-                <RotateCcw size={14} strokeWidth={1.5} aria-hidden="true" />
-                Limpar foco
-              </button>
-            )}
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {editando ? (
@@ -197,8 +258,8 @@ export function FocoSemanaCard({
           </div>
 
           <p className="text-xs text-text-2">
-            Deixe os dois campos vazios ou clique em Limpar foco para voltar à
-            sugestão automática pela prioridade.
+            Clique em <strong>Automático</strong> a qualquer momento (ou deixe
+            os dois campos vazios) para voltar à sugestão pela prioridade.
           </p>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -215,21 +276,21 @@ export function FocoSemanaCard({
             >
               Cancelar
             </button>
-            {foco.modo === 'manual' && (
+            {ehManual && (
               <button
                 type="button"
-                onClick={aoClicarLimpar}
+                onClick={aoEscolherAutomatico}
                 className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-canvas px-4 text-sm font-medium text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
               >
                 <RotateCcw size={14} strokeWidth={1.5} aria-hidden="true" />
-                Limpar foco
+                Voltar ao automático
               </button>
             )}
           </div>
         </form>
       ) : foco.modo === 'manual' ? (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-start gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
             {foco.objetivo && (
               <AvatarObjetivo
                 iconeDataUrl={foco.objetivo.iconeDataUrl}
@@ -270,6 +331,23 @@ export function FocoSemanaCard({
                   {foco.texto}
                 </p>
               )}
+              {progressoFoco && progressoFoco.total > 0 && (
+                <div className="mt-2 flex max-w-xs items-center gap-2.5">
+                  <div
+                    className="h-1.5 flex-1 overflow-hidden rounded-pill bg-fill-subtle"
+                    aria-hidden="true"
+                  >
+                    <div
+                      className="h-full rounded-pill bg-done-icon"
+                      style={{ width: `${progressoFoco.percentual}%` }}
+                    />
+                  </div>
+                  <span className="shrink-0 text-xs text-text-2 tabular-nums">
+                    {progressoFoco.feitos}/{progressoFoco.total} ·{' '}
+                    {progressoFoco.percentual}%
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -284,8 +362,8 @@ export function FocoSemanaCard({
           )}
         </div>
       ) : foco.modo === 'automatico' ? (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-start gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
             <AvatarObjetivo
               iconeDataUrl={foco.objetivo.iconeDataUrl}
               variantePadrao="objetivo"
@@ -307,6 +385,23 @@ export function FocoSemanaCard({
                   : 'tarefas planejadas'}{' '}
                 nesta semana.
               </p>
+              {progressoFoco && progressoFoco.total > 0 && (
+                <div className="mt-2 flex max-w-xs items-center gap-2.5">
+                  <div
+                    className="h-1.5 flex-1 overflow-hidden rounded-pill bg-fill-subtle"
+                    aria-hidden="true"
+                  >
+                    <div
+                      className="h-full rounded-pill bg-done-icon"
+                      style={{ width: `${progressoFoco.percentual}%` }}
+                    />
+                  </div>
+                  <span className="shrink-0 text-xs text-text-2 tabular-nums">
+                    {progressoFoco.feitos}/{progressoFoco.total} ·{' '}
+                    {progressoFoco.percentual}%
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -321,8 +416,9 @@ export function FocoSemanaCard({
       ) : (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-text-2">
-            Nenhum objetivo ativo com tarefas planejadas nesta semana. Você pode
-            personalizar um foco manual ou distribuir objetivos no Mapa.
+            Nenhum objetivo ativo com tarefas planejadas nesta semana. Escolha{' '}
+            <strong>Manual</strong> para definir um foco próprio ou organize
+            tarefas no Mapa.
           </p>
           <Link
             to="/"

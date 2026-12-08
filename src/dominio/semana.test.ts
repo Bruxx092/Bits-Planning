@@ -72,7 +72,7 @@ describe('semana — cálculo de segunda a domingo e deslocamento', () => {
 });
 
 describe('montarQuadroSemanal', () => {
-  it('monta 7 colunas de segunda a domingo, inclui objetivos ativos, concluídos, pausados e tarefas soltas, e calcula a carga de limite diário', () => {
+  it('monta 7 colunas de segunda a domingo, oculta objetivos pausados, inclui ativos, concluídos e tarefas soltas, e calcula a carga de limite diário', () => {
     const objetivos: Objetivo[] = [
       criarObjetivo({ id: 'obj-ativo', titulo: 'Ativo', prioridade: 'alta' }),
       criarObjetivo({
@@ -170,11 +170,10 @@ describe('montarQuadroSemanal', () => {
     expect(quadro.colunas[0].ehHoje).toBe(false);
     expect(quadro.colunas[1].ehHoje).toBe(true);
 
-    // Segunda: pendentes primeiro (alta antes de baixa), pausada aparece, feita por último
+    // Segunda: pendentes primeiro (alta antes de baixa), pausada oculta, feita por último
     expect(quadro.colunas[0].tarefas.map((t) => t.id)).toEqual([
       't-alta',
       't-baixa',
-      't-pausada',
       't-feita',
     ]);
     // Limite diário conta apenas pendentes de objetivos ativos + tarefas livres (ignora feita e pausada)

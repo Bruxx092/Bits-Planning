@@ -9,7 +9,7 @@ import {
   Clock,
   ExternalLink,
   GripVertical,
-  PauseCircle,
+  Target,
   X,
 } from 'lucide-react';
 import { AvatarObjetivo } from '../componentes/AvatarObjetivo';
@@ -218,7 +218,7 @@ export function Semana() {
   return (
     <main className="relative min-h-0 flex-1 overflow-hidden bg-canvas">
       <div className="h-full w-full overflow-x-hidden overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-[1680px] flex-col gap-5 px-4 py-6 sm:px-6 sm:py-8">
+        <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-5 px-4 py-6 sm:px-6 sm:py-8">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h2 className="text-xl font-semibold tracking-[-0.015em] text-text">
@@ -250,7 +250,7 @@ export function Semana() {
                 aria-pressed={estaNaSemanaAtual}
                 className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] px-3.5 text-sm font-medium transition-colors ${
                   estaNaSemanaAtual
-                    ? 'border-border bg-fill-subtle text-text'
+                    ? 'border-focus/40 bg-focus-halo/30 text-text'
                     : 'border-border bg-surface text-text-2 hover:bg-fill-subtle hover:text-text'
                 }`}
               >
@@ -273,6 +273,7 @@ export function Semana() {
             key={quadro.inicioSemana}
             foco={focoSemana}
             objetivos={estado.objetivos}
+            tarefas={estado.tarefas}
             aoSalvar={definirFocoSemanal}
             aoLimpar={limparFocoSemanal}
           />
@@ -303,13 +304,40 @@ export function Semana() {
           )}
 
           <div className="md:overflow-x-auto md:pb-2">
-            <div className="flex flex-col gap-3 md:grid md:min-w-[1460px] md:grid-cols-7 md:items-start">
+            <div className="flex flex-col gap-3 md:grid md:min-w-[1620px] md:grid-cols-7 md:items-start">
               {quadro.colunas.map((coluna) => {
+                const feitasNoDia = coluna.tarefas.filter(
+                  (tarefa) => tarefa.status === 'feita',
+                ).length;
+                const diaConcluido =
+                  coluna.tarefas.length > 0 &&
+                  feitasNoDia === coluna.tarefas.length;
+                const percentualCarga = diaConcluido
+                  ? 100
+                  : Math.min(
+                      100,
+                      Math.round(
+                        (coluna.pendentesNoLimite / coluna.limiteDiario) * 100,
+                      ),
+                    );
+
                 const estiloCarga = coluna.acimaDoLimite
                   ? 'border border-late-border bg-late-bg text-late-text'
                   : coluna.atingiuLimite
                     ? 'border border-priority-border bg-priority-bg text-priority-text'
-                    : 'bg-fill-subtle text-text';
+                    : diaConcluido
+                      ? 'border border-done-border bg-done-bg text-done-text'
+                      : 'border-[length:var(--hairline)] border-border bg-surface text-text';
+
+                const corBarraCarga = coluna.acimaDoLimite
+                  ? 'bg-late-icon'
+                  : coluna.atingiuLimite
+                    ? 'bg-priority-icon'
+                    : diaConcluido
+                      ? 'bg-done-icon'
+                      : coluna.ehHoje
+                        ? 'bg-focus'
+                        : 'bg-text-2';
 
                 const alvoDeArraste = colunaAlvoDrag === coluna.data;
                 const tarefaArrastada = tarefaArrastadaId
@@ -331,259 +359,300 @@ export function Semana() {
                     }
                     onDragLeave={(evento) => aoSairDaColuna(evento, coluna.data)}
                     onDrop={(evento) => aoSoltarNaColuna(evento, coluna.data)}
-                    className={`flex min-w-0 flex-col gap-2.5 rounded-card border bg-surface p-3 transition-colors ${
+                    className={`flex min-w-0 flex-col overflow-hidden rounded-card border transition-colors ${
                       bloqueadoAoSoltar
-                        ? 'border-late-border bg-late-bg/40'
+                        ? 'border-late-border bg-late-bg/35'
                         : alvoDeArraste
-                          ? 'border-focus shadow-[0_0_0_3px_var(--focus-halo)]'
+                          ? 'border-focus bg-focus-halo/15 shadow-[0_0_0_3px_var(--focus-halo)]'
                           : coluna.ehHoje
-                            ? 'border-[length:var(--hairline)] border-text/30'
-                            : 'border-[length:var(--hairline)] border-border'
+                            ? 'border-focus/55 border-t-2 border-t-focus bg-fill-subtle/45'
+                            : 'border-[length:var(--hairline)] border-border bg-fill-subtle/35'
                     }`}
                   >
-                    <header className="flex items-center justify-between gap-2 border-b-[length:var(--hairline)] border-border pb-2.5">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <h3 className="truncate text-sm font-semibold tracking-[-0.015em] text-text tabular-nums">
-                          {coluna.rotuloCurto} {coluna.dataCurta}
-                        </h3>
-                        {coluna.ehHoje && (
-                          <span className="inline-flex shrink-0 items-center rounded-pill bg-fill-subtle px-2 py-0.5 text-[11px] font-medium text-text">
-                            Hoje
+                    <header
+                      className={`flex flex-col gap-2 border-b-[length:var(--hairline)] border-border px-3 py-2.5 ${
+                        coluna.ehHoje ? 'bg-focus-halo/20' : 'bg-surface/70'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <h3 className="truncate text-sm font-semibold tracking-[-0.015em] text-text tabular-nums">
+                            {coluna.rotuloCurto} {coluna.dataCurta}
+                          </h3>
+                          {coluna.ehHoje && (
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-pill border border-focus/40 bg-surface px-2 py-0.5 text-[11px] font-medium text-text">
+                              <span
+                                className="h-1.5 w-1.5 rounded-pill bg-focus"
+                                aria-hidden="true"
+                              />
+                              Hoje
+                            </span>
+                          )}
+                        </div>
+
+                        <span
+                          title={
+                            coluna.acimaDoLimite
+                              ? 'Acima do limite diário de tarefas pendentes'
+                              : coluna.atingiuLimite
+                                ? 'Limite diário atingido'
+                                : 'Tarefas pendentes em relação ao limite diário'
+                          }
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-pill px-2 py-0.5 text-xs font-medium tabular-nums ${estiloCarga}`}
+                        >
+                          {coluna.acimaDoLimite && (
+                            <AlertTriangle
+                              size={12}
+                              strokeWidth={1.5}
+                              className="shrink-0 text-late-icon"
+                              aria-hidden="true"
+                            />
+                          )}
+                          {coluna.pendentesNoLimite} / {coluna.limiteDiario}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <div
+                          className="h-1 flex-1 overflow-hidden rounded-pill bg-border/80"
+                          aria-hidden="true"
+                        >
+                          <div
+                            className={`h-full rounded-pill ${
+                              estado.configuracoes.animacoes === 'normal'
+                                ? 'transition-all'
+                                : ''
+                            } ${corBarraCarga}`}
+                            style={{ width: `${percentualCarga}%` }}
+                          />
+                        </div>
+                        {feitasNoDia > 0 && (
+                          <span className="shrink-0 text-[11px] font-medium text-done-text tabular-nums">
+                            {feitasNoDia}/{coluna.tarefas.length} feita
+                            {feitasNoDia === 1 ? '' : 's'}
                           </span>
                         )}
                       </div>
-
-                      <span
-                        title={
-                          coluna.acimaDoLimite
-                            ? 'Acima do limite diário de tarefas pendentes'
-                            : coluna.atingiuLimite
-                              ? 'Limite diário atingido'
-                              : 'Tarefas pendentes em relação ao limite diário'
-                        }
-                        className={`inline-flex shrink-0 items-center gap-1 rounded-pill px-2 py-0.5 text-xs font-medium tabular-nums ${estiloCarga}`}
-                      >
-                        {coluna.acimaDoLimite && (
-                          <AlertTriangle
-                            size={12}
-                            strokeWidth={1.5}
-                            className="shrink-0 text-late-icon"
-                            aria-hidden="true"
-                          />
-                        )}
-                        {coluna.pendentesNoLimite} / {coluna.limiteDiario}
-                      </span>
                     </header>
 
-                    {coluna.tarefas.length === 0 ? (
-                      <p className="rounded-row border border-dashed border-border/80 px-3 py-5 text-center text-xs text-text-2">
-                        Sem tarefas
-                      </p>
-                    ) : (
-                      <ul
-                        aria-label={`Tarefas de ${coluna.rotuloCompleto}, ${coluna.dataCurta}`}
-                        className="flex flex-col gap-2"
-                      >
-                        {coluna.tarefas.map((tarefa) => {
-                          const feita = tarefa.status === 'feita';
-                          const atrasada = tarefaEstaAtrasada(tarefa, hoje);
-                          const objetivo = tarefa.objetivoId
-                            ? (objetivosPorId.get(tarefa.objetivoId) ?? null)
-                            : null;
-                          const pausado = objetivo?.status === 'pausado';
-                          const selecionada = tarefa.id === tarefaSelecionadaId;
+                    <div className="flex flex-1 flex-col gap-2.5 p-2.5">
+                      {coluna.tarefas.length === 0 ? (
+                        <p className="rounded-row border border-dashed border-border/80 bg-canvas/50 px-3 py-6 text-center text-xs text-text-2">
+                          Sem tarefas
+                        </p>
+                      ) : (
+                        <ul
+                          aria-label={`Tarefas de ${coluna.rotuloCompleto}, ${coluna.dataCurta}`}
+                          className="flex flex-col gap-2.5"
+                        >
+                          {coluna.tarefas.map((tarefa) => {
+                            const feita = tarefa.status === 'feita';
+                            const atrasada = tarefaEstaAtrasada(tarefa, hoje);
+                            const altaPrioridade =
+                              !feita && tarefa.prioridade === 'alta';
+                            const objetivo = tarefa.objetivoId
+                              ? (objetivosPorId.get(tarefa.objetivoId) ?? null)
+                              : null;
+                            const selecionada =
+                              tarefa.id === tarefaSelecionadaId;
 
-                          return (
-                            <li
-                              key={tarefa.id}
-                              draggable
-                              onDragStart={(evento) =>
-                                aoIniciarArraste(evento, tarefa.id)
-                              }
-                              onDragEnd={aoTerminarArraste}
-                              className={`flex flex-col gap-2 rounded-row border bg-canvas p-2.5 transition-shadow ${
-                                tarefaArrastadaId === tarefa.id
-                                  ? 'opacity-60'
-                                  : ''
-                              } ${
-                                selecionada
-                                  ? 'border-focus shadow-[0_0_0_3px_var(--focus-halo)]'
-                                  : atrasada
-                                    ? 'border-dashed border-late-border'
-                                    : pausado
-                                      ? 'border-dashed border-border opacity-85'
-                                      : 'border-[length:var(--hairline)] border-border'
-                              }`}
-                            >
-                              <div className="flex items-start gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    feita
-                                      ? reabrirTarefa(tarefa.id)
-                                      : concluirTarefa(tarefa.id)
-                                  }
-                                  aria-label={
-                                    feita
-                                      ? `Reabrir ${tarefa.titulo}`
-                                      : `Concluir ${tarefa.titulo}`
-                                  }
-                                  aria-pressed={feita}
-                                  className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill transition-colors hover:bg-fill-subtle"
-                                >
-                                  {feita ? (
-                                    <CheckCircle2
-                                      size={19}
-                                      strokeWidth={1.5}
-                                      className="text-done-icon"
-                                      aria-hidden="true"
-                                    />
-                                  ) : (
-                                    <Circle
-                                      size={19}
-                                      strokeWidth={1.5}
-                                      className="text-text-2"
-                                      aria-hidden="true"
-                                    />
-                                  )}
-                                </button>
+                            const estiloCartao = selecionada
+                              ? 'border-focus bg-surface shadow-[0_0_0_3px_var(--focus-halo)]'
+                              : feita
+                                ? 'border-done-border/75 border-l-[3px] border-l-done-icon bg-done-bg/45'
+                                : atrasada
+                                  ? 'border-late-border/80 border-l-[3px] border-l-late-icon bg-late-bg/40'
+                                  : altaPrioridade
+                                    ? 'border-priority-border/80 border-l-[3px] border-l-priority-icon bg-priority-bg/35'
+                                    : 'border-[length:var(--hairline)] border-border bg-surface hover:border-text-3';
 
-                                <button
-                                  type="button"
-                                  onClick={() => setTarefaSelecionadaId(tarefa.id)}
-                                  className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-start gap-2 rounded-row px-1 py-1 text-left transition-colors hover:bg-fill-subtle/50"
-                                >
-                                  <AvatarObjetivo
-                                    iconeDataUrl={tarefa.iconeDataUrl}
-                                    variantePadrao="tarefa"
-                                    tamanho="xs"
-                                  />
-                                  <div className="flex min-w-0 flex-1 flex-col">
+                            return (
+                              <li
+                                key={tarefa.id}
+                                draggable
+                                onDragStart={(evento) =>
+                                  aoIniciarArraste(evento, tarefa.id)
+                                }
+                                onDragEnd={aoTerminarArraste}
+                                className={`flex flex-col gap-2 rounded-row border p-2.5 shadow-xs transition-all ${
+                                  tarefaArrastadaId === tarefa.id
+                                    ? 'opacity-55'
+                                    : ''
+                                } ${estiloCartao}`}
+                              >
+                                <div className="flex items-start gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      feita
+                                        ? reabrirTarefa(tarefa.id)
+                                        : concluirTarefa(tarefa.id)
+                                    }
+                                    aria-label={
+                                      feita
+                                        ? `Reabrir ${tarefa.titulo}`
+                                        : `Concluir ${tarefa.titulo}`
+                                    }
+                                    aria-pressed={feita}
+                                    className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill transition-colors hover:bg-fill-subtle"
+                                  >
+                                    {feita ? (
+                                      <CheckCircle2
+                                        size={19}
+                                        strokeWidth={1.5}
+                                        className="text-done-icon"
+                                        aria-hidden="true"
+                                      />
+                                    ) : (
+                                      <Circle
+                                        size={19}
+                                        strokeWidth={1.5}
+                                        className="text-text-2"
+                                        aria-hidden="true"
+                                      />
+                                    )}
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setTarefaSelecionadaId(tarefa.id)
+                                    }
+                                    className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer flex-col justify-center rounded-row px-1 py-1 text-left transition-colors hover:bg-fill-subtle/50"
+                                  >
                                     <span
-                                      className={`break-words text-sm font-medium leading-snug ${
-                                        feita ? 'text-text-2' : 'text-text'
+                                      className={`line-clamp-2 break-words text-sm font-medium leading-snug ${
+                                        feita
+                                          ? 'text-text-2 line-through decoration-done-icon/60'
+                                          : 'text-text'
                                       }`}
                                     >
                                       {tarefa.titulo}
                                     </span>
-                                    <span className="mt-0.5 truncate text-xs text-text-2">
-                                      {objetivo
-                                        ? objetivo.titulo
-                                        : 'Tarefa solta'}
+                                    <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-text-2">
+                                      {tarefa.iconeDataUrl &&
+                                      tarefa.iconeDataUrl !== 'nenhum' ? (
+                                        <AvatarObjetivo
+                                          iconeDataUrl={tarefa.iconeDataUrl}
+                                          variantePadrao="tarefa"
+                                          tamanho="xs"
+                                        />
+                                      ) : (
+                                        <Target
+                                          size={12}
+                                          strokeWidth={1.5}
+                                          className="shrink-0 text-text-2"
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                      <span className="truncate">
+                                        {objetivo
+                                          ? objetivo.titulo
+                                          : 'Tarefa solta'}
+                                      </span>
                                     </span>
+                                  </button>
+                                </div>
+
+                                {(feita ||
+                                  atrasada ||
+                                  (!feita &&
+                                    tarefa.prioridade !== 'media')) && (
+                                  <div className="flex flex-wrap items-center gap-1.5 pl-1">
+                                    {feita && (
+                                      <span className="inline-flex items-center gap-[5px] rounded-pill border border-done-border bg-done-bg px-[10px] py-[3px] text-xs font-medium text-done-text">
+                                        <CheckCircle2
+                                          size={13}
+                                          strokeWidth={1.5}
+                                          className="shrink-0 text-done-icon"
+                                          aria-hidden="true"
+                                        />
+                                        Concluída
+                                      </span>
+                                    )}
+                                    {atrasada && (
+                                      <span className="inline-flex items-center gap-[5px] rounded-pill border border-late-border bg-late-bg px-[10px] py-[3px] text-xs font-medium text-late-text">
+                                        <Clock
+                                          size={13}
+                                          strokeWidth={1.5}
+                                          className="shrink-0 text-late-icon"
+                                          aria-hidden="true"
+                                        />
+                                        Atrasada
+                                      </span>
+                                    )}
+                                    {!feita && tarefa.prioridade !== 'media' && (
+                                      <SeloPrioridade
+                                        prioridade={tarefa.prioridade}
+                                      />
+                                    )}
                                   </div>
-                                </button>
-
-                                {tarefa.link && (
-                                  <a
-                                    href={tarefa.link}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    aria-label={`Abrir link de ${tarefa.titulo} em nova aba`}
-                                    title={tarefa.link}
-                                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
-                                  >
-                                    <ExternalLink
-                                      size={15}
-                                      strokeWidth={1.5}
-                                      aria-hidden="true"
-                                    />
-                                  </a>
                                 )}
-                              </div>
 
-                              {(feita ||
-                                atrasada ||
-                                pausado ||
-                                (!feita && tarefa.prioridade !== 'media')) && (
-                                <div className="flex flex-wrap items-center gap-1.5 pl-1">
-                                  {feita && (
-                                    <span className="inline-flex items-center gap-[5px] rounded-pill border border-done-border bg-done-bg px-[10px] py-[3px] text-xs font-medium text-done-text">
-                                      <CheckCircle2
+                                <div className="flex items-center gap-1 border-t-[length:var(--hairline)] border-border/60 pt-1.5">
+                                  <span
+                                    className="inline-flex shrink-0 cursor-grab items-center text-text-3"
+                                    aria-hidden="true"
+                                    title="Arraste para mover para outro dia"
+                                  >
+                                    <GripVertical size={14} strokeWidth={1.5} />
+                                  </span>
+                                  <Calendar
+                                    size={13}
+                                    strokeWidth={1.5}
+                                    className="shrink-0 text-text-2"
+                                    aria-hidden="true"
+                                  />
+                                  <select
+                                    aria-label={`Mover ${tarefa.titulo} para outro dia`}
+                                    value={coluna.data}
+                                    onChange={(evento) =>
+                                      aoMoverTarefaParaDia(
+                                        tarefa.id,
+                                        evento.target.value,
+                                      )
+                                    }
+                                    className="min-h-[44px] min-w-0 flex-1 cursor-pointer rounded-row border border-transparent bg-transparent px-1.5 text-xs text-text-2 tabular-nums transition-colors hover:border-border hover:bg-fill-subtle/60 hover:text-text focus:border-focus focus:bg-canvas focus:text-text focus:shadow-[0_0_0_3px_var(--focus-halo)] focus:outline-none"
+                                  >
+                                    {quadro.colunas.map((diaDestino) => (
+                                      <option
+                                        key={diaDestino.data}
+                                        value={diaDestino.data}
+                                      >
+                                        {diaDestino.rotuloCurto}{' '}
+                                        {diaDestino.dataCurta}
+                                        {diaDestino.data !== coluna.data &&
+                                        !feita &&
+                                        diaDestino.atingiuLimite
+                                          ? ' (cheio)'
+                                          : ''}
+                                      </option>
+                                    ))}
+                                  </select>
+
+                                  {tarefa.link && (
+                                    <a
+                                      href={tarefa.link}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      aria-label={`Abrir link de ${tarefa.titulo} em nova aba`}
+                                      title={tarefa.link}
+                                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
+                                    >
+                                      <ExternalLink
                                         size={14}
                                         strokeWidth={1.5}
-                                        className="shrink-0 text-done-icon"
                                         aria-hidden="true"
                                       />
-                                      Concluída
-                                    </span>
-                                  )}
-                                  {atrasada && (
-                                    <span className="inline-flex items-center gap-[5px] rounded-pill border border-late-border bg-late-bg px-[10px] py-[3px] text-xs font-medium text-late-text">
-                                      <Clock
-                                        size={14}
-                                        strokeWidth={1.5}
-                                        className="shrink-0 text-late-icon"
-                                        aria-hidden="true"
-                                      />
-                                      Atrasada
-                                    </span>
-                                  )}
-                                  {!feita && tarefa.prioridade !== 'media' && (
-                                    <SeloPrioridade
-                                      prioridade={tarefa.prioridade}
-                                    />
-                                  )}
-                                  {pausado && (
-                                    <span className="inline-flex items-center gap-[5px] rounded-pill border-[length:var(--hairline)] border-border bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text">
-                                      <PauseCircle
-                                        size={14}
-                                        strokeWidth={1.5}
-                                        className="shrink-0 text-text-2"
-                                        aria-hidden="true"
-                                      />
-                                      Pausado
-                                    </span>
+                                    </a>
                                   )}
                                 </div>
-                              )}
-
-                              <div className="flex items-center gap-1.5 border-t-[length:var(--hairline)] border-border/70 pt-2">
-                                <span
-                                  className="inline-flex shrink-0 items-center text-text-3"
-                                  aria-hidden="true"
-                                  title="Arraste para mover para outro dia"
-                                >
-                                  <GripVertical size={14} strokeWidth={1.5} />
-                                </span>
-                                <Calendar
-                                  size={13}
-                                  strokeWidth={1.5}
-                                  className="shrink-0 text-text-2"
-                                  aria-hidden="true"
-                                />
-                                <select
-                                  aria-label={`Mover ${tarefa.titulo} para outro dia`}
-                                  value={coluna.data}
-                                  onChange={(evento) =>
-                                    aoMoverTarefaParaDia(
-                                      tarefa.id,
-                                      evento.target.value,
-                                    )
-                                  }
-                                  className="min-h-[44px] min-w-0 flex-1 cursor-pointer rounded-row border-[length:var(--hairline)] border-border bg-surface px-2.5 text-xs text-text tabular-nums transition-shadow focus:border-focus focus:shadow-[0_0_0_3px_var(--focus-halo)] focus:outline-none"
-                                >
-                                  {quadro.colunas.map((diaDestino) => (
-                                    <option
-                                      key={diaDestino.data}
-                                      value={diaDestino.data}
-                                    >
-                                      {diaDestino.rotuloCurto}{' '}
-                                      {diaDestino.dataCurta}
-                                      {diaDestino.data !== coluna.data &&
-                                      !feita &&
-                                      diaDestino.atingiuLimite
-                                        ? ' (cheio)'
-                                        : ''}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </div>
                   </section>
                 );
               })}

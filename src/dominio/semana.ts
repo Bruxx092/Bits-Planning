@@ -120,12 +120,23 @@ export function montarQuadroSemanal({
     capacidadeDiaria: limite,
   });
 
+  const statusPorObjetivo = new Map(
+    objetivos.map((objetivo) => [objetivo.id, objetivo.status]),
+  );
+
   const tarefasPorData = new Map<DataLocal, Tarefa[]>();
   for (const tarefa of tarefas) {
     if (
       tarefa.dataPlanejada === null ||
       tarefa.dataPlanejada < inicioSemana ||
       tarefa.dataPlanejada > fimSemana
+    ) {
+      continue;
+    }
+
+    if (
+      tarefa.objetivoId !== null &&
+      statusPorObjetivo.get(tarefa.objetivoId) === 'pausado'
     ) {
       continue;
     }

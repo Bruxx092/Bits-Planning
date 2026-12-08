@@ -54,7 +54,7 @@ describe('Semana — navegação e quadro semanal (#56)', () => {
     }
   });
 
-  it('navega entre semanas, mostra tarefas de objetivos ativos e pausados, conclui/reabre atualizando carga e celebração e abre PainelTarefa', async () => {
+  it('navega entre semanas, oculta objetivos pausados, conclui/reabre atualizando carga e celebração e abre PainelTarefa', async () => {
     const user = userEvent.setup();
     const hoje = formatarDataLocal(new Date());
     const segundaAtual = inicioDaSemana(hoje);
@@ -146,10 +146,9 @@ describe('Semana — navegação e quadro semanal (#56)', () => {
     expect(within(colunaSegunda).getByText('1 / 2')).toBeTruthy();
     expect(within(colunaSegunda).getByText('Praticar generics')).toBeTruthy();
 
-    // Coluna de terça exibe a tarefa do objetivo pausado com selo Pausado e carga 0 / 2
+    // Coluna de terça oculta a tarefa do objetivo pausado e mantém carga 0 / 2
     const colunaTerca = screen.getByRole('region', { name: /Terça-feira/i });
-    expect(within(colunaTerca).getByText('Revisar aula pausada')).toBeTruthy();
-    expect(within(colunaTerca).getByText('Pausado')).toBeTruthy();
+    expect(within(colunaTerca).queryByText('Revisar aula pausada')).toBeNull();
     expect(within(colunaTerca).getByText('0 / 2')).toBeTruthy();
 
     // Navega para próxima semana e volta para esta semana
@@ -408,9 +407,9 @@ describe('Semana — navegação e quadro semanal (#56)', () => {
     expect(within(blocoFoco).getByText('Lançar v1')).toBeTruthy();
     expect(within(blocoFoco).getByText(/Motivo:/i)).toBeTruthy();
 
-    // 2. Personalizar foco manual com outro objetivo + frase curta
+    // 2. Alternar para foco manual com outro objetivo + frase curta
     await user.click(
-      within(blocoFoco).getByRole('button', { name: /Personalizar/i }),
+      within(blocoFoco).getByRole('button', { name: /^Manual$/i }),
     );
     await user.selectOptions(
       within(blocoFoco).getByLabelText(/Objetivo ou Meta em foco/i),
@@ -424,7 +423,9 @@ describe('Semana — navegação e quadro semanal (#56)', () => {
       within(blocoFoco).getByRole('button', { name: /Salvar foco/i }),
     );
 
-    expect(within(blocoFoco).getByText('Manual')).toBeTruthy();
+    expect(
+      within(blocoFoco).getByRole('button', { name: /^Manual$/i }).getAttribute('aria-pressed'),
+    ).toBe('true');
     expect(within(blocoFoco).getByText('Organizar leituras')).toBeTruthy();
     expect(
       within(blocoFoco).getByText('Fechar leituras sem pressa'),
@@ -447,14 +448,16 @@ describe('Semana — navegação e quadro semanal (#56)', () => {
     expect(within(blocoFocoProxima).getByText('Sugestão automática')).toBeTruthy();
     expect(within(blocoFocoProxima).getByText('Organizar leituras')).toBeTruthy();
 
-    // Volta para esta semana e limpa o foco manual -> retorna à sugestão automática (Lançar v1)
+    // Volta para esta semana e clica em Automático -> limpa o manual e retorna à sugestão automática (Lançar v1)
     await user.click(screen.getByRole('button', { name: /Esta semana/i }));
     const blocoFocoAtual = screen.getByRole('region', {
       name: /Foco da semana/i,
     });
-    expect(within(blocoFocoAtual).getByText('Manual')).toBeTruthy();
+    expect(
+      within(blocoFocoAtual).getByRole('button', { name: /^Manual$/i }).getAttribute('aria-pressed'),
+    ).toBe('true');
     await user.click(
-      within(blocoFocoAtual).getByRole('button', { name: /Limpar foco/i }),
+      within(blocoFocoAtual).getByRole('button', { name: /^Automático$/i }),
     );
 
     expect(within(blocoFocoAtual).getByText('Sugestão automática')).toBeTruthy();
