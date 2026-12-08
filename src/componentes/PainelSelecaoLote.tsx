@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, LayoutGrid, Link2, Trash2, Unlink } from 'lucide-react';
+import { Check, LayoutGrid, Link2, Lock, Trash2, Unlink } from 'lucide-react';
+import { tarefaEstaBloqueada } from '../dominio/dependencias';
 import {
   chaveNoObjetivo,
   chaveNoTarefa,
@@ -145,6 +146,17 @@ export function PainelSelecaoLote({
     [tarefasSelecionadas],
   );
 
+  const tarefasPendentesLiberadas = useMemo(
+    () =>
+      tarefasPendentesSelecionadas.filter(
+        (tarefa) => !tarefaEstaBloqueada(tarefa.id, objetivos, tarefas),
+      ),
+    [tarefasPendentesSelecionadas, objetivos, tarefas],
+  );
+
+  const quantidadePendentesBloqueadas =
+    tarefasPendentesSelecionadas.length - tarefasPendentesLiberadas.length;
+
   const temTarefasVinculadas = useMemo(
     () => tarefasSelecionadas.some((tarefa) => tarefa.objetivoId !== null),
     [tarefasSelecionadas],
@@ -229,15 +241,20 @@ export function PainelSelecaoLote({
     setErro(null);
     setAviso(null);
     setConfirmandoExclusao(false);
-    if (tarefasPendentesSelecionadas.length === 0) {
+    if (tarefasPendentesLiberadas.length === 0) {
       return;
     }
 
-    const ids = tarefasPendentesSelecionadas.map((tarefa) => tarefa.id);
+    const ids = tarefasPendentesLiberadas.map((tarefa) => tarefa.id);
     aoConcluirTarefas(ids);
-    setAviso(
-      `${ids.length} ${ids.length === 1 ? 'tarefa concluída' : 'tarefas concluídas'}.`,
-    );
+    const resumoConcluidas = `${ids.length} ${ids.length === 1 ? 'tarefa concluída' : 'tarefas concluídas'}`;
+    if (quantidadePendentesBloqueadas > 0) {
+      setAviso(
+        `${resumoConcluidas}. ${quantidadePendentesBloqueadas} ${quantidadePendentesBloqueadas === 1 ? 'tarefa bloqueada foi mantida pendente' : 'tarefas bloqueadas foram mantidas pendentes'}.`,
+      );
+    } else {
+      setAviso(`${resumoConcluidas}.`);
+    }
   }
 
   function aoConfirmarExclusaoLote() {
@@ -402,9 +419,26 @@ export function PainelSelecaoLote({
               Desligar selecionadas
             </button>
 
+            {quantidadePendentesBloqueadas > 0 && (
+              <p className="flex items-start gap-2 rounded-row border-[length:var(--hairline)] border-border bg-fill-subtle px-3 py-2 text-xs text-text-2">
+                <Lock
+                  size={13}
+                  strokeWidth={1.5}
+                  className="mt-0.5 shrink-0 text-text-2"
+                  aria-hidden="true"
+                />
+                <span>
+                  {quantidadePendentesBloqueadas}{' '}
+                  {quantidadePendentesBloqueadas === 1
+                    ? 'tarefa bloqueada não pode ser concluída ainda.'
+                    : 'tarefas bloqueadas não podem ser concluídas ainda.'}
+                </span>
+              </p>
+            )}
+
             <button
               type="button"
-              disabled={tarefasPendentesSelecionadas.length === 0}
+              disabled={tarefasPendentesLiberadas.length === 0}
               onClick={aoConcluirLote}
               className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill bg-btn-primary-bg px-4 text-sm font-medium text-btn-primary-text transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -508,7 +542,9 @@ export function PainelSelecaoLote({
                     <span className="shrink-0 text-xs text-text-2">
                       {tarefa.status === 'feita'
                         ? 'Concluída'
-                        : (tituloObjetivo ?? 'Solta')}
+                        : tarefaEstaBloqueada(tarefa.id, objetivos, tarefas)
+                          ? 'Bloqueada'
+                          : (tituloObjetivo ?? 'Solta')}
                     </span>
                   </label>
                 );

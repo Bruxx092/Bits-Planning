@@ -13,6 +13,7 @@ function criarEstadoComTarefaConcluida(
         id: 'obj-1',
         titulo: 'Aprender TypeScript',
         paiId: null,
+        bloqueadoPorIds: [],
         prioridade: 'media',
         recompensa: null,
         link: null,
@@ -31,6 +32,7 @@ function criarEstadoComTarefaConcluida(
       {
         id: 'tar-1',
         objetivoId: 'obj-1',
+        bloqueadaPorIds: [],
         unidade: 1,
         parte: 1,
         titulo: 'Tarefa 1',
@@ -107,6 +109,7 @@ describe('estadoReducer — CRIAR_OBJETIVO (T04)', () => {
       id: 'obj-qtd',
       titulo: 'Estudar TypeScript',
       paiId: null,
+      bloqueadoPorIds: [],
       prioridade: 'media',
       recompensa: null,
       link: null,
@@ -649,6 +652,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           id: 'obj-1',
           titulo: 'Arquitetura',
           paiId: null,
+          bloqueadoPorIds: [],
           prioridade: 'media',
           recompensa: null,
           link: null,
@@ -667,6 +671,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
         {
           id: 'tar-1',
           objetivoId: 'obj-1',
+          bloqueadaPorIds: [],
           unidade: 1,
           parte: 1,
           titulo: 'Tarefa 1',
@@ -680,6 +685,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
         {
           id: 'tar-2',
           objetivoId: 'obj-1',
+          bloqueadaPorIds: [],
           unidade: 2,
           parte: 1,
           titulo: 'Tarefa 2',
@@ -693,6 +699,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
         {
           id: 'tar-3',
           objetivoId: 'obj-1',
+          bloqueadaPorIds: [],
           unidade: 3,
           parte: 1,
           titulo: 'Tarefa 3',
@@ -764,6 +771,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           id: 'obj-valido',
           titulo: 'Válido',
           paiId: null,
+          bloqueadoPorIds: [],
           prioridade: 'media',
           recompensa: null,
           link: null,
@@ -781,6 +789,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           id: 'obj-vencido',
           titulo: 'Vencido',
           paiId: null,
+          bloqueadoPorIds: [],
           prioridade: 'media',
           recompensa: null,
           link: null,
@@ -799,6 +808,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
         {
           id: 'tar-1',
           objetivoId: 'obj-valido',
+          bloqueadaPorIds: [],
           unidade: 1,
           parte: 1,
           titulo: 'Tarefa 1',
@@ -812,6 +822,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
         {
           id: 'tar-2',
           objetivoId: 'obj-valido',
+          bloqueadaPorIds: [],
           unidade: 2,
           parte: 1,
           titulo: 'Tarefa 2',
@@ -825,6 +836,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
         {
           id: 'tar-vencida',
           objetivoId: 'obj-vencido',
+          bloqueadaPorIds: [],
           unidade: 1,
           parte: 1,
           titulo: 'Tarefa Vencida',
@@ -882,6 +894,7 @@ describe('estadoReducer — tarefas livres e conexões (T26)', () => {
       {
         id: 'tar-livre-1',
         objetivoId: null,
+        bloqueadaPorIds: [],
         unidade: null,
         parte: null,
         titulo: 'Pesquisar referências',
@@ -978,6 +991,7 @@ describe('estadoReducer — tarefas livres e conexões (T26)', () => {
         {
           id: 'tar-2',
           objetivoId: 'obj-1',
+          bloqueadaPorIds: [],
           unidade: null,
           parte: null,
           titulo: 'Tarefa 2',
@@ -1054,6 +1068,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
         {
           id: 'tar-solta',
           objetivoId: null,
+          bloqueadaPorIds: [],
           unidade: null,
           parte: null,
           titulo: 'Solta',
@@ -1067,6 +1082,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
         {
           id: 'tar-de-obj2',
           objetivoId: 'obj-2',
+          bloqueadaPorIds: [],
           unidade: 1,
           parte: 1,
           titulo: 'De Obj 2',
@@ -1122,6 +1138,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
         {
           id: 'tar-p1',
           objetivoId: 'obj-1',
+          bloqueadaPorIds: [],
           unidade: null,
           parte: null,
           titulo: 'P1',
@@ -1135,6 +1152,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
         {
           id: 'tar-p2',
           objetivoId: 'obj-1',
+          bloqueadaPorIds: [],
           unidade: null,
           parte: null,
           titulo: 'P2',
@@ -1233,6 +1251,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
         {
           id: 'tar-pendente',
           objetivoId: 'obj-1',
+          bloqueadaPorIds: [],
           unidade: 2,
           parte: 1,
           titulo: 'Pendente',
@@ -1246,6 +1265,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
         {
           id: 'tar-solta',
           objetivoId: null,
+          bloqueadaPorIds: [],
           unidade: null,
           parte: null,
           titulo: 'Solta',
@@ -1863,7 +1883,7 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
       status: 'pendente',
     });
     expect(estado.mapa.posicoes['tar:tar-2']).toEqual({
-      x: (posTar1?.x ?? 0) + 220,
+      x: (posTar1?.x ?? 0) + 244,
       y: posTar1?.y ?? 0,
     });
     expect(estado.objetivos.find((o) => o.id === 'obj-1')?.status).toBe('ativo');
@@ -2044,7 +2064,7 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
     });
     expect(estado.mapa.direcoes).toEqual({ 'obj-a': 'grade' });
     expect(estado.mapa.posicoes['tar:tar-1']).toEqual({ x: 320, y: 94 });
-    expect(estado.mapa.posicoes['tar:tar-2']).toEqual({ x: 540, y: 94 });
+    expect(estado.mapa.posicoes['tar:tar-2']).toEqual({ x: 564, y: 94 });
 
     // Selecionar 2 objetivos independentes organiza os objetivos entre si sem sobrescrever direcoes internas de cada um
     estado = estadoReducer(estado, {
@@ -2505,5 +2525,285 @@ describe('estadoReducer — Foco da semana (#56)', () => {
       payload: { inicioSemana: '2026-12-10' },
     });
     expect(aposLimpar.focosSemanais).toEqual({});
+  });
+});
+
+describe('estadoReducer — Bloqueios e encadeamento (#57)', () => {
+  it('aplica trava rígida em tarefas (individual e lote), recusa ciclos e destrava automaticamente ao concluir o pré-requisito', () => {
+    let seq = 0;
+    let estado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-1',
+        titulo: 'Projeto',
+        plano: { modo: 'quantidade', quantidadeTarefas: 3 },
+        prazo: '2026-12-20',
+        hoje: '2026-12-07',
+        criadoEm: '2026-12-07T09:00:00.000Z',
+        criarIdTarefa: () => `t-${++seq}`,
+      },
+    });
+
+    // t-2 depende de t-1; t-3 depende de t-2
+    estado = estadoReducer(estado, {
+      type: 'ADICIONAR_BLOQUEIO_TAREFA',
+      payload: { tarefaId: 't-2', preRequisitoId: 't-1' },
+    });
+    estado = estadoReducer(estado, {
+      type: 'ADICIONAR_BLOQUEIO_TAREFA',
+      payload: { tarefaId: 't-3', preRequisitoId: 't-2' },
+    });
+    expect(
+      estado.tarefas.find((t) => t.id === 't-2')?.bloqueadaPorIds,
+    ).toEqual(['t-1']);
+
+    // Ciclo indireto t-1 <- t-3 é recusado
+    const tentativaCiclo = estadoReducer(estado, {
+      type: 'ADICIONAR_BLOQUEIO_TAREFA',
+      payload: { tarefaId: 't-1', preRequisitoId: 't-3' },
+    });
+    expect(tentativaCiclo).toBe(estado);
+
+    // Trava rígida individual: tentar concluir t-2 bloqueada é recusado
+    const tentativaConcluirBloqueada = estadoReducer(estado, {
+      type: 'CONCLUIR_TAREFA',
+      payload: {
+        tarefaId: 't-2',
+        concluidaEm: '2026-12-07T10:00:00.000Z',
+        hoje: '2026-12-07',
+      },
+    });
+    expect(tentativaConcluirBloqueada).toBe(estado);
+
+    // Trava rígida em lote: [t-1, t-2] conclui só t-1 (t-2 estava bloqueada)
+    estado = estadoReducer(estado, {
+      type: 'CONCLUIR_TAREFAS',
+      payload: {
+        tarefaIds: ['t-1', 't-2'],
+        concluidaEm: '2026-12-07T10:05:00.000Z',
+        hoje: '2026-12-07',
+      },
+    });
+    expect(estado.tarefas.find((t) => t.id === 't-1')?.status).toBe('feita');
+    expect(estado.tarefas.find((t) => t.id === 't-2')?.status).toBe('pendente');
+
+    // Agora t-2 destravou automaticamente e pode ser concluída
+    estado = estadoReducer(estado, {
+      type: 'CONCLUIR_TAREFA',
+      payload: {
+        tarefaId: 't-2',
+        concluidaEm: '2026-12-07T10:10:00.000Z',
+        hoje: '2026-12-07',
+      },
+    });
+    expect(estado.tarefas.find((t) => t.id === 't-2')?.status).toBe('feita');
+
+    // Remover bloqueio manualmente funciona
+    estado = estadoReducer(estado, {
+      type: 'REMOVER_BLOQUEIO_TAREFA',
+      payload: { tarefaId: 't-3', preRequisitoId: 't-2' },
+    });
+    expect(
+      estado.tarefas.find((t) => t.id === 't-3')?.bloqueadaPorIds,
+    ).toEqual([]);
+  });
+
+  it('aplica trava rígida herdada de objetivo/meta bloqueado e destrava quando o objetivo pré-requisito é concluído', () => {
+    let seq = 0;
+    let estado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-a',
+        titulo: 'Base',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-20',
+        hoje: '2026-12-07',
+        criadoEm: '2026-12-07T09:00:00.000Z',
+        criarIdTarefa: () => `t-${++seq}`,
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'meta-b',
+        titulo: 'Fase 2',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-25',
+        hoje: '2026-12-07',
+        criadoEm: '2026-12-07T09:01:00.000Z',
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'filho-b',
+        titulo: 'Entrega 2',
+        paiId: 'meta-b',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-24',
+        hoje: '2026-12-07',
+        criadoEm: '2026-12-07T09:02:00.000Z',
+        criarIdTarefa: () => `t-${++seq}`,
+      },
+    });
+
+    // meta-b depende de obj-a -> filho-b e t-2 herdam o bloqueio
+    estado = estadoReducer(estado, {
+      type: 'ADICIONAR_BLOQUEIO_OBJETIVO',
+      payload: { objetivoId: 'meta-b', preRequisitoId: 'obj-a' },
+    });
+    expect(
+      estado.objetivos.find((o) => o.id === 'meta-b')?.bloqueadoPorIds,
+    ).toEqual(['obj-a']);
+
+    // Recusa concluir tarefa de filho-b e recusa concluir filho-b e meta-b
+    expect(
+      estadoReducer(estado, {
+        type: 'CONCLUIR_TAREFA',
+        payload: {
+          tarefaId: 't-2',
+          concluidaEm: '2026-12-07T10:00:00.000Z',
+          hoje: '2026-12-07',
+        },
+      }),
+    ).toBe(estado);
+    expect(
+      estadoReducer(estado, {
+        type: 'CONCLUIR_OBJETIVO',
+        payload: {
+          objetivoId: 'filho-b',
+          concluidaEm: '2026-12-07T10:00:00.000Z',
+          hoje: '2026-12-07',
+        },
+      }),
+    ).toBe(estado);
+
+    // Concluir t-1 fecha obj-a e destrava t-2 e filho-b automaticamente
+    estado = estadoReducer(estado, {
+      type: 'CONCLUIR_TAREFA',
+      payload: {
+        tarefaId: 't-1',
+        concluidaEm: '2026-12-07T10:05:00.000Z',
+        hoje: '2026-12-07',
+      },
+    });
+    expect(estado.objetivos.find((o) => o.id === 'obj-a')?.status).toBe(
+      'concluido',
+    );
+
+    estado = estadoReducer(estado, {
+      type: 'CONCLUIR_TAREFA',
+      payload: {
+        tarefaId: 't-2',
+        concluidaEm: '2026-12-07T10:10:00.000Z',
+        hoje: '2026-12-07',
+      },
+    });
+    expect(estado.tarefas.find((t) => t.id === 't-2')?.status).toBe('feita');
+    expect(estado.objetivos.find((o) => o.id === 'filho-b')?.status).toBe(
+      'concluido',
+    );
+  });
+
+  it('encadeia e limpa sequência no objetivo, permite concluir cascata interna e limpa referências órfãs ao excluir', () => {
+    let seq = 0;
+    let estado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-1',
+        titulo: 'Curso',
+        plano: { modo: 'quantidade', quantidadeTarefas: 3 },
+        prazo: '2026-12-20',
+        hoje: '2026-12-07',
+        criadoEm: '2026-12-07T09:00:00.000Z',
+        criarIdTarefa: () => `t-${++seq}`,
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-2',
+        titulo: 'Aplicação',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-25',
+        hoje: '2026-12-07',
+        criadoEm: '2026-12-07T09:01:00.000Z',
+        criarIdTarefa: () => `t-${++seq}`,
+      },
+    });
+
+    // Encadear em sequência em obj-1
+    estado = estadoReducer(estado, {
+      type: 'ENCADEAR_TAREFAS_OBJETIVO',
+      payload: { objetivoId: 'obj-1' },
+    });
+    expect(estado.tarefas.find((t) => t.id === 't-1')?.bloqueadaPorIds).toEqual(
+      [],
+    );
+    expect(estado.tarefas.find((t) => t.id === 't-2')?.bloqueadaPorIds).toEqual(
+      ['t-1'],
+    );
+    expect(estado.tarefas.find((t) => t.id === 't-3')?.bloqueadaPorIds).toEqual(
+      ['t-2'],
+    );
+
+    // Concluir objetivo em cascata funciona com encadeamento apenas interno
+    const aposCascata = estadoReducer(estado, {
+      type: 'CONCLUIR_OBJETIVO',
+      payload: {
+        objetivoId: 'obj-1',
+        concluidaEm: '2026-12-07T11:00:00.000Z',
+        hoje: '2026-12-07',
+      },
+    });
+    expect(aposCascata.objetivos.find((o) => o.id === 'obj-1')?.status).toBe(
+      'concluido',
+    );
+    expect(
+      aposCascata.tarefas
+        .filter((t) => t.objetivoId === 'obj-1')
+        .every((t) => t.status === 'feita'),
+    ).toBe(true);
+
+    // Limpar encadeamento remove ligações internas
+    const aposLimpar = estadoReducer(estado, {
+      type: 'LIMPAR_ENCADEAMENTO_OBJETIVO',
+      payload: { objetivoId: 'obj-1' },
+    });
+    expect(
+      aposLimpar.tarefas.find((t) => t.id === 't-2')?.bloqueadaPorIds,
+    ).toEqual([]);
+    expect(
+      aposLimpar.tarefas.find((t) => t.id === 't-3')?.bloqueadaPorIds,
+    ).toEqual([]);
+
+    // Excluir tarefa limpa referências órfãs nas dependentes
+    const aposExcluirT1 = estadoReducer(estado, {
+      type: 'EXCLUIR_TAREFAS',
+      payload: { tarefaIds: ['t-1'] },
+    });
+    expect(
+      aposExcluirT1.tarefas.find((t) => t.id === 't-2')?.bloqueadaPorIds,
+    ).toEqual([]);
+
+    // Excluir objetivo limpa bloqueadoPorIds em outros objetivos e bloqueadaPorIds nas tarefas restantes
+    let comBloqueioCruzado = estadoReducer(estado, {
+      type: 'ADICIONAR_BLOQUEIO_OBJETIVO',
+      payload: { objetivoId: 'obj-2', preRequisitoId: 'obj-1' },
+    });
+    comBloqueioCruzado = estadoReducer(comBloqueioCruzado, {
+      type: 'ADICIONAR_BLOQUEIO_TAREFA',
+      payload: { tarefaId: 't-4', preRequisitoId: 't-3' },
+    });
+    const aposExcluirObj1 = estadoReducer(comBloqueioCruzado, {
+      type: 'EXCLUIR_OBJETIVO',
+      payload: { objetivoId: 'obj-1' },
+    });
+    expect(
+      aposExcluirObj1.objetivos.find((o) => o.id === 'obj-2')?.bloqueadoPorIds,
+    ).toEqual([]);
+    expect(
+      aposExcluirObj1.tarefas.find((t) => t.id === 't-4')?.bloqueadaPorIds,
+    ).toEqual([]);
   });
 });

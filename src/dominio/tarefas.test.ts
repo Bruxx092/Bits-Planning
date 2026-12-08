@@ -14,6 +14,7 @@ function criarObjetivoBase(sobrescritas: Partial<Objetivo> = {}): Objetivo {
     id: 'obj-1',
     titulo: 'Ler livro de arquitetura',
     paiId: null,
+    bloqueadoPorIds: [],
     prioridade: 'media',
     recompensa: null,
     link: null,
@@ -43,6 +44,7 @@ describe('gerarTarefas', () => {
     expect(tarefas[0]).toEqual({
       id: 'tar-1',
       objetivoId: 'obj-1',
+      bloqueadaPorIds: [],
       unidade: 1,
       parte: 1,
       titulo: 'Tarefa 1',
@@ -56,6 +58,7 @@ describe('gerarTarefas', () => {
     expect(tarefas[23]).toEqual({
       id: 'tar-24',
       objetivoId: 'obj-1',
+      bloqueadaPorIds: [],
       unidade: 24,
       parte: 1,
       titulo: 'Tarefa 24',
@@ -221,6 +224,7 @@ function criarTarefaBase(sobrescritas: Partial<Tarefa> = {}): Tarefa {
   return {
     id: 'tar-1',
     objetivoId: 'obj-1',
+    bloqueadaPorIds: [],
     unidade: 1,
     parte: 1,
     titulo: 'Tarefa 1',

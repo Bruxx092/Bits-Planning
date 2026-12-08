@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import {
   construirElementosMapa,
+  extrairDependenciaDaAresta,
   extrairFilhoIdDaArestaHierarquia,
   extrairTarefaIdDaAresta,
   interpretarConexaoHierarquia,
@@ -138,6 +139,12 @@ function CanvasMapa() {
     alternarRecolhimentoObjetivo,
     expandirObjetivosNoMapa,
     distribuirObjetivo,
+    adicionarBloqueioTarefa,
+    removerBloqueioTarefa,
+    adicionarBloqueioObjetivo,
+    removerBloqueioObjetivo,
+    encadearTarefasDoObjetivo,
+    limparEncadeamentoDoObjetivo,
     salvarReflexaoConquista,
     dispensarAvisoTarefa,
     dispensarMarco,
@@ -177,8 +184,8 @@ function CanvasMapa() {
     erroConexaoCanvas,
   } = ui;
 
-  const expandirAncestraisRecolhidos = useCallback(
-    (objetivoId: string) => {
+  const expandirObjetivoEAncestraisRecolhidos = useCallback(
+    (objetivoId: string, incluirProprio: boolean) => {
       const recolhidos = estado.mapa.recolhidos;
       if (!recolhidos || recolhidos.length === 0) {
         return;
@@ -186,23 +193,32 @@ function CanvasMapa() {
 
       const recolhidosSet = new Set(recolhidos);
       const porId = new Map(estado.objetivos.map((item) => [item.id, item]));
-      const ancestraisParaExpandir: string[] = [];
-      const visitados = new Set<string>([objetivoId]);
-      let atualPaiId = porId.get(objetivoId)?.paiId ?? null;
+      const paraExpandir: string[] = [];
+      const visitados = new Set<string>();
+      let atualId: string | null = incluirProprio
+        ? objetivoId
+        : (porId.get(objetivoId)?.paiId ?? null);
 
-      while (atualPaiId !== null && !visitados.has(atualPaiId)) {
-        visitados.add(atualPaiId);
-        if (recolhidosSet.has(atualPaiId)) {
-          ancestraisParaExpandir.push(atualPaiId);
+      while (atualId !== null && !visitados.has(atualId)) {
+        visitados.add(atualId);
+        if (recolhidosSet.has(atualId)) {
+          paraExpandir.push(atualId);
         }
-        atualPaiId = porId.get(atualPaiId)?.paiId ?? null;
+        atualId = porId.get(atualId)?.paiId ?? null;
       }
 
-      if (ancestraisParaExpandir.length > 0) {
-        expandirObjetivosNoMapa(ancestraisParaExpandir);
+      if (paraExpandir.length > 0) {
+        expandirObjetivosNoMapa(paraExpandir);
       }
     },
     [estado.mapa.recolhidos, estado.objetivos, expandirObjetivosNoMapa],
+  );
+
+  const expandirAncestraisRecolhidos = useCallback(
+    (objetivoId: string) => {
+      expandirObjetivoEAncestraisRecolhidos(objetivoId, false);
+    },
+    [expandirObjetivoEAncestraisRecolhidos],
   );
 
   useEffect(() => {
@@ -410,7 +426,7 @@ function CanvasMapa() {
           if (arestaSelecionadaId) {
             const chavesOcultasSet = new Set(chavesRecemOcultas);
             const partes = arestaSelecionadaId
-              .replace(/^aresta:/, '')
+              .replace(/^(?:aresta|dep):/, '')
               .split('->');
             if (partes.some((chave) => chavesOcultasSet.has(chave))) {
               dispatchUi({
@@ -671,6 +687,22 @@ function CanvasMapa() {
   const aoExcluirArestas = useCallback<OnEdgesDelete<Edge>>(
     (arestas) => {
       for (const aresta of arestas) {
+        const dependencia = extrairDependenciaDaAresta(aresta);
+        if (dependencia) {
+          if (dependencia.tipo === 'tarefa') {
+            removerBloqueioTarefa(
+              dependencia.dependenteId,
+              dependencia.preRequisitoId,
+            );
+          } else {
+            removerBloqueioObjetivo(
+              dependencia.dependenteId,
+              dependencia.preRequisitoId,
+            );
+          }
+          continue;
+        }
+
         const tarefaId = extrairTarefaIdDaAresta(aresta);
         if (tarefaId) {
           const resultado = desconectarTarefaDoObjetivo(tarefaId);
@@ -693,7 +725,12 @@ function CanvasMapa() {
       dispatchUi({ type: 'DEFINIR_ARESTA_SELECIONADA', arestaId: null });
       dispatchUi({ type: 'DEFINIR_ERRO_CONEXAO', erro: null });
     },
-    [desconectarTarefaDoObjetivo, definirPaiObjetivo],
+    [
+      desconectarTarefaDoObjetivo,
+      definirPaiObjetivo,
+      removerBloqueioObjetivo,
+      removerBloqueioTarefa,
+    ],
   );
 
   const aoDesligarArestaSelecionada = useCallback(() => {
@@ -775,6 +812,37 @@ function CanvasMapa() {
       });
     },
     [expandirAncestraisRecolhidos, fitView, duracaoTransicaoMapa],
+  );
+
+  const focarTarefaNoMapa = useCallback(
+    (tarefaId: string) => {
+      const alvo = estado.tarefas.find((item) => item.id === tarefaId);
+      if (!alvo) {
+        return;
+      }
+      if (alvo.objetivoId !== null) {
+        expandirObjetivoEAncestraisRecolhidos(alvo.objetivoId, true);
+      }
+      const chave = chaveNoTarefa(tarefaId);
+      dispatchUi({
+        type: 'SELECIONAR_CHAVE',
+        chaveNo: chave,
+        alternarMultiplo: false,
+      });
+      requestAnimationFrame(() => {
+        void fitView({
+          nodes: [{ id: chave }],
+          padding: 0.5,
+          duration: duracaoTransicaoMapa,
+        });
+      });
+    },
+    [
+      estado.tarefas,
+      expandirObjetivoEAncestraisRecolhidos,
+      fitView,
+      duracaoTransicaoMapa,
+    ],
   );
 
   const limparSelecao = useCallback(() => {
@@ -946,7 +1014,7 @@ function CanvasMapa() {
               className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-3.5 text-sm font-medium text-text transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-50 sm:px-4"
             >
               <LayoutGrid size={16} strokeWidth={1.5} aria-hidden="true" />
-              Organizar por dia
+              Organizar tarefas
             </button>
 
             <button
@@ -1130,6 +1198,7 @@ function CanvasMapa() {
             key={dadosObjetivoSelecionado.objetivo.id}
             objetivo={dadosObjetivoSelecionado.objetivo}
             objetivos={estado.objetivos}
+            tarefas={estado.tarefas}
             progresso={dadosObjetivoSelecionado.progresso}
             ritmo={dadosObjetivoSelecionado.ritmo}
             temPendentesProprias={dadosObjetivoSelecionado.temPendentes}
@@ -1154,6 +1223,11 @@ function CanvasMapa() {
             aoDistribuir={aoDistribuirNoPainel}
             aoOrganizarTarefas={aoOrganizarObjetivoNoMapa}
             aoAlternarRecolhimento={aoAlternarRecolhimento}
+            aoAdicionarBloqueio={adicionarBloqueioObjetivo}
+            aoRemoverBloqueio={removerBloqueioObjetivo}
+            aoFocarObjetivo={selecionarObjetivoDoResumo}
+            aoEncadearTarefas={encadearTarefasDoObjetivo}
+            aoLimparEncadeamento={limparEncadeamentoDoObjetivo}
             aoPausar={pausarObjetivo}
             aoRetomar={retomarObjetivo}
             aoConcluir={concluirObjetivo}
@@ -1178,6 +1252,9 @@ function CanvasMapa() {
             aoAlterarPrioridade={definirPrioridadeTarefa}
             aoConectar={conectarTarefaAoObjetivo}
             aoDesconectar={desconectarTarefaDoObjetivo}
+            aoAdicionarBloqueio={adicionarBloqueioTarefa}
+            aoRemoverBloqueio={removerBloqueioTarefa}
+            aoFocarTarefa={focarTarefaNoMapa}
             aoConcluir={concluirTarefa}
             aoReabrir={reabrirTarefa}
             aoExcluir={aoExcluirTarefaIndividual}

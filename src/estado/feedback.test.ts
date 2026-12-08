@@ -12,6 +12,7 @@ function criarEstadoComMetaEFilho(): EstadoProvider {
           id: 'meta-1',
           titulo: 'Carreira',
           paiId: null,
+          bloqueadoPorIds: [],
           prioridade: 'alta',
           recompensa: 'Jantar especial',
           link: null,
@@ -29,6 +30,7 @@ function criarEstadoComMetaEFilho(): EstadoProvider {
           id: 'obj-1',
           titulo: 'Livro',
           paiId: 'meta-1',
+          bloqueadoPorIds: [],
           prioridade: 'alta',
           recompensa: 'Café especial',
           link: null,
@@ -47,6 +49,7 @@ function criarEstadoComMetaEFilho(): EstadoProvider {
         {
           id: 't1',
           objetivoId: 'obj-1',
+          bloqueadaPorIds: [],
           unidade: 1,
           parte: 1,
           titulo: 'Capítulo 1',
@@ -60,6 +63,7 @@ function criarEstadoComMetaEFilho(): EstadoProvider {
         {
           id: 't2',
           objetivoId: 'obj-1',
+          bloqueadaPorIds: [],
           unidade: 2,
           parte: 1,
           titulo: 'Capítulo 2',

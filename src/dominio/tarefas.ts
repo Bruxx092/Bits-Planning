@@ -64,6 +64,7 @@ export function gerarTarefas(
       tarefas.push({
         id: criarId(),
         objetivoId: objetivo.id,
+        bloqueadaPorIds: [],
         unidade,
         parte,
         titulo,

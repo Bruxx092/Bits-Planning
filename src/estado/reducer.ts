@@ -8,6 +8,17 @@ import {
   TODOS_OS_DIAS,
 } from '../dominio/datas';
 import {
+  dependenciasValidasComNovoPai,
+  encadearTarefasDoObjetivo,
+  limparEncadeamentoDoObjetivo,
+  limparReferenciasOrfas,
+  objetivoEstaBloqueado,
+  objetivoPodeConcluirEmCascata,
+  podeBloquearObjetivo,
+  podeBloquearTarefa,
+  tarefaEstaBloqueada,
+} from '../dominio/dependencias';
+import {
   coletarIdsSubarvore,
   podeSerFilho,
   progressoAgregado,
@@ -347,6 +358,46 @@ export type AcaoApp =
       readonly payload: {
         readonly inicioSemana: DataLocal;
       };
+    }
+  | {
+      readonly type: 'ADICIONAR_BLOQUEIO_TAREFA';
+      readonly payload: {
+        readonly tarefaId: string;
+        readonly preRequisitoId: string;
+      };
+    }
+  | {
+      readonly type: 'REMOVER_BLOQUEIO_TAREFA';
+      readonly payload: {
+        readonly tarefaId: string;
+        readonly preRequisitoId: string;
+      };
+    }
+  | {
+      readonly type: 'ADICIONAR_BLOQUEIO_OBJETIVO';
+      readonly payload: {
+        readonly objetivoId: string;
+        readonly preRequisitoId: string;
+      };
+    }
+  | {
+      readonly type: 'REMOVER_BLOQUEIO_OBJETIVO';
+      readonly payload: {
+        readonly objetivoId: string;
+        readonly preRequisitoId: string;
+      };
+    }
+  | {
+      readonly type: 'ENCADEAR_TAREFAS_OBJETIVO';
+      readonly payload: {
+        readonly objetivoId: string;
+      };
+    }
+  | {
+      readonly type: 'LIMPAR_ENCADEAMENTO_OBJETIVO';
+      readonly payload: {
+        readonly objetivoId: string;
+      };
     };
 
 function normalizarTextoOpcional(valor?: string | null): string | null {
@@ -466,7 +517,11 @@ function concluirListaDeTarefas(
   let concluiuAlguma = false;
 
   const novasTarefas = estado.tarefas.map((tarefa) => {
-    if (!idsUnicos.has(tarefa.id) || tarefa.status === 'feita') {
+    if (
+      !idsUnicos.has(tarefa.id) ||
+      tarefa.status === 'feita' ||
+      tarefaEstaBloqueada(tarefa.id, estado.objetivos, estado.tarefas)
+    ) {
       return tarefa;
     }
     concluiuAlguma = true;
@@ -628,7 +683,12 @@ function concluirObjetivosEAncestraisCompletos(
 
   for (const id of cadeia) {
     const objetivo = objetivos.find((item) => item.id === id);
-    if (!objetivo || objetivo.status === 'pausado' || objetivo.status === 'concluido') {
+    if (
+      !objetivo ||
+      objetivo.status === 'pausado' ||
+      objetivo.status === 'concluido' ||
+      objetivoEstaBloqueado(id, objetivos)
+    ) {
       continue;
     }
     const progresso = progressoAgregado(id, objetivos, tarefas);
@@ -819,6 +879,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         id: idObjetivo,
         titulo: titulo.trim(),
         paiId: paiNormalizado,
+        bloqueadoPorIds: [],
         prioridade: normalizarPrioridade(prioridade),
         recompensa: normalizarTextoOpcional(recompensa),
         link: sanitizarLinkPersistido(link),
@@ -895,7 +956,12 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       const proximoPaiId = paiId !== undefined ? paiId : alvo.paiId;
       if (
         proximoPaiId !== alvo.paiId &&
-        !podeSerFilho(estado.objetivos, objetivoId, proximoPaiId)
+        (!podeSerFilho(estado.objetivos, objetivoId, proximoPaiId) ||
+          !dependenciasValidasComNovoPai(
+            estado.objetivos,
+            objetivoId,
+            proximoPaiId,
+          ))
       ) {
         return estado;
       }
@@ -941,7 +1007,10 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         return estado;
       }
 
-      if (!podeSerFilho(estado.objetivos, objetivoId, paiId)) {
+      if (
+        !podeSerFilho(estado.objetivos, objetivoId, paiId) ||
+        !dependenciasValidasComNovoPai(estado.objetivos, objetivoId, paiId)
+      ) {
         return estado;
       }
 
@@ -962,7 +1031,14 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
     case 'CONCLUIR_OBJETIVO': {
       const { objetivoId, concluidaEm, hoje, criarIdConquista } = acao.payload;
       const idsSubarvore = coletarIdsSubarvore(objetivoId, estado.objetivos);
-      if (idsSubarvore.size === 0) {
+      if (
+        idsSubarvore.size === 0 ||
+        !objetivoPodeConcluirEmCascata(
+          objetivoId,
+          estado.objetivos,
+          estado.tarefas,
+        )
+      ) {
         return estado;
       }
 
@@ -1057,16 +1133,20 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         objetivoId,
       );
 
+      const objetivosSemExcluido = estado.objetivos
+        .filter((objetivo) => objetivo.id !== objetivoId)
+        .map((objetivo) =>
+          objetivo.paiId === objetivoId
+            ? { ...objetivo, paiId: null }
+            : objetivo,
+        );
+      const { objetivos: objetivosLimpos, tarefas: tarefasLimpas } =
+        limparReferenciasOrfas(objetivosSemExcluido, novasTarefas);
+
       return {
         ...estado,
-        objetivos: estado.objetivos
-          .filter((objetivo) => objetivo.id !== objetivoId)
-          .map((objetivo) =>
-            objetivo.paiId === objetivoId
-              ? { ...objetivo, paiId: null }
-              : objetivo,
-          ),
-        tarefas: novasTarefas,
+        objetivos: objetivosLimpos,
+        tarefas: tarefasLimpas,
         conquistas: estado.conquistas.filter(
           (conquista) => conquista.objetivoId !== objetivoId,
         ),
@@ -1372,6 +1452,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       const novaTarefa: Tarefa = {
         id: idTarefa,
         objetivoId: null,
+        bloqueadaPorIds: [],
         unidade: null,
         parte: null,
         titulo: tituloLimpo.length > 0 ? tituloLimpo : 'Nova tarefa',
@@ -1424,6 +1505,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       const novaTarefa: Tarefa = {
         id: idTarefa,
         objetivoId,
+        bloqueadaPorIds: [],
         unidade: null,
         parte: null,
         titulo: tituloLimpo.length > 0 ? tituloLimpo : 'Nova tarefa',
@@ -1655,16 +1737,21 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         chavesRemovidas,
       );
 
-      const novosObjetivos = concluirObjetivosEAncestraisCompletos(
+      const { tarefas: tarefasLimpas } = limparReferenciasOrfas(
         estado.objetivos,
         novasTarefas,
+      );
+
+      const novosObjetivos = concluirObjetivosEAncestraisCompletos(
+        estado.objetivos,
+        tarefasLimpas,
         objetivosAfetados,
       );
 
       return {
         ...estado,
         objetivos: novosObjetivos,
-        tarefas: novasTarefas,
+        tarefas: tarefasLimpas,
         mapa: comMapaAtualizado(estado.mapa, novasPosicoes),
       };
     }
@@ -1792,6 +1879,151 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       return {
         ...estado,
         focosSemanais: proximos,
+      };
+    }
+
+    case 'ADICIONAR_BLOQUEIO_TAREFA': {
+      const { tarefaId, preRequisitoId } = acao.payload;
+      const alvo = estado.tarefas.find((tarefa) => tarefa.id === tarefaId);
+      if (
+        !alvo ||
+        alvo.bloqueadaPorIds.includes(preRequisitoId) ||
+        !podeBloquearTarefa(estado.tarefas, tarefaId, preRequisitoId)
+      ) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        tarefas: estado.tarefas.map((tarefa) =>
+          tarefa.id === tarefaId
+            ? {
+                ...tarefa,
+                bloqueadaPorIds: [...tarefa.bloqueadaPorIds, preRequisitoId],
+              }
+            : tarefa,
+        ),
+      };
+    }
+
+    case 'REMOVER_BLOQUEIO_TAREFA': {
+      const { tarefaId, preRequisitoId } = acao.payload;
+      const alvo = estado.tarefas.find((tarefa) => tarefa.id === tarefaId);
+      if (!alvo || !alvo.bloqueadaPorIds.includes(preRequisitoId)) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        tarefas: estado.tarefas.map((tarefa) =>
+          tarefa.id === tarefaId
+            ? {
+                ...tarefa,
+                bloqueadaPorIds: tarefa.bloqueadaPorIds.filter(
+                  (id) => id !== preRequisitoId,
+                ),
+              }
+            : tarefa,
+        ),
+      };
+    }
+
+    case 'ADICIONAR_BLOQUEIO_OBJETIVO': {
+      const { objetivoId, preRequisitoId } = acao.payload;
+      const alvo = estado.objetivos.find(
+        (objetivo) => objetivo.id === objetivoId,
+      );
+      if (
+        !alvo ||
+        alvo.bloqueadoPorIds.includes(preRequisitoId) ||
+        !podeBloquearObjetivo(estado.objetivos, objetivoId, preRequisitoId)
+      ) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        objetivos: estado.objetivos.map((objetivo) =>
+          objetivo.id === objetivoId
+            ? {
+                ...objetivo,
+                bloqueadoPorIds: [...objetivo.bloqueadoPorIds, preRequisitoId],
+              }
+            : objetivo,
+        ),
+      };
+    }
+
+    case 'REMOVER_BLOQUEIO_OBJETIVO': {
+      const { objetivoId, preRequisitoId } = acao.payload;
+      const alvo = estado.objetivos.find(
+        (objetivo) => objetivo.id === objetivoId,
+      );
+      if (!alvo || !alvo.bloqueadoPorIds.includes(preRequisitoId)) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        objetivos: estado.objetivos.map((objetivo) =>
+          objetivo.id === objetivoId
+            ? {
+                ...objetivo,
+                bloqueadoPorIds: objetivo.bloqueadoPorIds.filter(
+                  (id) => id !== preRequisitoId,
+                ),
+              }
+            : objetivo,
+        ),
+      };
+    }
+
+    case 'ENCADEAR_TAREFAS_OBJETIVO': {
+      const { objetivoId } = acao.payload;
+      const existe = estado.objetivos.some(
+        (objetivo) => objetivo.id === objetivoId,
+      );
+      if (!existe) {
+        return estado;
+      }
+
+      const novasTarefas = encadearTarefasDoObjetivo(objetivoId, estado.tarefas);
+      const mudou = novasTarefas.some(
+        (tarefa, indice) => tarefa !== estado.tarefas[indice],
+      );
+      if (!mudou) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        tarefas: novasTarefas,
+      };
+    }
+
+    case 'LIMPAR_ENCADEAMENTO_OBJETIVO': {
+      const { objetivoId } = acao.payload;
+      const existe = estado.objetivos.some(
+        (objetivo) => objetivo.id === objetivoId,
+      );
+      if (!existe) {
+        return estado;
+      }
+
+      const novasTarefas = limparEncadeamentoDoObjetivo(
+        objetivoId,
+        estado.tarefas,
+      );
+      const mudou = novasTarefas.some(
+        (tarefa, indice) => tarefa !== estado.tarefas[indice],
+      );
+      if (!mudou) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        tarefas: novasTarefas,
       };
     }
   }

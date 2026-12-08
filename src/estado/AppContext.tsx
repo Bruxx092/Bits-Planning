@@ -14,6 +14,11 @@ import {
   TODOS_OS_DIAS,
 } from '../dominio/datas';
 import { distribuirTarefas, expandirDistribuicao } from '../dominio/distribuicao';
+import {
+  dependenciasValidasComNovoPai,
+  podeBloquearObjetivo,
+  podeBloquearTarefa,
+} from '../dominio/dependencias';
 import { podeSerFilho } from '../dominio/hierarquia';
 import {
   extrairDatasPendentesDoObjetivo,
@@ -45,6 +50,7 @@ import {
   type EntradaCriarTarefaLivre,
   type EntradaEditarObjetivo,
   type ResultadoAgendamentoTarefa,
+  type ResultadoBloqueio,
   type ResultadoConexaoTarefa,
   type ResultadoCriarObjetivo,
   type ResultadoDistribuicaoObjetivo,
@@ -205,7 +211,10 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       if (!existe) {
         return { ok: false, motivo: 'OBJETIVO_NAO_ENCONTRADO' };
       }
-      if (!podeSerFilho(estado.objetivos, objetivoId, paiId)) {
+      if (
+        !podeSerFilho(estado.objetivos, objetivoId, paiId) ||
+        !dependenciasValidasComNovoPai(estado.objetivos, objetivoId, paiId)
+      ) {
         return { ok: false, motivo: 'CICLO_HIERARQUIA' };
       }
 
@@ -775,6 +784,90 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     [dispatch],
   );
 
+  const adicionarBloqueioTarefa = useCallback(
+    (tarefaId: string, preRequisitoId: string): ResultadoBloqueio => {
+      const existeTarefa = estado.tarefas.some((item) => item.id === tarefaId);
+      const existePreReq = estado.tarefas.some(
+        (item) => item.id === preRequisitoId,
+      );
+      if (!existeTarefa || !existePreReq) {
+        return { ok: false, motivo: 'ITEM_NAO_ENCONTRADO' };
+      }
+      if (!podeBloquearTarefa(estado.tarefas, tarefaId, preRequisitoId)) {
+        return { ok: false, motivo: 'CICLO_DEPENDENCIA' };
+      }
+      dispatch({
+        type: 'ADICIONAR_BLOQUEIO_TAREFA',
+        payload: { tarefaId, preRequisitoId },
+      });
+      return { ok: true };
+    },
+    [dispatch, estado.tarefas],
+  );
+
+  const removerBloqueioTarefa = useCallback(
+    (tarefaId: string, preRequisitoId: string) => {
+      dispatch({
+        type: 'REMOVER_BLOQUEIO_TAREFA',
+        payload: { tarefaId, preRequisitoId },
+      });
+    },
+    [dispatch],
+  );
+
+  const adicionarBloqueioObjetivo = useCallback(
+    (objetivoId: string, preRequisitoId: string): ResultadoBloqueio => {
+      const existeObjetivo = estado.objetivos.some(
+        (item) => item.id === objetivoId,
+      );
+      const existePreReq = estado.objetivos.some(
+        (item) => item.id === preRequisitoId,
+      );
+      if (!existeObjetivo || !existePreReq) {
+        return { ok: false, motivo: 'ITEM_NAO_ENCONTRADO' };
+      }
+      if (!podeBloquearObjetivo(estado.objetivos, objetivoId, preRequisitoId)) {
+        return { ok: false, motivo: 'CICLO_DEPENDENCIA' };
+      }
+      dispatch({
+        type: 'ADICIONAR_BLOQUEIO_OBJETIVO',
+        payload: { objetivoId, preRequisitoId },
+      });
+      return { ok: true };
+    },
+    [dispatch, estado.objetivos],
+  );
+
+  const removerBloqueioObjetivo = useCallback(
+    (objetivoId: string, preRequisitoId: string) => {
+      dispatch({
+        type: 'REMOVER_BLOQUEIO_OBJETIVO',
+        payload: { objetivoId, preRequisitoId },
+      });
+    },
+    [dispatch],
+  );
+
+  const encadearTarefasDoObjetivo = useCallback(
+    (objetivoId: string) => {
+      dispatch({
+        type: 'ENCADEAR_TAREFAS_OBJETIVO',
+        payload: { objetivoId },
+      });
+    },
+    [dispatch],
+  );
+
+  const limparEncadeamentoDoObjetivo = useCallback(
+    (objetivoId: string) => {
+      dispatch({
+        type: 'LIMPAR_ENCADEAMENTO_OBJETIVO',
+        payload: { objetivoId },
+      });
+    },
+    [dispatch],
+  );
+
   const dispensarAvisoTarefa = useCallback(() => {
     dispatchProvider({ kind: 'DISPENSAR_AVISO_TAREFA' });
   }, []);
@@ -830,6 +923,12 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       salvarReflexaoConquista,
       definirFocoSemanal,
       limparFocoSemanal,
+      adicionarBloqueioTarefa,
+      removerBloqueioTarefa,
+      adicionarBloqueioObjetivo,
+      removerBloqueioObjetivo,
+      encadearTarefasDoObjetivo,
+      limparEncadeamentoDoObjetivo,
       dispensarAvisoTarefa,
       dispensarMarco,
       dispensarCelebracao,
@@ -876,6 +975,12 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       salvarReflexaoConquista,
       definirFocoSemanal,
       limparFocoSemanal,
+      adicionarBloqueioTarefa,
+      removerBloqueioTarefa,
+      adicionarBloqueioObjetivo,
+      removerBloqueioObjetivo,
+      encadearTarefasDoObjetivo,
+      limparEncadeamentoDoObjetivo,
       dispensarAvisoTarefa,
       dispensarMarco,
       dispensarCelebracao,

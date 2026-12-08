@@ -1354,4 +1354,99 @@ describe('Hierarquia e contribuição em Hoje (#11)', () => {
         ?.dataPlanejada,
     ).toBe(ontem);
   });
+
+  it('pula tarefas bloqueadas na Próxima melhor tarefa, exibe selo de bloqueio com botão desabilitado e destrava ao concluir pré-requisito (#57)', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Lançamento',
+            paiId: null,
+            bloqueadoPorIds: [],
+            prioridade: 'alta',
+            recompensa: null,
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: 'Passo',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: dataDaquiADias(3),
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 't-1',
+            objetivoId: 'obj-1',
+            bloqueadaPorIds: [],
+            unidade: 1,
+            parte: 1,
+            titulo: 'Rodar testes',
+            dataPlanejada: hoje,
+            prioridade: 'baixa',
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-2',
+            objetivoId: 'obj-1',
+            bloqueadaPorIds: ['t-1'],
+            unidade: 2,
+            parte: 1,
+            titulo: 'Publicar versão',
+            dataPlanejada: hoje,
+            prioridade: 'alta',
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal' },
+      }),
+    );
+
+    render(<App />);
+
+    // Próxima melhor tarefa ignora Publicar versão (prioridade alta mas bloqueada) e sugere Rodar testes
+    const sugestao = screen.getByRole('region', {
+      name: /Próxima melhor tarefa/i,
+    });
+    expect(within(sugestao).getByText('Rodar testes')).toBeTruthy();
+
+    // Na lista, Publicar versão exibe "Bloqueada por: Rodar testes" e botão de concluir desabilitado
+    expect(screen.getByText(/Bloqueada por: Rodar testes/i)).toBeTruthy();
+    const botaoConcluirBloqueada = screen.getByRole('button', {
+      name: /^Concluir Publicar versão$/i,
+    }) as HTMLButtonElement;
+    expect(botaoConcluirBloqueada.disabled).toBe(true);
+
+    // Concluir Rodar testes destrava Publicar versão e a promove para Próxima melhor tarefa
+    await user.click(
+      screen.getByRole('button', { name: /^Concluir Rodar testes$/i }),
+    );
+    expect(screen.queryByText(/Bloqueada por: Rodar testes/i)).toBeNull();
+    expect(
+      within(
+        screen.getByRole('region', { name: /Próxima melhor tarefa/i }),
+      ).getByText('Publicar versão'),
+    ).toBeTruthy();
+
+    const botaoLiberado = screen.getByRole('button', {
+      name: /^Concluir Publicar versão$/i,
+    }) as HTMLButtonElement;
+    expect(botaoLiberado.disabled).toBe(false);
+  });
 });

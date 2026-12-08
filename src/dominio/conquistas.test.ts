@@ -18,6 +18,7 @@ function criarObjetivo(
     id,
     titulo,
     paiId: null,
+    bloqueadoPorIds: [],
     prioridade: 'media',
     recompensa: null,
     link: null,
@@ -42,6 +43,7 @@ function criarTarefaFeita(
   return {
     id,
     objetivoId,
+    bloqueadaPorIds: [],
     unidade: null,
     parte: null,
     titulo: `Tarefa ${id}`,
@@ -61,6 +63,7 @@ function criarTarefaPendente(
   return {
     id,
     objetivoId,
+    bloqueadaPorIds: [],
     unidade: null,
     parte: null,
     titulo: `Tarefa ${id}`,
@@ -114,6 +117,7 @@ describe('resumoDaConquista', () => {
       {
         id: 't-pendente',
         objetivoId: 'obj-1',
+        bloqueadaPorIds: [],
         unidade: null,
         parte: null,
         titulo: 'Pendente',

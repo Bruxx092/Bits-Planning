@@ -8,15 +8,22 @@ import {
   HANDLE_TAREFA_ENTRADA_DIREITA,
   HANDLE_TAREFA_ENTRADA_ESQUERDA,
   HANDLE_TAREFA_ENTRADA_TOPO,
+  HANDLE_TAREFA_SAIDA_BAIXO,
+  HANDLE_TAREFA_SAIDA_DIREITA,
+  HANDLE_TAREFA_SAIDA_ESQUERDA,
+  HANDLE_TAREFA_SAIDA_TOPO,
   type NoTarefaFlow,
 } from './adaptadorMapa';
 import { AvatarObjetivo } from './AvatarObjetivo';
+import { formatarTextoBloqueadores } from './formatadoresDependencias';
+import { SeloBloqueio } from './SeloBloqueio';
 import { SeloPrioridade } from './SeloPrioridade';
 
 export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
   const {
     tarefa,
     atrasada,
+    bloqueadores,
     selecionada,
     modoSelecaoMultipla,
     ehUltimaDoObjetivo,
@@ -26,6 +33,7 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
     aoAdicionarTarefaNoObjetivo,
   } = data;
   const feita = tarefa.status === 'feita';
+  const bloqueada = !feita && bloqueadores.length > 0;
   const ativo = selecionada || selected;
   const saindo = transicaoRecolhimento?.tipo === 'saindo';
   const mostrarBotaoAdicionar =
@@ -114,6 +122,7 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
           );
         }}
         data-atrasada={atrasada ? 'true' : undefined}
+        data-bloqueada={bloqueada ? 'true' : undefined}
         className={`block min-h-[44px] w-[196px] cursor-pointer rounded-row border bg-surface px-3.5 py-2.5 text-left transition-shadow focus-visible:border-focus focus-visible:shadow-[0_0_0_3px_var(--focus-halo)] focus-visible:outline-none ${
           ativo
             ? 'border-focus shadow-[0_0_0_3px_var(--focus-halo)]'
@@ -148,10 +157,14 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
                 : 'Sem data'}
           </span>
 
-          {(feita || atrasada || tarefa.prioridade !== 'media') && (
+          {(feita || atrasada || bloqueada || tarefa.prioridade !== 'media') && (
             <div className="flex flex-wrap items-center justify-end gap-1.5">
               {!feita && tarefa.prioridade !== 'media' && (
                 <SeloPrioridade prioridade={tarefa.prioridade} />
+              )}
+
+              {bloqueada && (
+                <SeloBloqueio genero="f" bloqueadores={bloqueadores} />
               )}
 
               {feita && (
@@ -180,6 +193,12 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
             </div>
           )}
         </div>
+
+        {bloqueada && (
+          <p className="mt-1 truncate text-[11px] text-text-2">
+            {formatarTextoBloqueadores(bloqueadores, 'f', 1)}
+          </p>
+        )}
       </button>
 
       {tarefa.link && !saindo && (
@@ -223,6 +242,39 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
         </button>
       )}
       </div>
+
+      <Handle
+        id={HANDLE_TAREFA_SAIDA_DIREITA}
+        type="source"
+        position={Position.Right}
+        isConnectable={false}
+        aria-hidden="true"
+        className="!pointer-events-none !h-2 !w-2 !border-0 !bg-transparent"
+      />
+      <Handle
+        id={HANDLE_TAREFA_SAIDA_ESQUERDA}
+        type="source"
+        position={Position.Left}
+        isConnectable={false}
+        aria-hidden="true"
+        className="!pointer-events-none !h-2 !w-2 !border-0 !bg-transparent"
+      />
+      <Handle
+        id={HANDLE_TAREFA_SAIDA_TOPO}
+        type="source"
+        position={Position.Top}
+        isConnectable={false}
+        aria-hidden="true"
+        className="!pointer-events-none !h-2 !w-2 !border-0 !bg-transparent"
+      />
+      <Handle
+        id={HANDLE_TAREFA_SAIDA_BAIXO}
+        type="source"
+        position={Position.Bottom}
+        isConnectable={false}
+        aria-hidden="true"
+        className="!pointer-events-none !h-2 !w-2 !border-0 !bg-transparent"
+      />
     </div>
   );
 }

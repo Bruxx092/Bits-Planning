@@ -15,6 +15,7 @@ export interface Objetivo {
   readonly id: string;
   readonly titulo: string;
   readonly paiId: string | null;
+  readonly bloqueadoPorIds: readonly string[];
   readonly prioridade: NivelPrioridade;
   readonly recompensa: string | null;
   readonly link: string | null;
@@ -34,6 +35,7 @@ export type StatusTarefa = 'pendente' | 'feita';
 export interface Tarefa {
   readonly id: string;
   readonly objetivoId: string | null;
+  readonly bloqueadaPorIds: readonly string[];
   readonly unidade: number | null;
   readonly parte: number | null;
   readonly titulo: string;

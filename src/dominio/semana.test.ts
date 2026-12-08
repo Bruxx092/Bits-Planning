@@ -12,6 +12,7 @@ function criarObjetivo(parcial: Partial<Objetivo> & { id: string }): Objetivo {
   return {
     titulo: `Objetivo ${parcial.id}`,
     paiId: null,
+    bloqueadoPorIds: [],
     prioridade: 'media',
     recompensa: null,
     link: null,
@@ -31,6 +32,7 @@ function criarObjetivo(parcial: Partial<Objetivo> & { id: string }): Objetivo {
 function criarTarefa(parcial: Partial<Tarefa> & { id: string }): Tarefa {
   return {
     objetivoId: 'obj-1',
+    bloqueadaPorIds: [],
     unidade: 1,
     parte: 1,
     titulo: `Tarefa ${parcial.id}`,

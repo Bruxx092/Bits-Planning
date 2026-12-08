@@ -1,4 +1,10 @@
-import type { Edge, Node } from '@xyflow/react';
+import { MarkerType, type Edge, type Node } from '@xyflow/react';
+import {
+  obterBloqueadoresObjetivo,
+  obterBloqueadoresTarefa,
+  type BloqueadorObjetivo,
+  type BloqueadorTarefa,
+} from '../dominio/dependencias';
 import {
   progressoAgregado,
   ritmoNecessario,
@@ -44,6 +50,10 @@ export const HANDLE_TAREFA_ENTRADA_ESQUERDA = 'entrada-esquerda';
 export const HANDLE_TAREFA_ENTRADA_DIREITA = 'entrada-direita';
 export const HANDLE_TAREFA_ENTRADA_TOPO = 'entrada-topo';
 export const HANDLE_TAREFA_ENTRADA_BAIXO = 'entrada-baixo';
+export const HANDLE_TAREFA_SAIDA_DIREITA = 'saida-tarefa-direita';
+export const HANDLE_TAREFA_SAIDA_ESQUERDA = 'saida-tarefa-esquerda';
+export const HANDLE_TAREFA_SAIDA_TOPO = 'saida-tarefa-topo';
+export const HANDLE_TAREFA_SAIDA_BAIXO = 'saida-tarefa-baixo';
 
 function escolherHandlesArestaHierarquia(
   posPai: PosicaoMapa,
@@ -103,6 +113,39 @@ function escolherHandlesArestaTarefa(
 
   return {
     sourceHandle: HANDLE_OBJETIVO_SAIDA,
+    targetHandle: HANDLE_TAREFA_ENTRADA_ESQUERDA,
+  };
+}
+
+function escolherHandlesArestaDependenciaTarefa(
+  posOrigem: PosicaoMapa,
+  posDestino: PosicaoMapa,
+): { readonly sourceHandle: string; readonly targetHandle: string } {
+  const dx = posDestino.x - posOrigem.x;
+  const dy = posDestino.y - posOrigem.y;
+
+  if (Math.abs(dy) > Math.abs(dx)) {
+    if (dy >= 0) {
+      return {
+        sourceHandle: HANDLE_TAREFA_SAIDA_BAIXO,
+        targetHandle: HANDLE_TAREFA_ENTRADA_TOPO,
+      };
+    }
+    return {
+      sourceHandle: HANDLE_TAREFA_SAIDA_TOPO,
+      targetHandle: HANDLE_TAREFA_ENTRADA_BAIXO,
+    };
+  }
+
+  if (dx < 0) {
+    return {
+      sourceHandle: HANDLE_TAREFA_SAIDA_ESQUERDA,
+      targetHandle: HANDLE_TAREFA_ENTRADA_DIREITA,
+    };
+  }
+
+  return {
+    sourceHandle: HANDLE_TAREFA_SAIDA_DIREITA,
     targetHandle: HANDLE_TAREFA_ENTRADA_ESQUERDA,
   };
 }
@@ -208,6 +251,7 @@ export interface DadosNoObjetivo extends Record<string, unknown> {
   readonly ritmo: ResultadoRitmoNecessario;
   readonly quantidadeFilhos: number;
   readonly urgencia: NivelUrgencia | null;
+  readonly bloqueadores: readonly BloqueadorObjetivo[];
   readonly temPendentes: boolean;
   readonly temTarefasDiretas: boolean;
   readonly recolhido: boolean;
@@ -230,6 +274,7 @@ export interface DadosNoObjetivo extends Record<string, unknown> {
 export interface DadosNoTarefa extends Record<string, unknown> {
   readonly tarefa: Tarefa;
   readonly atrasada: boolean;
+  readonly bloqueadores: readonly BloqueadorTarefa[];
   readonly selecionada: boolean;
   readonly modoSelecaoMultipla: boolean;
   readonly ehUltimaDoObjetivo: boolean;
@@ -256,8 +301,15 @@ export interface ConexaoHierarquiaObjetivo {
   readonly paiId: string;
 }
 
+export interface ConexaoDependenciaMapa {
+  readonly tipo: 'tarefa' | 'objetivo';
+  readonly preRequisitoId: string;
+  readonly dependenteId: string;
+}
+
 const PREFIXO_OBJETIVO = 'obj:';
 const PREFIXO_TAREFA = 'tar:';
+const PREFIXO_ARESTA_DEPENDENCIA = 'dep:';
 
 function extrairIdComPrefixo(
   chave: string | null | undefined,
@@ -328,9 +380,42 @@ export function extrairTarefaIdDaAresta(
   return conexao?.tarefaId ?? null;
 }
 
+export function extrairDependenciaDaAresta(
+  aresta: Pick<Edge, 'id' | 'source' | 'target'>,
+): ConexaoDependenciaMapa | null {
+  if (!aresta.id.startsWith(PREFIXO_ARESTA_DEPENDENCIA)) {
+    return null;
+  }
+
+  const tarefaOrigem = extrairIdComPrefixo(aresta.source, PREFIXO_TAREFA);
+  const tarefaDestino = extrairIdComPrefixo(aresta.target, PREFIXO_TAREFA);
+  if (tarefaOrigem && tarefaDestino) {
+    return {
+      tipo: 'tarefa',
+      preRequisitoId: tarefaOrigem,
+      dependenteId: tarefaDestino,
+    };
+  }
+
+  const objOrigem = extrairIdComPrefixo(aresta.source, PREFIXO_OBJETIVO);
+  const objDestino = extrairIdComPrefixo(aresta.target, PREFIXO_OBJETIVO);
+  if (objOrigem && objDestino) {
+    return {
+      tipo: 'objetivo',
+      preRequisitoId: objOrigem,
+      dependenteId: objDestino,
+    };
+  }
+
+  return null;
+}
+
 export function extrairFilhoIdDaArestaHierarquia(
-  aresta: Pick<Edge, 'source' | 'target'>,
+  aresta: Pick<Edge, 'source' | 'target'> & { readonly id?: string },
 ): string | null {
+  if (aresta.id?.startsWith(PREFIXO_ARESTA_DEPENDENCIA)) {
+    return null;
+  }
   const paiId = extrairIdComPrefixo(aresta.source, PREFIXO_OBJETIVO);
   const filhoId = extrairIdComPrefixo(aresta.target, PREFIXO_OBJETIVO);
   if (!paiId || !filhoId) {
@@ -459,6 +544,13 @@ export function construirElementosMapa({
   const nodes: NoMapa[] = [];
   const edges: Edge[] = [];
   const chavesObjetivosRenderizados = new Set<string>();
+  const chavesTarefasRenderizadas = new Set<string>();
+  const objetivosPorId = new Map(
+    estado.objetivos.map((objetivo) => [objetivo.id, objetivo]),
+  );
+  const tarefasPorId = new Map(
+    estado.tarefas.map((tarefa) => [tarefa.id, tarefa]),
+  );
 
   function resolverPosicaoChave(chave: string, fallback: PosicaoMapa): PosicaoMapa {
     return (
@@ -538,6 +630,10 @@ export function construirElementosMapa({
           hoje,
           capacidadeDiaria,
         }),
+        bloqueadores:
+          objetivo.status === 'concluido'
+            ? []
+            : obterBloqueadoresObjetivo(objetivo.id, estado.objetivos),
         temPendentes: temPendentesDiretas,
         temTarefasDiretas: ultimaTarefaPorObjetivo.has(objetivo.id),
         recolhido: recolhidosSet.has(objetivo.id),
@@ -613,6 +709,8 @@ export function construirElementosMapa({
       continue;
     }
 
+    chavesTarefasRenderizadas.add(tarefa.id);
+
     const transicaoAtiva = saindo
       ? transicao
       : !estaOculta && transicao?.tipo === 'entrando'
@@ -649,6 +747,14 @@ export function construirElementosMapa({
       data: {
         tarefa,
         atrasada: tarefaEstaAtrasada(tarefa, hoje),
+        bloqueadores:
+          tarefa.status === 'feita'
+            ? []
+            : obterBloqueadoresTarefa(
+                tarefa.id,
+                estado.objetivos,
+                estado.tarefas,
+              ),
         selecionada,
         modoSelecaoMultipla,
         ehUltimaDoObjetivo,
@@ -688,6 +794,110 @@ export function construirElementosMapa({
           stroke: selecionadaAresta ? 'var(--focus)' : 'var(--border)',
           strokeWidth: selecionadaAresta ? 2 : 1.5,
           ...(atrasoAresta ? { animationDelay: atrasoAresta } : {}),
+        },
+      });
+    }
+  }
+
+  // Arestas tracejadas de dependência entre objetivos
+  for (const objetivo of estado.objetivos) {
+    if (!chavesObjetivosRenderizados.has(objetivo.id)) {
+      continue;
+    }
+    const chaveDestino = chaveNoObjetivo(objetivo.id);
+    const posDestino = resolverPosicaoChave(chaveDestino, { x: 0, y: 0 });
+
+    for (const preReqId of objetivo.bloqueadoPorIds) {
+      if (!chavesObjetivosRenderizados.has(preReqId)) {
+        continue;
+      }
+      const preReq = objetivosPorId.get(preReqId);
+      const ativa = preReq !== undefined && preReq.status !== 'concluido';
+      const chaveOrigem = chaveNoObjetivo(preReqId);
+      const posOrigem = resolverPosicaoChave(chaveOrigem, { x: 0, y: 0 });
+      const { sourceHandle, targetHandle } = escolherHandlesArestaHierarquia(
+        posOrigem,
+        posDestino,
+      );
+      const idAresta = `${PREFIXO_ARESTA_DEPENDENCIA}${chaveOrigem}->${chaveDestino}`;
+      const selecionadaAresta = idAresta === arestaSelecionadaId;
+      const corAresta = selecionadaAresta
+        ? 'var(--focus)'
+        : ativa
+          ? 'var(--priority-icon)'
+          : 'var(--done-icon)';
+
+      edges.push({
+        id: idAresta,
+        source: chaveOrigem,
+        sourceHandle,
+        target: chaveDestino,
+        targetHandle,
+        selected: selecionadaAresta,
+        zIndex: 1,
+        interactionWidth: 20,
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          color: corAresta,
+          width: 16,
+          height: 16,
+        },
+        style: {
+          stroke: corAresta,
+          strokeWidth: selecionadaAresta ? 2 : 1.5,
+          strokeDasharray: '6 4',
+          opacity: selecionadaAresta || ativa ? 1 : 0.45,
+        },
+      });
+    }
+  }
+
+  // Arestas tracejadas de dependência entre tarefas
+  for (const tarefa of estado.tarefas) {
+    if (!chavesTarefasRenderizadas.has(tarefa.id)) {
+      continue;
+    }
+    const chaveDestino = chaveNoTarefa(tarefa.id);
+    const posDestino = resolverPosicaoChave(chaveDestino, { x: 320, y: 0 });
+
+    for (const preReqId of tarefa.bloqueadaPorIds) {
+      if (!chavesTarefasRenderizadas.has(preReqId)) {
+        continue;
+      }
+      const preReq = tarefasPorId.get(preReqId);
+      const ativa = preReq !== undefined && preReq.status !== 'feita';
+      const chaveOrigem = chaveNoTarefa(preReqId);
+      const posOrigem = resolverPosicaoChave(chaveOrigem, { x: 320, y: 0 });
+      const { sourceHandle, targetHandle } =
+        escolherHandlesArestaDependenciaTarefa(posOrigem, posDestino);
+      const idAresta = `${PREFIXO_ARESTA_DEPENDENCIA}${chaveOrigem}->${chaveDestino}`;
+      const selecionadaAresta = idAresta === arestaSelecionadaId;
+      const corAresta = selecionadaAresta
+        ? 'var(--focus)'
+        : ativa
+          ? 'var(--priority-icon)'
+          : 'var(--done-icon)';
+
+      edges.push({
+        id: idAresta,
+        source: chaveOrigem,
+        sourceHandle,
+        target: chaveDestino,
+        targetHandle,
+        selected: selecionadaAresta,
+        zIndex: 1,
+        interactionWidth: 20,
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          color: corAresta,
+          width: 15,
+          height: 15,
+        },
+        style: {
+          stroke: corAresta,
+          strokeWidth: selecionadaAresta ? 2 : 1.5,
+          strokeDasharray: '6 4',
+          opacity: selecionadaAresta || ativa ? 1 : 0.45,
         },
       });
     }

@@ -10,6 +10,7 @@ function criarObjetivo(parcial: Partial<Objetivo> = {}): Objetivo {
     id: 'obj-1',
     titulo: 'Fundamentos de Arquitetura',
     paiId: null,
+    bloqueadoPorIds: [],
     prioridade: 'media',
     recompensa: null,
     link: null,
@@ -611,5 +612,117 @@ describe('PainelObjetivo (T08)', () => {
         iconeDataUrl: null,
       }),
     );
+  });
+
+  it('gerencia pré-requisitos de objetivo, desabilita concluir quando bloqueado e oferece Encadear/Limpar sequência (#57)', async () => {
+    const user = userEvent.setup();
+    const objBase = criarObjetivo({ id: 'obj-base', titulo: 'Fundamentos' });
+    const objAtual = criarObjetivo({
+      id: 'obj-atual',
+      titulo: 'Projeto Final',
+      bloqueadoPorIds: ['obj-base'],
+    });
+    const objDependente = criarObjetivo({
+      id: 'obj-dep',
+      titulo: 'Publicação',
+      bloqueadoPorIds: ['obj-atual'],
+    });
+    const objLivre = criarObjetivo({ id: 'obj-livre', titulo: 'Revisão extra' });
+
+    const tarefas = [
+      {
+        id: 't-1',
+        objetivoId: 'obj-atual',
+        bloqueadaPorIds: [],
+        unidade: 1,
+        parte: 1,
+        titulo: 'Passo 1',
+        dataPlanejada: '2026-12-08',
+        prioridade: 'media' as const,
+        link: null,
+        iconeDataUrl: null,
+        status: 'pendente' as const,
+        concluidaEm: null,
+      },
+      {
+        id: 't-2',
+        objetivoId: 'obj-atual',
+        bloqueadaPorIds: ['t-1'],
+        unidade: 2,
+        parte: 1,
+        titulo: 'Passo 2',
+        dataPlanejada: '2026-12-09',
+        prioridade: 'media' as const,
+        link: null,
+        iconeDataUrl: null,
+        status: 'pendente' as const,
+        concluidaEm: null,
+      },
+    ];
+
+    const aoAdicionarBloqueio = vi.fn().mockReturnValue({ ok: true as const });
+    const aoRemoverBloqueio = vi.fn();
+    const aoEncadearTarefas = vi.fn();
+    const aoLimparEncadeamento = vi.fn();
+
+    render(
+      <PainelObjetivo
+        objetivo={objAtual}
+        objetivos={[objBase, objAtual, objDependente, objLivre]}
+        tarefas={tarefas}
+        progresso={{ feitos: 0, total: 2, percentual: 0 }}
+        aoSalvar={vi.fn()}
+        aoAdicionarBloqueio={aoAdicionarBloqueio}
+        aoRemoverBloqueio={aoRemoverBloqueio}
+        aoEncadearTarefas={aoEncadearTarefas}
+        aoLimparEncadeamento={aoLimparEncadeamento}
+        aoPausar={vi.fn()}
+        aoRetomar={vi.fn()}
+        aoConcluir={vi.fn()}
+        aoExcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    // Exibe selo/texto de bloqueio e desabilita concluir objetivo
+    expect(screen.getByText(/Bloqueado por: Fundamentos/i)).toBeTruthy();
+    const botaoConcluir = screen.getByRole('button', {
+      name: /Concluir objetivo/i,
+    }) as HTMLButtonElement;
+    expect(botaoConcluir.disabled).toBe(true);
+
+    // Seletor filtra obj-atual (auto), obj-base (já adicionado) e obj-dep (criaria ciclo)
+    const selectPreReq = screen.getByLabelText(
+      /Adicionar objetivo pré-requisito/i,
+    ) as HTMLSelectElement;
+    const opcoes = Array.from(selectPreReq.options).map((o) => o.value);
+    expect(opcoes).toContain('obj-livre');
+    expect(opcoes).not.toContain('obj-atual');
+    expect(opcoes).not.toContain('obj-base');
+    expect(opcoes).not.toContain('obj-dep');
+
+    await user.selectOptions(selectPreReq, 'obj-livre');
+    await user.click(
+      screen.getByRole('button', { name: /Adicionar bloqueio/i }),
+    );
+    expect(aoAdicionarBloqueio).toHaveBeenCalledWith('obj-atual', 'obj-livre');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: /Remover pré-requisito Fundamentos/i,
+      }),
+    );
+    expect(aoRemoverBloqueio).toHaveBeenCalledWith('obj-atual', 'obj-base');
+
+    // Atalhos de encadeamento sequencial
+    await user.click(
+      screen.getByRole('button', { name: /Encadear em sequência/i }),
+    );
+    expect(aoEncadearTarefas).toHaveBeenCalledWith('obj-atual');
+
+    await user.click(
+      screen.getByRole('button', { name: /Limpar encadeamento/i }),
+    );
+    expect(aoLimparEncadeamento).toHaveBeenCalledWith('obj-atual');
   });
 });

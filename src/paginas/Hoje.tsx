@@ -7,6 +7,7 @@ import {
   Circle,
   Clock,
   ExternalLink,
+  Lock,
   Map as IconeMapa,
   RefreshCw,
   Sparkles,
@@ -17,9 +18,12 @@ import { Celebracao } from '../componentes/Celebracao';
 import { formatarFraseContribuicao } from '../componentes/formatadoresHierarquia';
 import { mensagemFalhaReplanejamento } from '../componentes/mensagensReplanejamento';
 import { PainelTarefa } from '../componentes/PainelTarefa';
+import { formatarTextoBloqueadores } from '../componentes/formatadoresDependencias';
+import { SeloBloqueio } from '../componentes/SeloBloqueio';
 import { SeloPrioridade } from '../componentes/SeloPrioridade';
 import { SeloUrgencia } from '../componentes/SeloUrgencia';
 import { formatarDataExibicao, formatarDataLocal } from '../dominio/datas';
+import { obterBloqueadoresTarefa } from '../dominio/dependencias';
 import { contribuicaoDaTarefa } from '../dominio/hierarquia';
 import {
   alocarTarefasDoDia,
@@ -48,6 +52,8 @@ export function Hoje() {
     definirPrioridadeTarefa,
     conectarTarefaAoObjetivo,
     desconectarTarefaDoObjetivo,
+    adicionarBloqueioTarefa,
+    removerBloqueioTarefa,
     replanejarTarefasAtrasadas,
     salvarReflexaoConquista,
     dispensarAvisoTarefa,
@@ -93,8 +99,12 @@ export function Hoje() {
   }, [estado.objetivos, estado.tarefas, hoje, alocacaoDia]);
 
   const proximaMelhor = useMemo(
-    () => escolherProximaMelhorTarefa(tarefasDeHoje, alocacaoDia),
-    [tarefasDeHoje, alocacaoDia],
+    () =>
+      escolherProximaMelhorTarefa(tarefasDeHoje, alocacaoDia, {
+        objetivos: estado.objetivos,
+        tarefas: estado.tarefas,
+      }),
+    [tarefasDeHoje, alocacaoDia, estado.objetivos, estado.tarefas],
   );
 
   const tarefasAtrasadas = useMemo(
@@ -423,6 +433,15 @@ export function Hoje() {
                   ),
                 );
                 const selecionada = tarefa.id === tarefaSelecionadaId;
+                const bloqueadores = obterBloqueadoresTarefa(
+                  tarefa.id,
+                  estado.objetivos,
+                  estado.tarefas,
+                );
+                const bloqueada = bloqueadores.length > 0;
+                const textoBloqueio = bloqueada
+                  ? formatarTextoBloqueadores(bloqueadores, 'f', 2)
+                  : '';
 
                 return (
                   <li
@@ -435,17 +454,28 @@ export function Hoje() {
                   >
                     <button
                       type="button"
+                      disabled={bloqueada}
+                      title={bloqueada ? textoBloqueio : undefined}
                       onClick={() => concluirTarefa(tarefa.id)}
                       aria-label={`Concluir ${tarefa.titulo}`}
                       aria-pressed={false}
-                      className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill transition-colors hover:bg-fill-subtle"
+                      className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:bg-transparent"
                     >
-                      <Circle
-                        size={20}
-                        strokeWidth={1.5}
-                        className="text-text-2"
-                        aria-hidden="true"
-                      />
+                      {bloqueada ? (
+                        <Lock
+                          size={18}
+                          strokeWidth={1.5}
+                          className="text-text-2"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Circle
+                          size={20}
+                          strokeWidth={1.5}
+                          className="text-text-2"
+                          aria-hidden="true"
+                        />
+                      )}
                     </button>
 
                     <button
@@ -467,6 +497,11 @@ export function Hoje() {
                             {objetivo.titulo}
                           </span>
                         )}
+                        {bloqueada && (
+                          <span className="mt-0.5 truncate text-xs text-text-2">
+                            {textoBloqueio}
+                          </span>
+                        )}
                         {fraseContribuicao && (
                           <span className="mt-0.5 text-xs text-text-2 tabular-nums">
                             {fraseContribuicao}
@@ -476,6 +511,7 @@ export function Hoje() {
                     </button>
 
                     {(tarefa.link ||
+                      bloqueada ||
                       tarefa.dataPlanejada ||
                       tarefa.prioridade !== 'media') && (
                       <div className="mr-1.5 flex shrink-0 flex-wrap items-center justify-end gap-1.5">
@@ -494,6 +530,12 @@ export function Hoje() {
                               aria-hidden="true"
                             />
                           </a>
+                        )}
+                        {bloqueada && (
+                          <SeloBloqueio
+                            genero="f"
+                            bloqueadores={bloqueadores}
+                          />
                         )}
                         {tarefa.prioridade !== 'media' && (
                           <SeloPrioridade prioridade={tarefa.prioridade} />
@@ -556,6 +598,17 @@ export function Hoje() {
                 ),
               );
               const selecionada = tarefa.id === tarefaSelecionadaId;
+              const bloqueadores = !feita
+                ? obterBloqueadoresTarefa(
+                    tarefa.id,
+                    estado.objetivos,
+                    estado.tarefas,
+                  )
+                : [];
+              const bloqueada = bloqueadores.length > 0;
+              const textoBloqueio = bloqueada
+                ? formatarTextoBloqueadores(bloqueadores, 'f', 2)
+                : '';
 
               return (
                 <li
@@ -568,6 +621,8 @@ export function Hoje() {
                 >
                   <button
                     type="button"
+                    disabled={bloqueada}
+                    title={bloqueada ? textoBloqueio : undefined}
                     onClick={() =>
                       feita
                         ? reabrirTarefa(tarefa.id)
@@ -579,13 +634,20 @@ export function Hoje() {
                         : `Concluir ${tarefa.titulo}`
                     }
                     aria-pressed={feita}
-                    className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill transition-colors hover:bg-fill-subtle"
+                    className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:bg-transparent"
                   >
                     {feita ? (
                       <CheckCircle2
                         size={20}
                         strokeWidth={1.5}
                         className="text-done-icon"
+                        aria-hidden="true"
+                      />
+                    ) : bloqueada ? (
+                      <Lock
+                        size={18}
+                        strokeWidth={1.5}
+                        className="text-text-2"
                         aria-hidden="true"
                       />
                     ) : (
@@ -621,6 +683,11 @@ export function Hoje() {
                           {objetivo.titulo}
                         </span>
                       )}
+                      {bloqueada && (
+                        <span className="mt-0.5 truncate text-xs text-text-2">
+                          {textoBloqueio}
+                        </span>
+                      )}
                       {fraseContribuicao && (
                         <span className="mt-0.5 text-xs text-text-2 tabular-nums">
                           {fraseContribuicao}
@@ -629,7 +696,10 @@ export function Hoje() {
                     </div>
                   </button>
 
-                  {(tarefa.link || feita || tarefa.prioridade !== 'media') && (
+                  {(tarefa.link ||
+                    feita ||
+                    bloqueada ||
+                    tarefa.prioridade !== 'media') && (
                     <div className="mr-1.5 flex shrink-0 flex-wrap items-center justify-end gap-1.5">
                       {tarefa.link && (
                         <a
@@ -646,6 +716,9 @@ export function Hoje() {
                             aria-hidden="true"
                           />
                         </a>
+                      )}
+                      {bloqueada && (
+                        <SeloBloqueio genero="f" bloqueadores={bloqueadores} />
                       )}
                       {!feita && tarefa.prioridade !== 'media' && (
                         <SeloPrioridade prioridade={tarefa.prioridade} />
@@ -687,6 +760,9 @@ export function Hoje() {
           aoAlterarPrioridade={definirPrioridadeTarefa}
           aoConectar={conectarTarefaAoObjetivo}
           aoDesconectar={desconectarTarefaDoObjetivo}
+          aoAdicionarBloqueio={adicionarBloqueioTarefa}
+          aoRemoverBloqueio={removerBloqueioTarefa}
+          aoFocarTarefa={setTarefaSelecionadaId}
           aoConcluir={concluirTarefa}
           aoReabrir={reabrirTarefa}
           aoExcluir={(tarefaId) => {

@@ -295,6 +295,7 @@ describe('FormularioObjetivo — meta principal (#11)', () => {
             id: 'carreira',
             titulo: 'Carreira',
             paiId: null,
+            bloqueadoPorIds: [],
             prioridade: 'alta',
             recompensa: null,
             link: null,

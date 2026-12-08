@@ -377,9 +377,9 @@ describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
     );
     await user.keyboard('{Escape}');
 
-    // 5. Organizar por dia + conferir PainelSelecaoLote, Hoje e Ajustes
+    // 5. Organizar tarefas + conferir PainelSelecaoLote, Hoje e Ajustes
     await user.click(
-      screen.getByRole('button', { name: /Organizar por dia/i }),
+      screen.getByRole('button', { name: /Organizar tarefas/i }),
     );
     await user.click(
       screen.getByRole('button', { name: /Selecionar vários/i }),

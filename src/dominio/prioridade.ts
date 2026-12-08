@@ -1,4 +1,5 @@
 import { diaDaSemanaLocal } from './datas';
+import { tarefaEstaBloqueada } from './dependencias';
 import {
   coletarTarefasSubarvore,
   contarDiasAtivosRestantes,
@@ -469,19 +470,29 @@ function montarMotivoProximaMelhor(
   return motivoObjetivo;
 }
 
+export interface ContextoBloqueiosPrioridade {
+  readonly objetivos: readonly Objetivo[];
+  readonly tarefas: readonly Tarefa[];
+}
+
 export function escolherProximaMelhorTarefa(
   tarefasDeHoje: readonly Tarefa[],
   alocacao: ResultadoAlocacaoDia,
+  contextoBloqueios?: ContextoBloqueiosPrioridade,
 ): ProximaMelhorTarefa | null {
   const itemPorObjetivo = new Map<string, ItemAlocacaoObjetivo>(
     alocacao.itens.map((item) => [item.objetivoId, item]),
   );
 
+  const objetivosReferencia = contextoBloqueios?.objetivos ?? [];
+  const tarefasReferencia = contextoBloqueios?.tarefas ?? tarefasDeHoje;
+
   const pendentes = tarefasDeHoje.filter(
     (tarefa) =>
       tarefa.status === 'pendente' &&
       tarefa.objetivoId !== null &&
-      itemPorObjetivo.has(tarefa.objetivoId),
+      itemPorObjetivo.has(tarefa.objetivoId) &&
+      !tarefaEstaBloqueada(tarefa.id, objetivosReferencia, tarefasReferencia),
   );
   if (pendentes.length === 0) {
     return null;

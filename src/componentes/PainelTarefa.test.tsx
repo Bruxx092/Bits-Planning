@@ -13,6 +13,7 @@ function criarObjetivo(
     id,
     titulo,
     paiId,
+    bloqueadoPorIds: [],
     prioridade: 'media',
     recompensa: null,
     link: null,
@@ -32,6 +33,7 @@ function criarTarefa(parcial: Partial<Tarefa> = {}): Tarefa {
   return {
     id: 'tar-1',
     objetivoId: null,
+    bloqueadaPorIds: [],
     unidade: null,
     parte: null,
     titulo: 'Nova tarefa',
@@ -480,5 +482,152 @@ describe('PainelTarefa (T26)', () => {
     expect(aoEditarDataPlanejada).not.toHaveBeenCalled();
     expect(aoEditarTitulo).not.toHaveBeenCalled();
     expect(screen.queryByText(/Alterações salvas/i)).toBeNull();
+  });
+
+  it('gerencia pré-requisitos sem ciclos, exibe selo de bloqueio e desabilita concluir enquanto bloqueada (#57)', async () => {
+    const user = userEvent.setup();
+    const obj = criarObjetivo('obj-1', 'Projeto');
+    const t1 = criarTarefa({
+      id: 't-1',
+      objetivoId: 'obj-1',
+      titulo: 'Definir esquema',
+      status: 'pendente',
+    });
+    const t2 = criarTarefa({
+      id: 't-2',
+      objetivoId: 'obj-1',
+      titulo: 'Criar tela',
+      bloqueadaPorIds: ['t-1'],
+      status: 'pendente',
+    });
+    const t3 = criarTarefa({
+      id: 't-3',
+      objetivoId: 'obj-1',
+      titulo: 'Revisar entrega',
+      bloqueadaPorIds: ['t-2'],
+      status: 'pendente',
+    });
+    const tLivre = criarTarefa({
+      id: 't-4',
+      objetivoId: null,
+      titulo: 'Validar texto',
+      status: 'pendente',
+    });
+    const aoAdicionarBloqueio = vi.fn().mockReturnValue({ ok: true as const });
+    const aoRemoverBloqueio = vi.fn();
+    const aoConcluir = vi.fn();
+
+    render(
+      <PainelTarefa
+        tarefa={t2}
+        objetivo={obj}
+        objetivos={[obj]}
+        tarefas={[t1, t2, t3, tLivre]}
+        aoAdicionarBloqueio={aoAdicionarBloqueio}
+        aoRemoverBloqueio={aoRemoverBloqueio}
+        aoConcluir={aoConcluir}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    // Exibe selo e texto explicando o bloqueio, e desabilita concluir
+    expect(screen.getByText(/Bloqueada por: Definir esquema/i)).toBeTruthy();
+    const botaoConcluir = screen.getByRole('button', {
+      name: /Concluir tarefa/i,
+    }) as HTMLButtonElement;
+    expect(botaoConcluir.disabled).toBe(true);
+
+    // Seletor de pré-requisitos não oferece t-2 (auto), t-1 (já adicionada) nem t-3 (criaria ciclo)
+    const selectPreReq = screen.getByLabelText(
+      /Adicionar pré-requisito/i,
+    ) as HTMLSelectElement;
+    const valoresOpcoes = Array.from(selectPreReq.options).map((o) => o.value);
+    expect(valoresOpcoes).toContain('t-4');
+    expect(valoresOpcoes).not.toContain('t-2');
+    expect(valoresOpcoes).not.toContain('t-1');
+    expect(valoresOpcoes).not.toContain('t-3');
+
+    await user.selectOptions(selectPreReq, 't-4');
+    await user.click(
+      screen.getByRole('button', { name: /Adicionar bloqueio/i }),
+    );
+    expect(aoAdicionarBloqueio).toHaveBeenCalledWith('t-2', 't-4');
+
+    // Remover pré-requisito existente
+    await user.click(
+      screen.getByRole('button', {
+        name: /Remover pré-requisito Definir esquema/i,
+      }),
+    );
+    expect(aoRemoverBloqueio).toHaveBeenCalledWith('t-2', 't-1');
+  });
+
+  it('mostra objetivo de origem na lista de pré-requisitos, agrupa seletor por objetivo e permite focar pré-requisito (#57)', async () => {
+    const user = userEvent.setup();
+    const objA = criarObjetivo('obj-a', 'Objetivo A');
+    const objB = criarObjetivo('obj-b', 'Objetivo B');
+    const tPreReq = criarTarefa({
+      id: 't-b-9',
+      objetivoId: 'obj-b',
+      titulo: 'Tarefa 9',
+      status: 'pendente',
+    });
+    const tMesmoObj = criarTarefa({
+      id: 't-a-9',
+      objetivoId: 'obj-a',
+      titulo: 'Tarefa 9',
+      status: 'feita',
+    });
+    const tAtual = criarTarefa({
+      id: 't-a-10',
+      objetivoId: 'obj-a',
+      titulo: 'Tarefa 10',
+      bloqueadaPorIds: ['t-b-9'],
+      status: 'pendente',
+    });
+    const tSolta = criarTarefa({
+      id: 't-solta',
+      objetivoId: null,
+      titulo: 'Avulsa',
+      status: 'pendente',
+    });
+    const aoFocarTarefa = vi.fn();
+
+    render(
+      <PainelTarefa
+        tarefa={tAtual}
+        objetivo={objA}
+        objetivos={[objA, objB]}
+        tarefas={[tPreReq, tMesmoObj, tAtual, tSolta]}
+        aoAdicionarBloqueio={vi.fn().mockReturnValue({ ok: true as const })}
+        aoRemoverBloqueio={vi.fn()}
+        aoFocarTarefa={aoFocarTarefa}
+        aoConcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    // Exibe origem do pré-requisito e texto desambiguado
+    expect(
+      screen.getByText(/Objetivo B · Pendente \(bloqueando\)/i),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/Bloqueada por: Tarefa 9 \(Objetivo B\)/i),
+    ).toBeTruthy();
+
+    // Agrupa opções do seletor por objetivo (mesmo objetivo primeiro, soltas por último)
+    const selectPreReq = screen.getByLabelText(
+      /Adicionar pré-requisito/i,
+    ) as HTMLSelectElement;
+    const grupos = Array.from(selectPreReq.querySelectorAll('optgroup')).map(
+      (g) => g.label,
+    );
+    expect(grupos).toEqual(['Objetivo A (este objetivo)', 'Tarefas soltas']);
+
+    // Clicar no pré-requisito dispara foco na tarefa bloqueadora
+    await user.click(
+      screen.getByRole('button', { name: /Ir para pré-requisito Tarefa 9/i }),
+    );
+    expect(aoFocarTarefa).toHaveBeenCalledWith('t-b-9');
   });
 });
