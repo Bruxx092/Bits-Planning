@@ -1,0 +1,466 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { App } from '../App';
+import { ambiente } from '../config/ambiente';
+import { formatarDataLocal } from '../dominio/datas';
+import { deslocarSemana, inicioDaSemana } from '../dominio/semana';
+
+function adicionarDias(data: string, dias: number): string {
+  const [ano, mes, dia] = data.split('-').map(Number);
+  return formatarDataLocal(new Date(ano, mes - 1, dia + dias, 12));
+}
+
+describe('Semana — navegação e quadro semanal (#56)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.location.hash = '#/';
+  });
+
+  it('exibe a navegação Mapa · Semana · Hoje · Ajustes e abre a rota #/semana com as 7 colunas da semana', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const nav = screen.getByRole('navigation', {
+      name: /Navegação principal/i,
+    });
+    const links = within(nav).getAllByRole('link');
+    expect(links.map((link) => link.textContent?.trim())).toEqual([
+      'Mapa',
+      'Semana',
+      'Hoje',
+      'Ajustes',
+    ]);
+
+    await user.click(within(nav).getByRole('link', { name: /Semana/i }));
+
+    expect(window.location.hash).toBe('#/semana');
+    expect(
+      screen.getByRole('heading', { level: 2, name: /^Semana$/i }),
+    ).toBeTruthy();
+
+    for (const dia of [
+      'Segunda-feira',
+      'Terça-feira',
+      'Quarta-feira',
+      'Quinta-feira',
+      'Sexta-feira',
+      'Sábado',
+      'Domingo',
+    ]) {
+      expect(
+        screen.getByRole('region', { name: new RegExp(dia, 'i') }),
+      ).toBeTruthy();
+    }
+  });
+
+  it('navega entre semanas, oculta objetivos pausados, conclui/reabre atualizando carga e celebração e abre PainelTarefa', async () => {
+    const user = userEvent.setup();
+    const hoje = formatarDataLocal(new Date());
+    const segundaAtual = inicioDaSemana(hoje);
+    const tercaAtual = adicionarDias(segundaAtual, 1);
+    const segundaProxima = deslocarSemana(segundaAtual, 1);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-ativo',
+            titulo: 'Estudar TypeScript',
+            paiId: null,
+            prioridade: 'alta',
+            recompensa: 'Tomar um café especial',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo: segundaProxima,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+          {
+            id: 'obj-pausado',
+            titulo: 'Curso em Pausa',
+            paiId: null,
+            prioridade: 'media',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo: segundaProxima,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'pausado',
+            criadoEm: '2026-12-01T10:05:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-1',
+            objetivoId: 'obj-ativo',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Praticar generics',
+            dataPlanejada: segundaAtual,
+            prioridade: 'alta',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'tar-pausada',
+            objetivoId: 'obj-pausado',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Revisar aula pausada',
+            dataPlanejada: tercaAtual,
+            prioridade: 'media',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'tar-proxima',
+            objetivoId: 'obj-ativo',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Projeto da próxima semana',
+            dataPlanejada: segundaProxima,
+            prioridade: 'media',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 2, animacoes: 'reduzida' },
+      }),
+    );
+
+    window.location.hash = '#/semana';
+    render(<App />);
+
+    // Coluna de segunda tem tarefa ativa com carga 1 / 2
+    const colunaSegunda = screen.getByRole('region', {
+      name: /Segunda-feira/i,
+    });
+    expect(within(colunaSegunda).getByText('1 / 2')).toBeTruthy();
+    expect(within(colunaSegunda).getByText('Praticar generics')).toBeTruthy();
+
+    // Coluna de terça oculta a tarefa do objetivo pausado e mantém carga 0 / 2
+    const colunaTerca = screen.getByRole('region', { name: /Terça-feira/i });
+    expect(within(colunaTerca).queryByText('Revisar aula pausada')).toBeNull();
+    expect(within(colunaTerca).getByText('0 / 2')).toBeTruthy();
+
+    // Navega para próxima semana e volta para esta semana
+    await user.click(screen.getByRole('button', { name: /Próxima semana/i }));
+    expect(screen.getByText('Projeto da próxima semana')).toBeTruthy();
+    expect(screen.queryByText('Praticar generics')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: /Esta semana/i }));
+    expect(screen.getByText('Praticar generics')).toBeTruthy();
+
+    // Conclui tarefa em 1 clique -> carga cai para 0 / 2 e dispara feedback de progresso
+    const colunaSegundaAtual = screen.getByRole('region', {
+      name: /Segunda-feira/i,
+    });
+    await user.click(
+      within(colunaSegundaAtual).getByRole('button', {
+        name: /Concluir Praticar generics/i,
+      }),
+    );
+    expect(within(colunaSegundaAtual).getByText('0 / 2')).toBeTruthy();
+    expect(within(colunaSegundaAtual).getByText('Concluída')).toBeTruthy();
+    expect(screen.getByLabelText(/Feedback de progresso/i)).toBeTruthy();
+
+    // Reabre tarefa -> carga volta para 1 / 2
+    await user.click(
+      within(colunaSegundaAtual).getByRole('button', {
+        name: /Reabrir Praticar generics/i,
+      }),
+    );
+    expect(within(colunaSegundaAtual).getByText('1 / 2')).toBeTruthy();
+
+    // Clicar no cartão abre PainelTarefa
+    await user.click(
+      within(colunaSegundaAtual).getByRole('button', {
+        name: /^Praticar generics/i,
+      }),
+    );
+    expect(
+      screen.getByRole('complementary', { name: /Detalhes da tarefa/i }),
+    ).toBeTruthy();
+  });
+
+  it('move tarefa entre dias por arrastar e soltar e por seletor acessível, refletindo em Hoje e bloqueando com alerta acima do limite diário', async () => {
+    const user = userEvent.setup();
+    const hoje = formatarDataLocal(new Date());
+    const segunda = inicioDaSemana(hoje);
+    const terca = adicionarDias(segunda, 1);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Projeto Kanban',
+            paiId: null,
+            prioridade: 'alta',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: adicionarDias(segunda, 6),
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-seg',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Tarefa Segunda',
+            dataPlanejada: segunda,
+            prioridade: 'media',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'tar-ter',
+            objetivoId: 'obj-1',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Tarefa Terça',
+            dataPlanejada: terca,
+            prioridade: 'media',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 1, animacoes: 'reduzida' },
+      }),
+    );
+
+    window.location.hash = '#/semana';
+    render(<App />);
+
+    const colunaSegunda = screen.getByRole('region', {
+      name: /Segunda-feira/i,
+    });
+    const colunaTerca = screen.getByRole('region', { name: /Terça-feira/i });
+    const colunaQuarta = screen.getByRole('region', { name: /Quarta-feira/i });
+
+    // 1. Arrastar tar-seg para terça (que já está com 1/1) -> bloqueia com role="alert"
+    const cartaoSegunda = within(colunaSegunda)
+      .getByText('Tarefa Segunda')
+      .closest('li');
+    expect(cartaoSegunda).not.toBeNull();
+    expect(cartaoSegunda?.getAttribute('draggable')).toBe('true');
+
+    const dataTransfer = {
+      dados: {} as Record<string, string>,
+      effectAllowed: 'move',
+      dropEffect: 'move',
+      setData(tipo: string, valor: string) {
+        this.dados[tipo] = valor;
+      },
+      getData(tipo: string) {
+        return this.dados[tipo] ?? '';
+      },
+    };
+
+    fireEvent.dragStart(cartaoSegunda as HTMLElement, { dataTransfer });
+    fireEvent.dragOver(colunaTerca, { dataTransfer });
+    fireEvent.drop(colunaTerca, { dataTransfer });
+
+    const alerta = screen.getByRole('alert');
+    expect(alerta.textContent).toMatch(/Limite diário atingido/i);
+    // Permanece em segunda
+    expect(within(colunaSegunda).getByText('Tarefa Segunda')).toBeTruthy();
+
+    // 2. Arrastar tar-seg para quarta (0/1) -> sucesso!
+    fireEvent.dragStart(cartaoSegunda as HTMLElement, { dataTransfer });
+    fireEvent.dragOver(colunaQuarta, { dataTransfer });
+    fireEvent.drop(colunaQuarta, { dataTransfer });
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(within(colunaQuarta).getByText('Tarefa Segunda')).toBeTruthy();
+    expect(within(colunaQuarta).getByText('1 / 1')).toBeTruthy();
+    expect(within(colunaSegunda).getByText('0 / 1')).toBeTruthy();
+
+    // 3. Mover via seletor acessível (teclado/formulário): tentar mover de quarta para terça (cheia) bloqueia; mover para hoje funciona e reflete em Hoje
+    const seletorQuarta = within(colunaQuarta).getByLabelText(
+      /Mover Tarefa Segunda para outro dia/i,
+    );
+    await user.selectOptions(seletorQuarta, terca);
+    expect(screen.getByRole('alert').textContent).toMatch(
+      /Limite diário atingido/i,
+    );
+    expect(within(colunaQuarta).getByText('Tarefa Segunda')).toBeTruthy();
+
+    // Se hoje for terça (ocupada), libera terça primeiro ou move para hoje quando livre
+    const destinoHoje = hoje === terca ? segunda : hoje;
+    await user.selectOptions(seletorQuarta, destinoHoje);
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    if (destinoHoje === hoje) {
+      const nav = screen.getByRole('navigation', {
+        name: /Navegação principal/i,
+      });
+      await user.click(within(nav).getByRole('link', { name: /Hoje/i }));
+      const listaHoje = screen.getByRole('list', { name: /Tarefas de hoje/i });
+      expect(within(listaHoje).getByText('Tarefa Segunda')).toBeTruthy();
+    }
+  });
+
+  it('exibe Foco da semana híbrido: sugestão automática, personalização manual por semana e retorno ao automático ao limpar', async () => {
+    const user = userEvent.setup();
+    const hoje = formatarDataLocal(new Date());
+    const segundaAtual = inicioDaSemana(hoje);
+    const segundaProxima = deslocarSemana(segundaAtual, 1);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-alta',
+            titulo: 'Lançar v1',
+            paiId: null,
+            prioridade: 'alta',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo: adicionarDias(segundaAtual, 4),
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:00:00.000Z',
+          },
+          {
+            id: 'obj-baixa',
+            titulo: 'Organizar leituras',
+            paiId: null,
+            prioridade: 'baixa',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo: adicionarDias(segundaProxima, 5),
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:05:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-alta',
+            objetivoId: 'obj-alta',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Publicar versão',
+            dataPlanejada: segundaAtual,
+            prioridade: 'alta',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'tar-baixa',
+            objetivoId: 'obj-baixa',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Separar artigos',
+            dataPlanejada: segundaAtual,
+            prioridade: 'baixa',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'tar-prox',
+            objetivoId: 'obj-baixa',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Ler capítulo 1',
+            dataPlanejada: segundaProxima,
+            prioridade: 'baixa',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 4, animacoes: 'reduzida' },
+      }),
+    );
+
+    window.location.hash = '#/semana';
+    render(<App />);
+
+    // 1. Sugestão automática destaca o objetivo de maior prioridade na semana
+    const blocoFoco = screen.getByRole('region', { name: /Foco da semana/i });
+    expect(within(blocoFoco).getByText('Sugestão automática')).toBeTruthy();
+    expect(within(blocoFoco).getByText('Lançar v1')).toBeTruthy();
+    expect(within(blocoFoco).getByText(/Motivo:/i)).toBeTruthy();
+
+    // 2. Alternar para foco manual com outro objetivo + frase curta
+    await user.click(
+      within(blocoFoco).getByRole('button', { name: /^Manual$/i }),
+    );
+    await user.selectOptions(
+      within(blocoFoco).getByLabelText(/Objetivo ou Meta em foco/i),
+      'obj-baixa',
+    );
+    await user.type(
+      within(blocoFoco).getByLabelText(/Frase de foco/i),
+      'Fechar leituras sem pressa',
+    );
+    await user.click(
+      within(blocoFoco).getByRole('button', { name: /Salvar foco/i }),
+    );
+
+    expect(
+      within(blocoFoco).getByRole('button', { name: /^Manual$/i }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(within(blocoFoco).getByText('Organizar leituras')).toBeTruthy();
+    expect(
+      within(blocoFoco).getByText('Fechar leituras sem pressa'),
+    ).toBeTruthy();
+
+    // Persiste no localStorage sob a chave da segunda-feira atual
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(salvo.focosSemanais[segundaAtual]).toEqual({
+      objetivoId: 'obj-baixa',
+      texto: 'Fechar leituras sem pressa',
+    });
+
+    // 3. Na próxima semana, o foco é independente (automático = Organizar leituras)
+    await user.click(screen.getByRole('button', { name: /Próxima semana/i }));
+    const blocoFocoProxima = screen.getByRole('region', {
+      name: /Foco da semana/i,
+    });
+    expect(within(blocoFocoProxima).getByText('Sugestão automática')).toBeTruthy();
+    expect(within(blocoFocoProxima).getByText('Organizar leituras')).toBeTruthy();
+
+    // Volta para esta semana e clica em Automático -> limpa o manual e retorna à sugestão automática (Lançar v1)
+    await user.click(screen.getByRole('button', { name: /Esta semana/i }));
+    const blocoFocoAtual = screen.getByRole('region', {
+      name: /Foco da semana/i,
+    });
+    expect(
+      within(blocoFocoAtual).getByRole('button', { name: /^Manual$/i }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    await user.click(
+      within(blocoFocoAtual).getByRole('button', { name: /^Automático$/i }),
+    );
+
+    expect(within(blocoFocoAtual).getByText('Sugestão automática')).toBeTruthy();
+    expect(within(blocoFocoAtual).getByText('Lançar v1')).toBeTruthy();
+  });
+});

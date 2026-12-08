@@ -6,6 +6,7 @@ import { useAppEstado } from './estado/contexto';
 import { Ajustes } from './paginas/Ajustes';
 import { Hoje } from './paginas/Hoje';
 import { Mapa } from './paginas/Mapa';
+import { Semana } from './paginas/Semana';
 
 function AvisoArmazenamento() {
   const { erroArmazenamento, dispensarErroArmazenamento } = useAppEstado();
@@ -48,6 +49,7 @@ export function App() {
           <AvisoArmazenamento />
           <Routes>
             <Route path="/" element={<Mapa />} />
+            <Route path="/semana" element={<Semana />} />
             <Route path="/hoje" element={<Hoje />} />
             <Route path="/ajustes" element={<Ajustes />} />
             <Route path="*" element={<Navigate to="/" replace />} />

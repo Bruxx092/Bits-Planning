@@ -36,6 +36,7 @@ import {
   organizarTarefasDoObjetivo,
 } from '../dominio/mapa';
 import { normalizarPrioridade } from '../dominio/prioridade';
+import { inicioDaSemana } from '../dominio/semana';
 import {
   extrairMotivoFalhaReplanejamento,
   gerarTarefas,
@@ -48,6 +49,7 @@ import type {
   DiaDaSemana,
   DirecaoLayoutMapa,
   EstadoApp,
+  FocoSemanal,
   MapaEstado,
   NivelPrioridade,
   Objetivo,
@@ -331,6 +333,20 @@ export type AcaoApp =
         readonly conquistaId: string;
         readonly reflexao: string | null;
       };
+    }
+  | {
+      readonly type: 'DEFINIR_FOCO_SEMANAL';
+      readonly payload: {
+        readonly inicioSemana: DataLocal;
+        readonly objetivoId: string | null;
+        readonly texto: string | null;
+      };
+    }
+  | {
+      readonly type: 'LIMPAR_FOCO_SEMANAL';
+      readonly payload: {
+        readonly inicioSemana: DataLocal;
+      };
     };
 
 function normalizarTextoOpcional(valor?: string | null): string | null {
@@ -339,6 +355,28 @@ function normalizarTextoOpcional(valor?: string | null): string | null {
   }
   const limpo = valor.trim();
   return limpo.length > 0 ? limpo : null;
+}
+
+function limparObjetivoDosFocosSemanais(
+  focosSemanais: Readonly<Record<DataLocal, FocoSemanal>>,
+  objetivoId: string,
+): Readonly<Record<DataLocal, FocoSemanal>> {
+  let alterou = false;
+  const proximos: Record<DataLocal, FocoSemanal> = {};
+
+  for (const [semana, foco] of Object.entries(focosSemanais)) {
+    if (foco.objetivoId !== objetivoId) {
+      proximos[semana] = foco;
+      continue;
+    }
+
+    alterou = true;
+    if (foco.texto !== null) {
+      proximos[semana] = { objetivoId: null, texto: foco.texto };
+    }
+  }
+
+  return alterou ? proximos : focosSemanais;
 }
 
 function extrairDataConclusao(
@@ -1014,6 +1052,10 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         estado.mapa.recolhidos,
         new Set([objetivoId]),
       );
+      const novosFocosSemanais = limparObjetivoDosFocosSemanais(
+        estado.focosSemanais,
+        objetivoId,
+      );
 
       return {
         ...estado,
@@ -1028,6 +1070,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         conquistas: estado.conquistas.filter(
           (conquista) => conquista.objetivoId !== objetivoId,
         ),
+        focosSemanais: novosFocosSemanais,
         mapa: comMapaAtualizado(
           estado.mapa,
           novasPosicoes,
@@ -1684,6 +1727,71 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
             ? { ...conquista, reflexao: reflexaoNormalizada }
             : conquista,
         ),
+      };
+    }
+
+    case 'DEFINIR_FOCO_SEMANAL': {
+      const { inicioSemana, objetivoId, texto } = acao.payload;
+      if (!ehDataLocalValida(inicioSemana)) {
+        return estado;
+      }
+
+      const chaveSemana = inicioDaSemana(inicioSemana);
+      const objetivoExiste =
+        objetivoId !== null &&
+        estado.objetivos.some((objetivo) => objetivo.id === objetivoId);
+      const objetivoNormalizado = objetivoExiste ? objetivoId : null;
+      const textoNormalizado = normalizarTextoOpcional(texto);
+
+      if (objetivoNormalizado === null && textoNormalizado === null) {
+        if (!(chaveSemana in estado.focosSemanais)) {
+          return estado;
+        }
+        const proximos = { ...estado.focosSemanais };
+        delete proximos[chaveSemana];
+        return {
+          ...estado,
+          focosSemanais: proximos,
+        };
+      }
+
+      const atual = estado.focosSemanais[chaveSemana];
+      if (
+        atual &&
+        atual.objetivoId === objetivoNormalizado &&
+        atual.texto === textoNormalizado
+      ) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        focosSemanais: {
+          ...estado.focosSemanais,
+          [chaveSemana]: {
+            objetivoId: objetivoNormalizado,
+            texto: textoNormalizado,
+          },
+        },
+      };
+    }
+
+    case 'LIMPAR_FOCO_SEMANAL': {
+      const { inicioSemana } = acao.payload;
+      if (!ehDataLocalValida(inicioSemana)) {
+        return estado;
+      }
+
+      const chaveSemana = inicioDaSemana(inicioSemana);
+      if (!(chaveSemana in estado.focosSemanais)) {
+        return estado;
+      }
+
+      const proximos = { ...estado.focosSemanais };
+      delete proximos[chaveSemana];
+      return {
+        ...estado,
+        focosSemanais: proximos,
       };
     }
   }

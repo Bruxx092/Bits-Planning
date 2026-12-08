@@ -49,6 +49,7 @@ function criarEstadoComTarefaConcluida(
       },
     },
     conquistas: [],
+    focosSemanais: {},
     configuracoes: {
       limiteDiarioTarefas: 6,
       animacoes: 'normal',
@@ -712,6 +713,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
         },
       },
       conquistas: [],
+      focosSemanais: {},
       configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal' },
     };
 
@@ -836,6 +838,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
       ],
       mapa: { posicoes: {} },
       conquistas: [],
+      focosSemanais: {},
       configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal' },
     };
 
@@ -2437,5 +2440,70 @@ describe('estadoReducer — Verificador de limite diário de tarefas (#55)', () 
       payload: { hoje: '2026-12-09' },
     });
     expect(replanejamentoBloqueado).toBe(comObjAAtrasado);
+  });
+});
+
+describe('estadoReducer — Foco da semana (#56)', () => {
+  it('salva, atualiza e limpa focosSemanais por chave da semana e limpa referências ao excluir objetivo', () => {
+    let estado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-1',
+        titulo: 'Projeto Semanal',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-20',
+        hoje: '2026-12-07',
+        criadoEm: '2026-12-07T09:00:00.000Z',
+      },
+    });
+
+    // Salva foco normalizando data de quarta para a segunda da semana
+    estado = estadoReducer(estado, {
+      type: 'DEFINIR_FOCO_SEMANAL',
+      payload: {
+        inicioSemana: '2026-12-09',
+        objetivoId: 'obj-1',
+        texto: '  Finalizar quadro semanal  ',
+      },
+    });
+    expect(estado.focosSemanais).toEqual({
+      '2026-12-07': {
+        objetivoId: 'obj-1',
+        texto: 'Finalizar quadro semanal',
+      },
+    });
+
+    // Salva outro foco apenas com objetivo na semana seguinte
+    estado = estadoReducer(estado, {
+      type: 'DEFINIR_FOCO_SEMANAL',
+      payload: {
+        inicioSemana: '2026-12-14',
+        objetivoId: 'obj-1',
+        texto: null,
+      },
+    });
+    expect(estado.focosSemanais['2026-12-14']).toEqual({
+      objetivoId: 'obj-1',
+      texto: null,
+    });
+
+    // Excluir o objetivo mantém o texto na semana 07/12 (com objetivoId null) e remove a semana 14/12 que só tinha o objetivo
+    const aposExcluir = estadoReducer(estado, {
+      type: 'EXCLUIR_OBJETIVO',
+      payload: { objetivoId: 'obj-1' },
+    });
+    expect(aposExcluir.focosSemanais).toEqual({
+      '2026-12-07': {
+        objetivoId: null,
+        texto: 'Finalizar quadro semanal',
+      },
+    });
+
+    // Limpar foco da semana remove a chave
+    const aposLimpar = estadoReducer(aposExcluir, {
+      type: 'LIMPAR_FOCO_SEMANAL',
+      payload: { inicioSemana: '2026-12-10' },
+    });
+    expect(aposLimpar.focosSemanais).toEqual({});
   });
 });

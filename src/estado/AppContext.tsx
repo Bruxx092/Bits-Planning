@@ -755,6 +755,26 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     [dispatch],
   );
 
+  const definirFocoSemanal = useCallback(
+    (inicioSemana: DataLocal, objetivoId: string | null, texto: string | null) => {
+      dispatch({
+        type: 'DEFINIR_FOCO_SEMANAL',
+        payload: { inicioSemana, objetivoId, texto },
+      });
+    },
+    [dispatch],
+  );
+
+  const limparFocoSemanal = useCallback(
+    (inicioSemana: DataLocal) => {
+      dispatch({
+        type: 'LIMPAR_FOCO_SEMANAL',
+        payload: { inicioSemana },
+      });
+    },
+    [dispatch],
+  );
+
   const dispensarAvisoTarefa = useCallback(() => {
     dispatchProvider({ kind: 'DISPENSAR_AVISO_TAREFA' });
   }, []);
@@ -808,6 +828,8 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       atualizarLimiteDiarioTarefas,
       atualizarAnimacoes,
       salvarReflexaoConquista,
+      definirFocoSemanal,
+      limparFocoSemanal,
       dispensarAvisoTarefa,
       dispensarMarco,
       dispensarCelebracao,
@@ -852,6 +874,8 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       atualizarLimiteDiarioTarefas,
       atualizarAnimacoes,
       salvarReflexaoConquista,
+      definirFocoSemanal,
+      limparFocoSemanal,
       dispensarAvisoTarefa,
       dispensarMarco,
       dispensarCelebracao,

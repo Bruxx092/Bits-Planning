@@ -1,5 +1,6 @@
 import { ambiente } from '../config/ambiente';
 import { normalizarPreferenciaAnimacoes } from '../dominio/conquistas';
+import { ehDataLocalValida } from '../dominio/datas';
 import { podeSerFilho } from '../dominio/hierarquia';
 import {
   sanitizarIconeDataUrl,
@@ -11,10 +12,13 @@ import {
   migrarImportanciaLegada,
   normalizarPrioridade,
 } from '../dominio/prioridade';
+import { inicioDaSemana } from '../dominio/semana';
 import type {
   Conquista,
+  DataLocal,
   DirecaoLayoutMapa,
   EstadoApp,
+  FocoSemanal,
   MarcoConquista,
   Objetivo,
   PosicaoMapa,
@@ -50,6 +54,7 @@ export function criarEstadoInicial(
     tarefas: [],
     mapa: { posicoes: {} },
     conquistas: [],
+    focosSemanais: {},
     configuracoes: {
       limiteDiarioTarefas,
       animacoes,
@@ -171,6 +176,42 @@ function sanitizarConquistas(bruto: unknown): Conquista[] {
   return conquistas;
 }
 
+function sanitizarFocosSemanais(
+  bruto: unknown,
+  idsObjetivosValidos: ReadonlySet<string>,
+): Record<DataLocal, FocoSemanal> {
+  if (typeof bruto !== 'object' || bruto === null || Array.isArray(bruto)) {
+    return {};
+  }
+
+  const focos: Record<DataLocal, FocoSemanal> = {};
+  for (const [chave, valor] of Object.entries(bruto)) {
+    if (!ehDataLocalValida(chave)) {
+      continue;
+    }
+    if (typeof valor !== 'object' || valor === null || Array.isArray(valor)) {
+      continue;
+    }
+
+    const registro = valor as Record<string, unknown>;
+    const objetivoIdBruto = sanitizarTextoOpcional(registro.objetivoId);
+    const objetivoId =
+      objetivoIdBruto !== null && idsObjetivosValidos.has(objetivoIdBruto)
+        ? objetivoIdBruto
+        : null;
+    const texto = sanitizarTextoOpcional(registro.texto);
+
+    if (objetivoId === null && texto === null) {
+      continue;
+    }
+
+    const chaveNormalizada = inicioDaSemana(chave);
+    focos[chaveNormalizada] = { objetivoId, texto };
+  }
+
+  return focos;
+}
+
 export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
   if (typeof bruto !== 'object' || bruto === null) {
     return fallback;
@@ -281,6 +322,10 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
       ...(recolhidosSanitizados ? { recolhidos: recolhidosSanitizados } : {}),
     },
     conquistas: sanitizarConquistas(dados.conquistas),
+    focosSemanais: sanitizarFocosSemanais(
+      dados.focosSemanais,
+      idsObjetivosValidos,
+    ),
     configuracoes: {
       limiteDiarioTarefas,
       animacoes,

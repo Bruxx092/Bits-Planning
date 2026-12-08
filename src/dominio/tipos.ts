@@ -78,11 +78,17 @@ export interface MapaEstado {
   readonly recolhidos?: readonly string[];
 }
 
+export interface FocoSemanal {
+  readonly objetivoId: string | null;
+  readonly texto: string | null;
+}
+
 export interface EstadoApp {
   readonly versao: 1;
   readonly objetivos: readonly Objetivo[];
   readonly tarefas: readonly Tarefa[];
   readonly mapa: MapaEstado;
   readonly conquistas: readonly Conquista[];
+  readonly focosSemanais: Readonly<Record<DataLocal, FocoSemanal>>;
   readonly configuracoes: Configuracoes;
 }
