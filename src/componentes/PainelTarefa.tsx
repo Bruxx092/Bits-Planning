@@ -6,13 +6,20 @@ import {
   CheckCircle2,
   Circle,
   ExternalLink,
+  Lock,
+  Plus,
   RotateCcw,
   Target,
   Trash2,
   TrendingUp,
   Unlink,
+  X,
 } from 'lucide-react';
 import { ehDataLocalValida, formatarDataExibicao } from '../dominio/datas';
+import {
+  obterBloqueadoresTarefa,
+  podeBloquearTarefa,
+} from '../dominio/dependencias';
 import type { ContribuicaoAncestral } from '../dominio/hierarquia';
 import { verificarLimiteAoAgendarTarefa } from '../dominio/limiteDiario';
 import {
@@ -28,6 +35,7 @@ import type {
 } from '../dominio/tipos';
 import type {
   ResultadoAgendamentoTarefa,
+  ResultadoBloqueio,
   ResultadoConexaoTarefa,
 } from '../estado/contexto';
 import { AvatarObjetivo } from './AvatarObjetivo';
@@ -38,6 +46,10 @@ import { mensagemLimiteAoAgendarTarefa } from './mensagensLimiteDiario';
 import { PainelLateral } from './PainelLateral';
 import { SeletorIconeObjetivo } from './SeletorIconeObjetivo';
 import { SeletorPrioridade } from './SeletorPrioridade';
+import {
+  formatarTextoBloqueadores,
+  SeloBloqueio,
+} from './SeloBloqueio';
 import { SeloPrioridade } from './SeloPrioridade';
 
 interface PainelTarefaProps {
@@ -69,6 +81,14 @@ interface PainelTarefaProps {
     objetivoId: string,
   ) => ResultadoConexaoTarefa;
   readonly aoDesconectar?: (tarefaId: string) => ResultadoConexaoTarefa;
+  readonly aoAdicionarBloqueio?: (
+    tarefaId: string,
+    preRequisitoId: string,
+  ) => ResultadoBloqueio;
+  readonly aoRemoverBloqueio?: (
+    tarefaId: string,
+    preRequisitoId: string,
+  ) => void;
   readonly aoConcluir: (tarefaId: string) => void;
   readonly aoReabrir?: (tarefaId: string) => void;
   readonly aoExcluir?: (tarefaId: string) => void;
@@ -90,6 +110,8 @@ export function PainelTarefa({
   aoAlterarPrioridade,
   aoConectar,
   aoDesconectar,
+  aoAdicionarBloqueio,
+  aoRemoverBloqueio,
   aoConcluir,
   aoReabrir,
   aoExcluir,
@@ -128,7 +150,45 @@ export function PainelTarefa({
   );
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [preRequisitoSelecionadoId, setPreRequisitoSelecionadoId] =
+    useState('');
+  const [erroBloqueio, setErroBloqueio] = useState<string | null>(null);
+  const [avisoBloqueio, setAvisoBloqueio] = useState<string | null>(null);
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
+
+  const bloqueadoresAtivos =
+    !feita && tarefas
+      ? obterBloqueadoresTarefa(tarefa.id, objetivos ?? [], tarefas)
+      : [];
+  const estaBloqueada = bloqueadoresAtivos.length > 0;
+  const textoBloqueio = estaBloqueada
+    ? formatarTextoBloqueadores(bloqueadoresAtivos, 'f', 4)
+    : '';
+  const tarefasPorId = new Map((tarefas ?? []).map((item) => [item.id, item]));
+  const objetivosPorId = new Map(
+    (objetivos ?? []).map((item) => [item.id, item]),
+  );
+  const podeGerenciarBloqueios = Boolean(
+    tarefas && (aoAdicionarBloqueio || aoRemoverBloqueio),
+  );
+  const preRequisitosDiretos = tarefa.bloqueadaPorIds
+    .map((id) => tarefasPorId.get(id))
+    .filter((item): item is Tarefa => item !== undefined);
+  const bloqueadoresHerdados = bloqueadoresAtivos.filter(
+    (item) => item.origem !== 'direto',
+  );
+  const opcoesPreRequisito = tarefas
+    ? tarefas.filter(
+        (candidata) =>
+          !tarefa.bloqueadaPorIds.includes(candidata.id) &&
+          podeBloquearTarefa(tarefas, tarefa.id, candidata.id),
+      )
+    : [];
+  const preRequisitoValido = opcoesPreRequisito.some(
+    (item) => item.id === preRequisitoSelecionadoId,
+  )
+    ? preRequisitoSelecionadoId
+    : '';
 
   if (tarefa.titulo !== tituloAnterior) {
     setTituloAnterior(tarefa.titulo);
@@ -310,6 +370,37 @@ export function PainelTarefa({
     setAviso('Tarefa desligada do objetivo.');
   }
 
+  function aoClicarAdicionarBloqueio() {
+    if (!aoAdicionarBloqueio || preRequisitoValido.length === 0) {
+      return;
+    }
+
+    setErroBloqueio(null);
+    setAvisoBloqueio(null);
+    const resultado = aoAdicionarBloqueio(tarefa.id, preRequisitoValido);
+    if (!resultado.ok) {
+      setErroBloqueio(
+        resultado.motivo === 'CICLO_DEPENDENCIA'
+          ? 'Não é possível adicionar este pré-requisito porque criaria um ciclo.'
+          : 'Pré-requisito não encontrado.',
+      );
+      return;
+    }
+
+    setPreRequisitoSelecionadoId('');
+    setAvisoBloqueio('Pré-requisito adicionado.');
+  }
+
+  function aoClicarRemoverBloqueio(preRequisitoId: string) {
+    if (!aoRemoverBloqueio) {
+      return;
+    }
+
+    setErroBloqueio(null);
+    aoRemoverBloqueio(tarefa.id, preRequisitoId);
+    setAvisoBloqueio('Pré-requisito removido.');
+  }
+
   return (
     <PainelLateral
       ariaLabel="Detalhes da tarefa"
@@ -353,6 +444,9 @@ export function PainelTarefa({
                 />
                 Pendente
               </span>
+            )}
+            {estaBloqueada && (
+              <SeloBloqueio genero="f" bloqueadores={bloqueadoresAtivos} />
             )}
             {tarefa.prioridade !== 'media' && (
               <SeloPrioridade prioridade={tarefa.prioridade} />
@@ -640,6 +734,142 @@ export function PainelTarefa({
           </form>
         )}
 
+        {podeGerenciarBloqueios && (
+          <section
+            aria-label="Pré-requisitos da tarefa"
+            className="flex flex-col gap-3 border-t-[length:var(--hairline)] border-border pt-4"
+          >
+            <div className="flex items-center gap-2">
+              <Lock
+                size={15}
+                strokeWidth={1.5}
+                className="shrink-0 text-text-2"
+                aria-hidden="true"
+              />
+              <h4 className="text-sm font-semibold tracking-[-0.015em] text-text">
+                Pré-requisitos (bloqueios)
+              </h4>
+            </div>
+
+            {preRequisitosDiretos.length > 0 ? (
+              <ul className="flex flex-col gap-1.5">
+                {preRequisitosDiretos.map((preReq) => {
+                  const concluidoPreReq = preReq.status === 'feita';
+                  return (
+                    <li
+                      key={preReq.id}
+                      className="flex items-center justify-between gap-2 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3 py-1.5 text-xs"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <span className="block truncate font-medium text-text">
+                          {preReq.titulo}
+                        </span>
+                        <span className="text-text-2">
+                          {concluidoPreReq
+                            ? 'Concluída (liberada)'
+                            : 'Pendente (bloqueando)'}
+                        </span>
+                      </div>
+                      {aoRemoverBloqueio && (
+                        <button
+                          type="button"
+                          onClick={() => aoClicarRemoverBloqueio(preReq.id)}
+                          aria-label={`Remover pré-requisito ${preReq.titulo}`}
+                          className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
+                        >
+                          <X size={15} strokeWidth={1.5} aria-hidden="true" />
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="text-xs text-text-2">
+                Nenhum pré-requisito direto configurado.
+              </p>
+            )}
+
+            {bloqueadoresHerdados.length > 0 && (
+              <p className="rounded-row border-[length:var(--hairline)] border-border bg-fill-subtle/60 px-3 py-2 text-xs text-text-2">
+                Bloqueio herdado:{' '}
+                <strong className="font-medium text-text">
+                  {bloqueadoresHerdados.map((item) => item.titulo).join(', ')}
+                </strong>
+              </p>
+            )}
+
+            {aoAdicionarBloqueio && (
+              <div className="flex flex-col gap-2">
+                <label
+                  htmlFor="painel-tarefa-pre-requisito"
+                  className="text-xs font-medium text-text-2"
+                >
+                  Adicionar pré-requisito
+                </label>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <select
+                    id="painel-tarefa-pre-requisito"
+                    value={preRequisitoValido}
+                    onChange={(evento) => {
+                      setPreRequisitoSelecionadoId(evento.target.value);
+                      setErroBloqueio(null);
+                      setAvisoBloqueio(null);
+                    }}
+                    disabled={opcoesPreRequisito.length === 0}
+                    className="min-h-[44px] min-w-0 flex-1 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3 text-sm text-text disabled:opacity-50"
+                  >
+                    <option value="">
+                      {opcoesPreRequisito.length === 0
+                        ? 'Sem outras tarefas disponíveis'
+                        : 'Selecione uma tarefa...'}
+                    </option>
+                    {opcoesPreRequisito.map((candidata) => {
+                      const nomeObj = candidata.objetivoId
+                        ? objetivosPorId.get(candidata.objetivoId)?.titulo
+                        : null;
+                      return (
+                        <option key={candidata.id} value={candidata.id}>
+                          {nomeObj
+                            ? `${candidata.titulo} (${nomeObj})`
+                            : `${candidata.titulo} (Solta)`}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={preRequisitoValido.length === 0}
+                    onClick={aoClicarAdicionarBloqueio}
+                    className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Plus size={15} strokeWidth={1.5} aria-hidden="true" />
+                    Adicionar bloqueio
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {erroBloqueio && (
+              <p
+                role="alert"
+                className="rounded-row border border-late-border bg-late-bg px-3.5 py-2.5 text-xs font-medium text-late-text"
+              >
+                {erroBloqueio}
+              </p>
+            )}
+
+            {avisoBloqueio && (
+              <p
+                role="status"
+                className="rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 py-2.5 text-xs text-text-2"
+              >
+                {avisoBloqueio}
+              </p>
+            )}
+          </section>
+        )}
+
         <div className="mt-auto flex flex-col gap-2.5 pt-2">
           {feita ? (
             <>
@@ -659,15 +889,40 @@ export function PainelTarefa({
               )}
             </>
           ) : (
-            <button
-              ref={refBotaoAcao}
-              type="button"
-              onClick={() => aoConcluir(tarefa.id)}
-              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill bg-btn-primary-bg px-5 text-sm font-medium text-btn-primary-text transition-opacity hover:opacity-90"
-            >
-              <Check size={16} strokeWidth={1.5} aria-hidden="true" />
-              Concluir tarefa
-            </button>
+            <>
+              {estaBloqueada && (
+                <p
+                  id="painel-tarefa-motivo-bloqueio"
+                  className="flex items-start gap-2 rounded-row border-[length:var(--hairline)] border-border bg-fill-subtle px-3.5 py-2.5 text-xs text-text"
+                >
+                  <Lock
+                    size={14}
+                    strokeWidth={1.5}
+                    className="mt-0.5 shrink-0 text-text-2"
+                    aria-hidden="true"
+                  />
+                  <span>{textoBloqueio}</span>
+                </p>
+              )}
+              <button
+                ref={refBotaoAcao}
+                type="button"
+                disabled={estaBloqueada}
+                aria-describedby={
+                  estaBloqueada ? 'painel-tarefa-motivo-bloqueio' : undefined
+                }
+                title={estaBloqueada ? textoBloqueio : undefined}
+                onClick={() => aoConcluir(tarefa.id)}
+                className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill bg-btn-primary-bg px-5 text-sm font-medium text-btn-primary-text transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {estaBloqueada ? (
+                  <Lock size={16} strokeWidth={1.5} aria-hidden="true" />
+                ) : (
+                  <Check size={16} strokeWidth={1.5} aria-hidden="true" />
+                )}
+                Concluir tarefa
+              </button>
+            </>
           )}
 
           {aoExcluir && (

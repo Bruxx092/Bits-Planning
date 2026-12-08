@@ -483,4 +483,82 @@ describe('PainelTarefa (T26)', () => {
     expect(aoEditarTitulo).not.toHaveBeenCalled();
     expect(screen.queryByText(/Alterações salvas/i)).toBeNull();
   });
+
+  it('gerencia pré-requisitos sem ciclos, exibe selo de bloqueio e desabilita concluir enquanto bloqueada (#57)', async () => {
+    const user = userEvent.setup();
+    const obj = criarObjetivo('obj-1', 'Projeto');
+    const t1 = criarTarefa({
+      id: 't-1',
+      objetivoId: 'obj-1',
+      titulo: 'Definir esquema',
+      status: 'pendente',
+    });
+    const t2 = criarTarefa({
+      id: 't-2',
+      objetivoId: 'obj-1',
+      titulo: 'Criar tela',
+      bloqueadaPorIds: ['t-1'],
+      status: 'pendente',
+    });
+    const t3 = criarTarefa({
+      id: 't-3',
+      objetivoId: 'obj-1',
+      titulo: 'Revisar entrega',
+      bloqueadaPorIds: ['t-2'],
+      status: 'pendente',
+    });
+    const tLivre = criarTarefa({
+      id: 't-4',
+      objetivoId: null,
+      titulo: 'Validar texto',
+      status: 'pendente',
+    });
+    const aoAdicionarBloqueio = vi.fn().mockReturnValue({ ok: true as const });
+    const aoRemoverBloqueio = vi.fn();
+    const aoConcluir = vi.fn();
+
+    render(
+      <PainelTarefa
+        tarefa={t2}
+        objetivo={obj}
+        objetivos={[obj]}
+        tarefas={[t1, t2, t3, tLivre]}
+        aoAdicionarBloqueio={aoAdicionarBloqueio}
+        aoRemoverBloqueio={aoRemoverBloqueio}
+        aoConcluir={aoConcluir}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    // Exibe selo e texto explicando o bloqueio, e desabilita concluir
+    expect(screen.getByText(/Bloqueada por: Definir esquema/i)).toBeTruthy();
+    const botaoConcluir = screen.getByRole('button', {
+      name: /Concluir tarefa/i,
+    }) as HTMLButtonElement;
+    expect(botaoConcluir.disabled).toBe(true);
+
+    // Seletor de pré-requisitos não oferece t-2 (auto), t-1 (já adicionada) nem t-3 (criaria ciclo)
+    const selectPreReq = screen.getByLabelText(
+      /Adicionar pré-requisito/i,
+    ) as HTMLSelectElement;
+    const valoresOpcoes = Array.from(selectPreReq.options).map((o) => o.value);
+    expect(valoresOpcoes).toContain('t-4');
+    expect(valoresOpcoes).not.toContain('t-2');
+    expect(valoresOpcoes).not.toContain('t-1');
+    expect(valoresOpcoes).not.toContain('t-3');
+
+    await user.selectOptions(selectPreReq, 't-4');
+    await user.click(
+      screen.getByRole('button', { name: /Adicionar bloqueio/i }),
+    );
+    expect(aoAdicionarBloqueio).toHaveBeenCalledWith('t-2', 't-4');
+
+    // Remover pré-requisito existente
+    await user.click(
+      screen.getByRole('button', {
+        name: /Remover pré-requisito Definir esquema/i,
+      }),
+    );
+    expect(aoRemoverBloqueio).toHaveBeenCalledWith('t-2', 't-1');
+  });
 });
