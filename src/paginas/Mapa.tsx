@@ -1014,7 +1014,7 @@ function CanvasMapa() {
               className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-3.5 text-sm font-medium text-text transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-50 sm:px-4"
             >
               <LayoutGrid size={16} strokeWidth={1.5} aria-hidden="true" />
-              Organizar por dia
+              Organizar tarefas
             </button>
 
             <button

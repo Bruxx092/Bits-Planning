@@ -89,7 +89,7 @@ describe('Fluxo ponta a ponta no Mapa (T02)', () => {
     expect(screen.getAllByText('Concluída').length).toBeGreaterThanOrEqual(1);
   });
 
-  it('reorganiza posições personalizadas ao clicar em Organizar por dia', async () => {
+  it('reorganiza posições personalizadas ao clicar em Organizar tarefas', async () => {
     const user = userEvent.setup();
     const hoje = dataDaquiADias(0);
 
@@ -138,7 +138,7 @@ describe('Fluxo ponta a ponta no Mapa (T02)', () => {
     render(<App />);
 
     await user.click(
-      screen.getByRole('button', { name: /Organizar por dia/i }),
+      screen.getByRole('button', { name: /Organizar tarefas/i }),
     );
 
     const salvo = JSON.parse(
@@ -235,7 +235,7 @@ describe('Fluxo ponta a ponta no Mapa (T02)', () => {
     expect(document.querySelectorAll('.react-flow__node')).toHaveLength(1);
 
     await user.click(
-      screen.getByRole('button', { name: /Organizar por dia/i }),
+      screen.getByRole('button', { name: /Organizar tarefas/i }),
     );
 
     const salvo = JSON.parse(
@@ -1079,10 +1079,10 @@ describe('Tarefas livres e conexões no Mapa (T26)', () => {
       dataPlanejada: null,
     });
 
-    // Organizar por dia coloca a tarefa solta na faixa própria no fim do Mapa
+    // Organizar tarefas coloca a tarefa solta na faixa própria no fim do Mapa
     await user.keyboard('{Escape}');
     await user.click(
-      screen.getByRole('button', { name: /Organizar por dia/i }),
+      screen.getByRole('button', { name: /Organizar tarefas/i }),
     );
 
     const salvoOrganizado = JSON.parse(
