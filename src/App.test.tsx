@@ -164,17 +164,22 @@ describe('App', () => {
         screen.getByRole('button', { name: /Explorar mapa de exemplo/i }),
       );
 
-      // Faixa discreta visível com alvos >= 44px
+      // Faixa discreta visível com dicas contextuais do Mapa e alvos >= 44px
       const faixa = screen.getByRole('region', { name: /Modo exemplo/i });
       expect(faixa.textContent).toMatch(
         /Modo exemplo ativo — seus dados reais estão preservados/i,
       );
+      expect(faixa.textContent).toMatch(/No Mapa, experimente:/i);
+      const botaoDicas = within(faixa).getByRole('button', {
+        name: /Ocultar dicas/i,
+      });
       const botaoResetar = within(faixa).getByRole('button', {
         name: /Resetar exemplo/i,
       });
       const botaoSair = within(faixa).getByRole('button', {
         name: /Sair do exemplo/i,
       });
+      expect(temAlvoMinimo44px(botaoDicas)).toBe(true);
       expect(temAlvoMinimo44px(botaoResetar)).toBe(true);
       expect(temAlvoMinimo44px(botaoSair)).toBe(true);
 
@@ -186,17 +191,19 @@ describe('App', () => {
       expect(screen.getByText('Ler livro de hábitos')).toBeTruthy();
       expect(screen.getByText('Separar referências visuais')).toBeTruthy();
 
-      // Navega para Semana e verifica tarefas e foco
+      // Navega para Semana e verifica dicas contextuais, tarefas e foco
       const nav = screen.getByRole('navigation', {
         name: /Navegação principal/i,
       });
       await user.click(within(nav).getByRole('link', { name: /Semana/i }));
+      expect(faixa.textContent).toMatch(/Na Semana, experimente:/i);
       expect(
         screen.getAllByText(/Definir escopo da primeira versão/i).length,
       ).toBeGreaterThanOrEqual(1);
 
-      // Navega para Hoje, verifica Próxima melhor tarefa e De dias anteriores e conclui tarefa
+      // Navega para Hoje, verifica dicas contextuais, Próxima melhor tarefa e De dias anteriores
       await user.click(within(nav).getByRole('link', { name: /Hoje/i }));
+      expect(faixa.textContent).toMatch(/Em Hoje, experimente:/i);
       expect(screen.getByText(/Próxima melhor tarefa/i)).toBeTruthy();
       expect(screen.getByText(/De dias anteriores/i)).toBeTruthy();
       expect(screen.getByText(/Capítulo 2 — Gatilhos diários/i)).toBeTruthy();
@@ -211,8 +218,9 @@ describe('App', () => {
       await user.click(screen.getByRole('button', { name: /^Replanejar$/i }));
       expect(screen.queryByText(/De dias anteriores/i)).toBeNull();
 
-      // Navega para Ajustes e altera capacidade diária dentro do exemplo
+      // Navega para Ajustes, verifica dicas contextuais e altera capacidade diária dentro do exemplo
       await user.click(within(nav).getByRole('link', { name: /Ajustes/i }));
+      expect(faixa.textContent).toMatch(/Em Ajustes, experimente:/i);
       const campoLimite = screen.getByLabelText(
         /Capacidade diária \(tarefas por dia\)/i,
       );
