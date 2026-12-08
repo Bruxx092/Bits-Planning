@@ -15,7 +15,8 @@ Closes #
 ## Como testei
 
 - [ ] `npm test`, `npm run lint` e `npm run build` passam
-- [ ] Rodei o app e fiz o caminho principal do ticket
+- [ ] Validação pré-PR em paralelo executada (Spec + Padrões + QA no navegador quando há mudança de UI)
+- [ ] Validado visual e funcionalmente em desktop e mobile (`380px`) *(ou dispensado: sem mudança de UI)*
 - [ ] Exemplo de resposta conhecida que conferi:
 
 ## Critérios de aceite do ticket
@@ -34,7 +35,7 @@ Closes #
 
 ## Perguntas para o Pedro
 
-<!-- Se a IA implementou, ela escreve 3 perguntas sobre o código entregue. Eu respondo aqui antes do merge. -->
+<!-- Se a IA implementou, ela escreve 3 perguntas sobre decisões e invariantes do código entregue. Eu respondo aqui antes do merge. -->
 1. 
 2. 
 3. 
@@ -44,5 +45,5 @@ Closes #
 - [ ] Li cada arquivo alterado e consigo explicá-lo sem a IA
 - [ ] Nenhuma dependência nova sem eu ter pedido
 - [ ] Nada fora do escopo da issue foi alterado
-- [ ] Princípios respeitados sem complicar o código: DRY de conhecimento, ortogonalidade/reversibilidade (sem `@xyflow/react`, `localStorage`, `fetch`, `import.meta.env` ou relógio implícito no domínio), configuração externa centralizada (zero segredos em `VITE_*`), desacoplamento e ETC
+- [ ] Regras de `AGENTS.md`, `docs/DESIGN.md` e `docs/agents/revisao-e-entrega.md` respeitadas
 - [ ] Merge sem squash (merge commit ou rebase)
