@@ -1,4 +1,7 @@
-import { diaDaSemanaLocal, formatarDataLocal } from './datas';
+import {
+  adicionarDiasLocal,
+  diaDaSemanaLocal,
+} from './datas';
 import { contarTarefasPendentesPorDia } from './limiteDiario';
 import {
   alocarTarefasDoDia,
@@ -50,11 +53,6 @@ export interface EntradaQuadroSemanal {
   readonly dataReferencia: DataLocal;
   readonly hoje: DataLocal;
   readonly limiteDiario: number;
-}
-
-function adicionarDiasLocal(data: DataLocal, dias: number): DataLocal {
-  const [ano, mes, dia] = data.split('-').map(Number);
-  return formatarDataLocal(new Date(ano, mes - 1, dia + dias, 12));
 }
 
 function normalizarLimite(limiteDiario: number): number {

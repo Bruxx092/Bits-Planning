@@ -1,0 +1,219 @@
+import { describe, expect, it } from 'vitest';
+import { migrarEstado, criarEstadoInicial } from '../dados/armazenamento';
+import { adicionarDiasLocal } from './datas';
+import {
+  objetivoEstaBloqueado,
+  obterBloqueadoresObjetivo,
+  tarefaEstaBloqueada,
+  temEncadeamentoInternoNoObjetivo,
+} from './dependencias';
+import { criarEstadoExemplo } from './exemplo';
+import { progressoAgregado } from './hierarquia';
+import { validarLink } from './links';
+import { chaveNoObjetivo, chaveNoTarefa, organizarPorDia } from './mapa';
+import {
+  alocarTarefasDoDia,
+  escolherProximaMelhorTarefa,
+  ordenarTarefasDeHojePorPrioridade,
+} from './prioridade';
+import { listarTarefasAtrasadas, listarTarefasDeHoje } from './tarefas';
+
+describe('criarEstadoExemplo (#62)', () => {
+  it('gera um EstadoApp (versao: 1) puro e determinístico cobrindo hierarquia, bloqueios, encadeamento, datas relativas, marco e tarefa solta', () => {
+    const hoje = '2026-12-08';
+    const estado = criarEstadoExemplo(hoje);
+
+    expect(estado.versao).toBe(1);
+    expect('nodes' in estado).toBe(false);
+    expect('edges' in estado).toBe(false);
+    expect(criarEstadoExemplo(hoje)).toEqual(estado);
+
+    // 1 Meta pai + 2 Objetivos filhos + 1 Objetivo independente = 4 objetivos
+    expect(estado.objetivos).toHaveLength(4);
+
+    const raizes = estado.objetivos.filter((obj) => obj.paiId === null);
+    expect(raizes).toHaveLength(2);
+
+    const metaPai = raizes.find((obj) =>
+      estado.objetivos.some((filho) => filho.paiId === obj.id),
+    );
+    expect(metaPai).toBeDefined();
+    expect(metaPai?.prioridade).toBe('alta');
+    expect(metaPai?.recompensa).toBeTruthy();
+
+    const filhosDaMeta = estado.objetivos.filter(
+      (obj) => obj.paiId === metaPai?.id,
+    );
+    expect(filhosDaMeta).toHaveLength(2);
+
+    // Objetivo A: prazo hoje+5, link https://..., 3 tarefas encadeadas T1 -> T2 -> T3, T1 para hoje
+    const objetivoA = filhosDaMeta.find(
+      (obj) => obj.prazo === adicionarDiasLocal(hoje, 5),
+    );
+    expect(objetivoA).toBeDefined();
+    expect(objetivoA?.link).toMatch(/^https:\/\//);
+    expect(validarLink(objetivoA?.link).ok).toBe(true);
+
+    const tarefasA = estado.tarefas.filter(
+      (tarefa) => tarefa.objetivoId === objetivoA?.id,
+    );
+    expect(tarefasA).toHaveLength(3);
+    expect(
+      temEncadeamentoInternoNoObjetivo(objetivoA!.id, estado.tarefas),
+    ).toBe(true);
+
+    const [t1, t2, t3] = tarefasA;
+    expect(t1.dataPlanejada).toBe(hoje);
+    expect(t1.bloqueadaPorIds).toEqual([]);
+    expect(tarefaEstaBloqueada(t1.id, estado.objetivos, estado.tarefas)).toBe(
+      false,
+    );
+    expect(t2.bloqueadaPorIds).toEqual([t1.id]);
+    expect(tarefaEstaBloqueada(t2.id, estado.objetivos, estado.tarefas)).toBe(
+      true,
+    );
+    expect(t3.bloqueadaPorIds).toEqual([t2.id]);
+    expect(tarefaEstaBloqueada(t3.id, estado.objetivos, estado.tarefas)).toBe(
+      true,
+    );
+
+    // Objetivo B: prazo hoje+10, bloqueado pelo Objetivo A, 2 tarefas pendentes
+    const objetivoB = filhosDaMeta.find(
+      (obj) => obj.prazo === adicionarDiasLocal(hoje, 10),
+    );
+    expect(objetivoB).toBeDefined();
+    expect(objetivoEstaBloqueado(objetivoB!.id, estado.objetivos)).toBe(true);
+    expect(
+      obterBloqueadoresObjetivo(objetivoB!.id, estado.objetivos).map(
+        (b) => b.id,
+      ),
+    ).toEqual([objetivoA!.id]);
+
+    const tarefasB = estado.tarefas.filter(
+      (tarefa) => tarefa.objetivoId === objetivoB?.id,
+    );
+    expect(tarefasB).toHaveLength(2);
+    expect(tarefasB.every((tarefa) => tarefa.status === 'pendente')).toBe(true);
+    expect(
+      tarefasB.every((tarefa) =>
+        tarefaEstaBloqueada(tarefa.id, estado.objetivos, estado.tarefas),
+      ),
+    ).toBe(true);
+
+    // Objetivo independente: prazo hoje+6, prioridade media, 4 tarefas (1 feita, 1 atrasada hoje-1, 1 hoje, 1 hoje+2)
+    const objetivoIndep = raizes.find((obj) => obj.id !== metaPai?.id);
+    expect(objetivoIndep).toBeDefined();
+    expect(objetivoIndep?.prazo).toBe(adicionarDiasLocal(hoje, 6));
+    expect(objetivoIndep?.prioridade).toBe('media');
+
+    const tarefasIndep = estado.tarefas.filter(
+      (tarefa) => tarefa.objetivoId === objetivoIndep?.id,
+    );
+    expect(tarefasIndep).toHaveLength(4);
+    expect(tarefasIndep.filter((t) => t.status === 'feita')).toHaveLength(1);
+    expect(
+      tarefasIndep.some(
+        (t) =>
+          t.status === 'pendente' &&
+          t.dataPlanejada === adicionarDiasLocal(hoje, -1),
+      ),
+    ).toBe(true);
+    expect(
+      tarefasIndep.some(
+        (t) => t.status === 'pendente' && t.dataPlanejada === hoje,
+      ),
+    ).toBe(true);
+    expect(
+      tarefasIndep.some(
+        (t) =>
+          t.status === 'pendente' &&
+          t.dataPlanejada === adicionarDiasLocal(hoje, 2),
+      ),
+    ).toBe(true);
+
+    const progressoIndep = progressoAgregado(
+      objetivoIndep!.id,
+      estado.objetivos,
+      estado.tarefas,
+    );
+    expect(progressoIndep.percentual).toBe(25);
+
+    // Conquista de marco 25% registrada para o objetivo independente
+    expect(estado.conquistas).toHaveLength(1);
+    expect(estado.conquistas[0]).toMatchObject({
+      tipo: 'marco',
+      objetivoId: objetivoIndep!.id,
+      marco: 25,
+    });
+
+    // 1 Tarefa solta
+    const tarefasSoltas = estado.tarefas.filter(
+      (tarefa) => tarefa.objetivoId === null,
+    );
+    expect(tarefasSoltas).toHaveLength(1);
+    expect(tarefasSoltas[0].status).toBe('pendente');
+    expect(tarefasSoltas[0].dataPlanejada).toBeNull();
+
+    // Posições organizadas via organizarPorDia para todos os nós
+    const posicoesEsperadas = organizarPorDia({
+      objetivos: estado.objetivos,
+      tarefas: estado.tarefas,
+    });
+    expect(estado.mapa.posicoes).toEqual(posicoesEsperadas);
+    for (const obj of estado.objetivos) {
+      expect(estado.mapa.posicoes[chaveNoObjetivo(obj.id)]).toBeDefined();
+    }
+    for (const tar of estado.tarefas) {
+      expect(estado.mapa.posicoes[chaveNoTarefa(tar.id)]).toBeDefined();
+    }
+  });
+
+  it('mantém datas dinâmicas em virada de ano, respeita configurações informadas e sobrevive intacto à migração', () => {
+    const hoje = '2026-12-30';
+    const estado = criarEstadoExemplo(hoje, {
+      limiteDiarioTarefas: 4,
+      animacoes: 'reduzida',
+    });
+
+    expect(estado.configuracoes).toEqual({
+      limiteDiarioTarefas: 4,
+      animacoes: 'reduzida',
+    });
+
+    const atrasadas = listarTarefasAtrasadas(
+      estado.objetivos,
+      estado.tarefas,
+      hoje,
+    );
+    expect(atrasadas).toHaveLength(1);
+    expect(atrasadas[0].dataPlanejada).toBe('2026-12-29');
+
+    const tarefasHoje = listarTarefasDeHoje(
+      estado.objetivos,
+      estado.tarefas,
+      hoje,
+    );
+    expect(tarefasHoje).toHaveLength(2);
+
+    const alocacao = alocarTarefasDoDia({
+      objetivos: estado.objetivos,
+      tarefas: estado.tarefas,
+      hoje,
+      capacidadeDiaria: estado.configuracoes.limiteDiarioTarefas,
+    });
+    const ordenadas = ordenarTarefasDeHojePorPrioridade(tarefasHoje, alocacao);
+    const proxima = escolherProximaMelhorTarefa(ordenadas, alocacao, {
+      objetivos: estado.objetivos,
+      tarefas: estado.tarefas,
+    });
+    expect(proxima).not.toBeNull();
+    expect(proxima?.tarefa.dataPlanejada).toBe(hoje);
+
+    // Passar por migrarEstado preserva 100% da estrutura
+    const migrado = migrarEstado(
+      JSON.parse(JSON.stringify(estado)),
+      criarEstadoInicial(),
+    );
+    expect(migrado).toEqual(estado);
+  });
+});

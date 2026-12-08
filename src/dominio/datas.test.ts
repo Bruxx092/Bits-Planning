@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  adicionarDiasLocal,
   diaDaSemanaLocal,
   ehDataLocalValida,
   extrairDataLocal,
@@ -70,5 +71,13 @@ describe('datas locais', () => {
     expect(ehDataLocalValida('2026-13-01')).toBe(false);
     expect(ehDataLocalValida('04/12/2026')).toBe(false);
     expect(ehDataLocalValida('')).toBe(false);
+  });
+
+  it('soma e subtrai dias locais atravessando viradas de mês e ano', () => {
+    expect(adicionarDiasLocal('2026-12-08', 0)).toBe('2026-12-08');
+    expect(adicionarDiasLocal('2026-12-08', -1)).toBe('2026-12-07');
+    expect(adicionarDiasLocal('2026-12-08', 5)).toBe('2026-12-13');
+    expect(adicionarDiasLocal('2026-12-30', 5)).toBe('2027-01-04');
+    expect(adicionarDiasLocal('2026-03-01', -1)).toBe('2026-02-28');
   });
 });
