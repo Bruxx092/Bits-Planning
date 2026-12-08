@@ -1,83 +1,86 @@
 import { describe, expect, it } from 'vitest';
 import { criarEstadoInicial } from '../dados/armazenamento';
-import { FEEDBACK_VAZIO, providerReducer, type EstadoProvider } from './feedback';
+import { criarEstadoExemplo } from '../dominio/exemplo';
+import {
+  criarEstadoProvider,
+  FEEDBACK_VAZIO,
+  providerReducer,
+  type EstadoProvider,
+} from './feedback';
 
 function criarEstadoComMetaEFilho(): EstadoProvider {
   const base = criarEstadoInicial();
-  return {
-    estado: {
-      ...base,
-      objetivos: [
-        {
-          id: 'meta-1',
-          titulo: 'Carreira',
-          paiId: null,
-          bloqueadoPorIds: [],
-          prioridade: 'alta',
-          recompensa: 'Jantar especial',
-          link: null,
-          iconeDataUrl: null,
-          nomeUnidade: null,
-          primeiraUnidade: null,
-          ultimaUnidade: null,
-          tarefasPorUnidade: 1,
-          prazo: '2026-12-20',
-          diasAtivos: [0, 1, 2, 3, 4, 5, 6],
-          status: 'ativo',
-          criadoEm: '2026-12-01T10:00:00.000Z',
-        },
-        {
-          id: 'obj-1',
-          titulo: 'Livro',
-          paiId: 'meta-1',
-          bloqueadoPorIds: [],
-          prioridade: 'alta',
-          recompensa: 'Café especial',
-          link: null,
-          iconeDataUrl: null,
-          nomeUnidade: 'Capítulo',
-          primeiraUnidade: 1,
-          ultimaUnidade: 2,
-          tarefasPorUnidade: 1,
-          prazo: '2026-12-10',
-          diasAtivos: [0, 1, 2, 3, 4, 5, 6],
-          status: 'ativo',
-          criadoEm: '2026-12-01T10:00:00.000Z',
-        },
-      ],
-      tarefas: [
-        {
-          id: 't1',
-          objetivoId: 'obj-1',
-          bloqueadaPorIds: [],
-          unidade: 1,
-          parte: 1,
-          titulo: 'Capítulo 1',
-          dataPlanejada: '2026-12-02',
-          prioridade: 'media',
-          link: null,
-          iconeDataUrl: null,
-          status: 'pendente',
-          concluidaEm: null,
-        },
-        {
-          id: 't2',
-          objetivoId: 'obj-1',
-          bloqueadaPorIds: [],
-          unidade: 2,
-          parte: 1,
-          titulo: 'Capítulo 2',
-          dataPlanejada: '2026-12-02',
-          prioridade: 'media',
-          link: null,
-          iconeDataUrl: null,
-          status: 'pendente',
-          concluidaEm: null,
-        },
-      ],
-    },
-    feedback: FEEDBACK_VAZIO,
-  };
+  return criarEstadoProvider({
+    ...base,
+    objetivos: [
+      {
+        id: 'meta-1',
+        titulo: 'Carreira',
+        paiId: null,
+        bloqueadoPorIds: [],
+        prioridade: 'alta',
+        recompensa: 'Jantar especial',
+        link: null,
+        iconeDataUrl: null,
+        nomeUnidade: null,
+        primeiraUnidade: null,
+        ultimaUnidade: null,
+        tarefasPorUnidade: 1,
+        prazo: '2026-12-20',
+        diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+        status: 'ativo',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+      },
+      {
+        id: 'obj-1',
+        titulo: 'Livro',
+        paiId: 'meta-1',
+        bloqueadoPorIds: [],
+        prioridade: 'alta',
+        recompensa: 'Café especial',
+        link: null,
+        iconeDataUrl: null,
+        nomeUnidade: 'Capítulo',
+        primeiraUnidade: 1,
+        ultimaUnidade: 2,
+        tarefasPorUnidade: 1,
+        prazo: '2026-12-10',
+        diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+        status: 'ativo',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+      },
+    ],
+    tarefas: [
+      {
+        id: 't1',
+        objetivoId: 'obj-1',
+        bloqueadaPorIds: [],
+        unidade: 1,
+        parte: 1,
+        titulo: 'Capítulo 1',
+        dataPlanejada: '2026-12-02',
+        prioridade: 'media',
+        link: null,
+        iconeDataUrl: null,
+        status: 'pendente',
+        concluidaEm: null,
+      },
+      {
+        id: 't2',
+        objetivoId: 'obj-1',
+        bloqueadaPorIds: [],
+        unidade: 2,
+        parte: 1,
+        titulo: 'Capítulo 2',
+        dataPlanejada: '2026-12-02',
+        prioridade: 'media',
+        link: null,
+        iconeDataUrl: null,
+        status: 'pendente',
+        concluidaEm: null,
+      },
+    ],
+  });
 }
 
 describe('providerReducer (feedback de transições)', () => {
@@ -245,5 +248,79 @@ describe('providerReducer (feedback de transições)', () => {
 
     expect(atual.feedback.celebracoes).toHaveLength(0);
     expect(atual.estado.conquistas).toHaveLength(2);
+  });
+
+  it('isola edições no modo exemplo sem alterar estadoReal, permite resetar e restaura o estado real ao sair (#62)', () => {
+    const inicial = criarEstadoComMetaEFilho();
+    const estadoRealOriginal = inicial.estadoReal;
+    const exemplo = criarEstadoExemplo('2026-12-08');
+
+    // Entra no modo exemplo
+    let atual = providerReducer(inicial, {
+      kind: 'ENTRAR_MODO_EXEMPLO',
+      estadoExemplo: exemplo,
+    });
+    expect(atual.modoExemplo).toBe(true);
+    expect(atual.estado).toBe(exemplo);
+    expect(atual.estadoReal).toBe(estadoRealOriginal);
+    expect(atual.versaoSessao).toBe(1);
+    expect(atual.feedback).toEqual(FEEDBACK_VAZIO);
+
+    // Concluir tarefa e excluir objetivo dentro do modo exemplo não altera estadoReal
+    const tarefaExemploHoje = atual.estado.tarefas.find(
+      (t) => t.status === 'pendente' && t.dataPlanejada === '2026-12-08',
+    )!;
+    atual = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-08',
+      eventoId: 'ev-ex-1',
+      acao: {
+        type: 'CONCLUIR_TAREFA',
+        payload: {
+          tarefaId: tarefaExemploHoje.id,
+          concluidaEm: '2026-12-08T12:00:00.000Z',
+          hoje: '2026-12-08',
+        },
+      },
+    });
+    expect(atual.estadoReal).toBe(estadoRealOriginal);
+    expect(atual.feedback.avisoTarefa).not.toBeNull();
+    expect(
+      atual.estado.tarefas.find((t) => t.id === tarefaExemploHoje.id)?.status,
+    ).toBe('feita');
+
+    atual = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-08',
+      acao: {
+        type: 'EXCLUIR_OBJETIVO',
+        payload: { objetivoId: atual.estado.objetivos[0].id },
+      },
+    });
+    expect(atual.estadoReal).toBe(estadoRealOriginal);
+    expect(atual.estado.objetivos.length).toBeLessThan(exemplo.objetivos.length);
+
+    // Resetar exemplo recria o cenário inicial mantendo estadoReal intacto
+    const exemploResetado = criarEstadoExemplo('2026-12-08');
+    atual = providerReducer(atual, {
+      kind: 'RESETAR_MODO_EXEMPLO',
+      estadoExemplo: exemploResetado,
+    });
+    expect(atual.modoExemplo).toBe(true);
+    expect(atual.estado).toBe(exemploResetado);
+    expect(atual.estadoReal).toBe(estadoRealOriginal);
+    expect(atual.versaoSessao).toBe(2);
+    expect(atual.feedback).toEqual(FEEDBACK_VAZIO);
+
+    // Sair do modo exemplo restaura exatamente o estado real anterior
+    atual = providerReducer(atual, { kind: 'SAIR_MODO_EXEMPLO' });
+    expect(atual.modoExemplo).toBe(false);
+    expect(atual.estado).toBe(estadoRealOriginal);
+    expect(atual.estadoReal).toBe(estadoRealOriginal);
+    expect(atual.versaoSessao).toBe(3);
+    expect(atual.feedback).toEqual(FEEDBACK_VAZIO);
+
+    // Sair novamente quando já fora do modo exemplo é no-op
+    expect(providerReducer(atual, { kind: 'SAIR_MODO_EXEMPLO' })).toBe(atual);
   });
 });

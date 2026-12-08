@@ -21,7 +21,20 @@ export const FEEDBACK_VAZIO: FeedbackAtivo = {
 
 export interface EstadoProvider {
   readonly estado: EstadoApp;
+  readonly estadoReal: EstadoApp;
+  readonly modoExemplo: boolean;
+  readonly versaoSessao: number;
   readonly feedback: FeedbackAtivo;
+}
+
+export function criarEstadoProvider(estadoInicial: EstadoApp): EstadoProvider {
+  return {
+    estado: estadoInicial,
+    estadoReal: estadoInicial,
+    modoExemplo: false,
+    versaoSessao: 0,
+    feedback: FEEDBACK_VAZIO,
+  };
 }
 
 export type AcaoProvider =
@@ -31,6 +44,9 @@ export type AcaoProvider =
       readonly hoje: DataLocal;
       readonly eventoId?: string;
     }
+  | { readonly kind: 'ENTRAR_MODO_EXEMPLO'; readonly estadoExemplo: EstadoApp }
+  | { readonly kind: 'RESETAR_MODO_EXEMPLO'; readonly estadoExemplo: EstadoApp }
+  | { readonly kind: 'SAIR_MODO_EXEMPLO' }
   | { readonly kind: 'DISPENSAR_AVISO_TAREFA' }
   | { readonly kind: 'DISPENSAR_MARCO'; readonly id?: string }
   | { readonly kind: 'DISPENSAR_CELEBRACAO'; readonly conquistaId?: string };
@@ -197,6 +213,38 @@ export function providerReducer(
       };
     }
 
+    case 'ENTRAR_MODO_EXEMPLO':
+      return {
+        ...atual,
+        estado: acao.estadoExemplo,
+        modoExemplo: true,
+        versaoSessao: atual.versaoSessao + 1,
+        feedback: FEEDBACK_VAZIO,
+      };
+
+    case 'RESETAR_MODO_EXEMPLO':
+      if (!atual.modoExemplo) {
+        return atual;
+      }
+      return {
+        ...atual,
+        estado: acao.estadoExemplo,
+        versaoSessao: atual.versaoSessao + 1,
+        feedback: FEEDBACK_VAZIO,
+      };
+
+    case 'SAIR_MODO_EXEMPLO':
+      if (!atual.modoExemplo) {
+        return atual;
+      }
+      return {
+        ...atual,
+        estado: atual.estadoReal,
+        modoExemplo: false,
+        versaoSessao: atual.versaoSessao + 1,
+        feedback: FEEDBACK_VAZIO,
+      };
+
     case 'APP': {
       const proximoEstado = estadoReducer(atual.estado, acao.acao);
       if (proximoEstado === atual.estado) {
@@ -212,7 +260,9 @@ export function providerReducer(
       );
 
       return {
+        ...atual,
         estado: proximoEstado,
+        estadoReal: atual.modoExemplo ? atual.estadoReal : proximoEstado,
         feedback: proximoFeedback,
       };
     }

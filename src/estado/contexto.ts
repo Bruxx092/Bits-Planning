@@ -122,9 +122,14 @@ export interface FeedbackAtivo {
 
 export interface ValorAppContext {
   readonly estado: EstadoApp;
+  readonly modoExemplo: boolean;
+  readonly versaoSessao: number;
   readonly feedback: FeedbackAtivo;
   readonly erroArmazenamento: string | null;
   readonly dispensarErroArmazenamento: () => void;
+  readonly entrarModoExemplo: () => void;
+  readonly resetarModoExemplo: () => void;
+  readonly sairModoExemplo: () => void;
   readonly criarObjetivo: (entrada: EntradaCriarObjetivo) => ResultadoCriarObjetivo;
   readonly editarObjetivo: (entrada: EntradaEditarObjetivo) => void;
   readonly definirPaiObjetivo: (
