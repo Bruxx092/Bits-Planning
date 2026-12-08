@@ -134,4 +134,58 @@ describe('PainelLateral', () => {
     await user.keyboard('{Escape}');
     expect(aoFechar).toHaveBeenCalledTimes(1);
   });
+
+  it('fecha apenas o painel no topo ao pressionar Escape quando dois painéis estão abertos simultaneamente', async () => {
+    const user = userEvent.setup();
+    const aoFecharFundo = vi.fn();
+    const aoFecharTopo = vi.fn();
+
+    function DoisPaineis() {
+      const [topoAberto, setTopoAberto] = useState(true);
+      const [fundoAberto, setFundoAberto] = useState(true);
+
+      return (
+        <div>
+          {fundoAberto && (
+            <PainelLateral
+              ariaLabel="Painel inferior"
+              titulo="Inferior"
+              rotuloFechar="Fechar inferior"
+              aoFechar={() => {
+                aoFecharFundo();
+                setFundoAberto(false);
+              }}
+            >
+              <p>Inferior</p>
+            </PainelLateral>
+          )}
+          {topoAberto && (
+            <PainelLateral
+              ariaLabel="Painel superior"
+              titulo="Superior"
+              rotuloFechar="Fechar superior"
+              aoFechar={() => {
+                aoFecharTopo();
+                setTopoAberto(false);
+              }}
+            >
+              <p>Superior</p>
+            </PainelLateral>
+          )}
+        </div>
+      );
+    }
+
+    render(<DoisPaineis />);
+
+    await user.keyboard('{Escape}');
+    expect(aoFecharTopo).toHaveBeenCalledTimes(1);
+    expect(aoFecharFundo).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('complementary', { name: /Painel inferior/i }),
+    ).toBeTruthy();
+
+    await user.keyboard('{Escape}');
+    expect(aoFecharFundo).toHaveBeenCalledTimes(1);
+  });
 });

@@ -19,6 +19,7 @@ import {
   podeBloquearObjetivo,
   podeBloquearTarefa,
 } from '../dominio/dependencias';
+import { criarEstadoExemplo } from '../dominio/exemplo';
 import { podeSerFilho } from '../dominio/hierarquia';
 import {
   extrairDatasPendentesDoObjetivo,
@@ -57,19 +58,15 @@ import {
   type ResultadoHierarquiaObjetivo,
   type ResultadoReplanejarAtrasadas,
 } from './contexto';
-import { FEEDBACK_VAZIO, providerReducer } from './feedback';
+import { criarEstadoProvider, providerReducer } from './feedback';
 import type { AcaoApp } from './reducer';
 
 export function AppProvider({ children }: { readonly children: ReactNode }) {
-  const [{ estado, feedback }, dispatchProvider] = useReducer(
-    providerReducer,
-    undefined,
-    () => ({
-      estado: carregarEstado(),
-      feedback: FEEDBACK_VAZIO,
-    }),
-  );
-  const estadoAnteriorRef = useRef(estado);
+  const [{ estado, estadoReal, modoExemplo, versaoSessao, feedback }, dispatchProvider] =
+    useReducer(providerReducer, undefined, () =>
+      criarEstadoProvider(carregarEstado()),
+    );
+  const estadoRealAnteriorRef = useRef(estadoReal);
   const [erroArmazenamento, setErroArmazenamento] = useState<string | null>(
     null,
   );
@@ -84,12 +81,12 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (estadoAnteriorRef.current === estado) {
+    if (estadoRealAnteriorRef.current === estadoReal) {
       return;
     }
 
-    estadoAnteriorRef.current = estado;
-    const salvou = salvarEstado(estado);
+    estadoRealAnteriorRef.current = estadoReal;
+    const salvou = salvarEstado(estadoReal);
     let ativo = true;
     queueMicrotask(() => {
       if (!ativo) {
@@ -107,10 +104,30 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     return () => {
       ativo = false;
     };
-  }, [estado]);
+  }, [estadoReal]);
 
   const dispensarErroArmazenamento = useCallback(() => {
     setErroArmazenamento(null);
+  }, []);
+
+  const entrarModoExemplo = useCallback(() => {
+    const hoje = formatarDataLocal(new Date());
+    dispatchProvider({
+      kind: 'ENTRAR_MODO_EXEMPLO',
+      estadoExemplo: criarEstadoExemplo(hoje, estadoReal.configuracoes),
+    });
+  }, [estadoReal.configuracoes]);
+
+  const resetarModoExemplo = useCallback(() => {
+    const hoje = formatarDataLocal(new Date());
+    dispatchProvider({
+      kind: 'RESETAR_MODO_EXEMPLO',
+      estadoExemplo: criarEstadoExemplo(hoje, estadoReal.configuracoes),
+    });
+  }, [estadoReal.configuracoes]);
+
+  const sairModoExemplo = useCallback(() => {
+    dispatchProvider({ kind: 'SAIR_MODO_EXEMPLO' });
   }, []);
 
   const criarObjetivo = useCallback(
@@ -883,9 +900,14 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
   const valor = useMemo(
     () => ({
       estado,
+      modoExemplo,
+      versaoSessao,
       feedback,
       erroArmazenamento,
       dispensarErroArmazenamento,
+      entrarModoExemplo,
+      resetarModoExemplo,
+      sairModoExemplo,
       criarObjetivo,
       editarObjetivo,
       definirPaiObjetivo,
@@ -935,9 +957,14 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     }),
     [
       estado,
+      modoExemplo,
+      versaoSessao,
       feedback,
       erroArmazenamento,
       dispensarErroArmazenamento,
+      entrarModoExemplo,
+      resetarModoExemplo,
+      sairModoExemplo,
       criarObjetivo,
       editarObjetivo,
       definirPaiObjetivo,

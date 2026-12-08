@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   CalendarCheck2,
   CalendarDays,
   Map as IconeMapa,
@@ -13,10 +14,18 @@ const ITENS_NAVEGACAO = [
   { to: '/ajustes', label: 'Ajustes', Icone: SlidersHorizontal, end: false },
 ] as const;
 
-export function BarraNavegacao() {
+export interface BarraNavegacaoProps {
+  readonly comoUsarAberto?: boolean;
+  readonly aoAlternarComoUsar?: () => void;
+}
+
+export function BarraNavegacao({
+  comoUsarAberto = false,
+  aoAlternarComoUsar,
+}: BarraNavegacaoProps) {
   return (
     <header className="shrink-0 border-b-[length:var(--hairline)] border-border bg-surface px-4 py-2.5 sm:px-5">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2 md:flex-nowrap md:gap-3">
         <div className="flex items-center gap-2.5">
           <span
             className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-pill bg-fill-subtle text-text-2"
@@ -29,9 +38,30 @@ export function BarraNavegacao() {
           </h1>
         </div>
 
+        {aoAlternarComoUsar && (
+          <button
+            type="button"
+            aria-expanded={comoUsarAberto}
+            onClick={aoAlternarComoUsar}
+            className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-pill border px-3 text-xs font-medium transition-colors sm:px-3.5 sm:text-sm ${
+              comoUsarAberto
+                ? 'border-focus bg-surface text-text shadow-[0_0_0_3px_var(--focus-halo)]'
+                : 'border-[length:var(--hairline)] border-border bg-surface text-text hover:bg-fill-subtle'
+            }`}
+          >
+            <BookOpen
+              size={15}
+              strokeWidth={1.5}
+              className="shrink-0"
+              aria-hidden="true"
+            />
+            <span>Como usar</span>
+          </button>
+        )}
+
         <nav
           aria-label="Navegação principal"
-          className="grid grid-cols-2 gap-1 min-[360px]:grid-cols-4 sm:flex sm:items-center"
+          className="grid w-full grid-cols-2 gap-1 min-[360px]:grid-cols-4 md:ml-auto md:flex md:w-auto md:items-center"
         >
           {ITENS_NAVEGACAO.map(({ to, label, Icone, end }) => (
             <NavLink

@@ -74,3 +74,8 @@ export function diaDaSemanaLocal(data: DataLocal): DiaDaSemana {
   const [ano, mes, dia] = data.split('-').map(Number);
   return new Date(ano, mes - 1, dia, 12).getDay() as DiaDaSemana;
 }
+
+export function adicionarDiasLocal(data: DataLocal, dias: number): DataLocal {
+  const [ano, mes, dia] = data.split('-').map(Number);
+  return formatarDataLocal(new Date(ano, mes - 1, dia + dias, 12));
+}

@@ -1,6 +1,9 @@
+import { useCallback, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { BarraNavegacao } from './componentes/BarraNavegacao';
+import { FaixaModoExemplo } from './componentes/FaixaModoExemplo';
+import { PainelComoUsar } from './componentes/PainelComoUsar';
 import { AppProvider } from './estado/AppContext';
 import { useAppEstado } from './estado/contexto';
 import { Ajustes } from './paginas/Ajustes';
@@ -40,21 +43,69 @@ function AvisoArmazenamento() {
   );
 }
 
+function ConteudoApp() {
+  const {
+    modoExemplo,
+    versaoSessao,
+    entrarModoExemplo,
+    resetarModoExemplo,
+    sairModoExemplo,
+  } = useAppEstado();
+  const [comoUsarAberto, setComoUsarAberto] = useState(false);
+
+  const abrirComoUsar = useCallback(() => {
+    setComoUsarAberto(true);
+  }, []);
+
+  const alternarComoUsar = useCallback(() => {
+    setComoUsarAberto((atual) => !atual);
+  }, []);
+
+  const fecharComoUsar = useCallback(() => {
+    setComoUsarAberto(false);
+  }, []);
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden bg-canvas text-text">
+      <BarraNavegacao
+        comoUsarAberto={comoUsarAberto}
+        aoAlternarComoUsar={alternarComoUsar}
+      />
+      {modoExemplo && (
+        <FaixaModoExemplo
+          aoResetar={resetarModoExemplo}
+          aoSair={sairModoExemplo}
+        />
+      )}
+      <AvisoArmazenamento />
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <Routes key={versaoSessao}>
+          <Route path="/" element={<Mapa aoAbrirComoUsar={abrirComoUsar} />} />
+          <Route path="/semana" element={<Semana />} />
+          <Route path="/hoje" element={<Hoje />} />
+          <Route path="/ajustes" element={<Ajustes />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+
+        {comoUsarAberto && (
+          <PainelComoUsar
+            modoExemplo={modoExemplo}
+            aoEntrarModoExemplo={entrarModoExemplo}
+            aoResetarModoExemplo={resetarModoExemplo}
+            aoSairModoExemplo={sairModoExemplo}
+            aoFechar={fecharComoUsar}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function App() {
   return (
     <AppProvider>
       <HashRouter>
-        <div className="flex h-full flex-col overflow-hidden bg-canvas text-text">
-          <BarraNavegacao />
-          <AvisoArmazenamento />
-          <Routes>
-            <Route path="/" element={<Mapa />} />
-            <Route path="/semana" element={<Semana />} />
-            <Route path="/hoje" element={<Hoje />} />
-            <Route path="/ajustes" element={<Ajustes />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </div>
+        <ConteudoApp />
       </HashRouter>
     </AppProvider>
   );
