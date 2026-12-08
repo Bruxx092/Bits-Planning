@@ -25,6 +25,7 @@ function criarObjetivoTeste(params: {
   id: string;
   titulo: string;
   paiId?: string | null;
+  bloqueadoPorIds?: readonly string[];
   prioridade?: NivelPrioridade;
   prazo: DataLocal;
   diasAtivos?: readonly DiaDaSemana[];
@@ -34,6 +35,7 @@ function criarObjetivoTeste(params: {
     id: params.id,
     titulo: params.titulo,
     paiId: params.paiId ?? null,
+    bloqueadoPorIds: params.bloqueadoPorIds ?? [],
     prioridade: params.prioridade ?? 'media',
     recompensa: null,
     link: null,
@@ -58,6 +60,7 @@ function criarTarefasPendentes(
   return Array.from({ length: quantidade }, (_, i) => ({
     id: `${objetivoId}-t-${i + 1}`,
     objetivoId,
+    bloqueadaPorIds: [],
     unidade: i + 1,
     parte: 1,
     titulo: `Tarefa ${i + 1}`,
@@ -426,6 +429,7 @@ describe('alocarTarefasDoDia', () => {
         {
           id: 'feita-1',
           objetivoId: 'vazio',
+          bloqueadaPorIds: [],
           unidade: 1,
           parte: 1,
           titulo: 'Feita',
@@ -512,6 +516,7 @@ describe('priorizacao das tarefas de Hoje', () => {
       {
         id: 't-b1',
         objetivoId: 'obj-b',
+        bloqueadaPorIds: [],
         unidade: 1,
         parte: 1,
         titulo: 'Inglês 1',
@@ -525,6 +530,7 @@ describe('priorizacao das tarefas de Hoje', () => {
       {
         id: 't-a1',
         objetivoId: 'obj-a',
+        bloqueadaPorIds: [],
         unidade: 1,
         parte: 1,
         titulo: 'Arquitetura 1',
@@ -538,6 +544,7 @@ describe('priorizacao das tarefas de Hoje', () => {
       {
         id: 't-a2',
         objetivoId: 'obj-a',
+        bloqueadaPorIds: [],
         unidade: 2,
         parte: 1,
         titulo: 'Arquitetura 2',
@@ -589,6 +596,7 @@ describe('priorizacao das tarefas de Hoje', () => {
       {
         id: 't-baixa',
         objetivoId: 'obj-a',
+        bloqueadaPorIds: [],
         unidade: 1,
         parte: 1,
         titulo: 'Leitura opcional',
@@ -602,6 +610,7 @@ describe('priorizacao das tarefas de Hoje', () => {
       {
         id: 't-media',
         objetivoId: 'obj-a',
+        bloqueadaPorIds: [],
         unidade: 2,
         parte: 1,
         titulo: 'Capítulo 2',
@@ -615,6 +624,7 @@ describe('priorizacao das tarefas de Hoje', () => {
       {
         id: 't-alta',
         objetivoId: 'obj-a',
+        bloqueadaPorIds: [],
         unidade: 3,
         parte: 1,
         titulo: 'Entregar resumo',
@@ -665,6 +675,7 @@ describe('priorizacao das tarefas de Hoje', () => {
       {
         id: 't-a-media',
         objetivoId: 'obj-a',
+        bloqueadaPorIds: [],
         unidade: 1,
         parte: 1,
         titulo: 'Tarefa A media',
@@ -678,6 +689,7 @@ describe('priorizacao das tarefas de Hoje', () => {
       {
         id: 't-b-alta',
         objetivoId: 'obj-b',
+        bloqueadaPorIds: [],
         unidade: 1,
         parte: 1,
         titulo: 'Tarefa B alta',
@@ -730,5 +742,92 @@ describe('priorizacao das tarefas de Hoje', () => {
       escolherProximaMelhorTarefa(tarefasHoje, alocacaoComSobrecarga)?.tarefa
         .id,
     ).toBe('t-a-media');
+  });
+
+  it('ignora tarefas bloqueadas por pré-requisito de tarefa ou de objetivo e escolhe a próxima tarefa liberada (#57)', () => {
+    const objetivoBase = criarObjetivoTeste({
+      id: 'obj-base',
+      titulo: 'Base',
+      prioridade: 'baixa',
+      prazo: '2026-12-20',
+    });
+    const objetivoBloqueado = criarObjetivoTeste({
+      id: 'obj-bloqueado',
+      titulo: 'Entrega',
+      prioridade: 'alta',
+      prazo: '2026-12-03',
+      bloqueadoPorIds: ['obj-base'],
+    });
+
+    const tarefas: Tarefa[] = [
+      {
+        id: 't-bloqueada-obj',
+        objetivoId: 'obj-bloqueado',
+        bloqueadaPorIds: [],
+        unidade: 1,
+        parte: 1,
+        titulo: 'Publicar produção',
+        dataPlanejada: '2026-12-01',
+        prioridade: 'alta',
+        link: null,
+        iconeDataUrl: null,
+        status: 'pendente',
+        concluidaEm: null,
+      },
+      {
+        id: 't-base-1',
+        objetivoId: 'obj-base',
+        bloqueadaPorIds: [],
+        unidade: 1,
+        parte: 1,
+        titulo: 'Passo 1 da base',
+        dataPlanejada: '2026-12-01',
+        prioridade: 'media',
+        link: null,
+        iconeDataUrl: null,
+        status: 'pendente',
+        concluidaEm: null,
+      },
+      {
+        id: 't-base-2',
+        objetivoId: 'obj-base',
+        bloqueadaPorIds: ['t-base-1'],
+        unidade: 2,
+        parte: 1,
+        titulo: 'Passo 2 da base (bloqueado)',
+        dataPlanejada: '2026-12-01',
+        prioridade: 'alta',
+        link: null,
+        iconeDataUrl: null,
+        status: 'pendente',
+        concluidaEm: null,
+      },
+    ];
+
+    const objetivos = [objetivoBase, objetivoBloqueado];
+    const alocacao = alocarTarefasDoDia({
+      objetivos,
+      tarefas,
+      hoje: '2026-12-01',
+      capacidadeDiaria: 6,
+    });
+
+    // t-bloqueada-obj tem pontuação mais alta, mas seu objetivo está bloqueado por obj-base.
+    // t-base-2 tem prioridade alta, mas está bloqueada por t-base-1.
+    // Logo a próxima melhor tarefa liberada é t-base-1.
+    const proxima = escolherProximaMelhorTarefa(tarefas, alocacao, {
+      objetivos,
+      tarefas,
+    });
+    expect(proxima?.tarefa.id).toBe('t-base-1');
+
+    // Se todas as tarefas de hoje estiverem bloqueadas, retorna null
+    const soBloqueadas = [tarefas[0], tarefas[2]];
+    expect(
+      escolherProximaMelhorTarefa(soBloqueadas, alocacao, {
+        objetivos,
+        tarefas,
+      }),
+    ).toBeNull();
   });
 });

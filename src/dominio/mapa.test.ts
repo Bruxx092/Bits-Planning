@@ -26,6 +26,7 @@ function criarObjetivo(
     id,
     titulo,
     paiId,
+    bloqueadoPorIds: [],
     prioridade: 'media',
     recompensa: null,
     link: null,
@@ -50,6 +51,7 @@ function criarTarefa(
   return {
     id,
     objetivoId,
+    bloqueadaPorIds: [],
     unidade: null,
     parte: null,
     titulo: `Tarefa ${id}`,

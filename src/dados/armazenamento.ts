@@ -1,6 +1,10 @@
 import { ambiente } from '../config/ambiente';
 import { normalizarPreferenciaAnimacoes } from '../dominio/conquistas';
 import { ehDataLocalValida } from '../dominio/datas';
+import {
+  podeBloquearObjetivo,
+  podeBloquearTarefa,
+} from '../dominio/dependencias';
 import { podeSerFilho } from '../dominio/hierarquia';
 import {
   sanitizarIconeDataUrl,
@@ -132,6 +136,23 @@ function sanitizarTextoOpcional(bruto: unknown): string | null {
   return limpo.length > 0 ? limpo : null;
 }
 
+function sanitizarListaIdsBrutos(bruto: unknown): string[] {
+  if (!Array.isArray(bruto)) {
+    return [];
+  }
+
+  const unicos = new Set<string>();
+  for (const item of bruto) {
+    if (typeof item === 'string') {
+      const limpo = item.trim();
+      if (limpo.length > 0) {
+        unicos.add(limpo);
+      }
+    }
+  }
+  return Array.from(unicos);
+}
+
 function ehMarcoValido(valor: unknown): valor is MarcoConquista {
   return valor === 25 || valor === 50 || valor === 75 || valor === 100;
 }
@@ -249,6 +270,7 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
     fallback.configuracoes.animacoes,
   );
 
+  const bloqueadoresBrutosPorObjetivo = new Map<string, string[]>();
   const objetivosBase: Objetivo[] = dados.objetivos
     .filter(
       (item): item is Record<string, unknown> =>
@@ -262,45 +284,98 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
           ? migrarImportanciaLegada(importanciaLegada)
           : normalizarPrioridade(item.prioridade);
 
-      return {
+      const objetivoBase: Objetivo = {
         ...(resto as unknown as Objetivo),
         paiId:
           typeof item.paiId === 'string' && item.paiId.trim().length > 0
             ? item.paiId
             : null,
+        bloqueadoPorIds: [],
         prioridade,
         recompensa: sanitizarTextoOpcional(item.recompensa),
         link: sanitizarLinkPersistido(item.link),
         iconeDataUrl: sanitizarIconeDataUrl(item.iconeDataUrl),
       };
+      bloqueadoresBrutosPorObjetivo.set(
+        objetivoBase.id,
+        sanitizarListaIdsBrutos(item.bloqueadoPorIds),
+      );
+      return objetivoBase;
     });
 
-  const tarefasNormalizadas: Tarefa[] = dados.tarefas
+  const bloqueadoresBrutosPorTarefa = new Map<string, string[]>();
+  const tarefasBase: Tarefa[] = dados.tarefas
     .filter(
       (item): item is Record<string, unknown> =>
         typeof item === 'object' && item !== null,
     )
-    .map((item) => ({
-      ...(item as unknown as Tarefa),
-      prioridade: normalizarPrioridade(item.prioridade),
-      link: sanitizarLinkPersistido(item.link),
-      iconeDataUrl: sanitizarIconeDataUrl(item.iconeDataUrl),
-    }));
+    .map((item) => {
+      const tarefaBase: Tarefa = {
+        ...(item as unknown as Tarefa),
+        bloqueadaPorIds: [],
+        prioridade: normalizarPrioridade(item.prioridade),
+        link: sanitizarLinkPersistido(item.link),
+        iconeDataUrl: sanitizarIconeDataUrl(item.iconeDataUrl),
+      };
+      bloqueadoresBrutosPorTarefa.set(
+        tarefaBase.id,
+        sanitizarListaIdsBrutos(item.bloqueadaPorIds),
+      );
+      return tarefaBase;
+    });
 
-  const objetivosNormalizados: Objetivo[] = [];
+  const objetivosComHierarquia: Objetivo[] = [];
   for (const objetivo of objetivosBase) {
     const candidatos = [
-      ...objetivosNormalizados,
-      ...objetivosBase.slice(objetivosNormalizados.length),
+      ...objetivosComHierarquia,
+      ...objetivosBase.slice(objetivosComHierarquia.length),
     ];
     const paiValido =
       objetivo.paiId !== null &&
       podeSerFilho(candidatos, objetivo.id, objetivo.paiId)
         ? objetivo.paiId
         : null;
-    objetivosNormalizados.push(
+    objetivosComHierarquia.push(
       paiValido === objetivo.paiId ? objetivo : { ...objetivo, paiId: null },
     );
+  }
+
+  const objetivosNormalizados: Objetivo[] = [...objetivosComHierarquia];
+  for (let indice = 0; indice < objetivosNormalizados.length; indice += 1) {
+    const objetivo = objetivosNormalizados[indice];
+    const brutos = bloqueadoresBrutosPorObjetivo.get(objetivo.id) ?? [];
+    const aceitos: string[] = [];
+    for (const depId of brutos) {
+      if (
+        !aceitos.includes(depId) &&
+        podeBloquearObjetivo(objetivosNormalizados, objetivo.id, depId)
+      ) {
+        aceitos.push(depId);
+        objetivosNormalizados[indice] = {
+          ...objetivosNormalizados[indice],
+          bloqueadoPorIds: [...aceitos],
+        };
+      }
+    }
+  }
+
+  const tarefasNormalizadas: Tarefa[] = [...tarefasBase];
+  for (let indice = 0; indice < tarefasNormalizadas.length; indice += 1) {
+    const tarefa = tarefasNormalizadas[indice];
+    const brutos = bloqueadoresBrutosPorTarefa.get(tarefa.id) ?? [];
+    const aceitos: string[] = [];
+    for (const depId of brutos) {
+      if (
+        !aceitos.includes(depId) &&
+        podeBloquearTarefa(tarefasNormalizadas, tarefa.id, depId)
+      ) {
+        aceitos.push(depId);
+        tarefasNormalizadas[indice] = {
+          ...tarefasNormalizadas[indice],
+          bloqueadaPorIds: [...aceitos],
+        };
+      }
+    }
   }
 
   const direcoesSanitizadas = sanitizarDirecoes(mapaBruto.direcoes);

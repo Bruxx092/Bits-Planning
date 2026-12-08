@@ -37,6 +37,7 @@ describe('armazenamento (localStorage)', () => {
           id: 'obj-1',
           titulo: 'Aprender TypeScript',
           paiId: null,
+          bloqueadoPorIds: [],
           prioridade: 'alta',
           recompensa: 'Sair para jantar',
           link: null,
@@ -699,5 +700,199 @@ describe('armazenamento (localStorage)', () => {
         texto: 'Só texto',
       },
     });
+  });
+
+  it('migra dados antigos sem bloqueadoPorIds/bloqueadaPorIds para [] e sanitiza órfãos e ciclos persistidos (#57)', () => {
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-a',
+            titulo: 'Base',
+            paiId: null,
+            prioridade: 'media',
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-20',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+          {
+            id: 'obj-b',
+            titulo: 'Entrega',
+            paiId: null,
+            prioridade: 'alta',
+            bloqueadoPorIds: ['obj-a', 'obj-a', 'obj-inexistente', 'obj-b', 123],
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-22',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+          {
+            id: 'obj-ciclo',
+            titulo: 'Ciclo',
+            paiId: null,
+            prioridade: 'media',
+            bloqueadoPorIds: ['obj-b'],
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-25',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 't-1',
+            objetivoId: 'obj-a',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Passo 1',
+            dataPlanejada: '2026-12-08',
+            prioridade: 'media',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-2',
+            objetivoId: 'obj-a',
+            bloqueadaPorIds: ['t-1', 't-1', 't-orfa', 't-2'],
+            unidade: 2,
+            parte: 1,
+            titulo: 'Passo 2',
+            dataPlanejada: '2026-12-09',
+            prioridade: 'media',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-3',
+            objetivoId: 'obj-a',
+            bloqueadaPorIds: ['t-2'],
+            unidade: 3,
+            parte: 1,
+            titulo: 'Passo 3',
+            dataPlanejada: '2026-12-10',
+            prioridade: 'media',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+      }),
+    );
+
+    const carregado = carregarEstado();
+    expect(carregado.objetivos.find((o) => o.id === 'obj-a')?.bloqueadoPorIds).toEqual(
+      [],
+    );
+    expect(carregado.objetivos.find((o) => o.id === 'obj-b')?.bloqueadoPorIds).toEqual(
+      ['obj-a'],
+    );
+    expect(
+      carregado.objetivos.find((o) => o.id === 'obj-ciclo')?.bloqueadoPorIds,
+    ).toEqual(['obj-b']);
+    expect(carregado.tarefas.find((t) => t.id === 't-1')?.bloqueadaPorIds).toEqual(
+      [],
+    );
+    expect(carregado.tarefas.find((t) => t.id === 't-2')?.bloqueadaPorIds).toEqual(
+      ['t-1'],
+    );
+    expect(carregado.tarefas.find((t) => t.id === 't-3')?.bloqueadaPorIds).toEqual(
+      ['t-2'],
+    );
+
+    // Ciclo persistido em JSON corrompido: A <- B e B <- A é quebrado na migração
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-x',
+            titulo: 'X',
+            paiId: null,
+            bloqueadoPorIds: ['obj-y'],
+            prioridade: 'media',
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-20',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+          {
+            id: 'obj-y',
+            titulo: 'Y',
+            paiId: null,
+            bloqueadoPorIds: ['obj-x'],
+            prioridade: 'media',
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-20',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tx',
+            objetivoId: 'obj-x',
+            bloqueadaPorIds: ['ty'],
+            unidade: 1,
+            parte: 1,
+            titulo: 'TX',
+            dataPlanejada: null,
+            prioridade: 'media',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 'ty',
+            objetivoId: 'obj-x',
+            bloqueadaPorIds: ['tx'],
+            unidade: 2,
+            parte: 1,
+            titulo: 'TY',
+            dataPlanejada: null,
+            prioridade: 'media',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+      }),
+    );
+
+    const semCiclos = carregarEstado();
+    expect(
+      semCiclos.objetivos.find((o) => o.id === 'obj-x')?.bloqueadoPorIds,
+    ).toEqual(['obj-y']);
+    expect(
+      semCiclos.objetivos.find((o) => o.id === 'obj-y')?.bloqueadoPorIds,
+    ).toEqual([]);
+    expect(semCiclos.tarefas.find((t) => t.id === 'tx')?.bloqueadaPorIds).toEqual(
+      ['ty'],
+    );
+    expect(semCiclos.tarefas.find((t) => t.id === 'ty')?.bloqueadaPorIds).toEqual(
+      [],
+    );
   });
 });

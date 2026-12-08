@@ -6,6 +6,7 @@ function criarTarefa(id: string, status: Tarefa['status']): Tarefa {
   return {
     id,
     objetivoId: 'obj-1',
+    bloqueadaPorIds: [],
     unidade: 1,
     parte: 1,
     titulo: `Tarefa ${id}`,

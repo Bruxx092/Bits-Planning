@@ -13,6 +13,7 @@ function criarObjetivo(
     id,
     titulo,
     paiId,
+    bloqueadoPorIds: [],
     prioridade: 'media',
     recompensa: null,
     link: null,
@@ -32,6 +33,7 @@ function criarTarefa(parcial: Partial<Tarefa> = {}): Tarefa {
   return {
     id: 'tar-1',
     objetivoId: null,
+    bloqueadaPorIds: [],
     unidade: null,
     parte: null,
     titulo: 'Nova tarefa',

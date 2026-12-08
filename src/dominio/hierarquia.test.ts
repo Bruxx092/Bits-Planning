@@ -21,6 +21,7 @@ function criarObjetivo(
     id,
     titulo,
     paiId: null,
+    bloqueadoPorIds: [],
     prioridade: 'media',
     recompensa: null,
     link: null,
@@ -47,6 +48,7 @@ function criarTarefas(
     return {
       id: `${objetivoId}-t-${indice + 1}`,
       objetivoId,
+      bloqueadaPorIds: [],
       unidade: indice + 1,
       parte: 1,
       titulo: `Tarefa ${indice + 1}`,
@@ -214,6 +216,7 @@ describe('contribuicaoDaTarefa', () => {
     const tarefaSolta: Tarefa = {
       id: 'solta-1',
       objetivoId: null,
+      bloqueadaPorIds: [],
       unidade: null,
       parte: null,
       titulo: 'Solta',
@@ -352,6 +355,7 @@ describe('listarHierarquiaObjetivos e contarTarefasRestantesGlobal', () => {
       {
         id: 'solta-1',
         objetivoId: null,
+        bloqueadaPorIds: [],
         unidade: null,
         parte: null,
         titulo: 'Solta',

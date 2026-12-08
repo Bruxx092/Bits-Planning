@@ -58,6 +58,14 @@ export type ResultadoHierarquiaObjetivo =
   | { readonly ok: true }
   | { readonly ok: false; readonly motivo: MotivoFalhaHierarquiaObjetivo };
 
+export type MotivoFalhaBloqueio =
+  | 'CICLO_DEPENDENCIA'
+  | 'ITEM_NAO_ENCONTRADO';
+
+export type ResultadoBloqueio =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly motivo: MotivoFalhaBloqueio };
+
 export interface EntradaCriarObjetivo {
   readonly titulo: string;
   readonly paiId?: string | null;
@@ -197,6 +205,24 @@ export interface ValorAppContext {
     texto: string | null,
   ) => void;
   readonly limparFocoSemanal: (inicioSemana: DataLocal) => void;
+  readonly adicionarBloqueioTarefa: (
+    tarefaId: string,
+    preRequisitoId: string,
+  ) => ResultadoBloqueio;
+  readonly removerBloqueioTarefa: (
+    tarefaId: string,
+    preRequisitoId: string,
+  ) => void;
+  readonly adicionarBloqueioObjetivo: (
+    objetivoId: string,
+    preRequisitoId: string,
+  ) => ResultadoBloqueio;
+  readonly removerBloqueioObjetivo: (
+    objetivoId: string,
+    preRequisitoId: string,
+  ) => void;
+  readonly encadearTarefasDoObjetivo: (objetivoId: string) => void;
+  readonly limparEncadeamentoDoObjetivo: (objetivoId: string) => void;
   readonly dispensarAvisoTarefa: () => void;
   readonly dispensarMarco: (id?: string) => void;
   readonly dispensarCelebracao: (conquistaId?: string) => void;
