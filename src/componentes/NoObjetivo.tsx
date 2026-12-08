@@ -33,6 +33,8 @@ import {
   formatarRotuloRecolher,
   formatarTarefasRestantes,
 } from './formatadoresHierarquia';
+import { formatarTextoBloqueadores } from './formatadoresDependencias';
+import { SeloBloqueio } from './SeloBloqueio';
 import { SeloPrioridade } from './SeloPrioridade';
 import { SeloUrgencia } from './SeloUrgencia';
 
@@ -44,6 +46,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
     ritmo,
     quantidadeFilhos,
     urgencia,
+    bloqueadores,
     temPendentes,
     temTarefasDiretas,
     recolhido,
@@ -61,6 +64,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
   } = data;
   const concluido = objetivo.status === 'concluido';
   const pausado = objetivo.status === 'pausado';
+  const bloqueado = !concluido && bloqueadores.length > 0;
   const ativo = selecionado || selected;
   const ehMeta = quantidadeFilhos > 0;
   const saindo = transicaoRecolhimento?.tipo === 'saindo';
@@ -168,6 +172,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
             );
           }}
           data-status={objetivo.status}
+          data-bloqueado={bloqueado ? 'true' : undefined}
           className="block w-full cursor-pointer rounded-t-card p-4 text-left focus-visible:shadow-none focus-visible:outline-none"
         >
           <div className={pausado ? 'opacity-65' : undefined}>
@@ -252,7 +257,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
               )}
 
               {pausado && (
-                <div className="mt-2.5">
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                   <span className="inline-flex items-center gap-[5px] rounded-pill border border-border bg-fill-subtle px-[10px] py-[3px] text-xs font-medium text-text">
                     <PauseCircle
                       size={14}
@@ -262,6 +267,9 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
                     />
                     Pausado
                   </span>
+                  {bloqueado && (
+                    <SeloBloqueio genero="m" bloqueadores={bloqueadores} />
+                  )}
                 </div>
               )}
 
@@ -283,7 +291,16 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
                   )}
                   <SeloPrioridade prioridade={objetivo.prioridade} />
                   {urgencia !== null && <SeloUrgencia urgencia={urgencia} />}
+                  {bloqueado && (
+                    <SeloBloqueio genero="m" bloqueadores={bloqueadores} />
+                  )}
                 </div>
+              )}
+
+              {bloqueado && (
+                <p className="mt-1.5 truncate text-xs text-text-2">
+                  {formatarTextoBloqueadores(bloqueadores, 'm', 2)}
+                </p>
               )}
 
               {recolhido && temItensParaRecolher && (

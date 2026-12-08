@@ -3,6 +3,7 @@ import { criarEstadoInicial } from '../dados/armazenamento';
 import { estadoReducer } from '../estado/reducer';
 import {
   construirElementosMapa,
+  extrairDependenciaDaAresta,
   extrairFilhoIdDaArestaHierarquia,
   extrairTarefaIdDaAresta,
   HANDLE_META_ENTRADA,
@@ -819,5 +820,89 @@ describe('interpretarConexaoTarefaObjetivo e extrairTarefaIdDaAresta', () => {
     expect(
       extrairTarefaIdDaAresta({ source: 'obj:A', target: 'obj:B' }),
     ).toBeNull();
+  });
+});
+
+describe('dependências no adaptador do Mapa (#57)', () => {
+  it('deriva arestas tracejadas distintas para bloqueios entre tarefas e entre objetivos sem confundir com hierarquia', () => {
+    let seq = 0;
+    let estado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-a',
+        titulo: 'Base',
+        plano: { modo: 'quantidade', quantidadeTarefas: 2 },
+        prazo: '2026-12-20',
+        hoje: '2026-12-07',
+        criadoEm: '2026-12-07T09:00:00.000Z',
+        criarIdTarefa: () => `t-${++seq}`,
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-b',
+        titulo: 'Entrega',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-25',
+        hoje: '2026-12-07',
+        criadoEm: '2026-12-07T09:01:00.000Z',
+        criarIdTarefa: () => `t-${++seq}`,
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'ADICIONAR_BLOQUEIO_TAREFA',
+      payload: { tarefaId: 't-2', preRequisitoId: 't-1' },
+    });
+    estado = estadoReducer(estado, {
+      type: 'ADICIONAR_BLOQUEIO_OBJETIVO',
+      payload: { objetivoId: 'obj-b', preRequisitoId: 'obj-a' },
+    });
+
+    const { nodes, edges } = construirElementosMapa({
+      estado,
+      hoje: '2026-12-07',
+      posicoesArrasto: {},
+      nosSelecionados: new Set(),
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+
+    const arestaDepTarefa = edges.find((e) => e.id === 'dep:tar:t-1->tar:t-2');
+    const arestaDepObj = edges.find(
+      (e) => e.id === 'dep:obj:obj-a->obj:obj-b',
+    );
+    expect(arestaDepTarefa).toBeDefined();
+    expect(arestaDepTarefa?.style?.strokeDasharray).toBeTruthy();
+    expect(arestaDepObj).toBeDefined();
+    expect(arestaDepObj?.style?.strokeDasharray).toBeTruthy();
+
+    // Aresta de dependência entre objetivos NÃO pode ser confundida com aresta de hierarquia
+    expect(extrairFilhoIdDaArestaHierarquia(arestaDepObj!)).toBeNull();
+    expect(extrairDependenciaDaAresta(arestaDepObj!)).toEqual({
+      tipo: 'objetivo',
+      preRequisitoId: 'obj-a',
+      dependenteId: 'obj-b',
+    });
+    expect(extrairDependenciaDaAresta(arestaDepTarefa!)).toEqual({
+      tipo: 'tarefa',
+      preRequisitoId: 't-1',
+      dependenteId: 't-2',
+    });
+
+    // Nós recebem bloqueadores derivados
+    const noT2 = nodes.find((n) => n.id === 'tar:t-2');
+    const noObjB = nodes.find((n) => n.id === 'obj:obj-b');
+    const noT3 = nodes.find((n) => n.id === 'tar:t-3');
+    expect(noT2?.type === 'tarefa' ? noT2.data.bloqueadores : []).toHaveLength(
+      1,
+    );
+    expect(
+      noObjB?.type === 'objetivo' ? noObjB.data.bloqueadores : [],
+    ).toHaveLength(1);
+    expect(noT3?.type === 'tarefa' ? noT3.data.bloqueadores : []).toHaveLength(
+      1,
+    );
   });
 });

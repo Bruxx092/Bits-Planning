@@ -9,6 +9,7 @@ import {
   Clock,
   ExternalLink,
   GripVertical,
+  Lock,
   Target,
   X,
 } from 'lucide-react';
@@ -17,8 +18,11 @@ import { Celebracao } from '../componentes/Celebracao';
 import { FocoSemanaCard } from '../componentes/FocoSemanaCard';
 import { mensagemLimiteAoAgendarTarefa } from '../componentes/mensagensLimiteDiario';
 import { PainelTarefa } from '../componentes/PainelTarefa';
+import { formatarTextoBloqueadores } from '../componentes/formatadoresDependencias';
+import { SeloBloqueio } from '../componentes/SeloBloqueio';
 import { SeloPrioridade } from '../componentes/SeloPrioridade';
 import { formatarDataLocal } from '../dominio/datas';
+import { obterBloqueadoresTarefa } from '../dominio/dependencias';
 import { contribuicaoDaTarefa } from '../dominio/hierarquia';
 import {
   deslocarSemana,
@@ -45,6 +49,8 @@ export function Semana() {
     definirPrioridadeTarefa,
     conectarTarefaAoObjetivo,
     desconectarTarefaDoObjetivo,
+    adicionarBloqueioTarefa,
+    removerBloqueioTarefa,
     salvarReflexaoConquista,
     definirFocoSemanal,
     limparFocoSemanal,
@@ -448,6 +454,17 @@ export function Semana() {
                           {coluna.tarefas.map((tarefa) => {
                             const feita = tarefa.status === 'feita';
                             const atrasada = tarefaEstaAtrasada(tarefa, hoje);
+                            const bloqueadores = !feita
+                              ? obterBloqueadoresTarefa(
+                                  tarefa.id,
+                                  estado.objetivos,
+                                  estado.tarefas,
+                                )
+                              : [];
+                            const bloqueada = bloqueadores.length > 0;
+                            const textoBloqueio = bloqueada
+                              ? formatarTextoBloqueadores(bloqueadores, 'f', 2)
+                              : '';
                             const altaPrioridade =
                               !feita && tarefa.prioridade === 'alta';
                             const objetivo = tarefa.objetivoId
@@ -483,6 +500,10 @@ export function Semana() {
                                 <div className="flex items-center gap-1">
                                   <button
                                     type="button"
+                                    disabled={bloqueada}
+                                    title={
+                                      bloqueada ? textoBloqueio : undefined
+                                    }
                                     onClick={() =>
                                       feita
                                         ? reabrirTarefa(tarefa.id)
@@ -494,13 +515,20 @@ export function Semana() {
                                         : `Concluir ${tarefa.titulo}`
                                     }
                                     aria-pressed={feita}
-                                    className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill transition-colors hover:bg-fill-subtle"
+                                    className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:bg-transparent"
                                   >
                                     {feita ? (
                                       <CheckCircle2
                                         size={19}
                                         strokeWidth={1.5}
                                         className="text-done-icon"
+                                        aria-hidden="true"
+                                      />
+                                    ) : bloqueada ? (
+                                      <Lock
+                                        size={17}
+                                        strokeWidth={1.5}
+                                        className="text-text-2"
                                         aria-hidden="true"
                                       />
                                     ) : (
@@ -556,6 +584,7 @@ export function Semana() {
 
                                 {(feita ||
                                   atrasada ||
+                                  bloqueada ||
                                   (!feita &&
                                     tarefa.prioridade !== 'media')) && (
                                   <div className="flex flex-wrap items-center gap-1.5 pl-1">
@@ -569,6 +598,12 @@ export function Semana() {
                                         />
                                         Concluída
                                       </span>
+                                    )}
+                                    {bloqueada && (
+                                      <SeloBloqueio
+                                        genero="f"
+                                        bloqueadores={bloqueadores}
+                                      />
                                     )}
                                     {atrasada && (
                                       <span className="inline-flex items-center gap-[5px] rounded-pill border border-late-border bg-late-bg px-[10px] py-[3px] text-xs font-medium text-late-text">
@@ -587,6 +622,12 @@ export function Semana() {
                                       />
                                     )}
                                   </div>
+                                )}
+
+                                {bloqueada && (
+                                  <p className="pl-1 text-[11px] leading-snug text-text-2">
+                                    {textoBloqueio}
+                                  </p>
                                 )}
 
                                 <div className="flex items-center gap-1 border-t-[length:var(--hairline)] border-border/60 pt-1.5">
@@ -677,6 +718,8 @@ export function Semana() {
           aoAlterarPrioridade={definirPrioridadeTarefa}
           aoConectar={conectarTarefaAoObjetivo}
           aoDesconectar={desconectarTarefaDoObjetivo}
+          aoAdicionarBloqueio={adicionarBloqueioTarefa}
+          aoRemoverBloqueio={removerBloqueioTarefa}
           aoConcluir={concluirTarefa}
           aoReabrir={reabrirTarefa}
           aoExcluir={(tarefaId) => {

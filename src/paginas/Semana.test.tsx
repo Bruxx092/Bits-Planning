@@ -463,4 +463,92 @@ describe('Semana — navegação e quadro semanal (#56)', () => {
     expect(within(blocoFocoAtual).getByText('Sugestão automática')).toBeTruthy();
     expect(within(blocoFocoAtual).getByText('Lançar v1')).toBeTruthy();
   });
+
+  it('exibe selo de bloqueio, desabilita conclusão rápida enquanto bloqueada e destrava ao concluir pré-requisito (#57)', async () => {
+    const user = userEvent.setup();
+    const hoje = formatarDataLocal(new Date());
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Projeto',
+            paiId: null,
+            bloqueadoPorIds: [],
+            prioridade: 'alta',
+            recompensa: null,
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: 'Etapa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: adicionarDias(hoje, 5),
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 't-1',
+            objetivoId: 'obj-1',
+            bloqueadaPorIds: [],
+            unidade: 1,
+            parte: 1,
+            titulo: 'Preparar dados',
+            dataPlanejada: hoje,
+            prioridade: 'media',
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-2',
+            objetivoId: 'obj-1',
+            bloqueadaPorIds: ['t-1'],
+            unidade: 2,
+            parte: 1,
+            titulo: 'Gerar relatório',
+            dataPlanejada: hoje,
+            prioridade: 'alta',
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal' },
+      }),
+    );
+
+    window.location.hash = '#/semana';
+    render(<App />);
+
+    expect(screen.getByText(/Bloqueada por: Preparar dados/i)).toBeTruthy();
+    const botaoConcluirBloqueada = screen.getByRole('button', {
+      name: /Concluir Gerar relatório/i,
+    }) as HTMLButtonElement;
+    expect(botaoConcluirBloqueada.disabled).toBe(true);
+
+    // Conclui o pré-requisito -> destrava Gerar relatório imediatamente
+    await user.click(
+      screen.getByRole('button', { name: /Concluir Preparar dados/i }),
+    );
+    expect(screen.queryByText(/Bloqueada por: Preparar dados/i)).toBeNull();
+    const botaoLiberado = screen.getByRole('button', {
+      name: /Concluir Gerar relatório/i,
+    }) as HTMLButtonElement;
+    expect(botaoLiberado.disabled).toBe(false);
+
+    await user.click(botaoLiberado);
+    expect(
+      screen.getByRole('button', { name: /Reabrir Gerar relatório/i }),
+    ).toBeTruthy();
+  });
 });

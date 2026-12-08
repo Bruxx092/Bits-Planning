@@ -3816,4 +3816,124 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
         ?.dataPlanejada,
     ).toBe(amanha);
   });
+
+  it('encadeia tarefas em sequência no PainelObjetivo, bloqueia conclusão no Mapa e destrava ao concluir o pré-requisito (#57)', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Curso React',
+            paiId: null,
+            bloqueadoPorIds: [],
+            prioridade: 'media',
+            recompensa: null,
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: 'Aula',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: dataDaquiADias(5),
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 't-1',
+            objetivoId: 'obj-1',
+            bloqueadaPorIds: [],
+            unidade: 1,
+            parte: 1,
+            titulo: 'Aula 1',
+            dataPlanejada: hoje,
+            prioridade: 'media',
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-2',
+            objetivoId: 'obj-1',
+            bloqueadaPorIds: [],
+            unidade: 2,
+            parte: 1,
+            titulo: 'Aula 2',
+            dataPlanejada: hoje,
+            prioridade: 'media',
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal' },
+      }),
+    );
+
+    render(<App />);
+
+    // Abre PainelObjetivo e aciona Encadear em sequência
+    fireEvent.click(screen.getByRole('button', { name: /Curso React/i }));
+    const painelObj = screen.getByRole('complementary', {
+      name: /Detalhes do objetivo/i,
+    });
+    await user.click(
+      within(painelObj).getByRole('button', { name: /Encadear em sequência/i }),
+    );
+    await user.click(
+      within(painelObj).getByRole('button', {
+        name: /Fechar painel do objetivo/i,
+      }),
+    );
+
+    // Nó de Aula 2 exibe selo de bloqueio no Mapa
+    const noAula2 = screen.getByRole('button', { name: /Aula 2/i });
+    expect(within(noAula2).getByText(/Bloqueada por: Aula 1/i)).toBeTruthy();
+
+    // PainelTarefa de Aula 2 desabilita Concluir tarefa
+    fireEvent.click(noAula2);
+    const painelAula2 = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    expect(
+      (
+        within(painelAula2).getByRole('button', {
+          name: /Concluir tarefa/i,
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+
+    // Concluir Aula 1 destrava Aula 2 no Mapa e no PainelTarefa
+    fireEvent.click(screen.getByRole('button', { name: /^Aula 1\b/i }));
+    const painelAula1 = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    await user.click(
+      within(painelAula1).getByRole('button', { name: /Concluir tarefa/i }),
+    );
+
+    const noAula2Liberada = screen.getByRole('button', { name: /Aula 2/i });
+    expect(within(noAula2Liberada).queryByText(/Bloqueada/i)).toBeNull();
+    fireEvent.click(noAula2Liberada);
+    const painelAula2Liberada = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    expect(
+      (
+        within(painelAula2Liberada).getByRole('button', {
+          name: /Concluir tarefa/i,
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false);
+  });
 });

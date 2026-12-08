@@ -62,10 +62,8 @@ import { PainelLateral } from './PainelLateral';
 import { SeletorDirecaoMapa } from './SeletorDirecaoMapa';
 import { SeletorIconeObjetivo } from './SeletorIconeObjetivo';
 import { SeletorPrioridade } from './SeletorPrioridade';
-import {
-  formatarTextoBloqueadores,
-  SeloBloqueio,
-} from './SeloBloqueio';
+import { formatarTextoBloqueadores } from './formatadoresDependencias';
+import { SeloBloqueio } from './SeloBloqueio';
 
 export interface DadosEdicaoObjetivo {
   readonly titulo: string;

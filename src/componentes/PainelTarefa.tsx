@@ -46,10 +46,8 @@ import { mensagemLimiteAoAgendarTarefa } from './mensagensLimiteDiario';
 import { PainelLateral } from './PainelLateral';
 import { SeletorIconeObjetivo } from './SeletorIconeObjetivo';
 import { SeletorPrioridade } from './SeletorPrioridade';
-import {
-  formatarTextoBloqueadores,
-  SeloBloqueio,
-} from './SeloBloqueio';
+import { formatarTextoBloqueadores } from './formatadoresDependencias';
+import { SeloBloqueio } from './SeloBloqueio';
 import { SeloPrioridade } from './SeloPrioridade';
 
 interface PainelTarefaProps {

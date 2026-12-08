@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import {
   construirElementosMapa,
+  extrairDependenciaDaAresta,
   extrairFilhoIdDaArestaHierarquia,
   extrairTarefaIdDaAresta,
   interpretarConexaoHierarquia,
@@ -138,6 +139,12 @@ function CanvasMapa() {
     alternarRecolhimentoObjetivo,
     expandirObjetivosNoMapa,
     distribuirObjetivo,
+    adicionarBloqueioTarefa,
+    removerBloqueioTarefa,
+    adicionarBloqueioObjetivo,
+    removerBloqueioObjetivo,
+    encadearTarefasDoObjetivo,
+    limparEncadeamentoDoObjetivo,
     salvarReflexaoConquista,
     dispensarAvisoTarefa,
     dispensarMarco,
@@ -410,7 +417,7 @@ function CanvasMapa() {
           if (arestaSelecionadaId) {
             const chavesOcultasSet = new Set(chavesRecemOcultas);
             const partes = arestaSelecionadaId
-              .replace(/^aresta:/, '')
+              .replace(/^(?:aresta|dep):/, '')
               .split('->');
             if (partes.some((chave) => chavesOcultasSet.has(chave))) {
               dispatchUi({
@@ -671,6 +678,22 @@ function CanvasMapa() {
   const aoExcluirArestas = useCallback<OnEdgesDelete<Edge>>(
     (arestas) => {
       for (const aresta of arestas) {
+        const dependencia = extrairDependenciaDaAresta(aresta);
+        if (dependencia) {
+          if (dependencia.tipo === 'tarefa') {
+            removerBloqueioTarefa(
+              dependencia.dependenteId,
+              dependencia.preRequisitoId,
+            );
+          } else {
+            removerBloqueioObjetivo(
+              dependencia.dependenteId,
+              dependencia.preRequisitoId,
+            );
+          }
+          continue;
+        }
+
         const tarefaId = extrairTarefaIdDaAresta(aresta);
         if (tarefaId) {
           const resultado = desconectarTarefaDoObjetivo(tarefaId);
@@ -693,7 +716,12 @@ function CanvasMapa() {
       dispatchUi({ type: 'DEFINIR_ARESTA_SELECIONADA', arestaId: null });
       dispatchUi({ type: 'DEFINIR_ERRO_CONEXAO', erro: null });
     },
-    [desconectarTarefaDoObjetivo, definirPaiObjetivo],
+    [
+      desconectarTarefaDoObjetivo,
+      definirPaiObjetivo,
+      removerBloqueioObjetivo,
+      removerBloqueioTarefa,
+    ],
   );
 
   const aoDesligarArestaSelecionada = useCallback(() => {
@@ -1130,6 +1158,7 @@ function CanvasMapa() {
             key={dadosObjetivoSelecionado.objetivo.id}
             objetivo={dadosObjetivoSelecionado.objetivo}
             objetivos={estado.objetivos}
+            tarefas={estado.tarefas}
             progresso={dadosObjetivoSelecionado.progresso}
             ritmo={dadosObjetivoSelecionado.ritmo}
             temPendentesProprias={dadosObjetivoSelecionado.temPendentes}
@@ -1154,6 +1183,10 @@ function CanvasMapa() {
             aoDistribuir={aoDistribuirNoPainel}
             aoOrganizarTarefas={aoOrganizarObjetivoNoMapa}
             aoAlternarRecolhimento={aoAlternarRecolhimento}
+            aoAdicionarBloqueio={adicionarBloqueioObjetivo}
+            aoRemoverBloqueio={removerBloqueioObjetivo}
+            aoEncadearTarefas={encadearTarefasDoObjetivo}
+            aoLimparEncadeamento={limparEncadeamentoDoObjetivo}
             aoPausar={pausarObjetivo}
             aoRetomar={retomarObjetivo}
             aoConcluir={concluirObjetivo}
@@ -1178,6 +1211,8 @@ function CanvasMapa() {
             aoAlterarPrioridade={definirPrioridadeTarefa}
             aoConectar={conectarTarefaAoObjetivo}
             aoDesconectar={desconectarTarefaDoObjetivo}
+            aoAdicionarBloqueio={adicionarBloqueioTarefa}
+            aoRemoverBloqueio={removerBloqueioTarefa}
             aoConcluir={concluirTarefa}
             aoReabrir={reabrirTarefa}
             aoExcluir={aoExcluirTarefaIndividual}
