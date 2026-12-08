@@ -6,10 +6,10 @@ labels: needs-triage
 ---
 
 ## O que construir
-<!-- Comportamento de ponta a ponta, visto pelo usuário. Não liste camadas (schema, API, tela): descreva o que a pessoa consegue fazer. -->
+<!-- Comportamento de ponta a ponta, visto pelo usuário. Descreva o que a pessoa consegue fazer em desktop e mobile (380px). -->
 
 ## Critérios de aceite
-<!-- Condições específicas e verificáveis. Prefira exemplos de resposta conhecida (ex.: 24 blocos em 12 dias = 2 por dia). -->
+<!-- Condições específicas e verificáveis. Prefira exemplos de resposta conhecida (ex.: 24 tarefas em 12 dias = 2 por dia). -->
 - [ ] 
 - [ ] 
 
@@ -21,9 +21,9 @@ labels: needs-triage
 
 ## Contexto para quem implementar (IA ou eu)
 <!-- A issue precisa se bastar: o agente só vê a issue e o repositório. -->
-- Leia `AGENTS.md` e as seções 3, 5, 6 e 11 do `PLANNING.md`
-- Seções do `PLANNING.md` ou do spec relevantes para este ticket:
-- Arquivos que provavelmente mudam:
+- Leia `AGENTS.md`, `docs/DESIGN.md` (se houver mudança de UI) e os ponteiros aplicáveis em `docs/agents/`
+- Referência do spec (`#1`) ou issue pai relevante:
+- Arquivos ou telas que provavelmente mudam:
 
 ## Fora do escopo
 <!-- O que NÃO fazer neste ticket -->

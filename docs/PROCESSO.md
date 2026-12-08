@@ -4,6 +4,8 @@ Como o trabalho flui no GitHub, e como a IA entra nele sem tirar o controle do P
 
 Lema da atividade: **a IA propõe, o Pedro decide.**
 
+> **Nota (contrato operacional ativo):** este documento preserva o histórico do fluxo adotado no workshop. As regras vivas de desenvolvimento, orquestração de agentes, validação pré-PR e rotina de entrega/Diário estão centralizadas em [`AGENTS.md`](../AGENTS.md), [`docs/agents/`](./agents/) e [`.agents/skills/validacao-pre-pr/SKILL.md`](../.agents/skills/validacao-pre-pr/SKILL.md).
+
 ---
 
 ## 1. Visão geral
