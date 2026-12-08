@@ -359,14 +359,14 @@ export function Semana() {
                     }
                     onDragLeave={(evento) => aoSairDaColuna(evento, coluna.data)}
                     onDrop={(evento) => aoSoltarNaColuna(evento, coluna.data)}
-                    className={`flex min-w-0 flex-col overflow-hidden rounded-card border transition-colors ${
+                    className={`flex min-w-0 flex-col overflow-hidden rounded-card border border-t-2 transition-colors ${
                       bloqueadoAoSoltar
-                        ? 'border-late-border bg-late-bg/35'
+                        ? 'border-late-border border-t-late-icon bg-late-bg/35'
                         : alvoDeArraste
-                          ? 'border-focus bg-focus-halo/15 shadow-[0_0_0_3px_var(--focus-halo)]'
+                          ? 'border-focus border-t-focus bg-focus-halo/15 shadow-[0_0_0_3px_var(--focus-halo)]'
                           : coluna.ehHoje
-                            ? 'border-focus/55 border-t-2 border-t-focus bg-fill-subtle/45'
-                            : 'border-[length:var(--hairline)] border-border bg-fill-subtle/35'
+                            ? 'border-focus/55 border-t-focus bg-fill-subtle/45'
+                            : 'border-border border-t-border bg-fill-subtle/35'
                     }`}
                   >
                     <header
@@ -374,7 +374,7 @@ export function Semana() {
                         coluna.ehHoje ? 'bg-focus-halo/20' : 'bg-surface/70'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-h-6 items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-1.5">
                           <h3 className="truncate text-sm font-semibold tracking-[-0.015em] text-text tabular-nums">
                             {coluna.rotuloCurto} {coluna.dataCurta}
@@ -412,7 +412,7 @@ export function Semana() {
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex h-4 items-center gap-2">
                         <div
                           className="h-1 flex-1 overflow-hidden rounded-pill bg-border/80"
                           aria-hidden="true"
@@ -427,7 +427,7 @@ export function Semana() {
                           />
                         </div>
                         {feitasNoDia > 0 && (
-                          <span className="shrink-0 text-[11px] font-medium text-done-text tabular-nums">
+                          <span className="shrink-0 text-[11px] leading-4 font-medium text-done-text tabular-nums">
                             {feitasNoDia}/{coluna.tarefas.length} feita
                             {feitasNoDia === 1 ? '' : 's'}
                           </span>
@@ -457,14 +457,14 @@ export function Semana() {
                               tarefa.id === tarefaSelecionadaId;
 
                             const estiloCartao = selecionada
-                              ? 'border-focus bg-surface shadow-[0_0_0_3px_var(--focus-halo)]'
+                              ? 'border-focus border-l-focus bg-surface shadow-[0_0_0_3px_var(--focus-halo)]'
                               : feita
-                                ? 'border-done-border/75 border-l-[3px] border-l-done-icon bg-done-bg/45'
+                                ? 'border-done-border/75 border-l-done-icon bg-done-bg/45'
                                 : atrasada
-                                  ? 'border-late-border/80 border-l-[3px] border-l-late-icon bg-late-bg/40'
+                                  ? 'border-late-border/80 border-l-late-icon bg-late-bg/40'
                                   : altaPrioridade
-                                    ? 'border-priority-border/80 border-l-[3px] border-l-priority-icon bg-priority-bg/35'
-                                    : 'border-[length:var(--hairline)] border-border bg-surface hover:border-text-3';
+                                    ? 'border-priority-border/80 border-l-priority-icon bg-priority-bg/35'
+                                    : 'border-border border-l-border bg-surface hover:border-text-3';
 
                             return (
                               <li
@@ -474,13 +474,13 @@ export function Semana() {
                                   aoIniciarArraste(evento, tarefa.id)
                                 }
                                 onDragEnd={aoTerminarArraste}
-                                className={`flex flex-col gap-2 rounded-row border p-2.5 shadow-xs transition-all ${
+                                className={`flex flex-col gap-2 rounded-row border border-l-[3px] p-2.5 shadow-xs transition-all ${
                                   tarefaArrastadaId === tarefa.id
                                     ? 'opacity-55'
                                     : ''
                                 } ${estiloCartao}`}
                               >
-                                <div className="flex items-start gap-1">
+                                <div className="flex items-center gap-1">
                                   <button
                                     type="button"
                                     onClick={() =>
