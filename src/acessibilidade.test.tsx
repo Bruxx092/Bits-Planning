@@ -408,4 +408,30 @@ describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
     await user.click(within(nav).getByRole('link', { name: /Ajustes/i }));
     verificarAcessibilidadeControles(container);
   });
+
+  it('garante alvos >= 44px, nomes acessíveis e contenção contra overflow no guia Como usar e na faixa de modo exemplo (#62)', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const header = screen.getByRole('banner');
+    const botaoBarra = within(header).getByRole('button', {
+      name: /Como usar/i,
+    });
+    expect(temAlvoMinimo44px(botaoBarra)).toBe(true);
+
+    await user.click(botaoBarra);
+    const painel = screen.getByRole('complementary', { name: /Como usar/i });
+    expect(painel.querySelector('.overflow-x-hidden')).not.toBeNull();
+
+    const botaoExplorar = within(painel).getByRole('button', {
+      name: /Explorar mapa de exemplo/i,
+    });
+    expect(temAlvoMinimo44px(botaoExplorar)).toBe(true);
+
+    await user.click(botaoExplorar);
+    const faixa = screen.getByRole('region', { name: /Modo exemplo/i });
+    for (const botao of within(faixa).getAllByRole('button')) {
+      expect(temAlvoMinimo44px(botao)).toBe(true);
+    }
+  });
 });

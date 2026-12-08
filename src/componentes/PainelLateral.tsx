@@ -10,19 +10,29 @@ import {
 import { X } from 'lucide-react';
 
 const FecharPainelContext = createContext<(() => void) | null>(null);
+const pilhaPaineisAbertos: symbol[] = [];
 
 export interface BotaoFecharPainelProps {
   readonly className?: string;
+  readonly onClick?: () => void;
   readonly children: ReactNode;
 }
 
 export function BotaoFecharPainel({
   className,
+  onClick,
   children,
 }: BotaoFecharPainelProps) {
   const fechar = useContext(FecharPainelContext);
   return (
-    <button type="button" onClick={fechar ?? undefined} className={className}>
+    <button
+      type="button"
+      onClick={() => {
+        onClick?.();
+        fechar?.();
+      }}
+      className={className}
+    >
       {children}
     </button>
   );
@@ -75,8 +85,14 @@ export function PainelLateral({
   }, [aoFechar]);
 
   useEffect(() => {
+    const idPainel = Symbol('PainelLateral');
+    pilhaPaineisAbertos.push(idPainel);
+
     function aoTeclar(evento: KeyboardEvent) {
       if (evento.key !== 'Escape') {
+        return;
+      }
+      if (pilhaPaineisAbertos[pilhaPaineisAbertos.length - 1] !== idPainel) {
         return;
       }
       evento.preventDefault();
@@ -88,8 +104,13 @@ export function PainelLateral({
     }
 
     window.addEventListener('keydown', aoTeclar, { capture: true });
-    return () =>
+    return () => {
       window.removeEventListener('keydown', aoTeclar, { capture: true });
+      const indice = pilhaPaineisAbertos.lastIndexOf(idPainel);
+      if (indice >= 0) {
+        pilhaPaineisAbertos.splice(indice, 1);
+      }
+    };
   }, [fecharPainel, aoPressionarEscape]);
 
   return (

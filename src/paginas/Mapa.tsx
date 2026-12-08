@@ -21,6 +21,7 @@ import {
   type OnNodesChange,
 } from '@xyflow/react';
 import {
+  BookOpen,
   CheckSquare,
   LayoutGrid,
   ListOrdered,
@@ -105,7 +106,11 @@ function ehCampoEditavel(alvo: EventTarget | null): boolean {
   );
 }
 
-function CanvasMapa() {
+interface MapaProps {
+  readonly aoAbrirComoUsar?: () => void;
+}
+
+function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
   const {
     estado,
     feedback,
@@ -1173,14 +1178,26 @@ function CanvasMapa() {
               <p className="mt-1.5 text-sm text-text-2">
                 Nenhum objetivo ainda. Crie o primeiro no Mapa.
               </p>
-              <button
-                type="button"
-                onClick={abrirFormulario}
-                className="mt-5 inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill bg-btn-primary-bg px-5 text-sm font-medium text-btn-primary-text transition-opacity hover:opacity-90"
-              >
-                <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
-                Criar primeiro objetivo
-              </button>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={abrirFormulario}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill bg-btn-primary-bg px-5 text-sm font-medium text-btn-primary-text transition-opacity hover:opacity-90"
+                >
+                  <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+                  Criar primeiro objetivo
+                </button>
+                {aoAbrirComoUsar && (
+                  <button
+                    type="button"
+                    onClick={aoAbrirComoUsar}
+                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
+                  >
+                    <BookOpen size={16} strokeWidth={1.5} aria-hidden="true" />
+                    Como usar
+                  </button>
+                )}
+              </div>
             </section>
           </div>
         )}
@@ -1304,10 +1321,10 @@ function CanvasMapa() {
   );
 }
 
-export function Mapa() {
+export function Mapa({ aoAbrirComoUsar }: MapaProps = {}) {
   return (
     <ReactFlowProvider>
-      <CanvasMapa />
+      <CanvasMapa aoAbrirComoUsar={aoAbrirComoUsar} />
     </ReactFlowProvider>
   );
 }
