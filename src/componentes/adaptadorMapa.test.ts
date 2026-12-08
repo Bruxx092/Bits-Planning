@@ -875,8 +875,10 @@ describe('dependências no adaptador do Mapa (#57)', () => {
     );
     expect(arestaDepTarefa).toBeDefined();
     expect(arestaDepTarefa?.style?.strokeDasharray).toBeTruthy();
+    expect(arestaDepTarefa?.zIndex).toBe(1);
     expect(arestaDepObj).toBeDefined();
     expect(arestaDepObj?.style?.strokeDasharray).toBeTruthy();
+    expect(arestaDepObj?.zIndex).toBe(1);
 
     // Aresta de dependência entre objetivos NÃO pode ser confundida com aresta de hierarquia
     expect(extrairFilhoIdDaArestaHierarquia(arestaDepObj!)).toBeNull();

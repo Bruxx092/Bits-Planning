@@ -147,6 +147,54 @@ describe('obterBloqueadoresObjetivo e obterBloqueadoresTarefa', () => {
     expect(obterBloqueadoresTarefa('B', [obj], [tAFeita, tB])).toEqual([]);
   });
 
+  it('desambigua o título do bloqueador com o nome do objetivo ou Solta quando há tarefas com o mesmo título', () => {
+    const objL = criarObjetivo('obj-l', 'L');
+    const objTeste6 = criarObjetivo('obj-t6', 'Teste 6');
+    const tarefa9DeL = criarTarefa('t-l-9', 'Tarefa 9', {
+      objetivoId: 'obj-l',
+      status: 'feita',
+    });
+    const tarefa9DeTeste6 = criarTarefa('t-t6-9', 'Tarefa 9', {
+      objetivoId: 'obj-t6',
+      status: 'pendente',
+    });
+    const tarefaSoltaHom = criarTarefa('t-solta-1', 'Revisar', {
+      objetivoId: null,
+      status: 'pendente',
+    });
+    const tarefaObjHom = criarTarefa('t-obj-1', 'Revisar', {
+      objetivoId: 'obj-l',
+      status: 'feita',
+    });
+    const tarefa10 = criarTarefa('t-10', 'Tarefa 10', {
+      objetivoId: null,
+      bloqueadaPorIds: ['t-t6-9', 't-solta-1'],
+    });
+
+    const bloqueadores = obterBloqueadoresTarefa(
+      't-10',
+      [objL, objTeste6],
+      [tarefa9DeL, tarefa9DeTeste6, tarefaSoltaHom, tarefaObjHom, tarefa10],
+    );
+
+    expect(bloqueadores).toEqual([
+      {
+        tipo: 'tarefa',
+        id: 't-t6-9',
+        titulo: 'Tarefa 9 (Teste 6)',
+        origem: 'direto',
+        origemTitulo: 'Teste 6',
+      },
+      {
+        tipo: 'tarefa',
+        id: 't-solta-1',
+        titulo: 'Revisar (Solta)',
+        origem: 'direto',
+        origemTitulo: 'Solta',
+      },
+    ]);
+  });
+
   it('bloqueia objetivo e suas tarefas quando objetivo pré-requisito (direto ou de meta ancestral) não está concluído', () => {
     const objA = criarObjetivo('A', 'Fundamentos', { status: 'ativo' });
     const metaM = criarObjetivo('M', 'Fase 2', {

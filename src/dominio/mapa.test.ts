@@ -80,7 +80,7 @@ describe('organizarPorDia', () => {
       [chaveNoObjetivo('A')]: { x: 0, y: 0 },
       [chaveNoTarefa('a1')]: { x: 320, y: 49 },
       [chaveNoTarefa('a2')]: { x: 320, y: 139 },
-      [chaveNoTarefa('a3')]: { x: 540, y: 94 },
+      [chaveNoTarefa('a3')]: { x: 564, y: 94 },
       [chaveNoObjetivo('B')]: { x: 0, y: 320 },
       [chaveNoTarefa('b1')]: { x: 320, y: 414 },
     });
@@ -99,8 +99,8 @@ describe('organizarPorDia', () => {
     const posicoes = organizarPorDia({ objetivos, tarefas });
 
     expect(posicoes['tar:dia-24']).toEqual({ x: 320, y: 94 });
-    expect(posicoes['tar:dia-25']).toEqual({ x: 540, y: 94 });
-    expect(posicoes['tar:sem-data']).toEqual({ x: 760, y: 94 });
+    expect(posicoes['tar:dia-25']).toEqual({ x: 564, y: 94 });
+    expect(posicoes['tar:sem-data']).toEqual({ x: 808, y: 94 });
   });
 
   it('reserva altura mínima do card para objetivo sem tarefas e posiciona tarefas soltas em faixa própria no fim', () => {
@@ -148,7 +148,7 @@ describe('organizarPorDia', () => {
     expect(posicoes[chaveNoObjetivo('A')]).toEqual({ x: 0, y: 0 });
     expect(posicoes[chaveNoTarefa('a1')]).toEqual({ x: 320, y: 49 });
     expect(posicoes[chaveNoTarefa('a2')]).toEqual({ x: 320, y: 139 });
-    expect(posicoes[chaveNoTarefa('a3')]).toEqual({ x: 540, y: 94 });
+    expect(posicoes[chaveNoTarefa('a3')]).toEqual({ x: 564, y: 94 });
     expect(posicoes[chaveNoObjetivo('B')]).toEqual({ x: 0, y: 320 });
     expect(posicoes[chaveNoTarefa('b1')]).toEqual({ x: 320, y: 414 });
   });
@@ -380,14 +380,14 @@ describe('desconectarTarefas (em lote)', () => {
     expect(ultimas.get('A')).toBe('t3');
     expect(ultimas.has('L')).toBe(false);
 
-    // Nova tarefa em A vai exatamente +220 à direita da t3 (540, 94) -> (760, 94)
+    // Nova tarefa em A vai exatamente +244 à direita da t3 (564, 94) -> (808, 94)
     expect(
       calcularPosicaoNovaTarefaNoObjetivo('A', {
         objetivos: [objetivoA, objetivoLivre],
         tarefas,
         posicoes: {},
       }),
-    ).toEqual({ x: 760, y: 94 });
+    ).toEqual({ x: 808, y: 94 });
 
     // Respeita posição customizada se t2 foi arrastada para a direita de t3
     const posicoesCustom = {
@@ -407,7 +407,7 @@ describe('desconectarTarefas (em lote)', () => {
         tarefas,
         posicoes: posicoesCustom,
       }),
-    ).toEqual({ x: 1120, y: 120 });
+    ).toEqual({ x: 1144, y: 120 });
 
     // Objetivo sem tarefas posiciona a primeira tarefa +320 à direita do próprio objetivo
     expect(
@@ -452,7 +452,7 @@ describe('organizarTarefasDoObjetivo', () => {
       'obj:A': { x: 100, y: 200 },
       'tar:a1': { x: 420, y: 249 },
       'tar:a2': { x: 420, y: 339 },
-      'tar:a3': { x: 640, y: 294 },
+      'tar:a3': { x: 664, y: 294 },
       'obj:B': { x: 500, y: 600 },
       'tar:b1': { x: 820, y: 650 },
       'tar:solta': { x: -120, y: 45 },
@@ -472,7 +472,7 @@ describe('organizarTarefasDoObjetivo', () => {
     const base = { 'obj:A': { x: 100, y: 200 } };
 
     // Centro X do objetivo = 100 + 130 = 230
-    // 2 itens na linha: x = 22 (centro 120) e x = 242 (centro 340) -> média 230
+    // 2 itens na linha: x = 10 (centro 108) e x = 254 (centro 352) -> média 230
     // 1 item na linha: x = 132 (centro 230)
     const abaixo = organizarTarefasDoObjetivo({
       objetivoId: 'A',
@@ -483,8 +483,8 @@ describe('organizarTarefasDoObjetivo', () => {
     });
     expect(abaixo).toEqual({
       'obj:A': { x: 100, y: 200 },
-      'tar:a1': { x: 22, y: 520 },
-      'tar:a2': { x: 242, y: 520 },
+      'tar:a1': { x: 10, y: 520 },
+      'tar:a2': { x: 254, y: 520 },
       'tar:a3': { x: 132, y: 610 },
       'tar:sem-data': { x: 132, y: 700 },
     });
@@ -500,8 +500,8 @@ describe('organizarTarefasDoObjetivo', () => {
       'obj:A': { x: 100, y: 200 },
       'tar:a1': { x: -160, y: 249 },
       'tar:a2': { x: -160, y: 339 },
-      'tar:a3': { x: -380, y: 294 },
-      'tar:sem-data': { x: -600, y: 294 },
+      'tar:a3': { x: -404, y: 294 },
+      'tar:sem-data': { x: -648, y: 294 },
     });
 
     const acima = organizarTarefasDoObjetivo({
@@ -513,8 +513,8 @@ describe('organizarTarefasDoObjetivo', () => {
     });
     expect(acima).toEqual({
       'obj:A': { x: 100, y: 200 },
-      'tar:a1': { x: 22, y: 68 },
-      'tar:a2': { x: 242, y: 68 },
+      'tar:a1': { x: 10, y: 68 },
+      'tar:a2': { x: 254, y: 68 },
       'tar:a3': { x: 132, y: -22 },
       'tar:sem-data': { x: 132, y: -112 },
     });
@@ -530,9 +530,9 @@ describe('organizarTarefasDoObjetivo', () => {
     expect(grade).toEqual({
       'obj:A': { x: 100, y: 200 },
       'tar:a1': { x: 420, y: 249 },
-      'tar:a2': { x: 640, y: 249 },
+      'tar:a2': { x: 664, y: 249 },
       'tar:a3': { x: 420, y: 339 },
-      'tar:sem-data': { x: 640, y: 339 },
+      'tar:sem-data': { x: 664, y: 339 },
     });
   });
 
@@ -550,13 +550,13 @@ describe('organizarTarefasDoObjetivo', () => {
     });
 
     // 6 tarefas -> 2 linhas balanceadas de 3 tarefas centralizadas sob x=0 (centro 130):
-    // x = -188, 32, 252
-    expect(posicoes['tar:t1']).toEqual({ x: -188, y: 320 });
+    // x = -212, 32, 276
+    expect(posicoes['tar:t1']).toEqual({ x: -212, y: 320 });
     expect(posicoes['tar:t2']).toEqual({ x: 32, y: 320 });
-    expect(posicoes['tar:t3']).toEqual({ x: 252, y: 320 });
-    expect(posicoes['tar:t4']).toEqual({ x: -188, y: 410 });
+    expect(posicoes['tar:t3']).toEqual({ x: 276, y: 320 });
+    expect(posicoes['tar:t4']).toEqual({ x: -212, y: 410 });
     expect(posicoes['tar:t5']).toEqual({ x: 32, y: 410 });
-    expect(posicoes['tar:t6']).toEqual({ x: 252, y: 410 });
+    expect(posicoes['tar:t6']).toEqual({ x: 276, y: 410 });
   });
 
   it('organizarPorDia respeita direcoes por objetivo mantendo hierarquia sem sobreposicao', () => {
@@ -614,9 +614,9 @@ describe('organizarTarefasDoObjetivo', () => {
     // B fica abaixo do card de A (222 + 320 = 542) com grade 2x2 centralizada
     expect(posicoes['obj:B']).toEqual({ x: 0, y: 542 });
     expect(posicoes['tar:b1']).toEqual({ x: 320, y: 591 });
-    expect(posicoes['tar:b2']).toEqual({ x: 540, y: 591 });
+    expect(posicoes['tar:b2']).toEqual({ x: 564, y: 591 });
     expect(posicoes['tar:b3']).toEqual({ x: 320, y: 681 });
-    expect(posicoes['tar:b4']).toEqual({ x: 540, y: 681 });
+    expect(posicoes['tar:b4']).toEqual({ x: 564, y: 681 });
 
     const preservado = organizarTarefasDoObjetivo({
       objetivoId: 'nao-existe',
@@ -804,8 +804,8 @@ describe('organizarSelecaoNoMapa', () => {
     // Apenas a1 e a2 vão simetricamente abaixo de A; a3 e solta não se movem
     expect(resultado).toEqual({
       'obj:A': { x: 100, y: 200 },
-      'tar:a1': { x: 22, y: 520 },
-      'tar:a2': { x: 242, y: 520 },
+      'tar:a1': { x: 10, y: 520 },
+      'tar:a2': { x: 254, y: 520 },
       'tar:a3': { x: 700, y: 50 },
       'tar:solta': { x: -300, y: 400 },
     });
@@ -828,8 +828,8 @@ describe('organizarSelecaoNoMapa', () => {
     };
 
     // Centro do grupo selecionado: x = 300, y = 200
-    // Grade 2x2: largura = 220 (entre origens), altura = 90 (entre origens)
-    // x = 190, 410 | y = 155, 245
+    // Grade 2x2: largura = 244 (entre origens), altura = 90 (entre origens)
+    // x = 178, 422 | y = 155, 245
     const resultado = organizarSelecaoNoMapa({
       chavesSelecionadas: ['tar:s1', 'tar:s2', 'tar:s3', 'tar:s4'],
       objetivos: [],
@@ -839,10 +839,10 @@ describe('organizarSelecaoNoMapa', () => {
     });
 
     expect(resultado).toEqual({
-      'tar:s1': { x: 190, y: 155 },
-      'tar:s2': { x: 410, y: 155 },
-      'tar:s3': { x: 190, y: 245 },
-      'tar:s4': { x: 410, y: 245 },
+      'tar:s1': { x: 178, y: 155 },
+      'tar:s2': { x: 422, y: 155 },
+      'tar:s3': { x: 178, y: 245 },
+      'tar:s4': { x: 422, y: 245 },
       'tar:outra': { x: -400, y: -200 },
     });
   });

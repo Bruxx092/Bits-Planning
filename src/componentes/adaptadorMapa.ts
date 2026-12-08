@@ -834,6 +834,7 @@ export function construirElementosMapa({
         target: chaveDestino,
         targetHandle,
         selected: selecionadaAresta,
+        zIndex: 1,
         interactionWidth: 20,
         markerEnd: {
           type: MarkerType.ArrowClosed,
@@ -884,6 +885,7 @@ export function construirElementosMapa({
         target: chaveDestino,
         targetHandle,
         selected: selecionadaAresta,
+        zIndex: 1,
         interactionWidth: 20,
         markerEnd: {
           type: MarkerType.ArrowClosed,

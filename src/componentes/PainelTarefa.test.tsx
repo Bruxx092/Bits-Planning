@@ -561,4 +561,73 @@ describe('PainelTarefa (T26)', () => {
     );
     expect(aoRemoverBloqueio).toHaveBeenCalledWith('t-2', 't-1');
   });
+
+  it('mostra objetivo de origem na lista de pré-requisitos, agrupa seletor por objetivo e permite focar pré-requisito (#57)', async () => {
+    const user = userEvent.setup();
+    const objA = criarObjetivo('obj-a', 'Objetivo A');
+    const objB = criarObjetivo('obj-b', 'Objetivo B');
+    const tPreReq = criarTarefa({
+      id: 't-b-9',
+      objetivoId: 'obj-b',
+      titulo: 'Tarefa 9',
+      status: 'pendente',
+    });
+    const tMesmoObj = criarTarefa({
+      id: 't-a-9',
+      objetivoId: 'obj-a',
+      titulo: 'Tarefa 9',
+      status: 'feita',
+    });
+    const tAtual = criarTarefa({
+      id: 't-a-10',
+      objetivoId: 'obj-a',
+      titulo: 'Tarefa 10',
+      bloqueadaPorIds: ['t-b-9'],
+      status: 'pendente',
+    });
+    const tSolta = criarTarefa({
+      id: 't-solta',
+      objetivoId: null,
+      titulo: 'Avulsa',
+      status: 'pendente',
+    });
+    const aoFocarTarefa = vi.fn();
+
+    render(
+      <PainelTarefa
+        tarefa={tAtual}
+        objetivo={objA}
+        objetivos={[objA, objB]}
+        tarefas={[tPreReq, tMesmoObj, tAtual, tSolta]}
+        aoAdicionarBloqueio={vi.fn().mockReturnValue({ ok: true as const })}
+        aoRemoverBloqueio={vi.fn()}
+        aoFocarTarefa={aoFocarTarefa}
+        aoConcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    // Exibe origem do pré-requisito e texto desambiguado
+    expect(
+      screen.getByText(/Objetivo B · Pendente \(bloqueando\)/i),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/Bloqueada por: Tarefa 9 \(Objetivo B\)/i),
+    ).toBeTruthy();
+
+    // Agrupa opções do seletor por objetivo (mesmo objetivo primeiro, soltas por último)
+    const selectPreReq = screen.getByLabelText(
+      /Adicionar pré-requisito/i,
+    ) as HTMLSelectElement;
+    const grupos = Array.from(selectPreReq.querySelectorAll('optgroup')).map(
+      (g) => g.label,
+    );
+    expect(grupos).toEqual(['Objetivo A (este objetivo)', 'Tarefas soltas']);
+
+    // Clicar no pré-requisito dispara foco na tarefa bloqueadora
+    await user.click(
+      screen.getByRole('button', { name: /Ir para pré-requisito Tarefa 9/i }),
+    );
+    expect(aoFocarTarefa).toHaveBeenCalledWith('t-b-9');
+  });
 });

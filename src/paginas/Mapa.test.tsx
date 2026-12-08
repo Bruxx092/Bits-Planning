@@ -2178,7 +2178,7 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
       ).value,
     ).toBe('obj-a');
 
-    // Confere posição salva logo à direita de t2 (540 + 220 = 760)
+    // Confere posição salva logo à direita de t2 (540 + 244 = 784)
     const salvoAposCriar = JSON.parse(
       window.localStorage.getItem(ambiente.storageKey) ?? '{}',
     );
@@ -2188,7 +2188,7 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     expect(novaTarefa).toBeDefined();
     expect(novaTarefa.objetivoId).toBe('obj-a');
     expect(salvoAposCriar.mapa.posicoes[`tar:${novaTarefa.id}`]).toEqual({
-      x: 760,
+      x: 784,
       y: 0,
     });
 
@@ -2399,8 +2399,8 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     expect(salvoAbaixo.edges).toBeUndefined();
     expect(salvoAbaixo.mapa.direcoes).toEqual({ 'obj-a': 'abaixo' });
     expect(salvoAbaixo.mapa.posicoes['obj:obj-a']).toEqual({ x: 120, y: 100 });
-    expect(salvoAbaixo.mapa.posicoes['tar:a1']).toEqual({ x: 42, y: 420 });
-    expect(salvoAbaixo.mapa.posicoes['tar:a2']).toEqual({ x: 262, y: 420 });
+    expect(salvoAbaixo.mapa.posicoes['tar:a1']).toEqual({ x: 30, y: 420 });
+    expect(salvoAbaixo.mapa.posicoes['tar:a2']).toEqual({ x: 274, y: 420 });
     expect(salvoAbaixo.mapa.posicoes['tar:a3']).toEqual({ x: 152, y: 510 });
     // Demais objetivos e tarefas soltas permanecem intactos
     expect(salvoAbaixo.mapa.posicoes['obj:obj-b']).toEqual({ x: 700, y: 400 });
@@ -2424,7 +2424,7 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     );
     expect(salvoGrade.mapa.direcoes).toEqual({ 'obj-a': 'grade' });
     expect(salvoGrade.mapa.posicoes['tar:a1']).toEqual({ x: 440, y: 149 });
-    expect(salvoGrade.mapa.posicoes['tar:a2']).toEqual({ x: 660, y: 149 });
+    expect(salvoGrade.mapa.posicoes['tar:a2']).toEqual({ x: 684, y: 149 });
     expect(salvoGrade.mapa.posicoes['tar:a3']).toEqual({ x: 440, y: 239 });
 
     // Recarregar preserva a direção escolhida no PainelObjetivo
@@ -3935,5 +3935,142 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(false);
+  });
+
+  it('desambigua bloqueador homônimo e expande objetivo recolhido ao clicar para ir ao pré-requisito (#57)', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-l',
+            titulo: 'L',
+            paiId: null,
+            bloqueadoPorIds: [],
+            prioridade: 'media',
+            recompensa: null,
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 9,
+            tarefasPorUnidade: 1,
+            prazo: dataDaquiADias(5),
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+          {
+            id: 'obj-t6',
+            titulo: 'Teste 6',
+            paiId: null,
+            bloqueadoPorIds: [],
+            prioridade: 'media',
+            recompensa: null,
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 9,
+            tarefasPorUnidade: 1,
+            prazo: dataDaquiADias(5),
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 't-l-9',
+            objetivoId: 'obj-l',
+            bloqueadaPorIds: [],
+            unidade: 9,
+            parte: 1,
+            titulo: 'Tarefa 9',
+            dataPlanejada: hoje,
+            prioridade: 'media',
+            link: null,
+            iconeDataUrl: null,
+            status: 'feita',
+            concluidaEm: '2026-12-08T10:00:00.000Z',
+          },
+          {
+            id: 't-t6-9',
+            objetivoId: 'obj-t6',
+            bloqueadaPorIds: [],
+            unidade: 9,
+            parte: 1,
+            titulo: 'Tarefa 9',
+            dataPlanejada: hoje,
+            prioridade: 'media',
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-10',
+            objetivoId: null,
+            bloqueadaPorIds: ['t-t6-9'],
+            unidade: null,
+            parte: 1,
+            titulo: 'Tarefa 10',
+            dataPlanejada: null,
+            prioridade: 'media',
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {}, recolhidos: ['obj-t6'] },
+        configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal' },
+      }),
+    );
+
+    render(<App />);
+
+    // Tarefa 10 mostra o objetivo do bloqueador homônimo no card do Mapa
+    const noTarefa10 = screen.getByRole('button', { name: /Tarefa 10/i });
+    expect(
+      within(noTarefa10).getByText(/Bloqueada por: Tarefa 9 \(Teste 6\)/i),
+    ).toBeTruthy();
+
+    // Abre PainelTarefa de Tarefa 10 e clica no pré-requisito oculto
+    fireEvent.click(noTarefa10);
+    const painel10 = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    expect(
+      within(painel10).getByText(/Teste 6 · Pendente \(bloqueando\)/i),
+    ).toBeTruthy();
+
+    await user.click(
+      within(painel10).getByRole('button', {
+        name: /Ir para pré-requisito Tarefa 9/i,
+      }),
+    );
+
+    // Expandiu Teste 6 e abriu PainelTarefa da Tarefa 9 de Teste 6; concluir destrava Tarefa 10
+    const painel9 = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    expect(within(painel9).getByText('Tarefa 9')).toBeTruthy();
+    expect(
+      (within(painel9).getByLabelText(/^Objetivo$/i) as HTMLSelectElement).value,
+    ).toBe('obj-t6');
+
+    await user.click(
+      within(painel9).getByRole('button', { name: /Concluir tarefa/i }),
+    );
+
+    const noTarefa10Liberada = screen.getByRole('button', {
+      name: /Tarefa 10/i,
+    });
+    expect(within(noTarefa10Liberada).queryByText(/Bloqueada/i)).toBeNull();
   });
 });

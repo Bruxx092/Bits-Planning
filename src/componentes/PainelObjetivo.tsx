@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
+  ArrowUpRight,
   CheckCircle2,
   ChevronDown,
   Circle,
@@ -108,6 +109,7 @@ interface PainelObjetivoProps {
     objetivoId: string,
     preRequisitoId: string,
   ) => void;
+  readonly aoFocarObjetivo?: (objetivoId: string) => void;
   readonly aoEncadearTarefas?: (objetivoId: string) => void;
   readonly aoLimparEncadeamento?: (objetivoId: string) => void;
   readonly aoPausar: (objetivoId: string) => void;
@@ -169,6 +171,7 @@ export function PainelObjetivo({
   aoAlternarRecolhimento,
   aoAdicionarBloqueio,
   aoRemoverBloqueio,
+  aoFocarObjetivo,
   aoEncadearTarefas,
   aoLimparEncadeamento,
   aoPausar,
@@ -807,23 +810,48 @@ export function PainelObjetivo({
                   <ul className="flex flex-col gap-1.5">
                     {preRequisitosDiretos.map((preReq) => {
                       const preReqConcluido = preReq.status === 'concluido';
+                      const textoStatus = preReqConcluido
+                        ? 'Concluído (liberado)'
+                        : preReq.status === 'pausado'
+                          ? 'Pausado (bloqueando)'
+                          : 'Ativo (bloqueando)';
                       return (
                         <li
                           key={preReq.id}
-                          className="flex items-center justify-between gap-2 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3 py-1.5 text-xs"
+                          className="flex items-center justify-between gap-1.5 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-2 py-1 text-xs"
                         >
-                          <div className="min-w-0 flex-1">
-                            <span className="block truncate font-medium text-text">
-                              {preReq.titulo}
-                            </span>
-                            <span className="text-text-2">
-                              {preReqConcluido
-                                ? 'Concluído (liberado)'
-                                : preReq.status === 'pausado'
-                                  ? 'Pausado (bloqueando)'
-                                  : 'Ativo (bloqueando)'}
-                            </span>
-                          </div>
+                          {aoFocarObjetivo ? (
+                            <button
+                              type="button"
+                              onClick={() => aoFocarObjetivo(preReq.id)}
+                              aria-label={`Ir para objetivo pré-requisito ${preReq.titulo}`}
+                              className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-row px-2 py-1 text-left transition-colors hover:bg-fill-subtle"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <span className="block truncate font-medium text-text">
+                                  {preReq.titulo}
+                                </span>
+                                <span className="block truncate text-text-2">
+                                  {textoStatus}
+                                </span>
+                              </div>
+                              <ArrowUpRight
+                                size={14}
+                                strokeWidth={1.5}
+                                className="shrink-0 text-text-2"
+                                aria-hidden="true"
+                              />
+                            </button>
+                          ) : (
+                            <div className="min-w-0 flex-1 px-1.5 py-1">
+                              <span className="block truncate font-medium text-text">
+                                {preReq.titulo}
+                              </span>
+                              <span className="block truncate text-text-2">
+                                {textoStatus}
+                              </span>
+                            </div>
+                          )}
                           {aoRemoverBloqueio && (
                             <button
                               type="button"
@@ -861,7 +889,7 @@ export function PainelObjetivo({
                     >
                       Adicionar objetivo pré-requisito
                     </label>
-                    <div className="flex flex-col gap-2 sm:flex-row">
+                    <div className="flex flex-col gap-2">
                       <select
                         id="painel-objetivo-pre-requisito"
                         value={preRequisitoValido}
@@ -871,7 +899,7 @@ export function PainelObjetivo({
                           setAvisoBloqueio(null);
                         }}
                         disabled={opcoesPreRequisito.length === 0}
-                        className="min-h-[44px] min-w-0 flex-1 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3 text-sm text-text disabled:opacity-50"
+                        className="min-h-[44px] w-full min-w-0 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3 text-sm text-text disabled:opacity-50"
                       >
                         <option value="">
                           {opcoesPreRequisito.length === 0
@@ -888,7 +916,7 @@ export function PainelObjetivo({
                         type="button"
                         disabled={preRequisitoValido.length === 0}
                         onClick={aoClicarAdicionarBloqueio}
-                        className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-50"
+                        className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <Plus size={15} strokeWidth={1.5} aria-hidden="true" />
                         Adicionar bloqueio

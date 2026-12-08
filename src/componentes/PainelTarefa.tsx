@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
+  ArrowUpRight,
   Calendar,
   Check,
   CheckCircle2,
@@ -87,6 +88,7 @@ interface PainelTarefaProps {
     tarefaId: string,
     preRequisitoId: string,
   ) => void;
+  readonly aoFocarTarefa?: (tarefaId: string) => void;
   readonly aoConcluir: (tarefaId: string) => void;
   readonly aoReabrir?: (tarefaId: string) => void;
   readonly aoExcluir?: (tarefaId: string) => void;
@@ -110,6 +112,7 @@ export function PainelTarefa({
   aoDesconectar,
   aoAdicionarBloqueio,
   aoRemoverBloqueio,
+  aoFocarTarefa,
   aoConcluir,
   aoReabrir,
   aoExcluir,
@@ -187,6 +190,59 @@ export function PainelTarefa({
   )
     ? preRequisitoSelecionadoId
     : '';
+  const gruposPreRequisito = (() => {
+    const grupos: Array<{
+      readonly chave: string;
+      readonly rotulo: string;
+      readonly itens: Tarefa[];
+    }> = [];
+    const porObjetivo = new Map<string, Tarefa[]>();
+    const soltas: Tarefa[] = [];
+
+    for (const candidata of opcoesPreRequisito) {
+      if (candidata.objetivoId !== null && objetivosPorId.has(candidata.objetivoId)) {
+        const lista = porObjetivo.get(candidata.objetivoId) ?? [];
+        lista.push(candidata);
+        porObjetivo.set(candidata.objetivoId, lista);
+      } else {
+        soltas.push(candidata);
+      }
+    }
+
+    if (tarefa.objetivoId !== null) {
+      const mesmoObj = porObjetivo.get(tarefa.objetivoId);
+      if (mesmoObj && mesmoObj.length > 0) {
+        const tituloObj = objetivosPorId.get(tarefa.objetivoId)?.titulo ?? 'Objetivo atual';
+        grupos.push({
+          chave: `obj:${tarefa.objetivoId}`,
+          rotulo: `${tituloObj} (este objetivo)`,
+          itens: mesmoObj,
+        });
+        porObjetivo.delete(tarefa.objetivoId);
+      }
+    }
+
+    for (const objItem of objetivos ?? []) {
+      const lista = porObjetivo.get(objItem.id);
+      if (lista && lista.length > 0) {
+        grupos.push({
+          chave: `obj:${objItem.id}`,
+          rotulo: objItem.titulo,
+          itens: lista,
+        });
+      }
+    }
+
+    if (soltas.length > 0) {
+      grupos.push({
+        chave: 'soltas',
+        rotulo: 'Tarefas soltas',
+        itens: soltas,
+      });
+    }
+
+    return grupos;
+  })();
 
   if (tarefa.titulo !== tituloAnterior) {
     setTituloAnterior(tarefa.titulo);
@@ -753,21 +809,53 @@ export function PainelTarefa({
               <ul className="flex flex-col gap-1.5">
                 {preRequisitosDiretos.map((preReq) => {
                   const concluidoPreReq = preReq.status === 'feita';
+                  const origemPreReq =
+                    preReq.objetivoId !== null
+                      ? (objetivosPorId.get(preReq.objetivoId)?.titulo ??
+                        'Solta')
+                      : 'Solta';
+                  const resumoStatus = `${origemPreReq} · ${
+                    concluidoPreReq
+                      ? 'Concluída (liberada)'
+                      : 'Pendente (bloqueando)'
+                  }`;
                   return (
                     <li
                       key={preReq.id}
-                      className="flex items-center justify-between gap-2 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3 py-1.5 text-xs"
+                      className="flex items-center justify-between gap-1.5 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-2 py-1 text-xs"
                     >
-                      <div className="min-w-0 flex-1">
-                        <span className="block truncate font-medium text-text">
-                          {preReq.titulo}
-                        </span>
-                        <span className="text-text-2">
-                          {concluidoPreReq
-                            ? 'Concluída (liberada)'
-                            : 'Pendente (bloqueando)'}
-                        </span>
-                      </div>
+                      {aoFocarTarefa ? (
+                        <button
+                          type="button"
+                          onClick={() => aoFocarTarefa(preReq.id)}
+                          aria-label={`Ir para pré-requisito ${preReq.titulo} (${origemPreReq})`}
+                          className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-row px-2 py-1 text-left transition-colors hover:bg-fill-subtle"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <span className="block truncate font-medium text-text">
+                              {preReq.titulo}
+                            </span>
+                            <span className="block truncate text-text-2">
+                              {resumoStatus}
+                            </span>
+                          </div>
+                          <ArrowUpRight
+                            size={14}
+                            strokeWidth={1.5}
+                            className="shrink-0 text-text-2"
+                            aria-hidden="true"
+                          />
+                        </button>
+                      ) : (
+                        <div className="min-w-0 flex-1 px-1.5 py-1">
+                          <span className="block truncate font-medium text-text">
+                            {preReq.titulo}
+                          </span>
+                          <span className="block truncate text-text-2">
+                            {resumoStatus}
+                          </span>
+                        </div>
+                      )}
                       {aoRemoverBloqueio && (
                         <button
                           type="button"
@@ -805,7 +893,7 @@ export function PainelTarefa({
                 >
                   Adicionar pré-requisito
                 </label>
-                <div className="flex flex-col gap-2 sm:flex-row">
+                <div className="flex flex-col gap-2">
                   <select
                     id="painel-tarefa-pre-requisito"
                     value={preRequisitoValido}
@@ -815,31 +903,35 @@ export function PainelTarefa({
                       setAvisoBloqueio(null);
                     }}
                     disabled={opcoesPreRequisito.length === 0}
-                    className="min-h-[44px] min-w-0 flex-1 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3 text-sm text-text disabled:opacity-50"
+                    className="min-h-[44px] w-full min-w-0 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3 text-sm text-text disabled:opacity-50"
                   >
                     <option value="">
                       {opcoesPreRequisito.length === 0
                         ? 'Sem outras tarefas disponíveis'
                         : 'Selecione uma tarefa...'}
                     </option>
-                    {opcoesPreRequisito.map((candidata) => {
-                      const nomeObj = candidata.objetivoId
-                        ? objetivosPorId.get(candidata.objetivoId)?.titulo
-                        : null;
-                      return (
-                        <option key={candidata.id} value={candidata.id}>
-                          {nomeObj
-                            ? `${candidata.titulo} (${nomeObj})`
-                            : `${candidata.titulo} (Solta)`}
-                        </option>
-                      );
-                    })}
+                    {gruposPreRequisito.map((grupo) => (
+                      <optgroup key={grupo.chave} label={grupo.rotulo}>
+                        {grupo.itens.map((candidata) => {
+                          const nomeObj = candidata.objetivoId
+                            ? objetivosPorId.get(candidata.objetivoId)?.titulo
+                            : null;
+                          return (
+                            <option key={candidata.id} value={candidata.id}>
+                              {nomeObj
+                                ? `${candidata.titulo} (${nomeObj})`
+                                : `${candidata.titulo} (Solta)`}
+                            </option>
+                          );
+                        })}
+                      </optgroup>
+                    ))}
                   </select>
                   <button
                     type="button"
                     disabled={preRequisitoValido.length === 0}
                     onClick={aoClicarAdicionarBloqueio}
-                    className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Plus size={15} strokeWidth={1.5} aria-hidden="true" />
                     Adicionar bloqueio

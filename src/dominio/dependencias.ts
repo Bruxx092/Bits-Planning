@@ -255,6 +255,15 @@ export function obterBloqueadoresTarefa(
     return [];
   }
 
+  const objetivosPorId = new Map<string, Objetivo>(
+    objetivos.map((objetivo) => [objetivo.id, objetivo]),
+  );
+  const contagemTitulos = new Map<string, number>();
+  for (const tarefa of tarefas) {
+    const chave = tarefa.titulo.trim().toLocaleLowerCase('pt-BR');
+    contagemTitulos.set(chave, (contagemTitulos.get(chave) ?? 0) + 1);
+  }
+
   const bloqueadores: BloqueadorTarefa[] = [];
   const tarefasAdicionadas = new Set<string>();
 
@@ -267,16 +276,32 @@ export function obterBloqueadoresTarefa(
       continue;
     }
     tarefasAdicionadas.add(preReq.id);
-    bloqueadores.push({
-      tipo: 'tarefa',
-      id: preReq.id,
-      titulo: preReq.titulo,
-      origem: 'direto',
-    });
+    const chaveTitulo = preReq.titulo.trim().toLocaleLowerCase('pt-BR');
+    const temHomonimo = (contagemTitulos.get(chaveTitulo) ?? 0) > 1;
+    if (temHomonimo) {
+      const origemTitulo =
+        preReq.objetivoId !== null
+          ? (objetivosPorId.get(preReq.objetivoId)?.titulo ?? 'Solta')
+          : 'Solta';
+      bloqueadores.push({
+        tipo: 'tarefa',
+        id: preReq.id,
+        titulo: `${preReq.titulo} (${origemTitulo})`,
+        origem: 'direto',
+        origemTitulo,
+      });
+    } else {
+      bloqueadores.push({
+        tipo: 'tarefa',
+        id: preReq.id,
+        titulo: preReq.titulo,
+        origem: 'direto',
+      });
+    }
   }
 
   if (alvo.objetivoId !== null) {
-    const objetivoAlvo = objetivos.find((item) => item.id === alvo.objetivoId);
+    const objetivoAlvo = objetivosPorId.get(alvo.objetivoId);
     const bloqueadoresObj = obterBloqueadoresObjetivo(
       alvo.objetivoId,
       objetivos,

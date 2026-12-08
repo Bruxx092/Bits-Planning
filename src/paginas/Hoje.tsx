@@ -762,6 +762,7 @@ export function Hoje() {
           aoDesconectar={desconectarTarefaDoObjetivo}
           aoAdicionarBloqueio={adicionarBloqueioTarefa}
           aoRemoverBloqueio={removerBloqueioTarefa}
+          aoFocarTarefa={setTarefaSelecionadaId}
           aoConcluir={concluirTarefa}
           aoReabrir={reabrirTarefa}
           aoExcluir={(tarefaId) => {

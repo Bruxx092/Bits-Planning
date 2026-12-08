@@ -1883,7 +1883,7 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
       status: 'pendente',
     });
     expect(estado.mapa.posicoes['tar:tar-2']).toEqual({
-      x: (posTar1?.x ?? 0) + 220,
+      x: (posTar1?.x ?? 0) + 244,
       y: posTar1?.y ?? 0,
     });
     expect(estado.objetivos.find((o) => o.id === 'obj-1')?.status).toBe('ativo');
@@ -2064,7 +2064,7 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
     });
     expect(estado.mapa.direcoes).toEqual({ 'obj-a': 'grade' });
     expect(estado.mapa.posicoes['tar:tar-1']).toEqual({ x: 320, y: 94 });
-    expect(estado.mapa.posicoes['tar:tar-2']).toEqual({ x: 540, y: 94 });
+    expect(estado.mapa.posicoes['tar:tar-2']).toEqual({ x: 564, y: 94 });
 
     // Selecionar 2 objetivos independentes organiza os objetivos entre si sem sobrescrever direcoes internas de cada um
     estado = estadoReducer(estado, {
