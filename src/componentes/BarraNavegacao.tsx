@@ -1,8 +1,14 @@
-import { CalendarCheck2, Map as IconeMapa, SlidersHorizontal } from 'lucide-react';
+import {
+  CalendarCheck2,
+  CalendarDays,
+  Map as IconeMapa,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 
 const ITENS_NAVEGACAO = [
   { to: '/', label: 'Mapa', Icone: IconeMapa, end: true },
+  { to: '/semana', label: 'Semana', Icone: CalendarDays, end: false },
   { to: '/hoje', label: 'Hoje', Icone: CalendarCheck2, end: false },
   { to: '/ajustes', label: 'Ajustes', Icone: SlidersHorizontal, end: false },
 ] as const;
@@ -25,7 +31,7 @@ export function BarraNavegacao() {
 
         <nav
           aria-label="Navegação principal"
-          className="grid grid-cols-3 gap-1 sm:flex sm:items-center"
+          className="grid grid-cols-2 gap-1 min-[360px]:grid-cols-4 sm:flex sm:items-center"
         >
           {ITENS_NAVEGACAO.map(({ to, label, Icone, end }) => (
             <NavLink
@@ -33,14 +39,14 @@ export function BarraNavegacao() {
               to={to}
               end={end}
               className={({ isActive }) =>
-                `inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-pill px-3 text-sm transition-colors sm:px-4 ${
+                `inline-flex min-h-[44px] items-center justify-center gap-1 rounded-pill px-2 text-xs transition-colors sm:gap-1.5 sm:px-4 sm:text-sm ${
                   isActive
                     ? 'bg-fill-subtle font-medium text-text'
                     : 'text-text-2 hover:bg-fill-subtle/60 hover:text-text'
                 }`
               }
             >
-              <Icone size={16} strokeWidth={1.5} aria-hidden="true" />
+              <Icone size={15} strokeWidth={1.5} aria-hidden="true" />
               <span>{label}</span>
             </NavLink>
           ))}

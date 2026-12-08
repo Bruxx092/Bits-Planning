@@ -392,6 +392,16 @@ describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
     await user.keyboard('{Escape}');
 
     const nav = screen.getByRole('navigation', { name: /Navegação principal/i });
+    for (const link of within(nav).getAllByRole('link')) {
+      expect(temAlvoMinimo44px(link)).toBe(true);
+    }
+
+    await user.click(within(nav).getByRole('link', { name: /Semana/i }));
+    verificarAcessibilidadeControles(container);
+    await user.click(screen.getByRole('button', { name: /Personalizar/i }));
+    verificarAcessibilidadeControles(container);
+    await user.click(screen.getByRole('button', { name: /Cancelar/i }));
+
     await user.click(within(nav).getByRole('link', { name: /Hoje/i }));
     verificarAcessibilidadeControles(container);
 

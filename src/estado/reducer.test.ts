@@ -49,6 +49,7 @@ function criarEstadoComTarefaConcluida(
       },
     },
     conquistas: [],
+    focosSemanais: {},
     configuracoes: {
       limiteDiarioTarefas: 6,
       animacoes: 'normal',
@@ -712,6 +713,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
         },
       },
       conquistas: [],
+      focosSemanais: {},
       configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal' },
     };
 
@@ -836,6 +838,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
       ],
       mapa: { posicoes: {} },
       conquistas: [],
+      focosSemanais: {},
       configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal' },
     };
 
