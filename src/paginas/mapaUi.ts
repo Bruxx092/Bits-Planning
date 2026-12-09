@@ -6,6 +6,7 @@ export type PainelAuxiliarMapa = 'nenhum' | 'formulario' | 'resumo';
 export interface EstadoUiMapa {
   readonly painel: PainelAuxiliarMapa;
   readonly modoSelecaoMultipla: boolean;
+  readonly painelLoteAberto: boolean;
   readonly nosSelecionados: ReadonlySet<string>;
   readonly arestaSelecionadaId: string | null;
   readonly erroDistribuicaoPainel: string | null;
@@ -22,11 +23,14 @@ export type AcaoUiMapa =
   | { readonly type: 'FECHAR_FORMULARIO' }
   | { readonly type: 'ALTERNAR_RESUMO' }
   | { readonly type: 'FECHAR_RESUMO' }
-  | { readonly type: 'ALTERNAR_MODO_SELECAO' }
+  | { readonly type: 'ALTERNAR_MODO_SELECAO'; readonly abrirPainel?: boolean }
+  | { readonly type: 'ABRIR_PAINEL_LOTE' }
+  | { readonly type: 'OCULTAR_PAINEL_LOTE' }
   | {
       readonly type: 'SELECIONAR_CHAVE';
       readonly chaveNo: string;
       readonly alternarMultiplo: boolean;
+      readonly abrirPainelLoteSeMultiplo?: boolean;
     }
   | { readonly type: 'ALTERNAR_CHAVE'; readonly chaveNo: string }
   | {
@@ -59,6 +63,7 @@ export type AcaoUiMapa =
 
 export interface PainelAtivoMapa {
   readonly mostrarPainelLote: boolean;
+  readonly mostrarBarraSelecaoMovel: boolean;
   readonly objetivoSelecionadoId: string | null;
   readonly tarefaSelecionadaId: string | null;
 }
@@ -69,6 +74,7 @@ export function criarEstadoUiMapa(
   return {
     painel: 'nenhum',
     modoSelecaoMultipla: false,
+    painelLoteAberto: false,
     nosSelecionados: objetivoInicialId
       ? new Set([chaveNoObjetivo(objetivoInicialId)])
       : new Set(),
@@ -100,6 +106,7 @@ export function mapaUiReducer(
       return {
         painel: 'formulario',
         modoSelecaoMultipla: false,
+        painelLoteAberto: false,
         nosSelecionados: new Set(),
         arestaSelecionadaId: null,
         erroDistribuicaoPainel: null,
@@ -115,6 +122,7 @@ export function mapaUiReducer(
       return {
         painel: estado.painel === 'resumo' ? 'nenhum' : 'resumo',
         modoSelecaoMultipla: false,
+        painelLoteAberto: false,
         nosSelecionados: new Set(),
         arestaSelecionadaId: null,
         erroDistribuicaoPainel: null,
@@ -131,6 +139,7 @@ export function mapaUiReducer(
         return {
           painel: 'nenhum',
           modoSelecaoMultipla: false,
+          painelLoteAberto: false,
           nosSelecionados: new Set(),
           arestaSelecionadaId: null,
           erroDistribuicaoPainel: null,
@@ -140,33 +149,65 @@ export function mapaUiReducer(
       return {
         painel: 'nenhum',
         modoSelecaoMultipla: true,
+        painelLoteAberto: acao.abrirPainel ?? true,
         nosSelecionados: estado.nosSelecionados,
         arestaSelecionadaId: null,
         erroDistribuicaoPainel: null,
         erroConexaoCanvas: null,
       };
 
-    case 'ALTERNAR_CHAVE':
+    case 'ABRIR_PAINEL_LOTE':
       return {
+        ...estado,
         painel: 'nenhum',
-        modoSelecaoMultipla: estado.modoSelecaoMultipla,
-        nosSelecionados: alternarNoConjunto(
-          estado.nosSelecionados,
-          acao.chaveNo,
-        ),
+        modoSelecaoMultipla: true,
+        painelLoteAberto: true,
         arestaSelecionadaId: null,
         erroDistribuicaoPainel: null,
         erroConexaoCanvas: null,
       };
 
-    case 'SELECIONAR_CHAVE': {
-      const emModoMultiplo = acao.alternarMultiplo || estado.modoSelecaoMultipla;
+    case 'OCULTAR_PAINEL_LOTE':
+      return estado.painelLoteAberto
+        ? {
+            ...estado,
+            painelLoteAberto: false,
+            erroDistribuicaoPainel: null,
+          }
+        : estado;
+
+    case 'ALTERNAR_CHAVE': {
+      const proximoConjunto = alternarNoConjunto(
+        estado.nosSelecionados,
+        acao.chaveNo,
+      );
       return {
         painel: 'nenhum',
         modoSelecaoMultipla: estado.modoSelecaoMultipla,
-        nosSelecionados: emModoMultiplo
-          ? alternarNoConjunto(estado.nosSelecionados, acao.chaveNo)
-          : new Set([acao.chaveNo]),
+        painelLoteAberto: estado.painelLoteAberto,
+        nosSelecionados: proximoConjunto,
+        arestaSelecionadaId: null,
+        erroDistribuicaoPainel: null,
+        erroConexaoCanvas: null,
+      };
+    }
+
+    case 'SELECIONAR_CHAVE': {
+      const emModoMultiplo = acao.alternarMultiplo || estado.modoSelecaoMultipla;
+      const proximoConjunto = emModoMultiplo
+        ? alternarNoConjunto(estado.nosSelecionados, acao.chaveNo)
+        : new Set([acao.chaveNo]);
+      const abrirPainelPorMultiplo =
+        acao.alternarMultiplo &&
+        acao.abrirPainelLoteSeMultiplo !== false &&
+        proximoConjunto.size >= 2;
+      return {
+        painel: 'nenhum',
+        modoSelecaoMultipla: estado.modoSelecaoMultipla,
+        painelLoteAberto: emModoMultiplo
+          ? estado.painelLoteAberto || abrirPainelPorMultiplo
+          : false,
+        nosSelecionados: proximoConjunto,
         arestaSelecionadaId: null,
         erroDistribuicaoPainel: null,
         erroConexaoCanvas: null,
@@ -177,6 +218,7 @@ export function mapaUiReducer(
       return {
         painel: 'nenhum',
         modoSelecaoMultipla: false,
+        painelLoteAberto: false,
         nosSelecionados: new Set([chaveNoObjetivo(acao.objetivoId)]),
         arestaSelecionadaId: null,
         erroDistribuicaoPainel: acao.erroDistribuicao ?? null,
@@ -187,6 +229,7 @@ export function mapaUiReducer(
       return {
         painel: 'nenhum',
         modoSelecaoMultipla: false,
+        painelLoteAberto: false,
         nosSelecionados: new Set([chaveNoTarefa(acao.tarefaId)]),
         arestaSelecionadaId: null,
         erroDistribuicaoPainel: null,
@@ -216,6 +259,10 @@ export function mapaUiReducer(
         return estado;
       }
 
+      const proximoPainelLoteAberto = estado.modoSelecaoMultipla
+        ? estado.painelLoteAberto
+        : proximoConjunto.size >= 2;
+
       return {
         ...estado,
         ...(selecionouAlgum
@@ -226,6 +273,7 @@ export function mapaUiReducer(
               erroConexaoCanvas: null,
             }
           : {}),
+        painelLoteAberto: proximoPainelLoteAberto,
         nosSelecionados: mudouSelecao ? proximoConjunto : estado.nosSelecionados,
       };
     }
@@ -233,6 +281,9 @@ export function mapaUiReducer(
     case 'LIMPAR_SELECAO':
       return {
         ...estado,
+        painelLoteAberto: estado.modoSelecaoMultipla
+          ? estado.painelLoteAberto
+          : false,
         nosSelecionados: new Set(),
         erroDistribuicaoPainel: null,
       };
@@ -241,13 +292,25 @@ export function mapaUiReducer(
       return {
         ...estado,
         modoSelecaoMultipla: false,
+        painelLoteAberto: false,
         nosSelecionados: new Set(),
         erroDistribuicaoPainel: null,
       };
 
     case 'CLICAR_FUNDO':
+      if (estado.modoSelecaoMultipla && !estado.painelLoteAberto) {
+        return {
+          ...estado,
+          arestaSelecionadaId: null,
+          erroDistribuicaoPainel: null,
+          erroConexaoCanvas: null,
+        };
+      }
       return {
         ...estado,
+        painelLoteAberto: estado.modoSelecaoMultipla
+          ? estado.painelLoteAberto
+          : false,
         nosSelecionados: new Set(),
         arestaSelecionadaId: null,
         erroDistribuicaoPainel: null,
@@ -268,7 +331,16 @@ export function mapaUiReducer(
           proximo.add(chave);
         }
       }
-      return mudou ? { ...estado, nosSelecionados: proximo } : estado;
+      if (!mudou) {
+        return estado;
+      }
+      return {
+        ...estado,
+        painelLoteAberto: estado.modoSelecaoMultipla
+          ? estado.painelLoteAberto
+          : proximo.size >= 2 && estado.painelLoteAberto,
+        nosSelecionados: proximo,
+      };
     }
 
     case 'DEFINIR_ARESTA_SELECIONADA':
@@ -303,11 +375,11 @@ export function mapaUiReducer(
 }
 
 export function derivarPainelAtivoMapa(ui: EstadoUiMapa): PainelAtivoMapa {
-  const mostrarPainelLote =
-    ui.modoSelecaoMultipla || ui.nosSelecionados.size >= 2;
-  if (mostrarPainelLote) {
+  const emSelecaoLote = ui.modoSelecaoMultipla || ui.nosSelecionados.size >= 2;
+  if (emSelecaoLote) {
     return {
-      mostrarPainelLote: true,
+      mostrarPainelLote: ui.painelLoteAberto,
+      mostrarBarraSelecaoMovel: !ui.painelLoteAberto,
       objetivoSelecionadoId: null,
       tarefaSelecionadaId: null,
     };
@@ -325,6 +397,7 @@ export function derivarPainelAtivoMapa(ui: EstadoUiMapa): PainelAtivoMapa {
 
   return {
     mostrarPainelLote: false,
+    mostrarBarraSelecaoMovel: false,
     objetivoSelecionadoId,
     tarefaSelecionadaId,
   };

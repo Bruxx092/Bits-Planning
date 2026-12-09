@@ -269,6 +269,60 @@
   box-shadow: none;
 }
 
+.react-flow__node.draggable {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+
+.react-flow__handle.connectionindicator,
+.react-flow__handle.connectingfrom {
+  touch-action: none;
+}
+
+.react-flow__handle.handle-conectavel-mapa {
+  position: absolute;
+  z-index: 10;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.react-flow__handle.handle-conectavel-mapa:hover {
+  border-color: var(--focus);
+}
+
+.react-flow__handle.handle-conectavel-mapa::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+}
+
+@media (pointer: coarse), (max-width: 767px) {
+  .react-flow__handle.handle-conectavel-mapa {
+    width: 14px;
+    height: 14px;
+  }
+
+  .react-flow__handle.handle-conectavel-mapa::after {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+.react-flow__handle.handle-conectavel-mapa.connectingfrom,
+.react-flow__handle.handle-conectavel-mapa.clickconnecting,
+.react-flow__handle.handle-conectavel-mapa.connectingto.valid {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--focus-halo);
+}
+
 @keyframes entrada-aviso-spring {
   0% {
     opacity: 0;

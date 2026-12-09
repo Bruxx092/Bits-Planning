@@ -113,7 +113,18 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
     : undefined;
 
   return (
-    <div className="relative" aria-hidden={saindo || undefined}>
+    <div
+      className="relative"
+      aria-hidden={saindo || undefined}
+      onClick={(evento) => {
+        if (
+          evento.target instanceof Element &&
+          evento.target.closest('.react-flow__handle')
+        ) {
+          evento.stopPropagation();
+        }
+      }}
+    >
       <Handle
         id={HANDLE_META_ENTRADA}
         type="target"
@@ -122,7 +133,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
         isConnectableEnd
         aria-label={`Conectar objetivo ${objetivo.titulo} a uma meta principal`}
         style={estiloHandleAnimacao}
-        className={`!h-3 !w-3 !border !border-border !bg-surface transition-colors hover:!border-focus${classeHandleAnimacao}`}
+        className={`handle-conectavel-mapa${classeHandleAnimacao}`}
       />
       <Handle
         id={HANDLE_META_ENTRADA_DIREITA}
@@ -423,7 +434,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
         isConnectableEnd
         aria-label={`Conectar filhos ou tarefas ao objetivo ${objetivo.titulo}`}
         style={estiloHandleAnimacao}
-        className={`!h-3 !w-3 !border !border-border !bg-surface transition-colors hover:!border-focus${classeHandleAnimacao}`}
+        className={`handle-conectavel-mapa${classeHandleAnimacao}`}
       />
       <Handle
         id={HANDLE_OBJETIVO_SAIDA_ABAIXO}
@@ -463,7 +474,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
             evento.stopPropagation();
             aoAdicionarTarefa(objetivo.id);
           }}
-          className="nodrag nopan absolute top-1/2 -right-16 inline-flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] border-border bg-surface text-text-2 shadow-sm transition-colors hover:border-text-3 hover:bg-fill-subtle hover:text-text focus-visible:border-focus focus-visible:shadow-[0_0_0_3px_var(--focus-halo)] focus-visible:outline-none"
+          className="nodrag nopan absolute top-1/2 -right-[72px] z-10 inline-flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] border-border bg-surface text-text-2 shadow-sm transition-colors hover:border-text-3 hover:bg-fill-subtle hover:text-text focus-visible:border-focus focus-visible:shadow-[0_0_0_3px_var(--focus-halo)] focus-visible:outline-none"
         >
           <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
         </button>
