@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { ambiente } from './config/ambiente';
 import { formatarDataLocal } from './dominio/datas';
@@ -432,6 +432,67 @@ describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
     const faixa = screen.getByRole('region', { name: /Modo exemplo/i });
     for (const botao of within(faixa).getAllByRole('button')) {
       expect(temAlvoMinimo44px(botao)).toBe(true);
+    }
+  });
+
+  it('mantém alvos >= 44px, nomes acessíveis e dicas recolhidas no fluxo mobile completo (#64)', async () => {
+    const user = userEvent.setup();
+    const matchMediaOriginal = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches:
+        query === '(max-width: 767px)' ||
+        query === '(max-width: 639px)' ||
+        query === '(pointer: coarse)',
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    try {
+      render(<App />);
+
+      // FAB (+) acessível com alvo >= 44px
+      const fab = screen.getByRole('button', { name: /Adicionar ao Mapa/i });
+      expect(
+        fab.classList.contains('h-[52px]') &&
+          fab.classList.contains('w-[52px]'),
+      ).toBe(true);
+
+      // Entra no modo exemplo pelo atalho do estado vazio -> dicas iniciam recolhidas no mobile
+      const main = screen.getByRole('main');
+      await user.click(within(main).getByRole('button', { name: /Como usar/i }));
+      await user.click(
+        screen.getByRole('button', { name: /Explorar mapa de exemplo/i }),
+      );
+
+      const faixa = screen.getByRole('region', { name: /Modo exemplo/i });
+      expect(faixa.textContent).not.toMatch(/No Mapa, experimente:/i);
+      for (const botao of within(faixa).getAllByRole('button')) {
+        expect(temAlvoMinimo44px(botao)).toBe(true);
+      }
+
+      // Concluir tarefa pelo PainelTarefa posiciona Celebracao abaixo do cabeçalho no mobile
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: /^Definir escopo da primeira versão/i,
+        }),
+      );
+      const painelTarefa = screen.getByRole('complementary', {
+        name: /Detalhes da tarefa/i,
+      });
+      await user.click(
+        within(painelTarefa).getByRole('button', { name: /Concluir tarefa/i }),
+      );
+      const feedbackEl = screen.getByLabelText(/Feedback de progresso/i);
+      expect(feedbackEl.getAttribute('data-posicao-mobile')).toBe(
+        'topo-painel',
+      );
+    } finally {
+      window.matchMedia = matchMediaOriginal;
     }
   });
 });
