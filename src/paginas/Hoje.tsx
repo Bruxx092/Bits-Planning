@@ -776,6 +776,7 @@ export function Hoje() {
       <Celebracao
         feedback={feedback}
         preferenciaAnimacoes={estado.configuracoes.animacoes}
+        painelLateralAberto={tarefaSelecionada !== null}
         aoDispensarTarefa={dispensarAvisoTarefa}
         aoDispensarMarco={dispensarMarco}
         aoDispensarCelebracao={dispensarCelebracao}

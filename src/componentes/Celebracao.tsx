@@ -363,6 +363,8 @@ function AvisoMarcoItem({
 export interface CelebracaoProps {
   readonly feedback: FeedbackAtivo;
   readonly preferenciaAnimacoes: PreferenciaAnimacoes;
+  readonly painelLateralAberto?: boolean;
+  readonly reservarRodapeMobile?: boolean;
   readonly aoDispensarTarefa: () => void;
   readonly aoDispensarMarco: (id?: string) => void;
   readonly aoDispensarCelebracao: (conquistaId?: string) => void;
@@ -375,6 +377,8 @@ export interface CelebracaoProps {
 export function Celebracao({
   feedback,
   preferenciaAnimacoes,
+  painelLateralAberto = false,
+  reservarRodapeMobile = false,
   aoDispensarTarefa,
   aoDispensarMarco,
   aoDispensarCelebracao,
@@ -414,13 +418,28 @@ export function Celebracao({
         )
       : null;
 
+  const posicaoMobile = painelLateralAberto
+    ? 'topo-painel'
+    : reservarRodapeMobile
+      ? 'acima-rodape'
+      : 'rodape';
+  const temCartaoCelebracao = celebracoes.length > 0;
+  const classePosicao = painelLateralAberto
+    ? `fixed top-1.5 left-2.5 z-40 gap-1.5 ${
+        temCartaoCelebracao ? 'right-2.5' : 'right-[64px]'
+      } sm:absolute sm:top-auto sm:right-auto sm:bottom-4 sm:left-4 sm:z-30 sm:gap-2.5`
+    : reservarRodapeMobile
+      ? 'absolute right-3 bottom-[72px] left-3 z-30 gap-2.5 md:right-auto md:bottom-4 md:left-4'
+      : 'absolute right-4 bottom-4 left-4 z-30 gap-2.5 sm:right-auto sm:bottom-4 sm:left-4';
+
   return (
     <div
       aria-label="Feedback de progresso"
-      className="pointer-events-none absolute right-4 bottom-4 left-4 z-30 flex flex-col items-start gap-2.5 sm:right-auto sm:max-w-sm"
+      data-posicao-mobile={posicaoMobile}
+      className={`pointer-events-none flex flex-col items-start sm:max-w-sm ${classePosicao}`}
     >
       {celebracoes.length > 0 && (
-        <div className="flex max-h-[75vh] w-full flex-col gap-3 overflow-y-auto p-2 sm:p-3.5">
+        <div className="flex max-h-[calc(100vh-190px)] w-full flex-col gap-3 overflow-y-auto p-1.5 sm:max-h-[75vh] sm:p-3.5">
           {celebracoes.map((item) => (
             <CartaoCelebracao
               key={item.conquistaId}
