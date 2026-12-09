@@ -13,6 +13,7 @@ describe('mapaUiReducer — máquina de estado da UI do Mapa', () => {
     expect(vazio.nosSelecionados.size).toBe(0);
     expect(derivarPainelAtivoMapa(vazio)).toEqual({
       mostrarPainelLote: false,
+      mostrarBarraSelecaoMovel: false,
       objetivoSelecionadoId: null,
       tarefaSelecionadaId: null,
     });
@@ -21,6 +22,7 @@ describe('mapaUiReducer — máquina de estado da UI do Mapa', () => {
     expect([...comObjetivo.nosSelecionados]).toEqual([chaveNoObjetivo('obj-1')]);
     expect(derivarPainelAtivoMapa(comObjetivo)).toEqual({
       mostrarPainelLote: false,
+      mostrarBarraSelecaoMovel: false,
       objetivoSelecionadoId: 'obj-1',
       tarefaSelecionadaId: null,
     });
@@ -71,6 +73,7 @@ describe('mapaUiReducer — máquina de estado da UI do Mapa', () => {
     });
     expect(derivarPainelAtivoMapa(ui)).toEqual({
       mostrarPainelLote: false,
+      mostrarBarraSelecaoMovel: false,
       objetivoSelecionadoId: null,
       tarefaSelecionadaId: 't1',
     });
@@ -83,6 +86,7 @@ describe('mapaUiReducer — máquina de estado da UI do Mapa', () => {
     });
     expect(derivarPainelAtivoMapa(ui)).toEqual({
       mostrarPainelLote: true,
+      mostrarBarraSelecaoMovel: false,
       objetivoSelecionadoId: null,
       tarefaSelecionadaId: null,
     });
@@ -94,6 +98,7 @@ describe('mapaUiReducer — máquina de estado da UI do Mapa', () => {
     });
     expect(derivarPainelAtivoMapa(ui)).toEqual({
       mostrarPainelLote: false,
+      mostrarBarraSelecaoMovel: false,
       objetivoSelecionadoId: null,
       tarefaSelecionadaId: 't2',
     });
@@ -135,5 +140,56 @@ describe('mapaUiReducer — máquina de estado da UI do Mapa', () => {
     ui = mapaUiReducer(ui, { type: 'FECHAR_LOTE' });
     expect(ui.modoSelecaoMultipla).toBe(false);
     expect(ui.nosSelecionados.size).toBe(0);
+  });
+
+  it('no modo mobile (abrirPainel: false), mantém a barra flutuante aberta até acionar Ações e preserva seleção ao clicar no fundo (#64)', () => {
+    let ui = criarEstadoUiMapa();
+
+    ui = mapaUiReducer(ui, {
+      type: 'ALTERNAR_MODO_SELECAO',
+      abrirPainel: false,
+    });
+    expect(derivarPainelAtivoMapa(ui)).toEqual({
+      mostrarPainelLote: false,
+      mostrarBarraSelecaoMovel: true,
+      objetivoSelecionadoId: null,
+      tarefaSelecionadaId: null,
+    });
+
+    // Seleciona duas tarefas sem abrir o painel em lote
+    ui = mapaUiReducer(ui, {
+      type: 'SELECIONAR_CHAVE',
+      chaveNo: chaveNoTarefa('t1'),
+      alternarMultiplo: false,
+    });
+    ui = mapaUiReducer(ui, {
+      type: 'SELECIONAR_CHAVE',
+      chaveNo: chaveNoTarefa('t2'),
+      alternarMultiplo: false,
+    });
+    expect(ui.nosSelecionados.size).toBe(2);
+    expect(derivarPainelAtivoMapa(ui).mostrarBarraSelecaoMovel).toBe(true);
+    expect(derivarPainelAtivoMapa(ui).mostrarPainelLote).toBe(false);
+
+    // Toque acidental no fundo do canvas não perde os itens já marcados
+    ui = mapaUiReducer(ui, { type: 'CLICAR_FUNDO' });
+    expect(ui.nosSelecionados.size).toBe(2);
+
+    // Abrir painel em lote sob demanda e ocultar de volta para a barra
+    ui = mapaUiReducer(ui, { type: 'ABRIR_PAINEL_LOTE' });
+    expect(derivarPainelAtivoMapa(ui).mostrarPainelLote).toBe(true);
+    expect(derivarPainelAtivoMapa(ui).mostrarBarraSelecaoMovel).toBe(false);
+
+    ui = mapaUiReducer(ui, { type: 'OCULTAR_PAINEL_LOTE' });
+    expect(derivarPainelAtivoMapa(ui).mostrarBarraSelecaoMovel).toBe(true);
+    expect(ui.nosSelecionados.size).toBe(2);
+
+    ui = mapaUiReducer(ui, { type: 'FECHAR_LOTE' });
+    expect(derivarPainelAtivoMapa(ui)).toEqual({
+      mostrarPainelLote: false,
+      mostrarBarraSelecaoMovel: false,
+      objetivoSelecionadoId: null,
+      tarefaSelecionadaId: null,
+    });
   });
 });

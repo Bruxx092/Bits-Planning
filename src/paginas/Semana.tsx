@@ -21,6 +21,8 @@ import { PainelTarefa } from '../componentes/PainelTarefa';
 import { formatarTextoBloqueadores } from '../componentes/formatadoresDependencias';
 import { SeloBloqueio } from '../componentes/SeloBloqueio';
 import { SeloPrioridade } from '../componentes/SeloPrioridade';
+import { usePrefereMovimentoReduzido } from '../componentes/usePrefereMovimentoReduzido';
+import { resolverModoAnimacao } from '../dominio/conquistas';
 import { formatarDataLocal } from '../dominio/datas';
 import { obterBloqueadoresTarefa } from '../dominio/dependencias';
 import { contribuicaoDaTarefa } from '../dominio/hierarquia';
@@ -61,6 +63,11 @@ export function Semana() {
 
   const hoje = formatarDataLocal(new Date());
   const semanaAtual = inicioDaSemana(hoje);
+  const prefereMovimentoReduzido = usePrefereMovimentoReduzido();
+  const modoAnimacao = resolverModoAnimacao(
+    estado.configuracoes.animacoes,
+    prefereMovimentoReduzido,
+  );
   const [inicioSemanaExibida, setInicioSemanaExibida] =
     useState<DataLocal>(semanaAtual);
   const [tarefaSelecionadaId, setTarefaSelecionadaId] = useState<string | null>(
@@ -146,6 +153,19 @@ export function Semana() {
 
   const estaNaSemanaAtual = quadro.inicioSemana === semanaAtual;
 
+  const colunasComResumo = useMemo(
+    () =>
+      quadro.colunas.map((coluna) => {
+        const feitasNoDia = coluna.tarefas.filter(
+          (tarefa) => tarefa.status === 'feita',
+        ).length;
+        const diaConcluido =
+          coluna.tarefas.length > 0 && feitasNoDia === coluna.tarefas.length;
+        return { coluna, feitasNoDia, diaConcluido };
+      }),
+    [quadro.colunas],
+  );
+
   function aoMoverTarefaParaDia(tarefaId: string, novaData: DataLocal) {
     setAlertaMovimento(null);
     const resultado = definirDataPlanejadaTarefa(tarefaId, novaData);
@@ -221,16 +241,26 @@ export function Semana() {
     setAlertaMovimento(null);
   }
 
+  function aoIrParaDia(dataDia: DataLocal) {
+    const elemento = document.getElementById(`semana-dia-${dataDia}`);
+    if (elemento && typeof elemento.scrollIntoView === 'function') {
+      elemento.scrollIntoView({
+        behavior: modoAnimacao === 'normal' ? 'smooth' : 'auto',
+        block: 'start',
+      });
+    }
+  }
+
   return (
     <main className="relative min-h-0 flex-1 overflow-hidden bg-canvas">
       <div className="h-full w-full overflow-x-hidden overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-5 px-4 py-6 sm:px-6 sm:py-8">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-3.5 px-2.5 py-3.5 sm:gap-5 sm:px-6 sm:py-8">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
             <div>
-              <h2 className="text-xl font-semibold tracking-[-0.015em] text-text">
+              <h2 className="text-lg font-semibold tracking-[-0.015em] text-text sm:text-xl">
                 Semana
               </h2>
-              <p className="mt-1 text-sm text-text-2 tabular-nums">
+              <p className="mt-0.5 text-xs text-text-2 tabular-nums sm:mt-1 sm:text-sm">
                 {formatarIntervaloSemana(quadro.inicioSemana)}
               </p>
             </div>
@@ -242,19 +272,21 @@ export function Semana() {
             >
               <button
                 type="button"
+                aria-label="Semana anterior"
                 onClick={() =>
                   aoNavegarSemana(deslocarSemana(inicioSemanaExibida, -1))
                 }
-                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-3.5 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
+                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors hover:bg-fill-subtle sm:px-3.5 sm:text-sm"
               >
                 <ChevronLeft size={16} strokeWidth={1.5} aria-hidden="true" />
-                <span>Semana anterior</span>
+                <span className="sm:hidden">Anterior</span>
+                <span className="hidden sm:inline">Semana anterior</span>
               </button>
               <button
                 type="button"
                 onClick={() => aoNavegarSemana(semanaAtual)}
                 aria-pressed={estaNaSemanaAtual}
-                className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] px-3.5 text-sm font-medium transition-colors ${
+                className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] px-3 text-xs font-medium transition-colors sm:px-3.5 sm:text-sm ${
                   estaNaSemanaAtual
                     ? 'border-focus/40 bg-focus-halo/30 text-text'
                     : 'border-border bg-surface text-text-2 hover:bg-fill-subtle hover:text-text'
@@ -264,12 +296,14 @@ export function Semana() {
               </button>
               <button
                 type="button"
+                aria-label="Próxima semana"
                 onClick={() =>
                   aoNavegarSemana(deslocarSemana(inicioSemanaExibida, 1))
                 }
-                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-3.5 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
+                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors hover:bg-fill-subtle sm:px-3.5 sm:text-sm"
               >
-                <span>Próxima semana</span>
+                <span className="sm:hidden">Próxima</span>
+                <span className="hidden sm:inline">Próxima semana</span>
                 <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
               </button>
             </div>
@@ -283,6 +317,47 @@ export function Semana() {
             aoSalvar={definirFocoSemanal}
             aoLimpar={limparFocoSemanal}
           />
+
+          <nav
+            aria-label="Ir para um dia da semana"
+            className="grid grid-cols-7 gap-0.5 md:hidden"
+          >
+            {colunasComResumo.map(({ coluna, diaConcluido }) => {
+              const corIndicador = coluna.acimaDoLimite
+                ? 'bg-late-icon'
+                : coluna.atingiuLimite
+                  ? 'bg-priority-icon'
+                  : diaConcluido
+                    ? 'bg-done-icon'
+                    : coluna.tarefas.length > 0
+                      ? 'bg-text-2'
+                      : 'bg-transparent';
+              const numeroDia = coluna.dataCurta.split('/')[0] ?? '';
+
+              return (
+                <button
+                  key={coluna.data}
+                  type="button"
+                  onClick={() => aoIrParaDia(coluna.data)}
+                  aria-label={`Ir para ${coluna.rotuloCompleto}, ${coluna.dataCurta} (${coluna.pendentesNoLimite} de ${coluna.limiteDiario})`}
+                  className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-row border px-0.5 text-[11px] leading-tight tabular-nums transition-colors ${
+                    coluna.ehHoje
+                      ? 'border-focus/55 bg-focus-halo/25 font-semibold text-text'
+                      : 'border-[length:var(--hairline)] border-border bg-surface text-text-2 hover:bg-fill-subtle hover:text-text'
+                  }`}
+                >
+                  <span>{coluna.rotuloCurto}</span>
+                  <span className="text-xs font-medium text-text">
+                    {numeroDia}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 rounded-pill ${corIndicador}`}
+                  />
+                </button>
+              );
+            })}
+          </nav>
 
           {alertaMovimento && (
             <div
@@ -311,13 +386,7 @@ export function Semana() {
 
           <div className="md:overflow-x-auto md:pb-2">
             <div className="flex flex-col gap-3 md:grid md:min-w-[1620px] md:grid-cols-7 md:items-start">
-              {quadro.colunas.map((coluna) => {
-                const feitasNoDia = coluna.tarefas.filter(
-                  (tarefa) => tarefa.status === 'feita',
-                ).length;
-                const diaConcluido =
-                  coluna.tarefas.length > 0 &&
-                  feitasNoDia === coluna.tarefas.length;
+              {colunasComResumo.map(({ coluna, feitasNoDia, diaConcluido }) => {
                 const percentualCarga = diaConcluido
                   ? 100
                   : Math.min(
@@ -359,13 +428,14 @@ export function Semana() {
                 return (
                   <section
                     key={coluna.data}
+                    id={`semana-dia-${coluna.data}`}
                     aria-label={`${coluna.rotuloCompleto}, ${coluna.dataCurta}`}
                     onDragOver={(evento) =>
                       aoArrastarSobreColuna(evento, coluna.data)
                     }
                     onDragLeave={(evento) => aoSairDaColuna(evento, coluna.data)}
                     onDrop={(evento) => aoSoltarNaColuna(evento, coluna.data)}
-                    className={`flex min-w-0 flex-col overflow-hidden rounded-card border border-t-2 transition-colors ${
+                    className={`flex min-w-0 scroll-mt-3 flex-col overflow-hidden rounded-card border border-t-2 transition-colors ${
                       bloqueadoAoSoltar
                         ? 'border-late-border border-t-late-icon bg-late-bg/35'
                         : alvoDeArraste
@@ -630,9 +700,9 @@ export function Semana() {
                                   </p>
                                 )}
 
-                                <div className="flex items-center gap-1 border-t-[length:var(--hairline)] border-border/60 pt-1.5">
+                                <div className="flex items-center gap-1.5 border-t-[length:var(--hairline)] border-border/60 pt-1.5">
                                   <span
-                                    className="inline-flex shrink-0 cursor-grab items-center text-text-3"
+                                    className="hidden shrink-0 cursor-grab items-center text-text-3 md:inline-flex"
                                     aria-hidden="true"
                                     title="Arraste para mover para outro dia"
                                   >
@@ -644,6 +714,12 @@ export function Semana() {
                                     className="shrink-0 text-text-2"
                                     aria-hidden="true"
                                   />
+                                  <span
+                                    aria-hidden="true"
+                                    className="shrink-0 text-xs text-text-2 md:hidden"
+                                  >
+                                    Mover:
+                                  </span>
                                   <select
                                     aria-label={`Mover ${tarefa.titulo} para outro dia`}
                                     value={coluna.data}
@@ -653,7 +729,7 @@ export function Semana() {
                                         evento.target.value,
                                       )
                                     }
-                                    className="min-h-[44px] min-w-0 flex-1 cursor-pointer rounded-row border border-transparent bg-transparent px-1.5 text-xs text-text-2 tabular-nums transition-colors hover:border-border hover:bg-fill-subtle/60 hover:text-text focus:border-focus focus:bg-canvas focus:text-text focus:shadow-[0_0_0_3px_var(--focus-halo)] focus:outline-none"
+                                    className="min-h-[44px] min-w-0 flex-1 cursor-pointer rounded-row border-[length:var(--hairline)] border-border bg-canvas px-2 text-xs font-medium text-text tabular-nums transition-colors hover:border-text-3 focus:border-focus focus:bg-canvas focus:text-text focus:shadow-[0_0_0_3px_var(--focus-halo)] focus:outline-none md:border-transparent md:bg-transparent md:px-1.5 md:font-normal md:text-text-2 md:hover:border-border md:hover:bg-fill-subtle/60 md:hover:text-text"
                                   >
                                     {quadro.colunas.map((diaDestino) => (
                                       <option
@@ -734,6 +810,7 @@ export function Semana() {
       <Celebracao
         feedback={feedback}
         preferenciaAnimacoes={estado.configuracoes.animacoes}
+        painelLateralAberto={tarefaSelecionada !== null}
         aoDispensarTarefa={dispensarAvisoTarefa}
         aoDispensarMarco={dispensarMarco}
         aoDispensarCelebracao={dispensarCelebracao}

@@ -24,16 +24,16 @@ export function BarraNavegacao({
   aoAlternarComoUsar,
 }: BarraNavegacaoProps) {
   return (
-    <header className="shrink-0 border-b-[length:var(--hairline)] border-border bg-surface px-4 py-2.5 sm:px-5">
-      <div className="flex flex-wrap items-center justify-between gap-2 md:flex-nowrap md:gap-3">
-        <div className="flex items-center gap-2.5">
+    <header className="shrink-0 border-b-[length:var(--hairline)] border-border bg-surface px-3 py-1 sm:px-5 md:py-2">
+      <div className="flex flex-wrap items-center justify-between gap-0.5 md:flex-nowrap md:gap-3">
+        <div className="flex items-center gap-2 sm:gap-2.5">
           <span
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-pill bg-fill-subtle text-text-2"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-pill bg-fill-subtle text-text-2 sm:h-8 sm:w-8"
             aria-hidden="true"
           >
-            <IconeMapa size={16} strokeWidth={1.5} />
+            <IconeMapa size={15} strokeWidth={1.5} />
           </span>
-          <h1 className="text-base font-semibold tracking-[-0.015em] text-text">
+          <h1 className="text-sm font-semibold tracking-[-0.015em] text-text sm:text-base">
             Bits Planning
           </h1>
         </div>
@@ -43,7 +43,7 @@ export function BarraNavegacao({
             type="button"
             aria-expanded={comoUsarAberto}
             onClick={aoAlternarComoUsar}
-            className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-pill border px-3 text-xs font-medium transition-colors sm:px-3.5 sm:text-sm ${
+            className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-pill border px-2.5 text-xs font-medium transition-colors sm:px-3.5 sm:text-sm ${
               comoUsarAberto
                 ? 'border-focus bg-surface text-text shadow-[0_0_0_3px_var(--focus-halo)]'
                 : 'border-[length:var(--hairline)] border-border bg-surface text-text hover:bg-fill-subtle'
@@ -69,7 +69,7 @@ export function BarraNavegacao({
               to={to}
               end={end}
               className={({ isActive }) =>
-                `inline-flex min-h-[44px] items-center justify-center gap-1 rounded-pill px-2 text-xs transition-colors sm:gap-1.5 sm:px-4 sm:text-sm ${
+                `inline-flex min-h-[44px] items-center justify-center gap-1 rounded-pill px-1.5 text-xs transition-colors sm:gap-1.5 sm:px-4 sm:text-sm ${
                   isActive
                     ? 'bg-fill-subtle font-medium text-text'
                     : 'text-text-2 hover:bg-fill-subtle/60 hover:text-text'

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { ambiente } from '../config/ambiente';
 import { formatarDataLocal } from '../dominio/datas';
@@ -550,5 +550,96 @@ describe('Semana — navegação e quadro semanal (#56)', () => {
     expect(
       screen.getByRole('button', { name: /Reabrir Gerar relatório/i }),
     ).toBeTruthy();
+  });
+
+  it('oferece atalhos rápidos pelos 7 dias da semana e controle direto visível (>= 44px) para mover tarefas por toque no mobile (#64)', async () => {
+    const user = userEvent.setup();
+    const hoje = formatarDataLocal(new Date());
+    const segunda = inicioDaSemana(hoje);
+    const quarta = adicionarDias(segunda, 2);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-sem-mob',
+            titulo: 'Plano Mobile',
+            paiId: null,
+            bloqueadoPorIds: [],
+            prioridade: 'alta',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo: adicionarDias(segunda, 6),
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-sem-mob',
+            objetivoId: 'obj-sem-mob',
+            bloqueadaPorIds: [],
+            unidade: 1,
+            parte: 1,
+            titulo: 'Revisar entrega',
+            dataPlanejada: segunda,
+            prioridade: 'media',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 4, animacoes: 'reduzida' },
+      }),
+    );
+
+    window.location.hash = '#/semana';
+    render(<App />);
+
+    // Barra rápida dos 7 dias no mobile com alvos >= 44px
+    const barraDias = screen.getByRole('navigation', {
+      name: /Ir para um dia da semana/i,
+    });
+    const atalhosDias = within(barraDias).getAllByRole('button');
+    expect(atalhosDias).toHaveLength(7);
+    for (const botaoDia of atalhosDias) {
+      expect(botaoDia.classList.contains('min-h-[44px]')).toBe(true);
+    }
+
+    // Tocar num atalho de dia aciona scrollIntoView respeitando animações reduzidas
+    const colunaQuartaInicial = screen.getByRole('region', {
+      name: /Quarta-feira/i,
+    });
+    const scrollIntoViewMock = vi.fn();
+    colunaQuartaInicial.scrollIntoView = scrollIntoViewMock;
+    await user.click(
+      within(barraDias).getByRole('button', { name: /Ir para Quarta-feira/i }),
+    );
+    expect(scrollIntoViewMock).toHaveBeenCalledWith({
+      behavior: 'auto',
+      block: 'start',
+    });
+
+    // Seletor direto de mover dia tem borda visível no mobile, alvo >= 44px e move sem HTML5 drag-and-drop
+    const colunaSegunda = screen.getByRole('region', {
+      name: /Segunda-feira/i,
+    });
+    const seletorMover = within(colunaSegunda).getByLabelText(
+      /Mover Revisar entrega para outro dia/i,
+    );
+    expect(seletorMover.classList.contains('min-h-[44px]')).toBe(true);
+    expect(seletorMover.className).toContain('border-border');
+    expect(seletorMover.className).toContain('bg-canvas');
+
+    await user.selectOptions(seletorMover, quarta);
+    const colunaQuarta = screen.getByRole('region', {
+      name: /Quarta-feira/i,
+    });
+    expect(within(colunaQuarta).getByText('Revisar entrega')).toBeTruthy();
   });
 });

@@ -242,4 +242,63 @@ describe('Celebracao (T31)', () => {
       window.matchMedia = matchMediaOriginal;
     }
   });
+
+  it('posiciona o feedback fora da área do painel no mobile quando um painel lateral está aberto e reserva rodapé sobre o FAB quando sem painel (#64)', () => {
+    const { rerender } = render(
+      <Celebracao
+        feedback={{
+          ...FEEDBACK_VAZIO,
+          avisoTarefa: {
+            id: 'ev-painel',
+            quantidadeConcluida: 1,
+            feitasHoje: 1,
+            totalHoje: 3,
+          },
+        }}
+        preferenciaAnimacoes="normal"
+        painelLateralAberto
+        aoDispensarTarefa={vi.fn()}
+        aoDispensarMarco={vi.fn()}
+        aoDispensarCelebracao={vi.fn()}
+        aoSalvarReflexao={vi.fn()}
+      />,
+    );
+
+    const containerFeedback = screen.getByLabelText(/Feedback de progresso/i);
+    expect(containerFeedback.getAttribute('data-posicao-mobile')).toBe(
+      'topo-painel',
+    );
+    expect(containerFeedback.className).toContain('fixed');
+    expect(containerFeedback.className).toContain('top-1.5');
+    expect(containerFeedback.className).toContain('right-[64px]');
+    expect(containerFeedback.className).not.toMatch(/(?:^|\s)bottom-4(?:\s|$)/);
+    expect(containerFeedback.className).toContain('sm:bottom-4');
+
+    rerender(
+      <Celebracao
+        feedback={{
+          ...FEEDBACK_VAZIO,
+          avisoTarefa: {
+            id: 'ev-rodape',
+            quantidadeConcluida: 1,
+            feitasHoje: 1,
+            totalHoje: 3,
+          },
+        }}
+        preferenciaAnimacoes="normal"
+        reservarRodapeMobile
+        aoDispensarTarefa={vi.fn()}
+        aoDispensarMarco={vi.fn()}
+        aoDispensarCelebracao={vi.fn()}
+        aoSalvarReflexao={vi.fn()}
+      />,
+    );
+
+    const containerMapa = screen.getByLabelText(/Feedback de progresso/i);
+    expect(containerMapa.getAttribute('data-posicao-mobile')).toBe(
+      'acima-rodape',
+    );
+    expect(containerMapa.className).toContain('bottom-[72px]');
+    expect(containerMapa.className).toContain('md:bottom-4');
+  });
 });

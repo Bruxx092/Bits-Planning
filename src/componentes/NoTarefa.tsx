@@ -71,7 +71,18 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
     : undefined;
 
   return (
-    <div className="relative" aria-hidden={saindo || undefined}>
+    <div
+      className="relative"
+      aria-hidden={saindo || undefined}
+      onClick={(evento) => {
+        if (
+          evento.target instanceof Element &&
+          evento.target.closest('.react-flow__handle')
+        ) {
+          evento.stopPropagation();
+        }
+      }}
+    >
       <Handle
         id={HANDLE_TAREFA_ENTRADA_ESQUERDA}
         type="target"
@@ -80,7 +91,7 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
         isConnectableEnd
         aria-label={`Conectar tarefa ${tarefa.titulo} a um objetivo`}
         style={estiloHandleAnimacao}
-        className={`!h-3 !w-3 !border !border-border !bg-surface transition-colors hover:!border-focus${classeHandleAnimacao}`}
+        className={`handle-conectavel-mapa${classeHandleAnimacao}`}
       />
       <Handle
         id={HANDLE_TAREFA_ENTRADA_DIREITA}

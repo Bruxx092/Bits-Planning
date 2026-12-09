@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { ambiente } from '../config/ambiente';
 import { formatarDataExibicao, formatarDataLocal } from '../dominio/datas';
@@ -4072,5 +4072,410 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
       name: /Tarefa 10/i,
     });
     expect(within(noTarefa10Liberada).queryByText(/Bloqueada/i)).toBeNull();
+  });
+});
+
+function simularMatchMedia(consultasAtivas: readonly string[]) {
+  const original = window.matchMedia;
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: consultasAtivas.includes(query),
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }));
+  return () => {
+    window.matchMedia = original;
+  };
+}
+
+describe('Usabilidade mobile e toque no Mapa (#64)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.location.hash = '#/';
+  });
+
+  it('compacta a toolbar do Mapa em 1 linha no mobile (< md), oferece FAB (+) com opções explicadas de objetivo e tarefa e usa controles horizontais', async () => {
+    const user = userEvent.setup();
+    const restaurarMedia = simularMatchMedia([
+      '(max-width: 767px)',
+      '(max-width: 639px)',
+      '(pointer: coarse)',
+    ]);
+
+    try {
+      const hoje = dataDaquiADias(0);
+      window.localStorage.setItem(
+        ambiente.storageKey,
+        JSON.stringify({
+          versao: 1,
+          objetivos: [
+            {
+              id: 'obj-m1',
+              titulo: 'Objetivo Mobile',
+              paiId: null,
+              bloqueadoPorIds: [],
+              prioridade: 'alta',
+              nomeUnidade: 'Tarefa',
+              primeiraUnidade: 1,
+              ultimaUnidade: 1,
+              tarefasPorUnidade: 1,
+              prazo: hoje,
+              diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+              status: 'ativo',
+              criadoEm: '2026-12-01T10:00:00.000Z',
+            },
+          ],
+          tarefas: [
+            {
+              id: 'tar-m1',
+              objetivoId: 'obj-m1',
+              bloqueadaPorIds: [],
+              unidade: 1,
+              parte: 1,
+              titulo: 'Tarefa Mobile 1',
+              dataPlanejada: hoje,
+              prioridade: 'media',
+              status: 'pendente',
+              concluidaEm: null,
+            },
+          ],
+          mapa: { posicoes: {} },
+          configuracoes: { limiteDiarioTarefas: 6, animacoes: 'reduzida' },
+        }),
+      );
+
+      render(<App />);
+
+      const toolbar = screen.getByRole('toolbar', { name: /Ações do Mapa/i });
+      // No mobile, a barra superior traz apenas Organizar, Selecionar e Resumo em 1 linha
+      const botoesBarra = within(toolbar).getAllByRole('button');
+      expect(botoesBarra).toHaveLength(3);
+      for (const botao of botoesBarra) {
+        expect(
+          botao.classList.contains('min-h-[44px]') ||
+            botao.classList.contains('h-11'),
+        ).toBe(true);
+      }
+
+      expect(
+        within(toolbar).getByRole('button', { name: /Organizar tarefas/i }),
+      ).toBeTruthy();
+      expect(
+        within(toolbar).getByRole('button', { name: /Selecionar vários/i }),
+      ).toBeTruthy();
+      expect(
+        within(toolbar).getByRole('button', { name: /Resumo/i }),
+      ).toBeTruthy();
+
+      // Controles de zoom ficam horizontais no mobile para economizar altura
+      const controlesZoom = screen.getByLabelText(
+        /Controles de visualização do Mapa/i,
+      );
+      expect(controlesZoom.classList.contains('horizontal')).toBe(true);
+
+      // FAB (+) no canto inferior esquerdo oferece Novo objetivo e Nova tarefa com explicação clara
+      const botaoFab = screen.getByRole('button', {
+        name: /Adicionar ao Mapa/i,
+      });
+      expect(botaoFab.getAttribute('aria-expanded')).toBe('false');
+      expect(
+        botaoFab.classList.contains('h-[52px]') &&
+          botaoFab.classList.contains('w-[52px]') &&
+          botaoFab.classList.contains('rounded-pill'),
+      ).toBe(true);
+      expect(botaoFab.getAttribute('aria-controls')).toBeNull();
+      expect(
+        screen.queryByRole('menu', { name: /Adicionar ao Mapa/i }),
+      ).toBeNull();
+
+      await user.click(botaoFab);
+      expect(botaoFab.getAttribute('aria-expanded')).toBe('true');
+      expect(botaoFab.getAttribute('aria-controls')).toBe(
+        'menu-adicionar-mapa-mobile',
+      );
+      const menuAdicionar = screen.getByRole('menu', {
+        name: /Adicionar ao Mapa/i,
+      });
+      const itensAdicionar = within(menuAdicionar).getAllByRole('menuitem');
+      expect(itensAdicionar).toHaveLength(2);
+      for (const item of itensAdicionar) {
+        expect(item.classList.contains('min-h-[44px]')).toBe(true);
+      }
+      expect(menuAdicionar.textContent).toMatch(/Novo objetivo/i);
+      expect(menuAdicionar.textContent).toMatch(/Nova tarefa/i);
+      expect(menuAdicionar.textContent).toMatch(/prazo e tarefas/i);
+      expect(menuAdicionar.textContent).toMatch(/ação pontual/i);
+
+      // Foco vai para o primeiro item e setas navegam entre opções
+      expect(document.activeElement).toBe(itensAdicionar[0]);
+      await user.keyboard('{ArrowDown}');
+      expect(document.activeElement).toBe(itensAdicionar[1]);
+      await user.keyboard('{ArrowUp}');
+      expect(document.activeElement).toBe(itensAdicionar[0]);
+
+      // Escape fecha o menu do FAB e devolve foco ao (+)
+      await user.keyboard('{Escape}');
+      expect(
+        screen.queryByRole('menu', { name: /Adicionar ao Mapa/i }),
+      ).toBeNull();
+      expect(document.activeElement).toBe(botaoFab);
+
+      // Escolher Novo objetivo pelo FAB abre FormularioObjetivo
+      await user.click(botaoFab);
+      await user.click(
+        within(screen.getByRole('menu', { name: /Adicionar ao Mapa/i })).getByRole(
+          'menuitem',
+          { name: /Novo objetivo/i },
+        ),
+      );
+      expect(
+        screen.getByRole('complementary', { name: /Novo objetivo/i }),
+      ).toBeTruthy();
+      await user.keyboard('{Escape}');
+
+      // Escolher Nova tarefa pelo FAB cria tarefa livre e abre PainelTarefa
+      await user.click(
+        screen.getByRole('button', { name: /Adicionar ao Mapa/i }),
+      );
+      await user.click(
+        within(screen.getByRole('menu', { name: /Adicionar ao Mapa/i })).getByRole(
+          'menuitem',
+          { name: /Nova tarefa/i },
+        ),
+      );
+      expect(
+        screen.getByRole('complementary', { name: /Detalhes da tarefa/i }),
+      ).toBeTruthy();
+    } finally {
+      restaurarMedia();
+    }
+  });
+
+  it('expõe área tocável ampliada nos handles conectáveis e evita abrir painel ao tocar no handle', () => {
+    const hoje = dataDaquiADias(0);
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-h1',
+            titulo: 'Meta Toque',
+            paiId: null,
+            bloqueadoPorIds: [],
+            prioridade: 'media',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo: hoje,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-h1',
+            objetivoId: null,
+            bloqueadaPorIds: [],
+            unidade: null,
+            parte: 1,
+            titulo: 'Tarefa Solta Toque',
+            dataPlanejada: null,
+            prioridade: 'media',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6, animacoes: 'reduzida' },
+      }),
+    );
+
+    render(<App />);
+
+    const handleObjetivo = screen.getByLabelText(
+      /Conectar filhos ou tarefas ao objetivo Meta Toque/i,
+    );
+    const handleMeta = screen.getByLabelText(
+      /Conectar objetivo Meta Toque a uma meta principal/i,
+    );
+    const handleTarefa = screen.getByLabelText(
+      /Conectar tarefa Tarefa Solta Toque a um objetivo/i,
+    );
+
+    for (const handle of [handleObjetivo, handleMeta, handleTarefa]) {
+      expect(handle.classList.contains('handle-conectavel-mapa')).toBe(true);
+    }
+
+    // Tocar nos handles não abre painéis e permite conectar tarefa solta ao objetivo por dois toques
+    fireEvent.click(handleTarefa);
+    expect(
+      screen.queryByRole('complementary', { name: /Detalhes da tarefa/i }),
+    ).toBeNull();
+    fireEvent.click(handleObjetivo);
+    expect(
+      screen.queryByRole('complementary', { name: /Detalhes do objetivo/i }),
+    ).toBeNull();
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(salvo.tarefas[0]?.objetivoId).toBe('obj-h1');
+  });
+
+  it('no mobile (< sm), Selecionar vários mantém o canvas livre com barra flutuante e só abre PainelSelecaoLote ao tocar em Ações', async () => {
+    const user = userEvent.setup();
+    const restaurarMedia = simularMatchMedia([
+      '(max-width: 767px)',
+      '(max-width: 639px)',
+      '(pointer: coarse)',
+    ]);
+
+    try {
+      const hoje = dataDaquiADias(0);
+      window.localStorage.setItem(
+        ambiente.storageKey,
+        JSON.stringify({
+          versao: 1,
+          objetivos: [
+            {
+              id: 'obj-lote-m',
+              titulo: 'Objetivo Lote Mobile',
+              paiId: null,
+              bloqueadoPorIds: [],
+              prioridade: 'media',
+              nomeUnidade: 'Tarefa',
+              primeiraUnidade: 1,
+              ultimaUnidade: 2,
+              tarefasPorUnidade: 1,
+              prazo: hoje,
+              diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+              status: 'ativo',
+              criadoEm: '2026-12-01T10:00:00.000Z',
+            },
+          ],
+          tarefas: [
+            {
+              id: 'tar-lm-1',
+              objetivoId: 'obj-lote-m',
+              bloqueadaPorIds: [],
+              unidade: 1,
+              parte: 1,
+              titulo: 'Tarefa Lote 1',
+              dataPlanejada: hoje,
+              prioridade: 'media',
+              status: 'pendente',
+              concluidaEm: null,
+            },
+            {
+              id: 'tar-lm-2',
+              objetivoId: 'obj-lote-m',
+              bloqueadaPorIds: [],
+              unidade: 2,
+              parte: 1,
+              titulo: 'Tarefa Lote 2',
+              dataPlanejada: hoje,
+              prioridade: 'media',
+              status: 'pendente',
+              concluidaEm: null,
+            },
+          ],
+          mapa: { posicoes: {} },
+          configuracoes: { limiteDiarioTarefas: 6, animacoes: 'reduzida' },
+        }),
+      );
+
+      render(<App />);
+
+      // Ativa Selecionar vários direto pela barra mobile -> NÃO abre PainelSelecaoLote ainda e oculta o FAB (+)
+      await user.click(
+        screen.getByRole('button', { name: /Selecionar vários/i }),
+      );
+      expect(
+        screen.queryByRole('button', { name: /Adicionar ao Mapa/i }),
+      ).toBeNull();
+
+      expect(
+        screen.queryByRole('complementary', { name: /Seleção em lote/i }),
+      ).toBeNull();
+
+      const barraSelecao = screen.getByRole('region', {
+        name: /Seleção múltipla/i,
+      });
+      expect(barraSelecao.textContent).toMatch(/0 selecionados/i);
+      const botaoAcoes = within(barraSelecao).getByRole('button', {
+        name: /^Ações$/i,
+      });
+      const botaoCancelar = within(barraSelecao).getByRole('button', {
+        name: /^Cancelar$/i,
+      });
+      expect(botaoAcoes.classList.contains('min-h-[44px]')).toBe(true);
+      expect(botaoCancelar.classList.contains('min-h-[44px]')).toBe(true);
+
+      // Toca em duas tarefas no canvas sem abrir o painel lateral
+      fireEvent.click(screen.getByRole('button', { name: /Tarefa Lote 1/i }));
+      expect(barraSelecao.textContent).toMatch(/1 selecionado/i);
+      expect(
+        screen.queryByRole('complementary', { name: /Detalhes da tarefa/i }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole('complementary', { name: /Seleção em lote/i }),
+      ).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: /Tarefa Lote 2/i }));
+      expect(barraSelecao.textContent).toMatch(/2 selecionados/i);
+
+      // Somente ao tocar em Ações o PainelSelecaoLote abre para concluir em lote
+      await user.click(botaoAcoes);
+      const painelLote = screen.getByRole('complementary', {
+        name: /Seleção em lote/i,
+      });
+      expect(painelLote.textContent).toMatch(/2 tarefas selecionadas/i);
+
+      await user.click(
+        within(painelLote).getByRole('button', { name: /Concluir selecionadas/i }),
+      );
+      const salvo = JSON.parse(
+        window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+      );
+      expect(
+        salvo.tarefas.every(
+          (item: { status: string }) => item.status === 'feita',
+        ),
+      ).toBe(true);
+
+      // Fechar o painel no mobile volta para a barra compacta devolvendo foco ao botão Ações
+      await user.click(
+        within(painelLote).getByRole('button', {
+          name: /Fechar seleção em lote/i,
+        }),
+      );
+      expect(
+        screen.queryByRole('complementary', { name: /Seleção em lote/i }),
+      ).toBeNull();
+      const barraPosPainel = screen.getByRole('region', {
+        name: /Seleção múltipla/i,
+      });
+      expect(document.activeElement).toBe(
+        within(barraPosPainel).getByRole('button', { name: /^Ações$/i }),
+      );
+
+      // Escape na barra encerra a seleção múltipla e devolve foco ao botão Selecionar vários
+      await user.keyboard('{Escape}');
+      expect(
+        screen.queryByRole('region', { name: /Seleção múltipla/i }),
+      ).toBeNull();
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: /Selecionar vários/i }),
+      );
+    } finally {
+      restaurarMedia();
+    }
   });
 });

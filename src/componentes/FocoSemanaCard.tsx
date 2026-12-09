@@ -103,7 +103,7 @@ export function FocoSemanaCard({
   return (
     <section
       aria-labelledby="titulo-foco-semana"
-      className={`flex flex-col gap-3.5 rounded-card border bg-surface p-4 shadow-xs sm:p-5 ${estiloBordaCard}`}
+      className={`flex flex-col gap-2.5 rounded-card border bg-surface p-3 shadow-xs sm:gap-3.5 sm:p-5 ${estiloBordaCard}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2.5">

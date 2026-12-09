@@ -77,6 +77,41 @@ describe('FaixaModoExemplo (#62)', () => {
     expect(screen.getByText(/sobrecarga/i)).toBeTruthy();
   });
 
+  it('inicia com a caixa de dicas recolhida no mobile (< md) e abre sob demanda ao tocar em Dicas (#64)', async () => {
+    const user = userEvent.setup();
+    const matchMediaOriginal = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(max-width: 767px)',
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    try {
+      renderizarNaRota('/');
+
+      const regiao = screen.getByRole('region', { name: /Modo exemplo/i });
+      expect(regiao.textContent).not.toMatch(/No Mapa, experimente:/i);
+
+      const botaoDicas = screen.getByRole('button', { name: /Dicas/i });
+      expect(temAlvoMinimo44px(botaoDicas)).toBe(true);
+      expect(botaoDicas.getAttribute('aria-expanded')).toBe('false');
+
+      await user.click(botaoDicas);
+      expect(regiao.textContent).toMatch(/No Mapa, experimente:/i);
+      expect(botaoDicas.getAttribute('aria-expanded')).toBe('true');
+
+      await user.click(botaoDicas);
+      expect(regiao.textContent).not.toMatch(/No Mapa, experimente:/i);
+    } finally {
+      window.matchMedia = matchMediaOriginal;
+    }
+  });
+
   it('aciona resetar e sair com botões >= 44px', async () => {
     const user = userEvent.setup();
     const { aoResetar, aoSair } = renderizarNaRota('/');
