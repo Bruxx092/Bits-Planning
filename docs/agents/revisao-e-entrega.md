@@ -11,7 +11,7 @@ Considere a tarefa pronta para PR somente quando **todos** os itens abaixo forem
    - `npm test` (ou `npm.cmd test` no PowerShell)
    - `npm run lint`
    - `npm run build` (`tsc -b && vite build`)
-3. **Validação pré-PR concluída:** execute `.agents/skills/validacao-pre-pr/SKILL.md` em paralelo (Spec + Padrões + QA no navegador em desktop e mobile `380px` para mudanças de UI) sem bloqueadores abertos.
+3. **Validação pré-PR concluída:** execute `.agents/skills/validacao-pre-pr/SKILL.md` em paralelo (Spec + Padrões por padrão; QA no navegador apenas quando o Pedro solicitar — em tickets de alto risco visual/mobile, pergunte a ele se deseja incluir o `browser`) sem bloqueadores abertos.
 4. **Higiene do diff:** apenas arquivos do escopo da issue foram versionados (mantenha artefatos locais não rastreados, como `DIARIO_DA_IA.pdf`, fora do commit) e nenhuma dependência nova entrou sem aprovação.
 
 ## 2. Abertura do pull request
@@ -38,6 +38,6 @@ Atualize `docs/DIARIO_LOG.md` ao encerrar um marco, após uma sessão com erro r
 
 Entregue ao Pedro um resumo final enxuto contendo:
 1. Link do PR e lista curta dos arquivos alterados com o porquê.
-2. Resultado dos checks (`test`, `lint`, `build`) e da validação visual (quando aplicável).
+2. Resultado dos checks (`test`, `lint`, `build`) e da validação pré-PR (com QA no navegador apenas quando solicitado).
 3. Roteiro curto do que testar à mão e eventuais riscos ou itens deixados fora do escopo.
 4. Lembrete para limpar o contexto (nova sessão / `/clear`) antes do próximo ticket.

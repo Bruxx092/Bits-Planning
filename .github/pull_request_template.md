@@ -15,8 +15,8 @@ Closes #
 ## Como testei
 
 - [ ] `npm test`, `npm run lint` e `npm run build` passam
-- [ ] Validação pré-PR em paralelo executada (Spec + Padrões + QA no navegador quando há mudança de UI)
-- [ ] Validado visual e funcionalmente em desktop e mobile (`380px`) *(ou dispensado: sem mudança de UI)*
+- [ ] Validação pré-PR em paralelo executada (Spec + Padrões; QA no navegador quando solicitado)
+- [ ] Validado visual e funcionalmente em desktop e mobile (`380px`) *(quando QA no navegador for solicitado ou conferido manualmente)*
 - [ ] Exemplo de resposta conhecida que conferi:
 
 ## Critérios de aceite do ticket
