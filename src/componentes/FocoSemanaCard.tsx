@@ -19,6 +19,7 @@ interface FocoSemanaCardProps {
   readonly foco: FocoSemanalResolvido;
   readonly objetivos: readonly Objetivo[];
   readonly tarefas: readonly Tarefa[];
+  readonly revisaoHistorico?: number;
   readonly aoSalvar: (
     inicioSemana: DataLocal,
     objetivoId: string | null,
@@ -41,6 +42,7 @@ export function FocoSemanaCard({
   foco,
   objetivos,
   tarefas,
+  revisaoHistorico = 0,
   aoSalvar,
   aoLimpar,
 }: FocoSemanaCardProps) {
@@ -51,6 +53,14 @@ export function FocoSemanaCard({
   const [texto, setTexto] = useState(
     foco.modo === 'manual' ? (foco.texto ?? '') : '',
   );
+  const [revisaoAnterior, setRevisaoAnterior] = useState(revisaoHistorico);
+
+  if (revisaoHistorico !== revisaoAnterior) {
+    setRevisaoAnterior(revisaoHistorico);
+    setObjetivoId(foco.modo === 'manual' ? (foco.objetivo?.id ?? '') : '');
+    setTexto(foco.modo === 'manual' ? (foco.texto ?? '') : '');
+    setEditando(false);
+  }
 
   const ehManual = foco.modo === 'manual';
   const modoManualSelecionado = editando || ehManual;

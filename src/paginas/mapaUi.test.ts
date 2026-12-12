@@ -192,4 +192,59 @@ describe('mapaUiReducer — máquina de estado da UI do Mapa', () => {
       tarefaSelecionadaId: null,
     });
   });
+
+  it('poda nós selecionados e aresta órfãos após desfazer/refazer e limpa erros temporários (#69)', () => {
+    let ui = criarEstadoUiMapa();
+    ui = mapaUiReducer(ui, {
+      type: 'SELECIONAR_CHAVE',
+      chaveNo: 'tar:t1',
+      alternarMultiplo: false,
+    });
+    ui = mapaUiReducer(ui, {
+      type: 'SELECIONAR_CHAVE',
+      chaveNo: 'tar:t2',
+      alternarMultiplo: true,
+    });
+    expect(derivarPainelAtivoMapa(ui).mostrarPainelLote).toBe(true);
+
+    // Quando t2 deixa de existir nos nós visíveis, poda t2 e sai do modo lote
+    const podado = mapaUiReducer(ui, {
+      type: 'PODAR_SELECAO_INVALIDA',
+      chavesNosVisiveis: new Set(['tar:t1']),
+      idsArestasValidas: new Set(),
+    });
+    expect(Array.from(podado.nosSelecionados)).toEqual(['tar:t1']);
+    expect(podado.painelLoteAberto).toBe(false);
+    expect(derivarPainelAtivoMapa(podado).tarefaSelecionadaId).toBe('t1');
+
+    // Repetir poda com tudo válido retorna a mesma referência (no-op)
+    expect(
+      mapaUiReducer(podado, {
+        type: 'PODAR_SELECAO_INVALIDA',
+        chavesNosVisiveis: new Set(['tar:t1']),
+        idsArestasValidas: new Set(),
+      }),
+    ).toBe(podado);
+
+    // Aresta selecionada que deixou de existir é limpa
+    let comAresta = mapaUiReducer(podado, {
+      type: 'DEFINIR_ARESTA_SELECIONADA',
+      arestaId: 'aresta:tar:t1->obj:obj-1',
+    });
+    comAresta = mapaUiReducer(comAresta, {
+      type: 'PODAR_SELECAO_INVALIDA',
+      chavesNosVisiveis: new Set(['tar:t1']),
+      idsArestasValidas: new Set(),
+    });
+    expect(comAresta.arestaSelecionadaId).toBeNull();
+
+    // LIMPAR_ERROS_TEMPORARIOS zera erroConexaoCanvas e erroDistribuicaoPainel
+    let comErros = mapaUiReducer(comAresta, {
+      type: 'DEFINIR_ERRO_CONEXAO',
+      erro: 'Erro de teste',
+    });
+    comErros = mapaUiReducer(comErros, { type: 'LIMPAR_ERROS_TEMPORARIOS' });
+    expect(comErros.erroConexaoCanvas).toBeNull();
+    expect(comErros.erroDistribuicaoPainel).toBeNull();
+  });
 });

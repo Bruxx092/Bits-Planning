@@ -39,13 +39,32 @@ function lerInteiroPositivo(texto: string): number | null {
 }
 
 export function Ajustes() {
-  const { estado, atualizarLimiteDiarioTarefas, atualizarAnimacoes } =
-    useAppEstado();
+  const {
+    estado,
+    revisaoHistorico,
+    atualizarLimiteDiarioTarefas,
+    atualizarAnimacoes,
+  } = useAppEstado();
   const { limiteDiarioTarefas, animacoes } = estado.configuracoes;
   const [limiteTexto, setLimiteTexto] = useState(String(limiteDiarioTarefas));
+  const [limiteAnterior, setLimiteAnterior] = useState(limiteDiarioTarefas);
+  const [revisaoAnterior, setRevisaoAnterior] = useState(revisaoHistorico);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [avisoAnimacoes, setAvisoAnimacoes] = useState<string | null>(null);
+
+  if (revisaoHistorico !== revisaoAnterior) {
+    setRevisaoAnterior(revisaoHistorico);
+    setLimiteAnterior(limiteDiarioTarefas);
+    setLimiteTexto(String(limiteDiarioTarefas));
+    setErro(null);
+    setAviso(null);
+    setAvisoAnimacoes(null);
+  } else if (limiteDiarioTarefas !== limiteAnterior) {
+    setLimiteAnterior(limiteDiarioTarefas);
+    setLimiteTexto(String(limiteDiarioTarefas));
+    setErro(null);
+  }
 
   function aoSalvarCapacidade(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();

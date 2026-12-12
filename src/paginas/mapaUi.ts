@@ -59,7 +59,13 @@ export type AcaoUiMapa =
       readonly alteracoes: readonly AlteracaoSelecaoNo[];
     }
   | { readonly type: 'DEFINIR_ERRO_CONEXAO'; readonly erro: string | null }
-  | { readonly type: 'LIMPAR_ERRO_DISTRIBUICAO' };
+  | { readonly type: 'LIMPAR_ERRO_DISTRIBUICAO' }
+  | { readonly type: 'LIMPAR_ERROS_TEMPORARIOS' }
+  | {
+      readonly type: 'PODAR_SELECAO_INVALIDA';
+      readonly chavesNosVisiveis: ReadonlySet<string>;
+      readonly idsArestasValidas: ReadonlySet<string>;
+    };
 
 export interface PainelAtivoMapa {
   readonly mostrarPainelLote: boolean;
@@ -371,7 +377,67 @@ export function mapaUiReducer(
       return estado.erroDistribuicaoPainel === null
         ? estado
         : { ...estado, erroDistribuicaoPainel: null };
+
+    case 'LIMPAR_ERROS_TEMPORARIOS':
+      if (
+        estado.erroConexaoCanvas === null &&
+        estado.erroDistribuicaoPainel === null
+      ) {
+        return estado;
+      }
+      return {
+        ...estado,
+        erroConexaoCanvas: null,
+        erroDistribuicaoPainel: null,
+      };
+
+    case 'PODAR_SELECAO_INVALIDA':
+      return podarEstadoUiMapa(
+        estado,
+        acao.chavesNosVisiveis,
+        acao.idsArestasValidas,
+      );
   }
+}
+
+export function podarEstadoUiMapa(
+  estado: EstadoUiMapa,
+  chavesNosVisiveis: ReadonlySet<string>,
+  idsArestasValidas: ReadonlySet<string>,
+): EstadoUiMapa {
+  let mudouNos = false;
+  const proximosNos = new Set<string>();
+  for (const chave of estado.nosSelecionados) {
+    if (chavesNosVisiveis.has(chave)) {
+      proximosNos.add(chave);
+    } else {
+      mudouNos = true;
+    }
+  }
+
+  const proximaAresta =
+    estado.arestaSelecionadaId !== null &&
+    idsArestasValidas.has(estado.arestaSelecionadaId)
+      ? estado.arestaSelecionadaId
+      : null;
+  const mudouAresta = proximaAresta !== estado.arestaSelecionadaId;
+
+  if (!mudouNos && !mudouAresta) {
+    return estado;
+  }
+
+  const proximoPainelLoteAberto = estado.modoSelecaoMultipla
+    ? estado.painelLoteAberto
+    : proximosNos.size >= 2
+      ? estado.painelLoteAberto
+      : false;
+
+  return {
+    ...estado,
+    nosSelecionados: mudouNos ? proximosNos : estado.nosSelecionados,
+    arestaSelecionadaId: proximaAresta,
+    painelLoteAberto: proximoPainelLoteAberto,
+  };
 }
 
 export function derivarPainelAtivoMapa(ui: EstadoUiMapa): PainelAtivoMapa {

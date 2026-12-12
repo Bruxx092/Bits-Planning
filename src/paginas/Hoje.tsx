@@ -41,6 +41,7 @@ import { useAppEstado } from '../estado/contexto';
 export function Hoje() {
   const {
     estado,
+    revisaoHistorico,
     feedback,
     concluirTarefa,
     excluirTarefas,
@@ -69,6 +70,19 @@ export function Hoje() {
   const [avisoReplanejamento, setAvisoReplanejamento] = useState<string | null>(
     null,
   );
+  const [revisaoAnterior, setRevisaoAnterior] = useState(revisaoHistorico);
+
+  if (revisaoHistorico !== revisaoAnterior) {
+    setRevisaoAnterior(revisaoHistorico);
+    setFalhasReplanejamento([]);
+    setAvisoReplanejamento(null);
+    if (
+      tarefaSelecionadaId !== null &&
+      !estado.tarefas.some((tarefa) => tarefa.id === tarefaSelecionadaId)
+    ) {
+      setTarefaSelecionadaId(null);
+    }
+  }
 
   const hoje = formatarDataLocal(new Date());
 
@@ -753,6 +767,7 @@ export function Hoje() {
           tarefas={estado.tarefas}
           limiteDiario={estado.configuracoes.limiteDiarioTarefas}
           contribuicoes={contribuicoesTarefaSelecionada}
+          revisaoHistorico={revisaoHistorico}
           aoEditarTitulo={editarTituloTarefa}
           aoEditarDataPlanejada={definirDataPlanejadaTarefa}
           aoEditarLink={definirLinkTarefa}
