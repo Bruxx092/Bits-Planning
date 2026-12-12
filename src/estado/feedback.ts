@@ -9,9 +9,12 @@ import type { DataLocal, EstadoApp } from '../dominio/tipos';
 import type {
   FeedbackAtivo,
   FeedbackCelebracaoObjetivo,
+  FeedbackHistorico,
   FeedbackMarcoAtingido,
 } from './contexto';
 import { estadoReducer, type AcaoApp } from './reducer';
+
+export const LIMITE_HISTORICO = 30;
 
 export const FEEDBACK_VAZIO: FeedbackAtivo = {
   avisoTarefa: null,
@@ -19,12 +22,21 @@ export const FEEDBACK_VAZIO: FeedbackAtivo = {
   celebracoes: [],
 };
 
+export interface EntradaHistorico {
+  readonly estado: EstadoApp;
+  readonly descricao: string;
+}
+
 export interface EstadoProvider {
   readonly estado: EstadoApp;
   readonly estadoReal: EstadoApp;
   readonly modoExemplo: boolean;
   readonly versaoSessao: number;
+  readonly revisaoHistorico: number;
   readonly feedback: FeedbackAtivo;
+  readonly historicoPassado: readonly EntradaHistorico[];
+  readonly historicoFuturo: readonly EntradaHistorico[];
+  readonly avisoHistorico: FeedbackHistorico | null;
 }
 
 export function criarEstadoProvider(estadoInicial: EstadoApp): EstadoProvider {
@@ -33,7 +45,11 @@ export function criarEstadoProvider(estadoInicial: EstadoApp): EstadoProvider {
     estadoReal: estadoInicial,
     modoExemplo: false,
     versaoSessao: 0,
+    revisaoHistorico: 0,
     feedback: FEEDBACK_VAZIO,
+    historicoPassado: [],
+    historicoFuturo: [],
+    avisoHistorico: null,
   };
 }
 
@@ -44,12 +60,122 @@ export type AcaoProvider =
       readonly hoje: DataLocal;
       readonly eventoId?: string;
     }
+  | { readonly kind: 'DESFAZER'; readonly eventoId?: string }
+  | { readonly kind: 'REFAZER'; readonly eventoId?: string }
+  | { readonly kind: 'DISPENSAR_AVISO_HISTORICO' }
   | { readonly kind: 'ENTRAR_MODO_EXEMPLO'; readonly estadoExemplo: EstadoApp }
   | { readonly kind: 'RESETAR_MODO_EXEMPLO'; readonly estadoExemplo: EstadoApp }
   | { readonly kind: 'SAIR_MODO_EXEMPLO' }
   | { readonly kind: 'DISPENSAR_AVISO_TAREFA' }
   | { readonly kind: 'DISPENSAR_MARCO'; readonly id?: string }
   | { readonly kind: 'DISPENSAR_CELEBRACAO'; readonly conquistaId?: string };
+
+export function descreverAcaoParaHistorico(acao: AcaoApp): string | null {
+  switch (acao.type) {
+    case 'EXPANDIR_OBJETIVOS':
+      return null;
+    case 'CRIAR_OBJETIVO':
+      return 'criar objetivo';
+    case 'EDITAR_OBJETIVO':
+      return 'editar objetivo';
+    case 'DEFINIR_PAI_OBJETIVO':
+      return 'alterar meta principal';
+    case 'PAUSAR_OBJETIVO':
+      return 'pausar objetivo';
+    case 'RETOMAR_OBJETIVO':
+      return 'retomar objetivo';
+    case 'CONCLUIR_OBJETIVO':
+      return 'concluir objetivo';
+    case 'EXCLUIR_OBJETIVO':
+      return 'excluir objetivo';
+    case 'CONCLUIR_TAREFA':
+      return 'concluir tarefa';
+    case 'CONCLUIR_TAREFAS':
+      return acao.payload.tarefaIds.length > 1
+        ? 'concluir tarefas'
+        : 'concluir tarefa';
+    case 'REABRIR_TAREFA':
+      return 'reabrir tarefa';
+    case 'MOVER_NO':
+      return 'mover item no Mapa';
+    case 'MOVER_NOS':
+      return Object.keys(acao.payload.posicoes).length > 1
+        ? 'mover itens no Mapa'
+        : 'mover item no Mapa';
+    case 'ORGANIZAR_POR_DIA':
+      return 'organizar tarefas no Mapa';
+    case 'ORGANIZAR_OBJETIVO':
+      return 'organizar objetivo no Mapa';
+    case 'ORGANIZAR_SELECAO':
+      return 'organizar seleção no Mapa';
+    case 'ALTERNAR_RECOLHIMENTO_OBJETIVO':
+      return 'alterar exibição do objetivo';
+    case 'DISTRIBUIR_OBJETIVO':
+      return 'distribuir tarefas';
+    case 'REPLANEJAR_ATRASADAS':
+      return 'replanejar atrasos';
+    case 'CRIAR_TAREFA_LIVRE':
+      return 'criar tarefa';
+    case 'CRIAR_TAREFA_NO_OBJETIVO':
+      return 'adicionar tarefa ao objetivo';
+    case 'EDITAR_TITULO_TAREFA':
+      return 'editar título da tarefa';
+    case 'DEFINIR_LINK_TAREFA':
+      return 'alterar link da tarefa';
+    case 'DEFINIR_DATA_PLANEJADA_TAREFA':
+      return 'alterar data da tarefa';
+    case 'DEFINIR_ICONE_TAREFA':
+      return 'alterar ícone da tarefa';
+    case 'DEFINIR_PRIORIDADE_TAREFA':
+      return 'alterar prioridade da tarefa';
+    case 'DEFINIR_PRIORIDADE_TAREFAS':
+      return 'alterar prioridade das tarefas';
+    case 'CONECTAR_TAREFA':
+      return 'ligar tarefa ao objetivo';
+    case 'CONECTAR_TAREFAS':
+      return 'ligar tarefas ao objetivo';
+    case 'DESCONECTAR_TAREFA':
+      return 'desligar tarefa do objetivo';
+    case 'DESCONECTAR_TAREFAS':
+      return 'desligar tarefas do objetivo';
+    case 'EXCLUIR_TAREFAS':
+      return acao.payload.tarefaIds.length > 1
+        ? 'excluir tarefas'
+        : 'excluir tarefa';
+    case 'ATUALIZAR_LIMITE_DIARIO_TAREFAS':
+      return 'alterar capacidade diária';
+    case 'ATUALIZAR_ANIMACOES':
+      return 'alterar preferência de animações';
+    case 'SALVAR_REFLEXAO_CONQUISTA':
+      return 'salvar lembrança de conquista';
+    case 'DEFINIR_FOCO_SEMANAL':
+      return 'definir foco da semana';
+    case 'LIMPAR_FOCO_SEMANAL':
+      return 'limpar foco da semana';
+    case 'ADICIONAR_BLOQUEIO_TAREFA':
+      return 'adicionar bloqueio na tarefa';
+    case 'REMOVER_BLOQUEIO_TAREFA':
+      return 'remover bloqueio da tarefa';
+    case 'ADICIONAR_BLOQUEIO_OBJETIVO':
+      return 'adicionar bloqueio no objetivo';
+    case 'REMOVER_BLOQUEIO_OBJETIVO':
+      return 'remover bloqueio do objetivo';
+    case 'ENCADEAR_TAREFAS_OBJETIVO':
+      return 'encadear tarefas do objetivo';
+    case 'LIMPAR_ENCADEAMENTO_OBJETIVO':
+      return 'limpar sequência do objetivo';
+  }
+}
+
+function empilharHistorico(
+  pilha: readonly EntradaHistorico[],
+  entrada: EntradaHistorico,
+): readonly EntradaHistorico[] {
+  const proxima = [...pilha, entrada];
+  return proxima.length > LIMITE_HISTORICO
+    ? proxima.slice(proxima.length - LIMITE_HISTORICO)
+    : proxima;
+}
 
 export function calcularFeedbackTransicao(
   anterior: EstadoProvider,
@@ -213,6 +339,67 @@ export function providerReducer(
       };
     }
 
+    case 'DISPENSAR_AVISO_HISTORICO':
+      if (atual.avisoHistorico === null) {
+        return atual;
+      }
+      return {
+        ...atual,
+        avisoHistorico: null,
+      };
+
+    case 'DESFAZER': {
+      if (atual.historicoPassado.length === 0) {
+        return atual;
+      }
+      const ultima = atual.historicoPassado[atual.historicoPassado.length - 1];
+      const proximoEstado = ultima.estado;
+
+      return {
+        ...atual,
+        estado: proximoEstado,
+        estadoReal: atual.modoExemplo ? atual.estadoReal : proximoEstado,
+        revisaoHistorico: atual.revisaoHistorico + 1,
+        feedback: FEEDBACK_VAZIO,
+        historicoPassado: atual.historicoPassado.slice(0, -1),
+        historicoFuturo: empilharHistorico(atual.historicoFuturo, {
+          estado: atual.estado,
+          descricao: ultima.descricao,
+        }),
+        avisoHistorico: {
+          id: acao.eventoId ?? 'evento-historico',
+          tipo: 'desfazer',
+          mensagem: `Desfeito: ${ultima.descricao}.`,
+        },
+      };
+    }
+
+    case 'REFAZER': {
+      if (atual.historicoFuturo.length === 0) {
+        return atual;
+      }
+      const proxima = atual.historicoFuturo[atual.historicoFuturo.length - 1];
+      const proximoEstado = proxima.estado;
+
+      return {
+        ...atual,
+        estado: proximoEstado,
+        estadoReal: atual.modoExemplo ? atual.estadoReal : proximoEstado,
+        revisaoHistorico: atual.revisaoHistorico + 1,
+        feedback: FEEDBACK_VAZIO,
+        historicoPassado: empilharHistorico(atual.historicoPassado, {
+          estado: atual.estado,
+          descricao: proxima.descricao,
+        }),
+        historicoFuturo: atual.historicoFuturo.slice(0, -1),
+        avisoHistorico: {
+          id: acao.eventoId ?? 'evento-historico',
+          tipo: 'refazer',
+          mensagem: `Refeito: ${proxima.descricao}.`,
+        },
+      };
+    }
+
     case 'ENTRAR_MODO_EXEMPLO':
       return {
         ...atual,
@@ -220,6 +407,9 @@ export function providerReducer(
         modoExemplo: true,
         versaoSessao: atual.versaoSessao + 1,
         feedback: FEEDBACK_VAZIO,
+        historicoPassado: [],
+        historicoFuturo: [],
+        avisoHistorico: null,
       };
 
     case 'RESETAR_MODO_EXEMPLO':
@@ -231,6 +421,9 @@ export function providerReducer(
         estado: acao.estadoExemplo,
         versaoSessao: atual.versaoSessao + 1,
         feedback: FEEDBACK_VAZIO,
+        historicoPassado: [],
+        historicoFuturo: [],
+        avisoHistorico: null,
       };
 
     case 'SAIR_MODO_EXEMPLO':
@@ -243,6 +436,9 @@ export function providerReducer(
         modoExemplo: false,
         versaoSessao: atual.versaoSessao + 1,
         feedback: FEEDBACK_VAZIO,
+        historicoPassado: [],
+        historicoFuturo: [],
+        avisoHistorico: null,
       };
 
     case 'APP': {
@@ -258,12 +454,22 @@ export function providerReducer(
         acao.hoje,
         acao.eventoId ?? 'evento-feedback',
       );
+      const descricaoHistorico = descreverAcaoParaHistorico(acao.acao);
+      const registrarNoHistorico = descricaoHistorico !== null;
 
       return {
         ...atual,
         estado: proximoEstado,
         estadoReal: atual.modoExemplo ? atual.estadoReal : proximoEstado,
         feedback: proximoFeedback,
+        historicoPassado: registrarNoHistorico
+          ? empilharHistorico(atual.historicoPassado, {
+              estado: atual.estado,
+              descricao: descricaoHistorico,
+            })
+          : atual.historicoPassado,
+        historicoFuturo: registrarNoHistorico ? [] : atual.historicoFuturo,
+        avisoHistorico: registrarNoHistorico ? null : atual.avisoHistorico,
       };
     }
   }

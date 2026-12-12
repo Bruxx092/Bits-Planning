@@ -4,6 +4,7 @@ import { criarEstadoExemplo } from '../dominio/exemplo';
 import {
   criarEstadoProvider,
   FEEDBACK_VAZIO,
+  LIMITE_HISTORICO,
   providerReducer,
   type EstadoProvider,
 } from './feedback';
@@ -322,5 +323,273 @@ describe('providerReducer (feedback de transições)', () => {
 
     // Sair novamente quando já fora do modo exemplo é no-op
     expect(providerReducer(atual, { kind: 'SAIR_MODO_EXEMPLO' })).toBe(atual);
+  });
+
+  it('desfaz e refaz ações de estado, limpa avisos/celebrações obsoletos e sincroniza estadoReal (#69)', () => {
+    let seq = 0;
+    const inicial = criarEstadoComMetaEFilho();
+
+    // Pilhas vazias: desfazer e refazer são no-op
+    expect(inicial.historicoPassado).toHaveLength(0);
+    expect(inicial.historicoFuturo).toHaveLength(0);
+    expect(inicial.avisoHistorico).toBeNull();
+    expect(providerReducer(inicial, { kind: 'DESFAZER' })).toBe(inicial);
+    expect(providerReducer(inicial, { kind: 'REFAZER' })).toBe(inicial);
+
+    // 1) Conclui t1 (gera avisoTarefa + marcos)
+    const aposT1 = providerReducer(inicial, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      eventoId: 'ev-1',
+      acao: {
+        type: 'CONCLUIR_TAREFA',
+        payload: {
+          tarefaId: 't1',
+          concluidaEm: '2026-12-02T12:00:00.000Z',
+          hoje: '2026-12-02',
+          criarIdConquista: () => `conq-${++seq}`,
+        },
+      },
+    });
+    expect(aposT1.historicoPassado).toHaveLength(1);
+    expect(aposT1.feedback.avisoTarefa).not.toBeNull();
+    expect(aposT1.feedback.marcos).toHaveLength(2);
+
+    // 2) Exclui objetivo filho
+    const aposExcluir = providerReducer(aposT1, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      acao: {
+        type: 'EXCLUIR_OBJETIVO',
+        payload: { objetivoId: 'obj-1' },
+      },
+    });
+    expect(aposExcluir.historicoPassado).toHaveLength(2);
+    expect(aposExcluir.estado.objetivos.map((o) => o.id)).toEqual(['meta-1']);
+
+    // 3) Desfaz exclusão: restaura obj-1, limpa feedback obsoleto e cria avisoHistorico
+    const aposDesfazer1 = providerReducer(aposExcluir, {
+      kind: 'DESFAZER',
+      eventoId: 'ev-undo-1',
+    });
+    expect(aposDesfazer1.estado).toBe(aposT1.estado);
+    expect(aposDesfazer1.estadoReal).toBe(aposT1.estado);
+    expect(aposDesfazer1.historicoPassado).toHaveLength(1);
+    expect(aposDesfazer1.historicoFuturo).toHaveLength(1);
+    expect(aposDesfazer1.feedback).toEqual(FEEDBACK_VAZIO);
+    expect(aposDesfazer1.avisoHistorico).toEqual({
+      id: 'ev-undo-1',
+      tipo: 'desfazer',
+      mensagem: 'Desfeito: excluir objetivo.',
+    });
+
+    // 4) Desfaz conclusão de t1: volta ao estado inicial
+    const aposDesfazer2 = providerReducer(aposDesfazer1, {
+      kind: 'DESFAZER',
+      eventoId: 'ev-undo-2',
+    });
+    expect(aposDesfazer2.estado).toBe(inicial.estado);
+    expect(aposDesfazer2.estadoReal).toBe(inicial.estado);
+    expect(aposDesfazer2.historicoPassado).toHaveLength(0);
+    expect(aposDesfazer2.historicoFuturo).toHaveLength(2);
+    expect(aposDesfazer2.avisoHistorico?.tipo).toBe('desfazer');
+
+    // 5) Refaz conclusão de t1 e depois exclusão
+    const aposRefazer1 = providerReducer(aposDesfazer2, {
+      kind: 'REFAZER',
+      eventoId: 'ev-redo-1',
+    });
+    expect(aposRefazer1.estado).toBe(aposT1.estado);
+    expect(aposRefazer1.estadoReal).toBe(aposT1.estado);
+    expect(aposRefazer1.historicoPassado).toHaveLength(1);
+    expect(aposRefazer1.historicoFuturo).toHaveLength(1);
+    expect(aposRefazer1.feedback).toEqual(FEEDBACK_VAZIO);
+    expect(aposRefazer1.avisoHistorico?.tipo).toBe('refazer');
+
+    const aposRefazer2 = providerReducer(aposRefazer1, {
+      kind: 'REFAZER',
+      eventoId: 'ev-redo-2',
+    });
+    expect(aposRefazer2.estado).toBe(aposExcluir.estado);
+    expect(aposRefazer2.historicoPassado).toHaveLength(2);
+    expect(aposRefazer2.historicoFuturo).toHaveLength(0);
+    expect(aposRefazer2.avisoHistorico).toEqual({
+      id: 'ev-redo-2',
+      tipo: 'refazer',
+      mensagem: 'Refeito: excluir objetivo.',
+    });
+
+    // Dispensar avisoHistorico limpa apenas o aviso
+    const aposDispensar = providerReducer(aposRefazer2, {
+      kind: 'DISPENSAR_AVISO_HISTORICO',
+    });
+    expect(aposDispensar.avisoHistorico).toBeNull();
+    expect(
+      providerReducer(aposDispensar, { kind: 'DISPENSAR_AVISO_HISTORICO' }),
+    ).toBe(aposDispensar);
+  });
+
+  it('limpa a pilha de refazer em nova alteração, ignora no-op e ignora EXPANDIR_OBJETIVOS (#69)', () => {
+    let atual = criarEstadoComMetaEFilho();
+
+    atual = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      acao: {
+        type: 'ALTERNAR_RECOLHIMENTO_OBJETIVO',
+        payload: { objetivoId: 'obj-1' },
+      },
+    });
+    atual = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      acao: {
+        type: 'MOVER_NOS',
+        payload: { posicoes: { 'obj:obj-1': { x: 100, y: 200 } } },
+      },
+    });
+    expect(atual.historicoPassado).toHaveLength(2);
+
+    // Desfaz o mover nós
+    const desfeito = providerReducer(atual, { kind: 'DESFAZER' });
+    expect(desfeito.historicoPassado).toHaveLength(1);
+    expect(desfeito.historicoFuturo).toHaveLength(1);
+
+    // Ação no-op (reabrir tarefa já pendente) não muda histórico
+    const aposNoOp = providerReducer(desfeito, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      acao: { type: 'REABRIR_TAREFA', payload: { tarefaId: 't1' } },
+    });
+    expect(aposNoOp).toBe(desfeito);
+
+    // EXPANDIR_OBJETIVOS (navegação automática) não entra no histórico nem limpa futuro
+    const aposExpandir = providerReducer(desfeito, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      acao: { type: 'EXPANDIR_OBJETIVOS', payload: { objetivoIds: ['obj-1'] } },
+    });
+    expect(aposExpandir.estado.mapa.recolhidos ?? []).not.toContain('obj-1');
+    expect(aposExpandir.historicoPassado).toHaveLength(1);
+    expect(aposExpandir.historicoFuturo).toHaveLength(1);
+
+    // Nova alteração real limpa historicoFuturo e avisoHistorico
+    const aposNovaAcao = providerReducer(aposExpandir, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      acao: {
+        type: 'EDITAR_TITULO_TAREFA',
+        payload: { tarefaId: 't1', titulo: 'Capítulo 1 revisado' },
+      },
+    });
+    expect(aposNovaAcao.historicoPassado).toHaveLength(2);
+    expect(aposNovaAcao.historicoFuturo).toHaveLength(0);
+    expect(aposNovaAcao.avisoHistorico).toBeNull();
+  });
+
+  it('respeita o limite máximo da pilha de histórico descartando entradas mais antigas (#69)', () => {
+    let atual = criarEstadoComMetaEFilho();
+    const totalAcoes = LIMITE_HISTORICO + 5;
+
+    for (let i = 1; i <= totalAcoes; i += 1) {
+      atual = providerReducer(atual, {
+        kind: 'APP',
+        hoje: '2026-12-02',
+        acao: {
+          type: 'MOVER_NO',
+          payload: { chaveNo: 'obj:obj-1', posicao: { x: i * 10, y: 0 } },
+        },
+      });
+    }
+
+    expect(atual.historicoPassado).toHaveLength(LIMITE_HISTORICO);
+    expect(atual.estado.mapa.posicoes['obj:obj-1']).toEqual({
+      x: totalAcoes * 10,
+      y: 0,
+    });
+
+    // Desfazendo todas as entradas disponíveis chega ao estado logo após a 5ª ação (x = 50)
+    for (let i = 0; i < LIMITE_HISTORICO; i += 1) {
+      atual = providerReducer(atual, { kind: 'DESFAZER' });
+    }
+    expect(atual.historicoPassado).toHaveLength(0);
+    expect(atual.historicoFuturo).toHaveLength(LIMITE_HISTORICO);
+    expect(atual.estado.mapa.posicoes['obj:obj-1']).toEqual({ x: 50, y: 0 });
+  });
+
+  it('limpa o histórico ao entrar, resetar e sair do Modo Exemplo e nunca vaza estado entre sessões (#69)', () => {
+    let atual = criarEstadoComMetaEFilho();
+    const estadoRealOriginal = atual.estadoReal;
+
+    // Faz uma alteração no estado real
+    atual = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-08',
+      acao: {
+        type: 'EDITAR_TITULO_TAREFA',
+        payload: { tarefaId: 't1', titulo: 'Título alterado no real' },
+      },
+    });
+    const estadoRealEditado = atual.estadoReal;
+    expect(atual.historicoPassado).toHaveLength(1);
+    expect(estadoRealEditado).not.toBe(estadoRealOriginal);
+
+    // Entrar no Modo Exemplo limpa o histórico
+    const exemplo = criarEstadoExemplo('2026-12-08');
+    atual = providerReducer(atual, {
+      kind: 'ENTRAR_MODO_EXEMPLO',
+      estadoExemplo: exemplo,
+    });
+    expect(atual.historicoPassado).toHaveLength(0);
+    expect(atual.historicoFuturo).toHaveLength(0);
+    expect(atual.avisoHistorico).toBeNull();
+    expect(providerReducer(atual, { kind: 'DESFAZER' })).toBe(atual);
+
+    // Alteração dentro do Modo Exemplo pode ser desfeita e refeita sem afetar estadoReal
+    const idObjExemplo = atual.estado.objetivos[0].id;
+    const aposExcluirExemplo = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-08',
+      acao: { type: 'EXCLUIR_OBJETIVO', payload: { objetivoId: idObjExemplo } },
+    });
+    expect(aposExcluirExemplo.historicoPassado).toHaveLength(1);
+    expect(aposExcluirExemplo.estadoReal).toBe(estadoRealEditado);
+
+    const aposDesfazerExemplo = providerReducer(aposExcluirExemplo, {
+      kind: 'DESFAZER',
+    });
+    expect(aposDesfazerExemplo.estado).toBe(exemplo);
+    expect(aposDesfazerExemplo.estadoReal).toBe(estadoRealEditado);
+    expect(aposDesfazerExemplo.historicoFuturo).toHaveLength(1);
+
+    // Resetar Modo Exemplo limpa histórico
+    const exemploResetado = criarEstadoExemplo('2026-12-08');
+    atual = providerReducer(aposDesfazerExemplo, {
+      kind: 'RESETAR_MODO_EXEMPLO',
+      estadoExemplo: exemploResetado,
+    });
+    expect(atual.historicoPassado).toHaveLength(0);
+    expect(atual.historicoFuturo).toHaveLength(0);
+    expect(atual.avisoHistorico).toBeNull();
+
+    // Edita novamente no exemplo e depois sai -> histórico limpo, estadoReal intacto
+    atual = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-08',
+      acao: {
+        type: 'EXCLUIR_OBJETIVO',
+        payload: { objetivoId: atual.estado.objetivos[0].id },
+      },
+    });
+    expect(atual.historicoPassado).toHaveLength(1);
+
+    atual = providerReducer(atual, { kind: 'SAIR_MODO_EXEMPLO' });
+    expect(atual.modoExemplo).toBe(false);
+    expect(atual.estado).toBe(estadoRealEditado);
+    expect(atual.estadoReal).toBe(estadoRealEditado);
+    expect(atual.historicoPassado).toHaveLength(0);
+    expect(atual.historicoFuturo).toHaveLength(0);
+    expect(atual.avisoHistorico).toBeNull();
+    expect(providerReducer(atual, { kind: 'DESFAZER' })).toBe(atual);
   });
 });

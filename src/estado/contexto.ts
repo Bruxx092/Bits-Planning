@@ -120,16 +120,29 @@ export interface FeedbackAtivo {
   readonly celebracoes: readonly FeedbackCelebracaoObjetivo[];
 }
 
+export interface FeedbackHistorico {
+  readonly id: string;
+  readonly tipo: 'desfazer' | 'refazer';
+  readonly mensagem: string;
+}
+
 export interface ValorAppContext {
   readonly estado: EstadoApp;
   readonly modoExemplo: boolean;
   readonly versaoSessao: number;
+  readonly revisaoHistorico: number;
   readonly feedback: FeedbackAtivo;
+  readonly podeDesfazer: boolean;
+  readonly podeRefazer: boolean;
+  readonly avisoHistorico: FeedbackHistorico | null;
   readonly erroArmazenamento: string | null;
   readonly dispensarErroArmazenamento: () => void;
   readonly entrarModoExemplo: () => void;
   readonly resetarModoExemplo: () => void;
   readonly sairModoExemplo: () => void;
+  readonly desfazer: () => void;
+  readonly refazer: () => void;
+  readonly dispensarAvisoHistorico: () => void;
   readonly criarObjetivo: (entrada: EntradaCriarObjetivo) => ResultadoCriarObjetivo;
   readonly editarObjetivo: (entrada: EntradaEditarObjetivo) => void;
   readonly definirPaiObjetivo: (
