@@ -1,6 +1,11 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
+import {
+  ehCampoEditavel,
+  identificarAtalhoHistorico,
+} from './componentes/atalhosTeclado';
+import { AvisoHistorico } from './componentes/AvisoHistorico';
 import { BarraNavegacao } from './componentes/BarraNavegacao';
 import { FaixaModoExemplo } from './componentes/FaixaModoExemplo';
 import { PainelComoUsar } from './componentes/PainelComoUsar';
@@ -45,13 +50,54 @@ function AvisoArmazenamento() {
 
 function ConteudoApp() {
   const {
+    estado,
     modoExemplo,
     versaoSessao,
+    podeDesfazer,
+    podeRefazer,
+    avisoHistorico,
     entrarModoExemplo,
     resetarModoExemplo,
     sairModoExemplo,
+    desfazer,
+    refazer,
+    dispensarAvisoHistorico,
   } = useAppEstado();
   const [comoUsarAberto, setComoUsarAberto] = useState(false);
+
+  useEffect(() => {
+    function aoTeclarHistorico(evento: KeyboardEvent) {
+      const acao = identificarAtalhoHistorico(evento);
+      if (!acao) {
+        return;
+      }
+
+      if (
+        ehCampoEditavel(evento.target) ||
+        ehCampoEditavel(document.activeElement)
+      ) {
+        return;
+      }
+
+      if (acao === 'desfazer') {
+        if (!podeDesfazer) {
+          return;
+        }
+        evento.preventDefault();
+        desfazer();
+        return;
+      }
+
+      if (!podeRefazer) {
+        return;
+      }
+      evento.preventDefault();
+      refazer();
+    }
+
+    window.addEventListener('keydown', aoTeclarHistorico);
+    return () => window.removeEventListener('keydown', aoTeclarHistorico);
+  }, [podeDesfazer, podeRefazer, desfazer, refazer]);
 
   const abrirComoUsar = useCallback(() => {
     setComoUsarAberto(true);
@@ -70,6 +116,10 @@ function ConteudoApp() {
       <BarraNavegacao
         comoUsarAberto={comoUsarAberto}
         aoAlternarComoUsar={alternarComoUsar}
+        podeDesfazer={podeDesfazer}
+        podeRefazer={podeRefazer}
+        aoDesfazer={desfazer}
+        aoRefazer={refazer}
       />
       {modoExemplo && (
         <FaixaModoExemplo
@@ -86,6 +136,12 @@ function ConteudoApp() {
           <Route path="/ajustes" element={<Ajustes />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+
+        <AvisoHistorico
+          aviso={avisoHistorico}
+          preferenciaAnimacoes={estado.configuracoes.animacoes}
+          aoDispensar={dispensarAvisoHistorico}
+        />
 
         {comoUsarAberto && (
           <PainelComoUsar
