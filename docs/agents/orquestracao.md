@@ -9,7 +9,7 @@ Guia operacional para decidir quando delegar, como coordenar agentes em paralelo
 | **Ajuste pontual (1–2 arquivos)** | Agente principal direto | Bug localizado, texto, ajuste pequeno de componente ou teste único | Teste Red → Green + `npm test`, `npm run lint` e `npm run build` verdes |
 | **Exploração pesada de código/docs** | Subagente `research` | Mapear múltiplos módulos, cruzar docs ou localizar padrões antes de planejar | Resumo estruturado com caminhos e linhas relevantes (sem editar arquivos) |
 | **Feature média/grande com frentes independentes** | Subagentes em paralelo | Trabalho separável com baixa colisão (ex.: domínio/testes + UI/componentes mobile e desktop) | Cada subagente fecha seu escopo com testes verdes; coordenador integra e valida o conjunto |
-| **Validação pré-PR** | 3 frentes paralelas (`.agents/skills/validacao-pre-pr/SKILL.md`) | Antes de abrir qualquer PR de feature, fix ou mudança de UI | Zero bloqueadores em Spec, Padrões e QA no navegador (desktop + `380px`) |
+| **Validação pré-PR** | Frentes paralelas (`.agents/skills/validacao-pre-pr/SKILL.md`) | Antes de abrir qualquer PR de feature, fix ou mudança de UI | Zero bloqueadores em Spec e Padrões (e QA no navegador em desktop + `380px` quando solicitado pelo Pedro) |
 | **Auditoria ou refatoração em lote** | `run_workflow` paralelo | Varredura sistemática de 4+ arquivos/telas (ex.: responsividade mobile, tokens CSS, acessibilidade) | Todos os alvos avaliados no schema JSON definido + relatório consolidado priorizado |
 | **Deploy Vercel ou performance** | `deployment-expert` / `performance-optimizer` | Falha de build/deploy/preview na Vercel ou otimização de bundle/Core Web Vitals/canvas | Causa raiz comprovada e deploy ou métrica validada |
 
@@ -24,11 +24,11 @@ Use paralelismo apenas quando as frentes tiverem **fronteira clara de arquivos**
 
 ## 3. Validação pré-PR em paralelo
 
-Antes de abrir o PR, siga o runbook completo em `.agents/skills/validacao-pre-pr/SKILL.md`, que coordena simultaneamente:
+Antes de abrir o PR, siga o runbook completo em `.agents/skills/validacao-pre-pr/SKILL.md`, que coordena em paralelo:
 
 - **Frente A — Spec & Critérios (`research`):** confere o diff contra os critérios de aceite da issue.
 - **Frente B — Padrões & Arquitetura (`research`):** confere o diff contra `AGENTS.md` e `docs/DESIGN.md`.
-- **Frente C — QA Visual & Funcional (`browser`):** valida o app rodando localmente ou no preview da Vercel em desktop (`1280×800`) e mobile (`380×740`).
+- **Frente C — QA Visual & Funcional (`browser`, sob demanda):** executada **somente quando o Pedro solicitar explicitamente**, validando o app rodando localmente ou no preview da Vercel em desktop (`1280×800`) e mobile (`380×740`).
 
 ## 4. Auditorias e refatorações em lote com `run_workflow`
 
@@ -69,5 +69,5 @@ Use `run_workflow` (leia a skill `run-workflow` antes de escrever o script) quan
 ## 6. Notas práticas do ambiente local (Windows / PowerShell 5.1)
 
 - **Shell:** o terminal padrão é Windows PowerShell 5.1 — encadeie comandos com `;` e verifique `$LASTEXITCODE` (evite `&&`/`||`). Se a política de execução bloquear `npm.ps1`, use `npm.cmd` e `npx.cmd`.
-- **QA no navegador (`browser`):** para validar localmente, inicie o servidor Vite em daemon (`npm.cmd run dev`) e delegue a URL `http://localhost:<porta>` ao subagente `browser` (passando `Model: "flash"`). Valide sempre com a evidência de `BROWSER_HOST_FACTS`.
+- **QA no navegador (`browser`):** acione **somente quando o Pedro solicitar explicitamente**. Quando solicitado localmente, inicie o servidor Vite em daemon (`npm.cmd run dev`) e delegue a URL `http://localhost:<porta>` ao subagente `browser` (passando `Model: "flash"`). Valide sempre com a evidência de `BROWSER_HOST_FACTS`.
 - **GitHub CLI (`gh`):** usado conforme `docs/agents/issue-tracker.md`; ao operar a partir de subagentes somente leitura sem acesso à rede, o coordenador coleta os dados da issue antes e passa o texto relevante no briefing.

@@ -30,9 +30,11 @@ Escolha a menor coordenação necessária para a tarefa:
 | Ajuste pontual (1–2 arquivos) | Executar direto no agente principal |
 | Exploração pesada de código ou docs | Subagente `research` (trazer só resumo e caminhos) |
 | Feature média/grande com frentes independentes | Subagentes em paralelo (`workspace: "share"` ou `"branch"` ao editar código simultaneamente) |
-| Validação pré-PR | 3 frentes em paralelo via skill `validacao-pre-pr` (Spec + Padrões + QA no `browser`) |
+| Validação pré-PR | Frentes em paralelo via skill `validacao-pre-pr` (Spec + Padrões por padrão; QA no `browser` só sob solicitação explícita do Pedro) |
 | Auditoria ou refatoração em lote (vários arquivos/telas) | `run_workflow` paralelo com saída JSON estruturada e relatório consolidado |
 | Falha de build/Vercel ou meta de desempenho | Subagente `deployment-expert` ou `performance-optimizer` |
+
+- **QA visual no navegador (`browser`):** execute validação visual/interativa no navegador **somente quando o Pedro pedir explicitamente** (economia de tokens). Mantenha os checks automatizados locais (`npm test`, `npm run lint`, `npm run build`) normalmente.
 
 ## Entrega, escopo e segurança
 
@@ -43,7 +45,7 @@ Escolha a menor coordenação necessária para a tarefa:
 
 ## Ponteiros de contexto (leia sob demanda)
 
-- **`docs/agents/orquestracao.md`** — ao planejar feature média/grande, paralelizar subagentes, rodar auditoria em lote (`run_workflow`), acionar especialistas ou fazer QA no navegador.
+- **`docs/agents/orquestracao.md`** — ao planejar feature média/grande, paralelizar subagentes, rodar auditoria em lote (`run_workflow`), acionar especialistas ou fazer QA no navegador (quando solicitado).
 - **`docs/agents/revisao-e-entrega.md`** — ao preparar o PR, formular as 3 perguntas para o Pedro ou atualizar `docs/DIARIO_LOG.md`.
 - **`.agents/skills/validacao-pre-pr/SKILL.md`** — ao concluir a implementação para rodar a validação pré-PR em paralelo.
 - **`docs/DESIGN.md`** — ao criar ou modificar componentes visuais, cores, ícones, espaçamento, animações ou responsividade.
