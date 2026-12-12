@@ -34,7 +34,7 @@ Escolha a menor coordenação necessária para a tarefa:
 | Auditoria ou refatoração em lote (vários arquivos/telas) | `run_workflow` paralelo com saída JSON estruturada e relatório consolidado |
 | Falha de build/Vercel ou meta de desempenho | Subagente `deployment-expert` ou `performance-optimizer` |
 
-- **QA visual no navegador (`browser`):** execute validação visual/interativa no navegador **somente quando o Pedro pedir explicitamente** (economia de tokens). Mantenha os checks automatizados locais (`npm test`, `npm run lint`, `npm run build`) normalmente.
+- **QA visual no navegador (`browser`):** execute validação visual/interativa no navegador **somente quando o Pedro pedir explicitamente** (economia de tokens). Em tickets com alto risco visual ou de layout mobile, **pergunte ao Pedro** antes de abrir o PR se ele deseja rodar o QA no `browser` em vez de acioná-lo por conta própria. Mantenha os checks automatizados locais (`npm test`, `npm run lint`, `npm run build`) normalmente.
 
 ## Entrega, escopo e segurança
 

@@ -11,7 +11,7 @@ Considere a tarefa pronta para PR somente quando **todos** os itens abaixo forem
    - `npm test` (ou `npm.cmd test` no PowerShell)
    - `npm run lint`
    - `npm run build` (`tsc -b && vite build`)
-3. **Validação pré-PR concluída:** execute `.agents/skills/validacao-pre-pr/SKILL.md` em paralelo (Spec + Padrões por padrão; QA no navegador apenas quando o Pedro solicitar explicitamente) sem bloqueadores abertos.
+3. **Validação pré-PR concluída:** execute `.agents/skills/validacao-pre-pr/SKILL.md` em paralelo (Spec + Padrões por padrão; QA no navegador apenas quando o Pedro solicitar — em tickets de alto risco visual/mobile, pergunte a ele se deseja incluir o `browser`) sem bloqueadores abertos.
 4. **Higiene do diff:** apenas arquivos do escopo da issue foram versionados (mantenha artefatos locais não rastreados, como `DIARIO_DA_IA.pdf`, fora do commit) e nenhuma dependência nova entrou sem aprovação.
 
 ## 2. Abertura do pull request

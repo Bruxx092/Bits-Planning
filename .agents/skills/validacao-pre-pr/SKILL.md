@@ -39,6 +39,7 @@ Dispare as frentes aplicáveis **em paralelo no mesmo turno**:
 
 ### Frente C — QA visual e funcional no navegador (`browser`, `Model: "flash"`) — sob demanda
 - **Quando executar:** **somente quando o Pedro solicitar explicitamente** teste visual/funcional de UI no navegador. Por padrão (para economizar tokens), não inicie o dev server nem acione o subagente `browser`: registre `"Frente C dispensada: QA no navegador é sob demanda (não solicitado)"` e confie nos testes automatizados locais (`npm test`).
+- **Alto risco visual/mobile:** se o ticket alterar significativamente layout, responsividade (`360–380px`) ou interações visuais complexas e o Pedro ainda não tiver se manifestado, **pergunte a ele** antes de concluir a validação se deseja rodar a Frente C no navegador ou seguir apenas com Frentes A, B e checks locais.
 - **Preparo:** caso não haja preview URL da Vercel para validar, inicie o app localmente (`npm.cmd run dev` em daemon) e delegue a URL `http://localhost:<porta>` ao subagente `browser`.
 - **Checklist no prompt do `browser`:**
   1. Validar o fluxo principal da issue em **desktop** (`~1280×800`).

@@ -28,7 +28,7 @@ Antes de abrir o PR, siga o runbook completo em `.agents/skills/validacao-pre-pr
 
 - **Frente A — Spec & Critérios (`research`):** confere o diff contra os critérios de aceite da issue.
 - **Frente B — Padrões & Arquitetura (`research`):** confere o diff contra `AGENTS.md` e `docs/DESIGN.md`.
-- **Frente C — QA Visual & Funcional (`browser`, sob demanda):** executada **somente quando o Pedro solicitar explicitamente**, validando o app rodando localmente ou no preview da Vercel em desktop (`1280×800`) e mobile (`380×740`).
+- **Frente C — QA Visual & Funcional (`browser`, sob demanda):** executada **somente quando o Pedro solicitar explicitamente**, validando o app rodando localmente ou no preview da Vercel em desktop (`1280×800`) e mobile (`380×740`). Em tickets com alto risco visual/mobile, pergunte ao Pedro se ele quer acioná-la antes do PR.
 
 ## 4. Auditorias e refatorações em lote com `run_workflow`
 
