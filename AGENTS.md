@@ -46,9 +46,9 @@ Escolha a menor coordenação necessária para a tarefa:
 ## Ponteiros de contexto (leia sob demanda)
 
 - **`docs/agents/orquestracao.md`** — ao planejar feature média/grande, paralelizar subagentes, rodar auditoria em lote (`run_workflow`), acionar especialistas ou fazer QA no navegador (quando solicitado).
-- **`docs/agents/revisao-e-entrega.md`** — ao preparar o PR, formular as 3 perguntas para o Pedro ou atualizar `docs/DIARIO_LOG.md`.
+- **`docs/agents/revisao-e-entrega.md`** — ao preparar o PR, formular as 3 perguntas para o Pedro e encerrar a sessão.
 - **`.agents/skills/validacao-pre-pr/SKILL.md`** — ao concluir a implementação para rodar a validação pré-PR em paralelo.
 - **`docs/DESIGN.md`** — ao criar ou modificar componentes visuais, cores, ícones, espaçamento, animações ou responsividade.
 - **`docs/agents/issue-tracker.md` e `docs/agents/triage-labels.md`** — ao consultar, criar, vincular ou rotular issues no GitHub (`Bruxx092/bits-planning`).
 - **`docs/agents/domain.md`** — ao criar ou atualizar glossário (`GLOSSARY.md`) ou ADRs (`docs/adr/`).
-- *(Arquivo histórico: `PLANNING.md` e `docs/BACKLOG_INICIAL.md` são registros pré-v1 superados pelo Spec `#1`, `docs/DESIGN.md` e pelo código atual.)*
+- *(Arquivos históricos arquivados: `PLANNING.md`, `docs/BACKLOG_INICIAL.md`, `docs/PROCESSO.md` e `docs/DIARIO_LOG.md` preservam o histórico da fase inicial v1 e não são mais atualizados.)*

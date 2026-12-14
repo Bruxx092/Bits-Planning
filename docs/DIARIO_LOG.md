@@ -1,4 +1,8 @@
-# Diário da IA — registro contínuo
+# Diário da IA — registro histórico (arquivado)
+
+> **Arquivo histórico (encerrado):** este registro cobriu a atividade inicial v1 (marcos M1–M4). O projeto evolui agora como software de uso contínuo, sem novas entradas neste arquivo nem registro de erros da IA nos PRs.
+
+*(Instruções originais da atividade preservadas abaixo para referência histórica.)*
 
 Atualize a cada sessão, sem deixar para o último dia. O Diário final é um PDF de 1 página, escrito com as suas palavras, com os campos do modelo oficial: nome, problema que escolhi, meu melhor prompt (cópia exata), por que funcionou, onde a IA errou, como percebi, como corrigi, o que faria diferente e o que aprendi.
 

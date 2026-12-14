@@ -55,4 +55,4 @@ Dispare as frentes aplicáveis **em paralelo no mesmo turno**:
    - `test`, `lint` e `build` passaram após a última correção;
    - Frente A e Frente B reportam **0 bloqueadores**;
    - Frente C reporta **0 bloqueadores** verificados por `BROWSER_HOST_FACTS` (quando solicitada explicitamente), ou foi registrada como dispensada por padrão sob demanda.
-4. Use os achados relevantes (erros corrigidos, notas fora do escopo e decisões técnicas) para preencher o PR seguindo `docs/agents/revisao-e-entrega.md`.
+4. Use os achados relevantes (notas fora do escopo, riscos e decisões técnicas) para preencher o PR seguindo `docs/agents/revisao-e-entrega.md`.
