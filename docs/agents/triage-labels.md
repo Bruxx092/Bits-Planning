@@ -16,7 +16,6 @@ The skills speak in terms of five canonical triage roles. This file is the singl
 
 | Label | Meaning |
 | --- | --- |
-| `erro-da-ia` | A IA errou na issue ou PR; sinaliza material para `docs/DIARIO_LOG.md` |
 | `jules` | Dispara o agente Jules na nuvem *(só o Pedro aplica)* |
 | `bug` | Correção de defeito |
 | `docs` | Documentação, especificações e instruções |

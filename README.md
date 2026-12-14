@@ -14,7 +14,7 @@
 4. **Prioridade explicada:** combina a prioridade escolhida (`Baixa`, `Média` ou `Alta` em metas, objetivos e tarefas) com a urgência pelo prazo (ritmo necessário contra a capacidade diária configurada), destaca a *Próxima melhor tarefa* com o motivo em uma frase e avisa quando há sobrecarga.
 5. **Recompensas sem streaks:** feedback positivo curto ao concluir tarefas, marcos (25%, 50% e 75%) e objetivos/metas, com histórico de conquistas e respeito a `prefers-reduced-motion`.
 
-**Como a IA é usada neste projeto?** Para planejar (`/grill-me`, Spec `#1` e quebra em slices verticais), implementar tickets em par com TDD (Red → Green → Refactor), rodar revisão arquitetural (`/improve-codebase-architecture`) e testar regras de negócio com exemplos de resposta conhecida. Todo trabalho entra por pull request com CI verde, revisão manual e 3 perguntas de entendimento antes do merge. Erros da IA ficam registrados em [`docs/DIARIO_LOG.md`](docs/DIARIO_LOG.md) e nos PRs para o Diário da IA.
+**Como a IA é usada neste projeto?** Para planejar (`/grill-me`, Spec `#1` e quebra em slices verticais), implementar tickets em par com TDD (Red → Green → Refactor), rodar revisão arquitetural (`/improve-codebase-architecture`) e testar regras de negócio com exemplos de resposta conhecida. Todo trabalho entra por pull request com CI verde, revisão manual e 3 perguntas de entendimento antes do merge.
 
 ---
 
@@ -67,7 +67,7 @@ npm run build  # checagem de tipos (tsc -b) + build de produção
 
 - **Armazenamento 100% local:** os dados ficam apenas no `localStorage` do navegador/dispositivo atual (sem login nem sincronização em nuvem na v1). Ícones personalizados passam por recorte/compressão local (96×96, limite de 32 KB) com aviso caso a cota do navegador seja atingida.
 - **Desktop-first no canvas:** o Mapa em canvas é otimizado para desktop; em telas estreitas (`380px`), a tela **Hoje**, os painéis laterais e os fluxos por formulário/teclado cobrem todo o uso diário.
-- **Teste de usabilidade com outra pessoa (`#14`):** previsto para ser conduzido antes do pitch (10/12/2026), com registro dos achados e eventuais ajustes em [`docs/DIARIO_LOG.md`](docs/DIARIO_LOG.md).
+- **Teste de usabilidade com outra pessoa (`#14`):** achados e melhorias acompanhados diretamente nas issues do repositório.
 
 ## Roadmap v2 (fora da v1)
 
@@ -86,5 +86,5 @@ npm run build  # checagem de tipos (tsc -b) + build de produção
 
 - [`AGENTS.md`](AGENTS.md) — regras de engenharia, arquitetura e entrega
 - [`docs/DESIGN.md`](docs/DESIGN.md) — direção visual oficial (tokens semânticos, claro/escuro e acessibilidade)
-- [`docs/PROCESSO.md`](docs/PROCESSO.md) — fluxo de trabalho com GitHub Issues, TDD e revisão humana
-- [`docs/DIARIO_LOG.md`](docs/DIARIO_LOG.md) — registro contínuo do uso e dos erros da IA ao longo dos marcos M1–M4
+- [`docs/PROCESSO.md`](docs/PROCESSO.md) — registro histórico (arquivado) do fluxo do workshop inicial (regras ativas em [`AGENTS.md`](AGENTS.md) e `docs/agents/`)
+- [`docs/DIARIO_LOG.md`](docs/DIARIO_LOG.md) — registro histórico (arquivado) do uso da IA nos marcos iniciais M1–M4
