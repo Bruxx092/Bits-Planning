@@ -491,6 +491,24 @@ describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
       expect(feedbackEl.getAttribute('data-posicao-mobile')).toBe(
         'topo-painel',
       );
+
+      // Botões Desfazer e Refazer na barra superior mantêm alvo >= 44x44px e atalhos declarados no mobile (#69)
+      const header = screen.getByRole('banner');
+      const botaoDesfazer = within(header).getByRole('button', {
+        name: /^Desfazer$/i,
+      }) as HTMLButtonElement;
+      const botaoRefazer = within(header).getByRole('button', {
+        name: /^Refazer$/i,
+      }) as HTMLButtonElement;
+      expect(temAlvoMinimo44px(botaoDesfazer, true)).toBe(true);
+      expect(temAlvoMinimo44px(botaoRefazer, true)).toBe(true);
+      expect(botaoDesfazer.getAttribute('aria-keyshortcuts')).toContain(
+        'Control+Z',
+      );
+      expect(botaoRefazer.getAttribute('aria-keyshortcuts')).toContain(
+        'Control+Y',
+      );
+      expect(botaoDesfazer.disabled).toBe(false);
     } finally {
       window.matchMedia = matchMediaOriginal;
     }

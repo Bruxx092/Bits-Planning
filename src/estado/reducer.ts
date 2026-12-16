@@ -453,6 +453,38 @@ function removerPosicoes(
   return novasPosicoes;
 }
 
+function mesmosDiasAtivos(
+  a: readonly DiaDaSemana[],
+  b: readonly DiaDaSemana[],
+): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+  return a.every((dia, indice) => dia === b[indice]);
+}
+
+function posicoesIguais(
+  atuais: Readonly<Record<string, PosicaoMapa>>,
+  proximas: Readonly<Record<string, PosicaoMapa>>,
+): boolean {
+  const chavesAtuais = Object.keys(atuais);
+  const chavesProximas = Object.keys(proximas);
+  if (chavesAtuais.length !== chavesProximas.length) {
+    return false;
+  }
+
+  return chavesProximas.every((chave) => {
+    const posAtual = atuais[chave];
+    const posProxima = proximas[chave];
+    return (
+      posAtual !== undefined &&
+      posProxima !== undefined &&
+      posAtual.x === posProxima.x &&
+      posAtual.y === posProxima.y
+    );
+  });
+}
+
 function comMapaAtualizado(
   mapaAtual: MapaEstado,
   posicoes: Readonly<Record<string, PosicaoMapa>>,
@@ -966,6 +998,34 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         return estado;
       }
 
+      const proximaPrioridade =
+        prioridade !== undefined
+          ? normalizarPrioridade(prioridade)
+          : alvo.prioridade;
+      const proximaRecompensa =
+        recompensa !== undefined
+          ? normalizarTextoOpcional(recompensa)
+          : alvo.recompensa;
+      const proximoLink =
+        link !== undefined ? sanitizarLinkPersistido(link) : alvo.link;
+      const proximoIcone =
+        iconeDataUrl !== undefined
+          ? sanitizarIconeDataUrl(iconeDataUrl)
+          : alvo.iconeDataUrl;
+
+      if (
+        tituloLimpo === alvo.titulo &&
+        proximoPaiId === alvo.paiId &&
+        proximaPrioridade === alvo.prioridade &&
+        proximaRecompensa === alvo.recompensa &&
+        proximoLink === alvo.link &&
+        proximoIcone === alvo.iconeDataUrl &&
+        prazo === alvo.prazo &&
+        mesmosDiasAtivos(diasNormalizados, alvo.diasAtivos)
+      ) {
+        return estado;
+      }
+
       return {
         ...estado,
         objetivos: estado.objetivos.map((objetivo) =>
@@ -974,22 +1034,10 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
                 ...objetivo,
                 titulo: tituloLimpo,
                 paiId: proximoPaiId,
-                prioridade:
-                  prioridade !== undefined
-                    ? normalizarPrioridade(prioridade)
-                    : objetivo.prioridade,
-                recompensa:
-                  recompensa !== undefined
-                    ? normalizarTextoOpcional(recompensa)
-                    : objetivo.recompensa,
-                link:
-                  link !== undefined
-                    ? sanitizarLinkPersistido(link)
-                    : objetivo.link,
-                iconeDataUrl:
-                  iconeDataUrl !== undefined
-                    ? sanitizarIconeDataUrl(iconeDataUrl)
-                    : objetivo.iconeDataUrl,
+                prioridade: proximaPrioridade,
+                recompensa: proximaRecompensa,
+                link: proximoLink,
+                iconeDataUrl: proximoIcone,
                 prazo,
                 diasAtivos: diasNormalizados,
               }
@@ -1215,6 +1263,11 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
 
     case 'MOVER_NO': {
       const { chaveNo, posicao } = acao.payload;
+      const atual = estado.mapa.posicoes[chaveNo];
+      if (atual && atual.x === posicao.x && atual.y === posicao.y) {
+        return estado;
+      }
+
       return {
         ...estado,
         mapa: comMapaAtualizado(estado.mapa, {
@@ -1230,6 +1283,14 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         return estado;
       }
 
+      const mudou = entradas.some(([chave, posicao]) => {
+        const atual = estado.mapa.posicoes[chave];
+        return !atual || atual.x !== posicao.x || atual.y !== posicao.y;
+      });
+      if (!mudou) {
+        return estado;
+      }
+
       return {
         ...estado,
         mapa: comMapaAtualizado(estado.mapa, {
@@ -1240,16 +1301,18 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
     }
 
     case 'ORGANIZAR_POR_DIA': {
+      const novasPosicoes = organizarPorDia({
+        objetivos: estado.objetivos,
+        tarefas: estado.tarefas,
+        direcoes: estado.mapa.direcoes,
+      });
+      if (posicoesIguais(estado.mapa.posicoes, novasPosicoes)) {
+        return estado;
+      }
+
       return {
         ...estado,
-        mapa: comMapaAtualizado(
-          estado.mapa,
-          organizarPorDia({
-            objetivos: estado.objetivos,
-            tarefas: estado.tarefas,
-            direcoes: estado.mapa.direcoes,
-          }),
-        ),
+        mapa: comMapaAtualizado(estado.mapa, novasPosicoes),
       };
     }
 
@@ -1272,6 +1335,14 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         posicoes: estado.mapa.posicoes,
         direcao: direcaoFinal,
       });
+      const direcaoAnterior = estado.mapa.direcoes?.[objetivoId];
+      if (
+        direcaoAnterior === direcaoFinal &&
+        posicoesIguais(estado.mapa.posicoes, novasPosicoes)
+      ) {
+        return estado;
+      }
+
       const novasDirecoes = {
         ...estado.mapa.direcoes,
         [objetivoId]: direcaoFinal,
@@ -1312,11 +1383,20 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       );
 
       let novasDirecoes = estado.mapa.direcoes;
+      let mudouDirecao = false;
       if (raizesSelecionadas.length === 1) {
-        novasDirecoes = {
-          ...estado.mapa.direcoes,
-          [raizesSelecionadas[0].id]: direcaoFinal,
-        };
+        const raizId = raizesSelecionadas[0].id;
+        if (estado.mapa.direcoes?.[raizId] !== direcaoFinal) {
+          mudouDirecao = true;
+          novasDirecoes = {
+            ...estado.mapa.direcoes,
+            [raizId]: direcaoFinal,
+          };
+        }
+      }
+
+      if (!mudouDirecao && posicoesIguais(estado.mapa.posicoes, novasPosicoes)) {
+        return estado;
       }
 
       return {
@@ -1413,6 +1493,17 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         novasTarefas,
         new Set([objetivoId]),
       );
+
+      const mudouAlgumaData = novasTarefas.some(
+        (tarefa, indice) =>
+          tarefa.dataPlanejada !== estado.tarefas[indice]?.dataPlanejada,
+      );
+      if (
+        !mudouAlgumaData &&
+        posicoesIguais(estado.mapa.posicoes, novasPosicoes)
+      ) {
+        return estado;
+      }
 
       return {
         ...estado,

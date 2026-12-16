@@ -62,10 +62,22 @@ import { criarEstadoProvider, providerReducer } from './feedback';
 import type { AcaoApp } from './reducer';
 
 export function AppProvider({ children }: { readonly children: ReactNode }) {
-  const [{ estado, estadoReal, modoExemplo, versaoSessao, feedback }, dispatchProvider] =
-    useReducer(providerReducer, undefined, () =>
-      criarEstadoProvider(carregarEstado()),
-    );
+  const [
+    {
+      estado,
+      estadoReal,
+      modoExemplo,
+      versaoSessao,
+      revisaoHistorico,
+      feedback,
+      historicoPassado,
+      historicoFuturo,
+      avisoHistorico,
+    },
+    dispatchProvider,
+  ] = useReducer(providerReducer, undefined, () =>
+    criarEstadoProvider(carregarEstado()),
+  );
   const estadoRealAnteriorRef = useRef(estadoReal);
   const [erroArmazenamento, setErroArmazenamento] = useState<string | null>(
     null,
@@ -128,6 +140,24 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
 
   const sairModoExemplo = useCallback(() => {
     dispatchProvider({ kind: 'SAIR_MODO_EXEMPLO' });
+  }, []);
+
+  const desfazer = useCallback(() => {
+    dispatchProvider({
+      kind: 'DESFAZER',
+      eventoId: crypto.randomUUID(),
+    });
+  }, []);
+
+  const refazer = useCallback(() => {
+    dispatchProvider({
+      kind: 'REFAZER',
+      eventoId: crypto.randomUUID(),
+    });
+  }, []);
+
+  const dispensarAvisoHistorico = useCallback(() => {
+    dispatchProvider({ kind: 'DISPENSAR_AVISO_HISTORICO' });
   }, []);
 
   const criarObjetivo = useCallback(
@@ -897,17 +927,27 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     dispatchProvider({ kind: 'DISPENSAR_CELEBRACAO', conquistaId });
   }, []);
 
+  const podeDesfazer = historicoPassado.length > 0;
+  const podeRefazer = historicoFuturo.length > 0;
+
   const valor = useMemo(
     () => ({
       estado,
       modoExemplo,
       versaoSessao,
+      revisaoHistorico,
       feedback,
+      podeDesfazer,
+      podeRefazer,
+      avisoHistorico,
       erroArmazenamento,
       dispensarErroArmazenamento,
       entrarModoExemplo,
       resetarModoExemplo,
       sairModoExemplo,
+      desfazer,
+      refazer,
+      dispensarAvisoHistorico,
       criarObjetivo,
       editarObjetivo,
       definirPaiObjetivo,
@@ -959,12 +999,19 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       estado,
       modoExemplo,
       versaoSessao,
+      revisaoHistorico,
       feedback,
+      podeDesfazer,
+      podeRefazer,
+      avisoHistorico,
       erroArmazenamento,
       dispensarErroArmazenamento,
       entrarModoExemplo,
       resetarModoExemplo,
       sairModoExemplo,
+      desfazer,
+      refazer,
+      dispensarAvisoHistorico,
       criarObjetivo,
       editarObjetivo,
       definirPaiObjetivo,

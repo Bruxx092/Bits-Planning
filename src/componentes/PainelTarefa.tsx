@@ -58,6 +58,7 @@ interface PainelTarefaProps {
   readonly tarefas?: readonly Tarefa[];
   readonly limiteDiario?: number;
   readonly contribuicoes?: readonly ContribuicaoAncestral[];
+  readonly revisaoHistorico?: number;
   readonly aoEditarTitulo?: (tarefaId: string, titulo: string) => void;
   readonly aoEditarDataPlanejada?: (
     tarefaId: string,
@@ -102,6 +103,7 @@ export function PainelTarefa({
   tarefas,
   limiteDiario,
   contribuicoes = [],
+  revisaoHistorico = 0,
   aoEditarTitulo,
   aoEditarDataPlanejada,
   aoEditarLink,
@@ -156,6 +158,26 @@ export function PainelTarefa({
   const [erroBloqueio, setErroBloqueio] = useState<string | null>(null);
   const [avisoBloqueio, setAvisoBloqueio] = useState<string | null>(null);
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
+  const [revisaoAnterior, setRevisaoAnterior] = useState(revisaoHistorico);
+
+  if (revisaoHistorico !== revisaoAnterior) {
+    setRevisaoAnterior(revisaoHistorico);
+    setTitulo(tarefa.titulo);
+    setTituloAnterior(tarefa.titulo);
+    setDataPlanejada(tarefa.dataPlanejada ?? '');
+    setDataAnterior(tarefa.dataPlanejada);
+    setLink(tarefa.link ?? '');
+    setLinkAnterior(tarefa.link);
+    setIconeDataUrl(tarefa.iconeDataUrl);
+    setIconeAnterior(tarefa.iconeDataUrl);
+    setObjetivoSelecionadoId(tarefa.objetivoId ?? '');
+    setObjetivoAnteriorId(tarefa.objetivoId);
+    setErro(null);
+    setAviso(null);
+    setErroBloqueio(null);
+    setAvisoBloqueio(null);
+    setConfirmandoExclusao(false);
+  }
 
   const bloqueadoresAtivos =
     !feita && tarefas
@@ -1023,8 +1045,8 @@ export function PainelTarefa({
               {confirmandoExclusao ? (
                 <div className="flex flex-col gap-3 rounded-card border border-late-border bg-late-bg p-3.5">
                   <p className="text-xs font-medium text-late-text">
-                    Excluir a tarefa &ldquo;{tarefa.titulo}&rdquo;? Esta ação não
-                    pode ser desfeita.
+                    Excluir a tarefa &ldquo;{tarefa.titulo}&rdquo;? Você poderá
+                    desfazer com Ctrl+Z nesta sessão.
                   </p>
                   <div className="flex flex-wrap items-center justify-end gap-2">
                     <button

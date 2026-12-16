@@ -48,6 +48,7 @@ import {
   type NoMapa,
   type TransicaoRecolhimentoNo,
 } from '../componentes/adaptadorMapa';
+import { ehCampoEditavel } from '../componentes/atalhosTeclado';
 import { Celebracao } from '../componentes/Celebracao';
 import {
   CONSULTA_MOBILE_MD,
@@ -91,6 +92,7 @@ import {
   criarEstadoUiMapa,
   derivarPainelAtivoMapa,
   mapaUiReducer,
+  podarEstadoUiMapa,
 } from './mapaUi';
 
 const nodeTypes: NodeTypes = {
@@ -112,19 +114,6 @@ function ehEventoDeToque(evento: unknown): boolean {
   );
 }
 
-function ehCampoEditavel(alvo: EventTarget | null): boolean {
-  if (!(alvo instanceof HTMLElement)) {
-    return false;
-  }
-  const tag = alvo.tagName;
-  return (
-    tag === 'INPUT' ||
-    tag === 'TEXTAREA' ||
-    tag === 'SELECT' ||
-    alvo.isContentEditable
-  );
-}
-
 interface MapaProps {
   readonly aoAbrirComoUsar?: () => void;
 }
@@ -132,6 +121,7 @@ interface MapaProps {
 function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
   const {
     estado,
+    revisaoHistorico,
     feedback,
     criarObjetivo,
     editarObjetivo,
@@ -592,6 +582,43 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
     ],
   );
 
+  const chavesNosVisiveis = useMemo(
+    () => new Set(nodes.map((item) => item.id)),
+    [nodes],
+  );
+  const idsArestasValidas = useMemo(
+    () => new Set(edges.map((item) => item.id)),
+    [edges],
+  );
+  const uiEfetivo = useMemo(
+    () => podarEstadoUiMapa(ui, chavesNosVisiveis, idsArestasValidas),
+    [ui, chavesNosVisiveis, idsArestasValidas],
+  );
+  const nosSelecionadosEfetivos = uiEfetivo.nosSelecionados;
+  const arestaSelecionadaEfetiva = uiEfetivo.arestaSelecionadaId;
+
+  useEffect(() => {
+    if (searchParams.has('objetivo')) {
+      return;
+    }
+    if (uiEfetivo !== ui) {
+      dispatchUi({
+        type: 'PODAR_SELECAO_INVALIDA',
+        chavesNosVisiveis,
+        idsArestasValidas,
+      });
+    }
+  }, [searchParams, uiEfetivo, ui, chavesNosVisiveis, idsArestasValidas]);
+
+  const revisaoHistoricoAnteriorRef = useRef(revisaoHistorico);
+  useEffect(() => {
+    if (revisaoHistoricoAnteriorRef.current === revisaoHistorico) {
+      return;
+    }
+    revisaoHistoricoAnteriorRef.current = revisaoHistorico;
+    dispatchUi({ type: 'LIMPAR_ERROS_TEMPORARIOS' });
+  }, [revisaoHistorico]);
+
   const aoAlterarNos = useCallback<OnNodesChange<NoMapa>>((changes) => {
     const alteracoesPosicao = changes.getByType('position');
     if (alteracoesPosicao.length > 0) {
@@ -1032,7 +1059,7 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
     mostrarBarraSelecaoMovel,
     objetivoSelecionadoId,
     tarefaSelecionadaId,
-  } = useMemo(() => derivarPainelAtivoMapa(ui), [ui]);
+  } = useMemo(() => derivarPainelAtivoMapa(uiEfetivo), [uiEfetivo]);
 
   const dadosObjetivoSelecionado = useMemo(() => {
     if (!objetivoSelecionadoId) {
@@ -1344,7 +1371,7 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
           </div>
         )}
 
-        {arestaSelecionadaId && !erroConexaoCanvas && (
+        {arestaSelecionadaEfetiva && !erroConexaoCanvas && (
           <button
             type="button"
             onClick={aoDesligarArestaSelecionada}
@@ -1513,6 +1540,7 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
             }
             marcoRecente={dadosObjetivoSelecionado.marcoRecente}
             modoAnimacao={modoAnimacao}
+            revisaoHistorico={revisaoHistorico}
             erroExterno={erroDistribuicaoPainel}
             aoSalvar={aoSalvarObjetivo}
             aoAdicionarTarefa={aoCriarTarefaNoObjetivo}
@@ -1541,6 +1569,7 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
             tarefas={estado.tarefas}
             limiteDiario={estado.configuracoes.limiteDiarioTarefas}
             contribuicoes={contribuicoesTarefaSelecionada}
+            revisaoHistorico={revisaoHistorico}
             aoEditarTitulo={editarTituloTarefa}
             aoEditarDataPlanejada={definirDataPlanejadaTarefa}
             aoEditarLink={definirLinkTarefa}
@@ -1664,9 +1693,9 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
           >
             <div className="pointer-events-auto flex w-full max-w-md items-center justify-between gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface/95 py-1 pr-1.5 pl-4 shadow-md backdrop-blur-md">
               <span className="min-w-0 truncate text-xs font-medium text-text tabular-nums">
-                {nosSelecionados.size === 1
+                {nosSelecionadosEfetivos.size === 1
                   ? '1 selecionado'
-                  : `${nosSelecionados.size} selecionados`}
+                  : `${nosSelecionadosEfetivos.size} selecionados`}
               </span>
               <div className="flex shrink-0 items-center gap-1.5">
                 <button
@@ -1696,8 +1725,9 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
           <PainelSelecaoLote
             objetivos={estado.objetivos}
             tarefas={estado.tarefas}
-            nosSelecionados={nosSelecionados}
+            nosSelecionados={nosSelecionadosEfetivos}
             focarAoAbrir={modoSelecaoMultipla}
+            revisaoHistorico={revisaoHistorico}
             aoAlternarChave={alternarChaveSelecionada}
             aoLimparSelecao={limparSelecao}
             aoOrganizarSelecao={aoOrganizarSelecaoNoMapa}

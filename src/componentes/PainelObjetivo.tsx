@@ -92,6 +92,7 @@ interface PainelObjetivoProps {
   readonly quantidadeTarefasSubarvore?: number;
   readonly marcoRecente?: boolean;
   readonly modoAnimacao?: PreferenciaAnimacoes;
+  readonly revisaoHistorico?: number;
   readonly erroExterno?: string | null;
   readonly aoSalvar: (dados: DadosEdicaoObjetivo) => void;
   readonly aoAdicionarTarefa?: (objetivoId: string) => void;
@@ -163,6 +164,7 @@ export function PainelObjetivo({
   quantidadeTarefasSubarvore = 0,
   marcoRecente = false,
   modoAnimacao = 'normal',
+  revisaoHistorico = 0,
   erroExterno = null,
   aoSalvar,
   aoAdicionarTarefa,
@@ -197,6 +199,10 @@ export function PainelObjetivo({
   );
   const [direcaoSelecionada, setDirecaoSelecionada] =
     useState<DirecaoLayoutMapa>(direcaoLayout);
+  const [objetivoAnterior, setObjetivoAnterior] = useState(objetivo);
+  const [direcaoAnterior, setDirecaoAnterior] =
+    useState<DirecaoLayoutMapa>(direcaoLayout);
+  const [revisaoAnterior, setRevisaoAnterior] = useState(revisaoHistorico);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [avisoOrganizacao, setAvisoOrganizacao] = useState<string | null>(null);
@@ -205,6 +211,64 @@ export function PainelObjetivo({
   const [erroBloqueio, setErroBloqueio] = useState<string | null>(null);
   const [avisoBloqueio, setAvisoBloqueio] = useState<string | null>(null);
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
+
+  if (revisaoHistorico !== revisaoAnterior) {
+    setRevisaoAnterior(revisaoHistorico);
+    setObjetivoAnterior(objetivo);
+    setDirecaoAnterior(direcaoLayout);
+    setTitulo(objetivo.titulo);
+    setPaiId(objetivo.paiId ?? '');
+    setPrioridade(objetivo.prioridade);
+    setRecompensa(objetivo.recompensa ?? '');
+    setLink(objetivo.link ?? '');
+    setIconeDataUrl(objetivo.iconeDataUrl);
+    setPrazo(objetivo.prazo);
+    setDiasAtivos(
+      Array.from(new Set(objetivo.diasAtivos)).sort((a, b) => a - b),
+    );
+    setDirecaoSelecionada(direcaoLayout);
+    setErro(null);
+    setAviso(null);
+    setAvisoOrganizacao(null);
+    setErroBloqueio(null);
+    setAvisoBloqueio(null);
+    setConfirmandoExclusao(false);
+  } else {
+    if (objetivo !== objetivoAnterior) {
+      if (objetivo.titulo !== objetivoAnterior.titulo) {
+        setTitulo(objetivo.titulo);
+      }
+      if (objetivo.paiId !== objetivoAnterior.paiId) {
+        setPaiId(objetivo.paiId ?? '');
+      }
+      if (objetivo.prioridade !== objetivoAnterior.prioridade) {
+        setPrioridade(objetivo.prioridade);
+      }
+      if (objetivo.recompensa !== objetivoAnterior.recompensa) {
+        setRecompensa(objetivo.recompensa ?? '');
+      }
+      if (objetivo.link !== objetivoAnterior.link) {
+        setLink(objetivo.link ?? '');
+      }
+      if (objetivo.iconeDataUrl !== objetivoAnterior.iconeDataUrl) {
+        setIconeDataUrl(objetivo.iconeDataUrl);
+      }
+      if (objetivo.prazo !== objetivoAnterior.prazo) {
+        setPrazo(objetivo.prazo);
+      }
+      if (!mesmosDias(objetivo.diasAtivos, objetivoAnterior.diasAtivos)) {
+        setDiasAtivos(
+          Array.from(new Set(objetivo.diasAtivos)).sort((a, b) => a - b),
+        );
+      }
+      setObjetivoAnterior(objetivo);
+    }
+
+    if (direcaoLayout !== direcaoAnterior) {
+      setDirecaoAnterior(direcaoLayout);
+      setDirecaoSelecionada(direcaoLayout);
+    }
+  }
 
   const opcoesMetaPrincipal = objetivos
     ? objetivos.filter(
@@ -1155,10 +1219,10 @@ export function PainelObjetivo({
             <div className="flex flex-col gap-3 rounded-card border border-late-border bg-late-bg p-4">
               <p className="text-xs font-medium text-late-text">
                 {progresso.total > 0 && quantidadeFilhos === 0
-                  ? `Excluir este objetivo e suas ${progresso.total} ${progresso.total === 1 ? 'tarefa vinculada' : 'tarefas vinculadas'}? Esta ação não pode ser desfeita.`
+                  ? `Excluir este objetivo e suas ${progresso.total} ${progresso.total === 1 ? 'tarefa vinculada' : 'tarefas vinculadas'}? Você poderá desfazer com Ctrl+Z nesta sessão.`
                   : quantidadeFilhos > 0
-                    ? `Excluir esta meta? Os ${quantidadeFilhos} ${quantidadeFilhos === 1 ? 'objetivo filho ficará' : 'objetivos filhos ficarão'} sem meta principal. Esta ação não pode ser desfeita.`
-                    : 'Excluir este objetivo? Esta ação não pode ser desfeita.'}
+                    ? `Excluir esta meta? Os ${quantidadeFilhos} ${quantidadeFilhos === 1 ? 'objetivo filho ficará' : 'objetivos filhos ficarão'} sem meta principal. Você poderá desfazer com Ctrl+Z nesta sessão.`
+                    : 'Excluir este objetivo? Você poderá desfazer com Ctrl+Z nesta sessão.'}
               </p>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <button

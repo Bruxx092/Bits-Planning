@@ -2806,4 +2806,103 @@ describe('estadoReducer — Bloqueios e encadeamento (#57)', () => {
       aposExcluirObj1.tarefas.find((t) => t.id === 't-4')?.bloqueadaPorIds,
     ).toEqual([]);
   });
+
+  it('retorna a mesma referência de estado em MOVER_NO, MOVER_NOS e ORGANIZAR_POR_DIA quando as posições não mudam (#69)', () => {
+    let estado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-1',
+        titulo: 'Objetivo estável',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-20',
+        hoje: '2026-12-10',
+        criadoEm: '2026-12-10T10:00:00.000Z',
+        criarIdTarefa: () => 't-1',
+      },
+    });
+
+    estado = estadoReducer(estado, {
+      type: 'MOVER_NO',
+      payload: { chaveNo: 'obj:obj-1', posicao: { x: 100, y: 50 } },
+    });
+    expect(
+      estadoReducer(estado, {
+        type: 'MOVER_NO',
+        payload: { chaveNo: 'obj:obj-1', posicao: { x: 100, y: 50 } },
+      }),
+    ).toBe(estado);
+
+    expect(
+      estadoReducer(estado, {
+        type: 'MOVER_NOS',
+        payload: { posicoes: { 'obj:obj-1': { x: 100, y: 50 } } },
+      }),
+    ).toBe(estado);
+
+    const organizado = estadoReducer(estado, { type: 'ORGANIZAR_POR_DIA' });
+    expect(estadoReducer(organizado, { type: 'ORGANIZAR_POR_DIA' })).toBe(
+      organizado,
+    );
+
+    // EDITAR_OBJETIVO sem alterações retorna a mesma referência
+    const objAtual = organizado.objetivos[0];
+    expect(
+      estadoReducer(organizado, {
+        type: 'EDITAR_OBJETIVO',
+        payload: {
+          objetivoId: objAtual.id,
+          titulo: objAtual.titulo,
+          paiId: objAtual.paiId,
+          prioridade: objAtual.prioridade,
+          recompensa: objAtual.recompensa,
+          link: objAtual.link,
+          iconeDataUrl: objAtual.iconeDataUrl,
+          prazo: objAtual.prazo,
+          diasAtivos: objAtual.diasAtivos,
+        },
+      }),
+    ).toBe(organizado);
+
+    // ORGANIZAR_OBJETIVO repetido com mesma direção e posições retorna a mesma referência
+    const objOrganizado = estadoReducer(organizado, {
+      type: 'ORGANIZAR_OBJETIVO',
+      payload: { objetivoId: objAtual.id, direcao: 'direita' },
+    });
+    expect(
+      estadoReducer(objOrganizado, {
+        type: 'ORGANIZAR_OBJETIVO',
+        payload: { objetivoId: objAtual.id, direcao: 'direita' },
+      }),
+    ).toBe(objOrganizado);
+
+    // ORGANIZAR_SELECAO repetido sem alterações retorna a mesma referência
+    const selecaoOrganizada = estadoReducer(objOrganizado, {
+      type: 'ORGANIZAR_SELECAO',
+      payload: {
+        chavesSelecionadas: ['obj:obj-1', 'tar:t-1'],
+        direcao: 'direita',
+      },
+    });
+    expect(
+      estadoReducer(selecaoOrganizada, {
+        type: 'ORGANIZAR_SELECAO',
+        payload: {
+          chavesSelecionadas: ['obj:obj-1', 'tar:t-1'],
+          direcao: 'direita',
+        },
+      }),
+    ).toBe(selecaoOrganizada);
+
+    // DISTRIBUIR_OBJETIVO quando datas e posições não mudam retorna a mesma referência
+    const distribuido = estadoReducer(selecaoOrganizada, {
+      type: 'DISTRIBUIR_OBJETIVO',
+      payload: { objetivoId: objAtual.id, hoje: '2026-12-10' },
+    });
+    expect(
+      estadoReducer(distribuido, {
+        type: 'DISTRIBUIR_OBJETIVO',
+        payload: { objetivoId: objAtual.id, hoje: '2026-12-10' },
+      }),
+    ).toBe(distribuido);
+  });
 });

@@ -3,7 +3,9 @@ import {
   CalendarCheck2,
   CalendarDays,
   Map as IconeMapa,
+  Redo2,
   SlidersHorizontal,
+  Undo2,
 } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 
@@ -17,15 +19,25 @@ const ITENS_NAVEGACAO = [
 export interface BarraNavegacaoProps {
   readonly comoUsarAberto?: boolean;
   readonly aoAlternarComoUsar?: () => void;
+  readonly podeDesfazer?: boolean;
+  readonly podeRefazer?: boolean;
+  readonly aoDesfazer?: () => void;
+  readonly aoRefazer?: () => void;
 }
 
 export function BarraNavegacao({
   comoUsarAberto = false,
   aoAlternarComoUsar,
+  podeDesfazer = false,
+  podeRefazer = false,
+  aoDesfazer,
+  aoRefazer,
 }: BarraNavegacaoProps) {
+  const mostrarHistorico = Boolean(aoDesfazer && aoRefazer);
+
   return (
-    <header className="shrink-0 border-b-[length:var(--hairline)] border-border bg-surface px-3 py-1 sm:px-5 md:py-2">
-      <div className="flex flex-wrap items-center justify-between gap-0.5 md:flex-nowrap md:gap-3">
+    <header className="shrink-0 border-b-[length:var(--hairline)] border-border bg-surface px-3 py-1 sm:px-5 lg:py-2">
+      <div className="flex flex-wrap items-center justify-between gap-0.5 lg:flex-nowrap lg:gap-3">
         <div className="flex items-center gap-2 sm:gap-2.5">
           <span
             className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-pill bg-fill-subtle text-text-2 sm:h-8 sm:w-8"
@@ -38,30 +50,75 @@ export function BarraNavegacao({
           </h1>
         </div>
 
-        {aoAlternarComoUsar && (
-          <button
-            type="button"
-            aria-expanded={comoUsarAberto}
-            onClick={aoAlternarComoUsar}
-            className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-pill border px-2.5 text-xs font-medium transition-colors sm:px-3.5 sm:text-sm ${
-              comoUsarAberto
-                ? 'border-focus bg-surface text-text shadow-[0_0_0_3px_var(--focus-halo)]'
-                : 'border-[length:var(--hairline)] border-border bg-surface text-text hover:bg-fill-subtle'
-            }`}
-          >
-            <BookOpen
-              size={15}
-              strokeWidth={1.5}
-              className="shrink-0"
-              aria-hidden="true"
-            />
-            <span>Como usar</span>
-          </button>
+        {(mostrarHistorico || aoAlternarComoUsar) && (
+          <div className="flex items-center gap-1 sm:gap-1.5">
+            {mostrarHistorico && (
+              <div
+                role="group"
+                aria-label="Histórico de ações"
+                className="inline-flex items-center gap-0.5"
+              >
+                <button
+                  type="button"
+                  onClick={aoDesfazer}
+                  disabled={!podeDesfazer}
+                  aria-label="Desfazer"
+                  aria-keyshortcuts="Control+Z Meta+Z"
+                  title="Desfazer (Ctrl+Z)"
+                  className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-text-2"
+                >
+                  <Undo2
+                    size={16}
+                    strokeWidth={1.5}
+                    className="shrink-0"
+                    aria-hidden="true"
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={aoRefazer}
+                  disabled={!podeRefazer}
+                  aria-label="Refazer"
+                  aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z"
+                  title="Refazer (Ctrl+Y ou Ctrl+Shift+Z)"
+                  className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-text-2"
+                >
+                  <Redo2
+                    size={16}
+                    strokeWidth={1.5}
+                    className="shrink-0"
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
+            )}
+
+            {aoAlternarComoUsar && (
+              <button
+                type="button"
+                aria-expanded={comoUsarAberto}
+                onClick={aoAlternarComoUsar}
+                className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-pill border px-2.5 text-xs font-medium transition-colors sm:px-3.5 sm:text-sm ${
+                  comoUsarAberto
+                    ? 'border-focus bg-surface text-text shadow-[0_0_0_3px_var(--focus-halo)]'
+                    : 'border-[length:var(--hairline)] border-border bg-surface text-text hover:bg-fill-subtle'
+                }`}
+              >
+                <BookOpen
+                  size={15}
+                  strokeWidth={1.5}
+                  className="shrink-0"
+                  aria-hidden="true"
+                />
+                <span>Como usar</span>
+              </button>
+            )}
+          </div>
         )}
 
         <nav
           aria-label="Navegação principal"
-          className="grid w-full grid-cols-2 gap-1 min-[360px]:grid-cols-4 md:ml-auto md:flex md:w-auto md:items-center"
+          className="grid w-full grid-cols-2 gap-1 min-[360px]:grid-cols-4 lg:ml-auto lg:flex lg:w-auto lg:items-center"
         >
           {ITENS_NAVEGACAO.map(({ to, label, Icone, end }) => (
             <NavLink

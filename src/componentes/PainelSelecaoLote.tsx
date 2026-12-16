@@ -24,6 +24,7 @@ interface PainelSelecaoLoteProps {
   readonly tarefas: readonly Tarefa[];
   readonly nosSelecionados: ReadonlySet<string>;
   readonly focarAoAbrir: boolean;
+  readonly revisaoHistorico?: number;
   readonly aoAlternarChave: (chaveNo: string) => void;
   readonly aoLimparSelecao: () => void;
   readonly aoOrganizarSelecao?: (
@@ -78,6 +79,7 @@ export function PainelSelecaoLote({
   tarefas,
   nosSelecionados,
   focarAoAbrir,
+  revisaoHistorico = 0,
   aoAlternarChave,
   aoLimparSelecao,
   aoOrganizarSelecao,
@@ -96,6 +98,14 @@ export function PainelSelecaoLote({
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
+  const [revisaoAnterior, setRevisaoAnterior] = useState(revisaoHistorico);
+
+  if (revisaoHistorico !== revisaoAnterior) {
+    setRevisaoAnterior(revisaoHistorico);
+    setErro(null);
+    setAviso(null);
+    setConfirmandoExclusao(false);
+  }
 
   const objetivoDestinoValido = objetivos.some(
     (item) => item.id === objetivoDestinoId,
@@ -451,8 +461,8 @@ export function PainelSelecaoLote({
                 <div className="flex flex-col gap-3 rounded-card border border-late-border bg-late-bg p-3.5">
                   <p className="text-xs font-medium text-late-text">
                     {tarefasSelecionadas.length === 1
-                      ? 'Excluir 1 tarefa selecionada? Esta ação não pode ser desfeita.'
-                      : `Excluir ${tarefasSelecionadas.length} tarefas selecionadas? Esta ação não pode ser desfeita.`}
+                      ? 'Excluir 1 tarefa selecionada? Você poderá desfazer com Ctrl+Z nesta sessão.'
+                      : `Excluir ${tarefasSelecionadas.length} tarefas selecionadas? Você poderá desfazer com Ctrl+Z nesta sessão.`}
                   </p>
                   <div className="flex flex-wrap items-center justify-end gap-2">
                     <button

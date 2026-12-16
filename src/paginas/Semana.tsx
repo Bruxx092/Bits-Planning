@@ -40,6 +40,7 @@ import { useAppEstado } from '../estado/contexto';
 export function Semana() {
   const {
     estado,
+    revisaoHistorico,
     feedback,
     concluirTarefa,
     excluirTarefas,
@@ -78,6 +79,18 @@ export function Semana() {
   );
   const [colunaAlvoDrag, setColunaAlvoDrag] = useState<DataLocal | null>(null);
   const [alertaMovimento, setAlertaMovimento] = useState<string | null>(null);
+  const [revisaoAnterior, setRevisaoAnterior] = useState(revisaoHistorico);
+
+  if (revisaoHistorico !== revisaoAnterior) {
+    setRevisaoAnterior(revisaoHistorico);
+    setAlertaMovimento(null);
+    if (
+      tarefaSelecionadaId !== null &&
+      !estado.tarefas.some((tarefa) => tarefa.id === tarefaSelecionadaId)
+    ) {
+      setTarefaSelecionadaId(null);
+    }
+  }
 
   const objetivosPorId = useMemo(
     () => new Map(estado.objetivos.map((objetivo) => [objetivo.id, objetivo])),
@@ -314,6 +327,7 @@ export function Semana() {
             foco={focoSemana}
             objetivos={estado.objetivos}
             tarefas={estado.tarefas}
+            revisaoHistorico={revisaoHistorico}
             aoSalvar={definirFocoSemanal}
             aoLimpar={limparFocoSemanal}
           />
@@ -787,6 +801,7 @@ export function Semana() {
           tarefas={estado.tarefas}
           limiteDiario={estado.configuracoes.limiteDiarioTarefas}
           contribuicoes={contribuicoesTarefaSelecionada}
+          revisaoHistorico={revisaoHistorico}
           aoEditarTitulo={editarTituloTarefa}
           aoEditarDataPlanejada={definirDataPlanejadaTarefa}
           aoEditarLink={definirLinkTarefa}
