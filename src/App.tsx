@@ -79,24 +79,25 @@ function ConteudoApp() {
         return;
       }
 
+      evento.preventDefault();
+
       if (acao === 'desfazer') {
-        if (!podeDesfazer) {
-          return;
+        if (podeDesfazer) {
+          desfazer();
         }
-        evento.preventDefault();
-        desfazer();
         return;
       }
 
-      if (!podeRefazer) {
-        return;
+      if (podeRefazer) {
+        refazer();
       }
-      evento.preventDefault();
-      refazer();
     }
 
-    window.addEventListener('keydown', aoTeclarHistorico);
-    return () => window.removeEventListener('keydown', aoTeclarHistorico);
+    window.addEventListener('keydown', aoTeclarHistorico, { capture: true });
+    return () =>
+      window.removeEventListener('keydown', aoTeclarHistorico, {
+        capture: true,
+      });
   }, [podeDesfazer, podeRefazer, desfazer, refazer]);
 
   const abrirComoUsar = useCallback(() => {

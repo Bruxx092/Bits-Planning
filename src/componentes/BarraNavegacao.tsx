@@ -56,7 +56,7 @@ export function BarraNavegacao({
               <div
                 role="group"
                 aria-label="Histórico de ações"
-                className="inline-flex items-center gap-1"
+                className="inline-flex items-center gap-0.5"
               >
                 <button
                   type="button"
@@ -65,7 +65,7 @@ export function BarraNavegacao({
                   aria-label="Desfazer"
                   aria-keyshortcuts="Control+Z Meta+Z"
                   title="Desfazer (Ctrl+Z)"
-                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface text-xs font-medium text-text transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-50 lg:px-3 lg:text-sm"
+                  className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-text-2"
                 >
                   <Undo2
                     size={16}
@@ -73,7 +73,6 @@ export function BarraNavegacao({
                     className="shrink-0"
                     aria-hidden="true"
                   />
-                  <span className="hidden lg:inline">Desfazer</span>
                 </button>
                 <button
                   type="button"
@@ -82,7 +81,7 @@ export function BarraNavegacao({
                   aria-label="Refazer"
                   aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z"
                   title="Refazer (Ctrl+Y ou Ctrl+Shift+Z)"
-                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface text-xs font-medium text-text transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-50 lg:px-3 lg:text-sm"
+                  className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-text-2"
                 >
                   <Redo2
                     size={16}
@@ -90,7 +89,6 @@ export function BarraNavegacao({
                     className="shrink-0"
                     aria-hidden="true"
                   />
-                  <span className="hidden lg:inline">Refazer</span>
                 </button>
               </div>
             )}

@@ -326,8 +326,21 @@ describe('App', () => {
 
     expect(temAlvoMinimo44px(botaoDesfazer)).toBe(true);
     expect(temAlvoMinimo44px(botaoRefazer)).toBe(true);
+    expect(botaoDesfazer.textContent?.trim()).toBe('');
+    expect(botaoRefazer.textContent?.trim()).toBe('');
     expect(botaoDesfazer.disabled).toBe(true);
     expect(botaoRefazer.disabled).toBe(true);
+
+    // Mesmo com pilha vazia, Ctrl+Z fora de campo editável chama preventDefault (evita atalho de navegador como Vivaldi)
+    const eventoVazio = new KeyboardEvent('keydown', {
+      key: 'z',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(eventoVazio);
+    expect(eventoVazio.defaultPrevented).toBe(true);
+    expect(screen.queryByRole('status')).toBeNull();
 
     // Cria uma tarefa livre no Mapa -> fecha painel para garantir foco fora de input
     await user.click(screen.getByRole('button', { name: /^Nova tarefa$/i }));
