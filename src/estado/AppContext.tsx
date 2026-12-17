@@ -217,6 +217,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
           titulo: entrada.titulo,
           paiId: entrada.paiId,
           prioridade: entrada.prioridade,
+          cor: entrada.cor,
           recompensa: entrada.recompensa,
           link: entrada.link,
           iconeDataUrl: entrada.iconeDataUrl,

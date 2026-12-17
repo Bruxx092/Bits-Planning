@@ -2,6 +2,7 @@ import {
   detectarNovasConquistas,
   normalizarPreferenciaAnimacoes,
 } from '../dominio/conquistas';
+import { sanitizarCorCategoria } from '../dominio/cores';
 import {
   ehDataLocalValida,
   extrairDataLocal,
@@ -56,6 +57,7 @@ import {
 } from '../dominio/tarefas';
 import type {
   Conquista,
+  CorCategoria,
   DataLocal,
   DiaDaSemana,
   DirecaoLayoutMapa,
@@ -91,6 +93,7 @@ export interface PayloadCriarObjetivo {
   readonly titulo: string;
   readonly paiId?: string | null;
   readonly prioridade?: NivelPrioridade;
+  readonly cor?: CorCategoria | null;
   readonly recompensa?: string | null;
   readonly link?: string | null;
   readonly iconeDataUrl?: string | null;
@@ -114,6 +117,7 @@ export type AcaoApp =
         readonly titulo: string;
         readonly paiId?: string | null;
         readonly prioridade?: NivelPrioridade;
+        readonly cor?: CorCategoria | null;
         readonly recompensa?: string | null;
         readonly link?: string | null;
         readonly iconeDataUrl?: string | null;
@@ -891,6 +895,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         titulo,
         paiId,
         prioridade,
+        cor,
         recompensa,
         link,
         iconeDataUrl,
@@ -913,6 +918,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         paiId: paiNormalizado,
         bloqueadoPorIds: [],
         prioridade: normalizarPrioridade(prioridade),
+        cor: sanitizarCorCategoria(cor),
         recompensa: normalizarTextoOpcional(recompensa),
         link: sanitizarLinkPersistido(link),
         iconeDataUrl: sanitizarIconeDataUrl(iconeDataUrl),
@@ -962,6 +968,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         titulo,
         paiId,
         prioridade,
+        cor,
         recompensa,
         link,
         iconeDataUrl,
@@ -1002,6 +1009,8 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         prioridade !== undefined
           ? normalizarPrioridade(prioridade)
           : alvo.prioridade;
+      const proximaCor =
+        cor !== undefined ? sanitizarCorCategoria(cor) : alvo.cor;
       const proximaRecompensa =
         recompensa !== undefined
           ? normalizarTextoOpcional(recompensa)
@@ -1017,6 +1026,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         tituloLimpo === alvo.titulo &&
         proximoPaiId === alvo.paiId &&
         proximaPrioridade === alvo.prioridade &&
+        proximaCor === alvo.cor &&
         proximaRecompensa === alvo.recompensa &&
         proximoLink === alvo.link &&
         proximoIcone === alvo.iconeDataUrl &&
@@ -1035,6 +1045,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
                 titulo: tituloLimpo,
                 paiId: proximoPaiId,
                 prioridade: proximaPrioridade,
+                cor: proximaCor,
                 recompensa: proximaRecompensa,
                 link: proximoLink,
                 iconeDataUrl: proximoIcone,

@@ -12,6 +12,7 @@ function criarObjetivo(parcial: Partial<Objetivo> = {}): Objetivo {
     paiId: null,
     bloqueadoPorIds: [],
     prioridade: 'media',
+    cor: null,
     recompensa: null,
     link: null,
     iconeDataUrl: null,

@@ -1,5 +1,6 @@
 import { ambiente } from '../config/ambiente';
 import { normalizarPreferenciaAnimacoes } from '../dominio/conquistas';
+import { sanitizarCorCategoria } from '../dominio/cores';
 import { ehDataLocalValida } from '../dominio/datas';
 import {
   podeBloquearObjetivo,
@@ -292,6 +293,7 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
             : null,
         bloqueadoPorIds: [],
         prioridade,
+        cor: sanitizarCorCategoria(item.cor),
         recompensa: sanitizarTextoOpcional(item.recompensa),
         link: sanitizarLinkPersistido(item.link),
         iconeDataUrl: sanitizarIconeDataUrl(item.iconeDataUrl),

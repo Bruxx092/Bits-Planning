@@ -7,6 +7,7 @@ import type {
   MotivoFalhaReplanejamento,
 } from '../dominio/tarefas';
 import type {
+  CorCategoria,
   DataLocal,
   DiaDaSemana,
   DirecaoLayoutMapa,
@@ -70,6 +71,7 @@ export interface EntradaCriarObjetivo {
   readonly titulo: string;
   readonly paiId?: string | null;
   readonly prioridade?: NivelPrioridade;
+  readonly cor?: CorCategoria | null;
   readonly recompensa?: string | null;
   readonly link?: string | null;
   readonly iconeDataUrl?: string | null;
@@ -83,6 +85,7 @@ export interface EntradaEditarObjetivo {
   readonly titulo: string;
   readonly paiId?: string | null;
   readonly prioridade?: NivelPrioridade;
+  readonly cor?: CorCategoria | null;
   readonly recompensa?: string | null;
   readonly link?: string | null;
   readonly iconeDataUrl?: string | null;

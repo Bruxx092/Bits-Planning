@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { migrarEstado, criarEstadoInicial } from '../dados/armazenamento';
+import { corEfetivaDoObjetivo } from './cores';
 import { adicionarDiasLocal } from './datas';
 import {
   objetivoEstaBloqueado,
@@ -215,5 +216,26 @@ describe('criarEstadoExemplo (#62)', () => {
       criarEstadoInicial(),
     );
     expect(migrado).toEqual(estado);
+  });
+
+  it('atribui cores distintas da paleta às raízes do plano de exemplo e deixa filhos herdando (#72)', () => {
+    const estado = criarEstadoExemplo('2026-12-08');
+    const raizes = estado.objetivos.filter((obj) => obj.paiId === null);
+    expect(raizes).toHaveLength(2);
+    expect(raizes[0].cor).not.toBeNull();
+    expect(raizes[1].cor).not.toBeNull();
+    expect(raizes[0].cor).not.toBe(raizes[1].cor);
+
+    const metaPai = raizes.find((obj) =>
+      estado.objetivos.some((filho) => filho.paiId === obj.id),
+    )!;
+    const filhos = estado.objetivos.filter((obj) => obj.paiId === metaPai.id);
+    expect(filhos.length).toBeGreaterThan(0);
+    for (const filho of filhos) {
+      expect(filho.cor).toBeNull();
+      expect(corEfetivaDoObjetivo(filho.id, estado.objetivos)).toBe(
+        metaPai.cor,
+      );
+    }
   });
 });
