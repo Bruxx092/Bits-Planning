@@ -571,7 +571,7 @@ export function Hoje() {
                       bloqueada ||
                       tarefa.dataPlanejada ||
                       tarefa.prioridade !== 'media') && (
-                      <div className="mr-1.5 flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                      <div className="flex basis-full flex-wrap items-center justify-start gap-1.5 pl-12 sm:mr-1.5 sm:basis-auto sm:shrink-0 sm:justify-end sm:pl-0">
                         {tarefa.link && (
                           <a
                             href={tarefa.link}
@@ -776,7 +776,7 @@ export function Hoje() {
                     feita ||
                     bloqueada ||
                     tarefa.prioridade !== 'media') && (
-                    <div className="mr-1.5 flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                    <div className="flex basis-full flex-wrap items-center justify-start gap-1.5 pl-12 sm:mr-1.5 sm:basis-auto sm:shrink-0 sm:justify-end sm:pl-0">
                       {tarefa.link && (
                         <a
                           href={tarefa.link}
