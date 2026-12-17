@@ -677,9 +677,11 @@ export function Hoje() {
                   data-cor-categoria={corEfetiva ?? undefined}
                   className={`flex flex-wrap items-center gap-2 rounded-row border bg-surface px-2.5 py-2 transition-shadow sm:flex-nowrap ${
                     selecionada
-                      ? 'border-focus shadow-[0_0_0_3px_var(--focus-halo)]'
+                      ? estiloCor
+                        ? 'border-focus border-l-[3px] border-l-focus shadow-[0_0_0_3px_var(--focus-halo)]'
+                        : 'border-focus shadow-[0_0_0_3px_var(--focus-halo)]'
                       : estiloCor
-                        ? `border-border border-l-[3px] ${feita ? 'border-l-done-icon' : estiloCor.classeBordaEsquerda}`
+                        ? `border-border border-l-[3px] ${estiloCor.classeBordaEsquerda}`
                         : 'border-[length:var(--hairline)] border-border'
                   }`}
                 >

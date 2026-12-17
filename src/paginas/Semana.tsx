@@ -29,6 +29,7 @@ import { mapearCoresEfetivasObjetivos } from '../dominio/cores';
 import { formatarDataLocal } from '../dominio/datas';
 import { obterBloqueadoresTarefa } from '../dominio/dependencias';
 import { contribuicaoDaTarefa } from '../dominio/hierarquia';
+import { ICONE_NENHUM } from '../dominio/links';
 import {
   deslocarSemana,
   formatarIntervaloSemana,
@@ -661,7 +662,7 @@ export function Semana() {
                                     </span>
                                     <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-text-2">
                                       {tarefa.iconeDataUrl &&
-                                      tarefa.iconeDataUrl !== 'nenhum' && (
+                                      tarefa.iconeDataUrl !== ICONE_NENHUM && (
                                         <AvatarObjetivo
                                           iconeDataUrl={tarefa.iconeDataUrl}
                                           corCategoria={corEfetiva}
@@ -679,7 +680,7 @@ export function Semana() {
                                         <>
                                           {(!tarefa.iconeDataUrl ||
                                             tarefa.iconeDataUrl ===
-                                              'nenhum') && (
+                                              ICONE_NENHUM) && (
                                             <Target
                                               size={12}
                                               strokeWidth={1.5}

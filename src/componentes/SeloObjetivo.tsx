@@ -21,7 +21,7 @@ export function SeloObjetivo({
     return (
       <span
         data-cor-categoria={corCategoria ?? undefined}
-        className={`inline-flex max-w-full items-center gap-[5px] rounded-pill border font-medium ${
+        className={`inline-flex min-w-0 max-w-full items-center gap-[5px] rounded-pill border font-medium ${
           compacto ? 'px-2 py-[2px] text-[11px]' : 'px-[10px] py-[2px] text-xs'
         } ${estilo.classeBorder} ${estilo.classeBg} ${estilo.classeText}`}
       >
@@ -41,7 +41,7 @@ export function SeloObjetivo({
 
   return (
     <span
-      className={`inline-flex max-w-full items-center gap-[5px] rounded-pill border border-border bg-fill-subtle font-medium text-text-2 ${
+      className={`inline-flex min-w-0 max-w-full items-center gap-[5px] rounded-pill border border-border bg-fill-subtle font-medium text-text-2 ${
         compacto ? 'px-2 py-[2px] text-[11px]' : 'px-[10px] py-[2px] text-xs'
       }`}
     >

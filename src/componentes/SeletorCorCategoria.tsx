@@ -44,7 +44,7 @@ export function SeletorCorCategoria({
 
       <div className="flex flex-col gap-1.5">
         <label
-          className={`relative flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-row border px-3 py-2 text-xs font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${
+          className={`relative flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-row border px-3 py-2 text-xs font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus has-[:focus-visible]:shadow-[0_0_0_3px_var(--focus-halo)] ${
             selecionadoSemCorPropria
               ? estiloHerdado
                 ? `${estiloHerdado.classeBorder} ${estiloHerdado.classeBg} ${estiloHerdado.classeText}`
@@ -79,7 +79,7 @@ export function SeletorCorCategoria({
                 )}
                 <span className="min-w-0 truncate">
                   Herdar do pai{' '}
-                  <span className="opacity-85">
+                  <span className="font-normal">
                     ({rotuloHerdado} · {herdaDe.titulo})
                   </span>
                 </span>
@@ -117,7 +117,7 @@ export function SeletorCorCategoria({
               <label
                 key={cor}
                 data-cor-categoria={cor}
-                className={`relative flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-row border px-3 py-2 text-xs font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${
+                className={`relative flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-row border px-3 py-2 text-xs font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus has-[:focus-visible]:shadow-[0_0_0_3px_var(--focus-halo)] ${
                   selecionada
                     ? `${estilo.classeBorder} ${estilo.classeBg} ${estilo.classeText}`
                     : 'border-border bg-canvas text-text hover:bg-fill-subtle'

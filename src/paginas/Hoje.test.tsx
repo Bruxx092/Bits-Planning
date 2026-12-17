@@ -1529,6 +1529,34 @@ describe('Hierarquia e contribuição em Hoje (#11)', () => {
             status: 'pendente',
             concluidaEm: null,
           },
+          {
+            id: 't-hoje-feita',
+            objetivoId: 'obj-corrida',
+            bloqueadaPorIds: [],
+            unidade: 3,
+            parte: 1,
+            titulo: 'Aquecimento leve',
+            dataPlanejada: hoje,
+            prioridade: 'media',
+            link: null,
+            iconeDataUrl: null,
+            status: 'feita',
+            concluidaEm: '2026-12-01T11:00:00.000Z',
+          },
+          {
+            id: 't-hoje-bloqueada',
+            objetivoId: 'obj-corrida',
+            bloqueadaPorIds: ['t-hoje'],
+            unidade: 4,
+            parte: 1,
+            titulo: 'Desaceleração final',
+            dataPlanejada: hoje,
+            prioridade: 'media',
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
         ],
         mapa: { posicoes: {} },
         configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal' },
@@ -1562,5 +1590,18 @@ describe('Hierarquia e contribuição em Hoje (#11)', () => {
         .closest('[data-cor-categoria]')
         ?.getAttribute('data-cor-categoria'),
     ).toBe('coral');
+
+    // Concluída e bloqueada preservam seus selos de status junto com a cor herdada
+    const itemFeita = within(listaHoje)
+      .getByText('Aquecimento leve')
+      .closest('li');
+    expect(itemFeita?.getAttribute('data-cor-categoria')).toBe('coral');
+    expect(within(itemFeita!).getByText('Concluída')).toBeTruthy();
+
+    const itemBloqueada = within(listaHoje)
+      .getByText('Desaceleração final')
+      .closest('li');
+    expect(itemBloqueada?.getAttribute('data-cor-categoria')).toBe('coral');
+    expect(within(itemBloqueada!).getByText('Bloqueada')).toBeTruthy();
   });
 });

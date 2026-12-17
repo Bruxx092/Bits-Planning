@@ -193,10 +193,11 @@ export function PainelTarefa({
   const objetivosPorId = new Map(
     (objetivos ?? []).map((item) => [item.id, item]),
   );
-  const objetivoEfetivoId =
-    objetivoSelecionadoId.length > 0
+  const objetivoEfetivoId = podeEditarVinculo
+    ? objetivoSelecionadoId.length > 0
       ? objetivoSelecionadoId
-      : (objetivo?.id ?? null);
+      : null
+    : (objetivo?.id ?? null);
   const corEfetivaTarefa =
     objetivoEfetivoId !== null
       ? objetivos && objetivos.length > 0

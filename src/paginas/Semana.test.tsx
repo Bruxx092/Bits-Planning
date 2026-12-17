@@ -706,6 +706,34 @@ describe('Semana — navegação e quadro semanal (#56)', () => {
             status: 'pendente',
             concluidaEm: null,
           },
+          {
+            id: 'tar-port-feita',
+            objetivoId: 'obj-filho',
+            bloqueadaPorIds: [],
+            unidade: 2,
+            parte: 1,
+            titulo: 'Revisar texto inicial',
+            dataPlanejada: hoje,
+            prioridade: 'media',
+            link: null,
+            iconeDataUrl: null,
+            status: 'feita',
+            concluidaEm: '2026-12-01T12:00:00.000Z',
+          },
+          {
+            id: 'tar-port-bloqueada',
+            objetivoId: 'obj-filho',
+            bloqueadaPorIds: ['tar-port-1'],
+            unidade: 3,
+            parte: 1,
+            titulo: 'Divulgar portfólio',
+            dataPlanejada: hoje,
+            prioridade: 'media',
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
         ],
         mapa: { posicoes: {} },
         focosSemanais: {},
@@ -724,7 +752,19 @@ describe('Semana — navegação e quadro semanal (#56)', () => {
       .closest('li');
     expect(itemTarefa?.getAttribute('data-cor-categoria')).toBe('violeta');
     expect(
-      itemTarefa?.querySelector('[data-cor-categoria="violeta"]')?.textContent,
-    ).toContain('Portfólio');
+      within(itemTarefa!)
+        .getByText('Portfólio')
+        .closest('[data-cor-categoria]')
+        ?.getAttribute('data-cor-categoria'),
+    ).toBe('violeta');
+
+    // Concluída e bloqueada preservam seus selos de status junto com o vínculo colorido
+    const itemFeita = screen.getByText('Revisar texto inicial').closest('li');
+    expect(itemFeita?.getAttribute('data-cor-categoria')).toBe('violeta');
+    expect(within(itemFeita!).getByText('Concluída')).toBeTruthy();
+
+    const itemBloqueada = screen.getByText('Divulgar portfólio').closest('li');
+    expect(itemBloqueada?.getAttribute('data-cor-categoria')).toBe('violeta');
+    expect(within(itemBloqueada!).getByText('Bloqueada')).toBeTruthy();
   });
 });
