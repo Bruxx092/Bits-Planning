@@ -642,4 +642,89 @@ describe('Semana — navegação e quadro semanal (#56)', () => {
     });
     expect(within(colunaQuarta).getByText('Revisar entrega')).toBeTruthy();
   });
+
+  it('reflete a cor efetiva (incluindo herança da Meta) nos cartões da Semana e no Foco da semana (#72)', () => {
+    const hoje = formatarDataLocal(new Date());
+    window.location.hash = '#/semana';
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'meta-carreira',
+            titulo: 'Carreira',
+            paiId: null,
+            bloqueadoPorIds: [],
+            prioridade: 'alta',
+            cor: 'violeta',
+            recompensa: null,
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: adicionarDias(hoje, 10),
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+          {
+            id: 'obj-filho',
+            titulo: 'Portfólio',
+            paiId: 'meta-carreira',
+            bloqueadoPorIds: [],
+            prioridade: 'alta',
+            cor: null,
+            recompensa: null,
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: 'Etapa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo: adicionarDias(hoje, 5),
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:05:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-port-1',
+            objetivoId: 'obj-filho',
+            bloqueadaPorIds: [],
+            unidade: 1,
+            parte: 1,
+            titulo: 'Publicar estudo de caso',
+            dataPlanejada: hoje,
+            prioridade: 'media',
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        focosSemanais: {},
+        configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal' },
+      }),
+    );
+
+    render(<App />);
+
+    const blocoFoco = screen.getByRole('region', { name: /Foco da semana/i });
+    expect(blocoFoco.getAttribute('data-cor-categoria')).toBe('violeta');
+    expect(within(blocoFoco).getByText('Portfólio')).toBeTruthy();
+
+    const itemTarefa = screen
+      .getByText('Publicar estudo de caso')
+      .closest('li');
+    expect(itemTarefa?.getAttribute('data-cor-categoria')).toBe('violeta');
+    expect(
+      itemTarefa?.querySelector('[data-cor-categoria="violeta"]')?.textContent,
+    ).toContain('Portfólio');
+  });
 });

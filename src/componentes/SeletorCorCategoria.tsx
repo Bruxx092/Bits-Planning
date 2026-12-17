@@ -5,7 +5,10 @@ import {
   rotuloCorCategoria,
 } from '../dominio/cores';
 import type { CorCategoria } from '../dominio/tipos';
-import { obterEstiloCorCategoria } from './estiloCorCategoria';
+import {
+  ESTILOS_COR_CATEGORIA,
+  obterEstiloCorCategoria,
+} from './estiloCorCategoria';
 
 export interface OrigemCorHerdada {
   readonly titulo: string;
@@ -107,7 +110,7 @@ export function SeletorCorCategoria({
         <div className="grid grid-cols-2 gap-1.5">
           {CORES_CATEGORIA.map((cor) => {
             const selecionada = valor === cor;
-            const estilo = obterEstiloCorCategoria(cor)!;
+            const estilo = ESTILOS_COR_CATEGORIA[cor];
             const rotulo = ROTULOS_COR_CATEGORIA[cor];
 
             return (
