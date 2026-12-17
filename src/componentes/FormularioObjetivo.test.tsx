@@ -447,4 +447,77 @@ describe('FormularioObjetivo — meta principal (#11)', () => {
     expect(alerta.textContent).toMatch(/1 tarefa\/dia/i);
     expect(alerta.textContent).toMatch(/Ajustes/i);
   });
+
+  it('sugere automaticamente a próxima cor da paleta para meta raiz, permite trocar para Neutro e alterna para Herdar ao escolher meta principal (#72)', async () => {
+    const user = userEvent.setup();
+    const aoCriar = vi.fn();
+
+    render(
+      <FormularioObjetivo
+        hoje="2026-12-08"
+        objetivos={[
+          {
+            id: 'meta-carreira',
+            titulo: 'Carreira',
+            paiId: null,
+            bloqueadoPorIds: [],
+            prioridade: 'alta',
+            cor: 'indigo',
+            recompensa: null,
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-30',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T08:00:00.000Z',
+          },
+        ]}
+        aoCriar={aoCriar}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    // Como 'indigo' já está em uso, sugere 'violeta' automaticamente para nova meta raiz
+    expect(
+      (screen.getByRole('radio', { name: /Violeta/i }) as HTMLInputElement)
+        .checked,
+    ).toBe(true);
+
+    // Ao escolher a meta principal, passa automaticamente para Herdar do pai (cor: null)
+    await user.selectOptions(
+      screen.getByLabelText(/Meta principal/i),
+      'meta-carreira',
+    );
+    expect(
+      (screen.getByRole('radio', { name: /Herdar do pai/i }) as HTMLInputElement)
+        .checked,
+    ).toBe(true);
+
+    // Ao voltar para meta raiz sem ter clicado manualmente em cor, volta para a sugestão automática
+    await user.selectOptions(screen.getByLabelText(/Meta principal/i), '');
+    expect(
+      (screen.getByRole('radio', { name: /Violeta/i }) as HTMLInputElement)
+        .checked,
+    ).toBe(true);
+
+    // Permite escolher Neutro explicitamente
+    await user.click(screen.getByRole('radio', { name: /Neutro/i }));
+    await user.type(
+      screen.getByLabelText(/Título do objetivo/i),
+      'Objetivo neutro',
+    );
+    await user.click(screen.getByRole('button', { name: /Criar objetivo/i }));
+
+    expect(aoCriar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        titulo: 'Objetivo neutro',
+        paiId: null,
+        cor: null,
+      }),
+    );
+  });
 });

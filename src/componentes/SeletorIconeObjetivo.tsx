@@ -1,6 +1,7 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import { Ban, ImagePlus, RotateCcw, Trash2 } from 'lucide-react';
 import { ehIconeDataUrlValido, ICONE_NENHUM } from '../dominio/links';
+import type { CorCategoria } from '../dominio/tipos';
 import { AvatarObjetivo, type VarianteAvatarPadrao } from './AvatarObjetivo';
 import {
   processarImagemIcone,
@@ -11,6 +12,7 @@ interface SeletorIconeObjetivoProps {
   readonly idInput: string;
   readonly rotulo?: string;
   readonly iconeDataUrl: string | null;
+  readonly corCategoria?: CorCategoria | null;
   readonly ehMeta?: boolean;
   readonly variantePadrao?: VarianteAvatarPadrao;
   readonly aoAlterar: (iconeDataUrl: string | null) => void;
@@ -23,6 +25,7 @@ export function SeletorIconeObjetivo({
   idInput,
   rotulo = 'Ícone do objetivo (opcional)',
   iconeDataUrl,
+  corCategoria = null,
   ehMeta = false,
   variantePadrao,
   aoAlterar,
@@ -84,6 +87,7 @@ export function SeletorIconeObjetivo({
       <div className="flex flex-wrap items-center gap-3 rounded-row border-[length:var(--hairline)] border-border bg-canvas p-3">
         <AvatarObjetivo
           iconeDataUrl={iconeDataUrl}
+          corCategoria={corCategoria}
           ehMeta={ehMeta}
           variantePadrao={variantePadrao}
           tamanho="md"

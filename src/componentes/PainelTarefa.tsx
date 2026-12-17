@@ -16,6 +16,7 @@ import {
   Unlink,
   X,
 } from 'lucide-react';
+import { corEfetivaDoObjetivo } from '../dominio/cores';
 import { ehDataLocalValida, formatarDataExibicao } from '../dominio/datas';
 import {
   obterBloqueadoresTarefa,
@@ -40,6 +41,7 @@ import type {
   ResultadoConexaoTarefa,
 } from '../estado/contexto';
 import { AvatarObjetivo } from './AvatarObjetivo';
+import { obterEstiloCorCategoria } from './estiloCorCategoria';
 import { formatarFraseContribuicao } from './formatadoresHierarquia';
 import type { ResultadoProcessamentoIcone } from './imagemIcone';
 import { mensagemFalhaConexaoTarefa } from './mensagensConexao';
@@ -191,6 +193,17 @@ export function PainelTarefa({
   const objetivosPorId = new Map(
     (objetivos ?? []).map((item) => [item.id, item]),
   );
+  const objetivoEfetivoId =
+    objetivoSelecionadoId.length > 0
+      ? objetivoSelecionadoId
+      : (objetivo?.id ?? null);
+  const corEfetivaTarefa =
+    objetivoEfetivoId !== null
+      ? objetivos && objetivos.length > 0
+        ? corEfetivaDoObjetivo(objetivoEfetivoId, objetivos)
+        : (objetivo?.cor ?? null)
+      : null;
+  const estiloCorObjetivo = obterEstiloCorCategoria(corEfetivaTarefa);
   const podeGerenciarBloqueios = Boolean(
     tarefas && (aoAdicionarBloqueio || aoRemoverBloqueio),
   );
@@ -491,6 +504,7 @@ export function PainelTarefa({
           <div className="flex items-center gap-3">
             <AvatarObjetivo
               iconeDataUrl={tarefa.iconeDataUrl}
+              corCategoria={corEfetivaTarefa}
               variantePadrao="tarefa"
               tamanho="sm"
             />
@@ -536,7 +550,7 @@ export function PainelTarefa({
               <Target
                 size={15}
                 strokeWidth={1.5}
-                className="shrink-0 text-text-2"
+                className={`shrink-0 ${estiloCorObjetivo ? estiloCorObjetivo.classeIcon : 'text-text-2'}`}
                 aria-hidden="true"
               />
               <dt className="sr-only">Objetivo atual</dt>
@@ -735,6 +749,7 @@ export function PainelTarefa({
                 rotulo="Ícone da tarefa (opcional)"
                 variantePadrao="tarefa"
                 iconeDataUrl={iconeDataUrl}
+                corCategoria={corEfetivaTarefa}
                 aoAlterar={(novoIcone) => {
                   setIconeDataUrl(novoIcone);
                   setErro(null);

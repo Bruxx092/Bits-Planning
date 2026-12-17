@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { Ban, CheckSquare, Layers, Target } from 'lucide-react';
 import { ehIconeDataUrlValido, ICONE_NENHUM } from '../dominio/links';
+import type { CorCategoria } from '../dominio/tipos';
+import { obterEstiloCorCategoria } from './estiloCorCategoria';
 
 export type VarianteAvatarPadrao = 'objetivo' | 'meta' | 'tarefa';
 
 interface AvatarObjetivoProps {
   readonly iconeDataUrl: string | null;
+  readonly corCategoria?: CorCategoria | null;
   readonly ehMeta?: boolean;
   readonly variantePadrao?: VarianteAvatarPadrao;
   readonly tamanho?: 'xs' | 'sm' | 'md';
@@ -14,6 +17,7 @@ interface AvatarObjetivoProps {
 
 export function AvatarObjetivo({
   iconeDataUrl,
+  corCategoria = null,
   ehMeta = false,
   variantePadrao,
   tamanho = 'sm',
@@ -69,11 +73,17 @@ export function AvatarObjetivo({
   }
 
   const variante = variantePadrao ?? (ehMeta ? 'meta' : 'objetivo');
+  const estiloCor = obterEstiloCorCategoria(corCategoria);
 
   return (
     <span
       data-avatar-padrao={variante}
-      className={`inline-flex ${classeTamanho} shrink-0 items-center justify-center rounded-pill bg-fill-subtle text-text-2`}
+      data-cor-categoria={corCategoria ?? undefined}
+      className={`inline-flex ${classeTamanho} shrink-0 items-center justify-center rounded-pill ${
+        estiloCor
+          ? `border ${estiloCor.classeBorder} ${estiloCor.classeBg} ${estiloCor.classeIcon}`
+          : 'bg-fill-subtle text-text-2'
+      }`}
       aria-hidden="true"
     >
       {variante === 'meta' ? (

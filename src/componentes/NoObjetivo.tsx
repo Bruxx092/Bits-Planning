@@ -26,6 +26,7 @@ import {
 } from './adaptadorMapa';
 import { AnelDeProgresso } from './AnelDeProgresso';
 import { AvatarObjetivo } from './AvatarObjetivo';
+import { obterEstiloCorCategoria } from './estiloCorCategoria';
 import {
   formatarIndicadorOcultos,
   formatarItensSubarvore,
@@ -41,6 +42,7 @@ import { SeloUrgencia } from './SeloUrgencia';
 export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
   const {
     objetivo,
+    corEfetiva,
     progresso,
     tarefasRestantes,
     ritmo,
@@ -65,6 +67,9 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
   const concluido = objetivo.status === 'concluido';
   const pausado = objetivo.status === 'pausado';
   const bloqueado = !concluido && bloqueadores.length > 0;
+  const estiloCor = obterEstiloCorCategoria(corEfetiva);
+  const classeBarraProgresso =
+    concluido || !estiloCor ? 'bg-done-icon' : estiloCor.classeFaixa;
   const ativo = selecionado || selected;
   const ehMeta = quantidadeFilhos > 0;
   const saindo = transicaoRecolhimento?.tipo === 'saindo';
@@ -162,7 +167,8 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
 
       <div className={classeAnimacao} style={estiloAnimacao}>
         <div
-          className={`relative w-[260px] rounded-card border bg-surface transition-shadow has-[>button:focus-visible]:border-focus has-[>button:focus-visible]:shadow-[0_0_0_3px_var(--focus-halo)] ${
+          data-cor-categoria={corEfetiva ?? undefined}
+          className={`relative w-[260px] overflow-hidden rounded-card border bg-surface transition-shadow has-[>button:focus-visible]:border-focus has-[>button:focus-visible]:shadow-[0_0_0_3px_var(--focus-halo)] ${
           ativo
             ? 'border-focus shadow-[0_0_0_3px_var(--focus-halo)]'
             : pausado
@@ -170,6 +176,12 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
               : 'border-border hover:border-text-3'
         }`}
       >
+        {estiloCor && (
+          <div
+            aria-hidden="true"
+            className={`h-[3px] w-full ${estiloCor.classeFaixa} ${pausado ? 'opacity-55' : ''}`}
+          />
+        )}
         <button
           type="button"
           tabIndex={saindo ? -1 : undefined}
@@ -184,12 +196,14 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
           }}
           data-status={objetivo.status}
           data-bloqueado={bloqueado ? 'true' : undefined}
+          data-cor-categoria={corEfetiva ?? undefined}
           className="block w-full cursor-pointer rounded-t-card p-4 text-left focus-visible:shadow-none focus-visible:outline-none"
         >
           <div className={pausado ? 'opacity-65' : undefined}>
             <div className="flex items-start gap-3">
               <AvatarObjetivo
                 iconeDataUrl={objetivo.iconeDataUrl}
+                corCategoria={corEfetiva}
                 ehMeta={ehMeta}
                 tamanho="sm"
               />
@@ -218,6 +232,8 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
                 <span className="inline-flex items-center gap-1.5 font-semibold text-text">
                   <AnelDeProgresso
                     percentual={progresso.percentual}
+                    corCategoria={corEfetiva}
+                    concluido={concluido}
                     tamanho={20}
                     espessura={2.5}
                     animar={marcoRecente}
@@ -232,7 +248,7 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
                 aria-hidden="true"
               >
                 <div
-                  className={`h-full rounded-pill bg-done-icon ${
+                  className={`h-full rounded-pill ${classeBarraProgresso} ${
                     modoAnimacao === 'normal'
                       ? 'transition-all motion-reduce:transition-none'
                       : ''

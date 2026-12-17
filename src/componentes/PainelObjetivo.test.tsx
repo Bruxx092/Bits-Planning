@@ -78,6 +78,7 @@ describe('PainelObjetivo (T08)', () => {
     expect(aoSalvar).toHaveBeenCalledWith({
       titulo: 'Arquitetura Limpa',
       prioridade: 'media',
+      cor: null,
       recompensa: null,
       link: null,
       iconeDataUrl: null,
@@ -95,6 +96,7 @@ describe('PainelObjetivo (T08)', () => {
     expect(aoSalvar).toHaveBeenLastCalledWith({
       titulo: 'Arquitetura Limpa',
       prioridade: 'media',
+      cor: null,
       recompensa: null,
       link: null,
       iconeDataUrl: null,
@@ -725,5 +727,73 @@ describe('PainelObjetivo (T08)', () => {
       screen.getByRole('button', { name: /Limpar encadeamento/i }),
     );
     expect(aoLimparEncadeamento).toHaveBeenCalledWith('obj-atual');
+  });
+
+  it('mostra herança da cor do pai e permite sobrescrever ou voltar para herdar no PainelObjetivo (#72)', async () => {
+    const user = userEvent.setup();
+    const aoSalvar = vi.fn();
+    const meta = criarObjetivo({
+      id: 'meta-1',
+      titulo: 'Projeto pessoal',
+      cor: 'indigo',
+    });
+    const filho = criarObjetivo({
+      id: 'filho-1',
+      titulo: 'Validar protótipo',
+      paiId: 'meta-1',
+      cor: null,
+    });
+
+    const { rerender } = render(
+      <PainelObjetivo
+        objetivo={filho}
+        objetivos={[meta, filho]}
+        progresso={PROGRESSO_PADRAO}
+        revisaoHistorico={0}
+        aoSalvar={aoSalvar}
+        aoPausar={vi.fn()}
+        aoRetomar={vi.fn()}
+        aoConcluir={vi.fn()}
+        aoExcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    expect(
+      (screen.getByRole('radio', { name: /Herdar do pai/i }) as HTMLInputElement)
+        .checked,
+    ).toBe(true);
+    expect(
+      screen.getByText(/Herdando Índigo de Projeto pessoal/i),
+    ).toBeTruthy();
+
+    await user.click(screen.getByRole('radio', { name: /Coral/i }));
+    await user.click(screen.getByRole('button', { name: /Salvar alterações/i }));
+    expect(aoSalvar).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        titulo: 'Validar protótipo',
+        cor: 'coral',
+      }),
+    );
+
+    // Sincroniza cor ao mudar revisaoHistorico (Desfazer/Refazer)
+    rerender(
+      <PainelObjetivo
+        objetivo={filho}
+        objetivos={[meta, filho]}
+        progresso={PROGRESSO_PADRAO}
+        revisaoHistorico={1}
+        aoSalvar={aoSalvar}
+        aoPausar={vi.fn()}
+        aoRetomar={vi.fn()}
+        aoConcluir={vi.fn()}
+        aoExcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+    expect(
+      (screen.getByRole('radio', { name: /Herdar do pai/i }) as HTMLInputElement)
+        .checked,
+    ).toBe(true);
   });
 });
