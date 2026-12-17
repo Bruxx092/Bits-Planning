@@ -25,6 +25,7 @@ describe('armazenamento (localStorage)', () => {
       configuracoes: {
         limiteDiarioTarefas: ambiente.limiteDiarioTarefasPadrao,
         animacoes: 'normal',
+        tema: 'sistema',
       },
     });
   });
@@ -39,6 +40,7 @@ describe('armazenamento (localStorage)', () => {
           paiId: null,
           bloqueadoPorIds: [],
           prioridade: 'alta',
+          cor: null,
           recompensa: 'Sair para jantar',
           link: null,
           iconeDataUrl: null,
@@ -894,5 +896,111 @@ describe('armazenamento (localStorage)', () => {
     expect(semCiclos.tarefas.find((t) => t.id === 'ty')?.bloqueadaPorIds).toEqual(
       [],
     );
+  });
+
+  it('migra objetivos antigos sem campo cor para null, preserva cores válidas e sanitiza valores inválidos (#72)', () => {
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-antigo',
+            titulo: 'Sem campo cor',
+            paiId: null,
+            prioridade: 'media',
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-20',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+          {
+            id: 'obj-colorido',
+            titulo: 'Com cor válida',
+            paiId: null,
+            prioridade: 'alta',
+            cor: 'esmeralda',
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-20',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+          {
+            id: 'obj-invalido',
+            titulo: 'Com hex arbitrário',
+            paiId: null,
+            prioridade: 'media',
+            cor: '#ff0000',
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-20',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [],
+        mapa: { posicoes: {} },
+      }),
+    );
+
+    const carregado = carregarEstado();
+    expect(
+      carregado.objetivos.find((o) => o.id === 'obj-antigo')?.cor,
+    ).toBeNull();
+    expect(
+      carregado.objetivos.find((o) => o.id === 'obj-colorido')?.cor,
+    ).toBe('esmeralda');
+    expect(
+      carregado.objetivos.find((o) => o.id === 'obj-invalido')?.cor,
+    ).toBeNull();
+  });
+
+  it('migra configuracoes sem tema para sistema, preserva claro/escuro e sanitiza valores inválidos (#72)', () => {
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [],
+        tarefas: [],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 5, animacoes: 'normal' },
+      }),
+    );
+    expect(carregarEstado().configuracoes.tema).toBe('sistema');
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [],
+        tarefas: [],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 5, animacoes: 'normal', tema: 'claro' },
+      }),
+    );
+    expect(carregarEstado().configuracoes.tema).toBe('claro');
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [],
+        tarefas: [],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 5, animacoes: 'normal', tema: 'neon' },
+      }),
+    );
+    expect(carregarEstado().configuracoes.tema).toBe('sistema');
   });
 });

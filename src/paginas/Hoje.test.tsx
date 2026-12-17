@@ -1449,4 +1449,159 @@ describe('Hierarquia e contribuição em Hoje (#11)', () => {
     }) as HTMLButtonElement;
     expect(botaoLiberado.disabled).toBe(false);
   });
+
+  it('reflete a cor efetiva herdada da Meta na Próxima melhor tarefa, em Hoje e em De dias anteriores (#72)', () => {
+    const hoje = dataDaquiADias(0);
+    const ontem = dataDaquiADias(-1);
+    const prazo = dataDaquiADias(5);
+    window.location.hash = '#/hoje';
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'meta-saude',
+            titulo: 'Saúde',
+            paiId: null,
+            bloqueadoPorIds: [],
+            prioridade: 'alta',
+            cor: 'coral',
+            recompensa: null,
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+          {
+            id: 'obj-corrida',
+            titulo: 'Corrida 5km',
+            paiId: 'meta-saude',
+            bloqueadoPorIds: [],
+            prioridade: 'alta',
+            cor: null,
+            recompensa: null,
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: 'Treino',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:05:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 't-atrasada',
+            objetivoId: 'obj-corrida',
+            bloqueadaPorIds: [],
+            unidade: 1,
+            parte: 1,
+            titulo: 'Alongamento base',
+            dataPlanejada: ontem,
+            prioridade: 'media',
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-hoje',
+            objetivoId: 'obj-corrida',
+            bloqueadaPorIds: [],
+            unidade: 2,
+            parte: 1,
+            titulo: 'Treino intervalado',
+            dataPlanejada: hoje,
+            prioridade: 'alta',
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-hoje-feita',
+            objetivoId: 'obj-corrida',
+            bloqueadaPorIds: [],
+            unidade: 3,
+            parte: 1,
+            titulo: 'Aquecimento leve',
+            dataPlanejada: hoje,
+            prioridade: 'media',
+            link: null,
+            iconeDataUrl: null,
+            status: 'feita',
+            concluidaEm: '2026-12-01T11:00:00.000Z',
+          },
+          {
+            id: 't-hoje-bloqueada',
+            objetivoId: 'obj-corrida',
+            bloqueadaPorIds: ['t-hoje'],
+            unidade: 4,
+            parte: 1,
+            titulo: 'Desaceleração final',
+            dataPlanejada: hoje,
+            prioridade: 'media',
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal' },
+      }),
+    );
+
+    render(<App />);
+
+    const sugestao = screen.getByRole('region', {
+      name: /Próxima melhor tarefa/i,
+    });
+    expect(sugestao.getAttribute('data-cor-categoria')).toBe('coral');
+    expect(within(sugestao).getByText('Corrida 5km')).toBeTruthy();
+
+    const listaAtrasadas = screen.getByRole('list', {
+      name: /Tarefas de dias anteriores/i,
+    });
+    const itemAtrasada = within(listaAtrasadas)
+      .getByText('Alongamento base')
+      .closest('li');
+    expect(itemAtrasada?.getAttribute('data-cor-categoria')).toBe('coral');
+
+    const listaHoje = screen.getByRole('list', { name: /Tarefas de hoje/i });
+    const itemHoje = within(listaHoje)
+      .getByText('Treino intervalado')
+      .closest('li');
+    expect(itemHoje?.getAttribute('data-cor-categoria')).toBe('coral');
+    expect(
+      within(itemHoje!)
+        .getByText('Corrida 5km')
+        .closest('[data-cor-categoria]')
+        ?.getAttribute('data-cor-categoria'),
+    ).toBe('coral');
+
+    // Concluída e bloqueada preservam seus selos de status junto com a cor herdada
+    const itemFeita = within(listaHoje)
+      .getByText('Aquecimento leve')
+      .closest('li');
+    expect(itemFeita?.getAttribute('data-cor-categoria')).toBe('coral');
+    expect(within(itemFeita!).getByText('Concluída')).toBeTruthy();
+
+    const itemBloqueada = within(listaHoje)
+      .getByText('Desaceleração final')
+      .closest('li');
+    expect(itemBloqueada?.getAttribute('data-cor-categoria')).toBe('coral');
+    expect(within(itemBloqueada!).getByText('Bloqueada')).toBeTruthy();
+  });
 });

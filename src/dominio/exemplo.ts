@@ -1,4 +1,5 @@
 import { normalizarPreferenciaAnimacoes } from './conquistas';
+import { normalizarPreferenciaTema } from './cores';
 import { adicionarDiasLocal, TODOS_OS_DIAS } from './datas';
 import { organizarPorDia } from './mapa';
 import type {
@@ -63,6 +64,7 @@ export function criarEstadoExemplo(
       paiId: null,
       bloqueadoPorIds: [],
       prioridade: 'alta',
+      cor: 'indigo',
       recompensa: 'Jantar especial para comemorar o lançamento',
       link: null,
       iconeDataUrl: null,
@@ -81,6 +83,7 @@ export function criarEstadoExemplo(
       paiId: IDS_EXEMPLO.metaPai,
       bloqueadoPorIds: [],
       prioridade: 'alta',
+      cor: null,
       recompensa: null,
       link: 'https://example.com/roteiro-prototipo',
       iconeDataUrl: null,
@@ -99,6 +102,7 @@ export function criarEstadoExemplo(
       paiId: IDS_EXEMPLO.metaPai,
       bloqueadoPorIds: [IDS_EXEMPLO.objetivoA],
       prioridade: 'media',
+      cor: null,
       recompensa: null,
       link: null,
       iconeDataUrl: null,
@@ -117,6 +121,7 @@ export function criarEstadoExemplo(
       paiId: null,
       bloqueadoPorIds: [],
       prioridade: 'media',
+      cor: 'esmeralda',
       recompensa: 'Café especial no domingo',
       link: null,
       iconeDataUrl: null,
@@ -302,6 +307,7 @@ export function criarEstadoExemplo(
         configuracoes?.animacoes,
         'normal',
       ),
+      tema: normalizarPreferenciaTema(configuracoes?.tema, 'sistema'),
     },
   };
 }

@@ -25,6 +25,7 @@ function criarObjetivo(
     paiId: null,
     bloqueadoPorIds: [],
     prioridade: 'media',
+    cor: null,
     recompensa: null,
     link: null,
     iconeDataUrl: null,

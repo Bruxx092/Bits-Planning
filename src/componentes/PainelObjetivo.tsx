@@ -17,6 +17,7 @@ import {
   Unlink,
   X,
 } from 'lucide-react';
+import { corEfetivaDoObjetivo } from '../dominio/cores';
 import {
   dependenciasValidasComNovoPai,
   obterBloqueadoresCascataObjetivo,
@@ -36,6 +37,7 @@ import {
 import { DIRECAO_LAYOUT_PADRAO } from '../dominio/mapa';
 import type { Progresso } from '../dominio/progresso';
 import type {
+  CorCategoria,
   DataLocal,
   DiaDaSemana,
   DirecaoLayoutMapa,
@@ -50,6 +52,7 @@ import type {
 } from '../estado/contexto';
 import { AnelDeProgresso } from './AnelDeProgresso';
 import { AvatarObjetivo } from './AvatarObjetivo';
+import { obterEstiloCorCategoria } from './estiloCorCategoria';
 import {
   formatarItensSubarvore,
   formatarRitmoNecessario,
@@ -60,6 +63,7 @@ import type { ResultadoProcessamentoIcone } from './imagemIcone';
 import { mensagemFalhaReplanejamento } from './mensagensReplanejamento';
 import { rotuloDirecaoLayout } from './direcoesMapa';
 import { PainelLateral } from './PainelLateral';
+import { SeletorCorCategoria } from './SeletorCorCategoria';
 import { SeletorDirecaoMapa } from './SeletorDirecaoMapa';
 import { SeletorIconeObjetivo } from './SeletorIconeObjetivo';
 import { SeletorPrioridade } from './SeletorPrioridade';
@@ -70,6 +74,7 @@ export interface DadosEdicaoObjetivo {
   readonly titulo: string;
   readonly paiId?: string | null;
   readonly prioridade: NivelPrioridade;
+  readonly cor: CorCategoria | null;
   readonly recompensa?: string | null;
   readonly link?: string | null;
   readonly iconeDataUrl?: string | null;
@@ -188,6 +193,7 @@ export function PainelObjetivo({
   const [prioridade, setPrioridade] = useState<NivelPrioridade>(
     objetivo.prioridade,
   );
+  const [cor, setCor] = useState<CorCategoria | null>(objetivo.cor);
   const [recompensa, setRecompensa] = useState(objetivo.recompensa ?? '');
   const [link, setLink] = useState(objetivo.link ?? '');
   const [iconeDataUrl, setIconeDataUrl] = useState<string | null>(
@@ -219,6 +225,7 @@ export function PainelObjetivo({
     setTitulo(objetivo.titulo);
     setPaiId(objetivo.paiId ?? '');
     setPrioridade(objetivo.prioridade);
+    setCor(objetivo.cor);
     setRecompensa(objetivo.recompensa ?? '');
     setLink(objetivo.link ?? '');
     setIconeDataUrl(objetivo.iconeDataUrl);
@@ -243,6 +250,9 @@ export function PainelObjetivo({
       }
       if (objetivo.prioridade !== objetivoAnterior.prioridade) {
         setPrioridade(objetivo.prioridade);
+      }
+      if (objetivo.cor !== objetivoAnterior.cor) {
+        setCor(objetivo.cor);
       }
       if (objetivo.recompensa !== objetivoAnterior.recompensa) {
         setRecompensa(objetivo.recompensa ?? '');
@@ -361,6 +371,7 @@ export function PainelObjetivo({
       titulo: tituloLimpo,
       ...(objetivos ? { paiId: proximoPaiId } : {}),
       prioridade,
+      cor,
       recompensa: recompensaLimpa.length > 0 ? recompensaLimpa : null,
       link: resultadoLink.link,
       iconeDataUrl,
@@ -395,6 +406,16 @@ export function PainelObjetivo({
   const objetivosPorId = new Map(
     (objetivos ?? []).map((item) => [item.id, item]),
   );
+  const objetivoPaiAtual =
+    paiId.length > 0 ? (objetivosPorId.get(paiId) ?? null) : null;
+  const corHerdadaDoPai =
+    objetivoPaiAtual && objetivos
+      ? corEfetivaDoObjetivo(objetivoPaiAtual.id, objetivos)
+      : null;
+  const corEfetivaAtual = cor ?? corHerdadaDoPai;
+  const estiloCorAtual = obterEstiloCorCategoria(corEfetivaAtual);
+  const classeBarraProgresso =
+    concluido || !estiloCorAtual ? 'bg-done-icon' : estiloCorAtual.classeFaixa;
   const preRequisitosDiretos = objetivo.bloqueadoPorIds
     .map((id) => objetivosPorId.get(id))
     .filter((item): item is Objetivo => item !== undefined);
@@ -561,6 +582,7 @@ export function PainelObjetivo({
             <div className="flex items-center gap-2.5">
               <AvatarObjetivo
                 iconeDataUrl={objetivo.iconeDataUrl}
+                corCategoria={corEfetivaAtual}
                 ehMeta={temFilhos}
                 tamanho="sm"
               />
@@ -607,6 +629,8 @@ export function PainelObjetivo({
               </span>
               <AnelDeProgresso
                 percentual={progresso.percentual}
+                corCategoria={corEfetivaAtual}
+                concluido={concluido}
                 tamanho={28}
                 espessura={3}
                 animar={marcoRecente}
@@ -624,7 +648,7 @@ export function PainelObjetivo({
             aria-label={`Progresso de ${objetivo.titulo}`}
           >
             <div
-              className={`h-full rounded-pill bg-done-icon ${
+              className={`h-full rounded-pill ${classeBarraProgresso} ${
                 modoAnimacao === 'normal'
                   ? 'transition-all motion-reduce:transition-none'
                   : ''
@@ -726,6 +750,24 @@ export function PainelObjetivo({
             }}
           />
 
+          <SeletorCorCategoria
+            nomeGrupo="painel-objetivo-cor"
+            valor={cor}
+            herdaDe={
+              objetivoPaiAtual
+                ? {
+                    titulo: objetivoPaiAtual.titulo,
+                    cor: corHerdadaDoPai,
+                  }
+                : null
+            }
+            descricao="Reflete na subárvore do Mapa, na Semana e em Hoje."
+            aoAlterar={(novaCor) => {
+              setCor(novaCor);
+              setErro(null);
+            }}
+          />
+
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor="painel-objetivo-prazo"
@@ -817,6 +859,7 @@ export function PainelObjetivo({
           <SeletorIconeObjetivo
             idInput="painel-objetivo-icone"
             iconeDataUrl={iconeDataUrl}
+            corCategoria={corEfetivaAtual}
             ehMeta={temFilhos}
             aoAlterar={(novoIcone) => {
               setIconeDataUrl(novoIcone);

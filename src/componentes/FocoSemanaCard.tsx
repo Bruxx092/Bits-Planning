@@ -9,10 +9,12 @@ import {
   Target,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { corEfetivaDoObjetivo } from '../dominio/cores';
 import { progressoAgregado } from '../dominio/hierarquia';
 import type { FocoSemanalResolvido } from '../dominio/semana';
 import type { DataLocal, Objetivo, Tarefa } from '../dominio/tipos';
 import { AvatarObjetivo } from './AvatarObjetivo';
+import { obterEstiloCorCategoria } from './estiloCorCategoria';
 import { SeloPrioridade } from './SeloPrioridade';
 
 interface FocoSemanaCardProps {
@@ -75,6 +77,14 @@ export function FocoSemanaCard({
   const progressoFoco = objetivoFocado
     ? progressoAgregado(objetivoFocado.id, objetivos, tarefas)
     : null;
+  const corEfetivaFoco = objetivoFocado
+    ? corEfetivaDoObjetivo(objetivoFocado.id, objetivos)
+    : null;
+  const estiloCorFoco = obterEstiloCorCategoria(corEfetivaFoco);
+  const classeBarraProgressoFoco =
+    objetivoFocado?.status === 'concluido' || !estiloCorFoco
+      ? 'bg-done-icon'
+      : estiloCorFoco.classeFaixa;
 
   function aoAbrirEdicao() {
     setObjetivoId(foco.modo === 'manual' ? (foco.objetivo?.id ?? '') : '');
@@ -104,15 +114,18 @@ export function FocoSemanaCard({
   }
 
   const estiloBordaCard =
-    foco.modo === 'automatico' && !editando
-      ? 'border-priority-border/80 border-l-[3px] border-l-priority-icon'
-      : modoManualSelecionado
-        ? 'border-focus/45 border-l-[3px] border-l-focus'
-        : 'border-border';
+    !editando && estiloCorFoco
+      ? `${estiloCorFoco.classeBorder} border-l-[3px] ${estiloCorFoco.classeBordaEsquerda}`
+      : foco.modo === 'automatico' && !editando
+        ? 'border-priority-border/80 border-l-[3px] border-l-priority-icon'
+        : modoManualSelecionado
+          ? 'border-focus/45 border-l-[3px] border-l-focus'
+          : 'border-border';
 
   return (
     <section
       aria-labelledby="titulo-foco-semana"
+      data-cor-categoria={!editando && corEfetivaFoco ? corEfetivaFoco : undefined}
       className={`flex flex-col gap-2.5 rounded-card border bg-surface p-3 shadow-xs sm:gap-3.5 sm:p-5 ${estiloBordaCard}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -304,6 +317,7 @@ export function FocoSemanaCard({
             {foco.objetivo && (
               <AvatarObjetivo
                 iconeDataUrl={foco.objetivo.iconeDataUrl}
+                corCategoria={corEfetivaFoco}
                 variantePadrao="objetivo"
                 tamanho="sm"
               />
@@ -348,7 +362,7 @@ export function FocoSemanaCard({
                     aria-hidden="true"
                   >
                     <div
-                      className="h-full rounded-pill bg-done-icon"
+                      className={`h-full rounded-pill ${classeBarraProgressoFoco}`}
                       style={{ width: `${progressoFoco.percentual}%` }}
                     />
                   </div>
@@ -376,6 +390,7 @@ export function FocoSemanaCard({
           <div className="flex min-w-0 flex-1 items-start gap-3">
             <AvatarObjetivo
               iconeDataUrl={foco.objetivo.iconeDataUrl}
+              corCategoria={corEfetivaFoco}
               variantePadrao="objetivo"
               tamanho="sm"
             />
@@ -402,7 +417,7 @@ export function FocoSemanaCard({
                     aria-hidden="true"
                   >
                     <div
-                      className="h-full rounded-pill bg-done-icon"
+                      className={`h-full rounded-pill ${classeBarraProgressoFoco}`}
                       style={{ width: `${progressoFoco.percentual}%` }}
                     />
                   </div>

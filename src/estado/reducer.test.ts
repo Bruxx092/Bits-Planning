@@ -15,6 +15,7 @@ function criarEstadoComTarefaConcluida(
         paiId: null,
         bloqueadoPorIds: [],
         prioridade: 'media',
+        cor: null,
         recompensa: null,
         link: null,
         iconeDataUrl: null,
@@ -55,6 +56,7 @@ function criarEstadoComTarefaConcluida(
     configuracoes: {
       limiteDiarioTarefas: 6,
       animacoes: 'normal',
+      tema: 'sistema',
     },
   };
 }
@@ -111,6 +113,7 @@ describe('estadoReducer — CRIAR_OBJETIVO (T04)', () => {
       paiId: null,
       bloqueadoPorIds: [],
       prioridade: 'media',
+      cor: null,
       recompensa: null,
       link: null,
       iconeDataUrl: null,
@@ -654,6 +657,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           paiId: null,
           bloqueadoPorIds: [],
           prioridade: 'media',
+          cor: null,
           recompensa: null,
           link: null,
           iconeDataUrl: null,
@@ -721,7 +725,11 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
       },
       conquistas: [],
       focosSemanais: {},
-      configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal' },
+      configuracoes: {
+        limiteDiarioTarefas: 6,
+        animacoes: 'normal',
+        tema: 'sistema',
+      },
     };
 
     const proximo = estadoReducer(inicial, {
@@ -773,6 +781,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           paiId: null,
           bloqueadoPorIds: [],
           prioridade: 'media',
+          cor: null,
           recompensa: null,
           link: null,
           iconeDataUrl: null,
@@ -791,6 +800,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           paiId: null,
           bloqueadoPorIds: [],
           prioridade: 'media',
+          cor: null,
           recompensa: null,
           link: null,
           iconeDataUrl: null,
@@ -851,7 +861,11 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
       mapa: { posicoes: {} },
       conquistas: [],
       focosSemanais: {},
-      configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal' },
+      configuracoes: {
+        limiteDiarioTarefas: 6,
+        animacoes: 'normal',
+        tema: 'sistema',
+      },
     };
 
     const proximo = estadoReducer(inicial, {
@@ -2904,5 +2918,112 @@ describe('estadoReducer — Bloqueios e encadeamento (#57)', () => {
         payload: { objetivoId: objAtual.id, hoje: '2026-12-10' },
       }),
     ).toBe(distribuido);
+  });
+});
+
+describe('estadoReducer — cor de categoria em objetivos (#72)', () => {
+  it('persiste cor válida em CRIAR_OBJETIVO, assume null quando omitida e sanitiza valores inválidos', () => {
+    const comCor = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-indigo',
+        titulo: 'Projeto pessoal',
+        cor: 'indigo',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-20',
+        hoje: '2026-12-10',
+        criadoEm: '2026-12-10T10:00:00.000Z',
+      },
+    });
+    expect(comCor.objetivos[0].cor).toBe('indigo');
+
+    const semCor = estadoReducer(comCor, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-filho',
+        titulo: 'Etapa 1',
+        paiId: 'obj-indigo',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-20',
+        hoje: '2026-12-10',
+        criadoEm: '2026-12-10T10:00:00.000Z',
+      },
+    });
+    expect(semCor.objetivos[1].cor).toBeNull();
+  });
+
+  it('permite alterar e limpar cor em EDITAR_OBJETIVO preservando identidade quando nada muda', () => {
+    const inicial = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-1',
+        titulo: 'Saúde',
+        cor: 'esmeralda',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-20',
+        diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+        hoje: '2026-12-10',
+        criadoEm: '2026-12-10T10:00:00.000Z',
+      },
+    });
+
+    const semMudanca = estadoReducer(inicial, {
+      type: 'EDITAR_OBJETIVO',
+      payload: {
+        objetivoId: 'obj-1',
+        titulo: 'Saúde',
+        cor: 'esmeralda',
+        prazo: '2026-12-20',
+        diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+      },
+    });
+    expect(semMudanca).toBe(inicial);
+
+    const trocouCor = estadoReducer(inicial, {
+      type: 'EDITAR_OBJETIVO',
+      payload: {
+        objetivoId: 'obj-1',
+        titulo: 'Saúde',
+        cor: 'coral',
+        prazo: '2026-12-20',
+        diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+      },
+    });
+    expect(trocouCor.objetivos[0].cor).toBe('coral');
+
+    const voltouNeutro = estadoReducer(trocouCor, {
+      type: 'EDITAR_OBJETIVO',
+      payload: {
+        objetivoId: 'obj-1',
+        titulo: 'Saúde',
+        cor: null,
+        prazo: '2026-12-20',
+        diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+      },
+    });
+    expect(voltouNeutro.objetivos[0].cor).toBeNull();
+  });
+
+  it('atualiza preferencia de tema em ATUALIZAR_TEMA preservando referência quando igual (#72)', () => {
+    const inicial = criarEstadoInicial();
+    expect(inicial.configuracoes.tema).toBe('sistema');
+
+    const semMudanca = estadoReducer(inicial, {
+      type: 'ATUALIZAR_TEMA',
+      payload: { tema: 'sistema' },
+    });
+    expect(semMudanca).toBe(inicial);
+
+    const claro = estadoReducer(inicial, {
+      type: 'ATUALIZAR_TEMA',
+      payload: { tema: 'claro' },
+    });
+    expect(claro.configuracoes.tema).toBe('claro');
+
+    const escuro = estadoReducer(claro, {
+      type: 'ATUALIZAR_TEMA',
+      payload: { tema: 'escuro' },
+    });
+    expect(escuro.configuracoes.tema).toBe('escuro');
   });
 });

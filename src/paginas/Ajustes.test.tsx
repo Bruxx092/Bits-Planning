@@ -8,6 +8,7 @@ import { Ajustes } from './Ajustes';
 describe('Ajustes — capacidade diária (#10)', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    delete document.documentElement.dataset.theme;
   });
 
   it('exibe a capacidade diária padrão, permite atualizar e persiste no armazenamento', async () => {
@@ -75,5 +76,37 @@ describe('Ajustes — capacidade diária (#10)', () => {
     expect((opcaoDesligada as HTMLInputElement).checked).toBe(true);
     expect(carregarEstado().configuracoes.animacoes).toBe('desligada');
     expect(screen.getByRole('status').textContent).toMatch(/Animações/i);
+  });
+
+  it('permite alterar o tema entre Automático, Claro e Escuro, atualiza data-theme no html e persiste (#72)', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <AppProvider>
+        <Ajustes />
+      </AppProvider>,
+    );
+
+    const opcaoSistema = screen.getByRole('radio', { name: /Automático/i });
+    const opcaoClaro = screen.getByRole('radio', { name: /^Claro/i });
+    const opcaoEscuro = screen.getByRole('radio', { name: /^Escuro/i });
+
+    expect((opcaoSistema as HTMLInputElement).checked).toBe(true);
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+
+    await user.click(opcaoClaro);
+    expect((opcaoClaro as HTMLInputElement).checked).toBe(true);
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(carregarEstado().configuracoes.tema).toBe('claro');
+
+    await user.click(opcaoEscuro);
+    expect((opcaoEscuro as HTMLInputElement).checked).toBe(true);
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(carregarEstado().configuracoes.tema).toBe('escuro');
+
+    await user.click(opcaoSistema);
+    expect((opcaoSistema as HTMLInputElement).checked).toBe(true);
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(carregarEstado().configuracoes.tema).toBe('sistema');
   });
 });

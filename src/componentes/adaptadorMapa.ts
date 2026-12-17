@@ -1,4 +1,5 @@
 import { MarkerType, type Edge, type Node } from '@xyflow/react';
+import { mapearCoresEfetivasObjetivos } from '../dominio/cores';
 import {
   obterBloqueadoresObjetivo,
   obterBloqueadoresTarefa,
@@ -29,6 +30,7 @@ import {
 import type { Progresso } from '../dominio/progresso';
 import { tarefaEstaAtrasada } from '../dominio/tarefas';
 import type {
+  CorCategoria,
   DataLocal,
   EstadoApp,
   Objetivo,
@@ -36,6 +38,7 @@ import type {
   PreferenciaAnimacoes,
   Tarefa,
 } from '../dominio/tipos';
+import { corArestaHierarquia } from './estiloCorCategoria';
 
 export const HANDLE_META_ENTRADA = 'entrada-meta';
 export const HANDLE_META_ENTRADA_DIREITA = 'entrada-meta-direita';
@@ -246,6 +249,7 @@ function atrasoArestaParaTransicao(
 
 export interface DadosNoObjetivo extends Record<string, unknown> {
   readonly objetivo: Objetivo;
+  readonly corEfetiva: CorCategoria | null;
   readonly progresso: Progresso;
   readonly tarefasRestantes: number;
   readonly ritmo: ResultadoRitmoNecessario;
@@ -273,6 +277,7 @@ export interface DadosNoObjetivo extends Record<string, unknown> {
 
 export interface DadosNoTarefa extends Record<string, unknown> {
   readonly tarefa: Tarefa;
+  readonly corEfetiva: CorCategoria | null;
   readonly atrasada: boolean;
   readonly bloqueadores: readonly BloqueadorTarefa[];
   readonly selecionada: boolean;
@@ -516,6 +521,9 @@ export function construirElementosMapa({
   const tituloObjetivoPorId = new Map<string, string>(
     estado.objetivos.map((objetivo) => [objetivo.id, objetivo.titulo]),
   );
+  const coresEfetivasPorObjetivo = mapearCoresEfetivasObjetivos(
+    estado.objetivos,
+  );
 
   const capacidadeDiaria = estado.configuracoes.limiteDiarioTarefas;
 
@@ -619,6 +627,7 @@ export function construirElementosMapa({
       initialHeight: ALTURA_OBJETIVO_MAPA,
       data: {
         objetivo,
+        corEfetiva: coresEfetivasPorObjetivo.get(objetivo.id) ?? null,
         progresso,
         tarefasRestantes,
         ritmo,
@@ -693,7 +702,11 @@ export function construirElementosMapa({
       ...(classeAresta ? { className: classeAresta } : {}),
       interactionWidth: 20,
       style: {
-        stroke: selecionadaAresta ? 'var(--focus)' : 'var(--border)',
+        stroke: selecionadaAresta
+          ? 'var(--focus)'
+          : corArestaHierarquia(
+              coresEfetivasPorObjetivo.get(objetivo.id) ?? null,
+            ),
         strokeWidth: selecionadaAresta ? 2 : 1.5,
         ...(atrasoAresta ? { animationDelay: atrasoAresta } : {}),
       },
@@ -746,6 +759,10 @@ export function construirElementosMapa({
       initialHeight: ALTURA_TAREFA_MAPA,
       data: {
         tarefa,
+        corEfetiva:
+          tarefa.objetivoId !== null
+            ? (coresEfetivasPorObjetivo.get(tarefa.objetivoId) ?? null)
+            : null,
         atrasada: tarefaEstaAtrasada(tarefa, hoje),
         bloqueadores:
           tarefa.status === 'feita'
@@ -791,7 +808,11 @@ export function construirElementosMapa({
         ...(classeAresta ? { className: classeAresta } : {}),
         interactionWidth: 20,
         style: {
-          stroke: selecionadaAresta ? 'var(--focus)' : 'var(--border)',
+          stroke: selecionadaAresta
+            ? 'var(--focus)'
+            : corArestaHierarquia(
+                coresEfetivasPorObjetivo.get(tarefa.objetivoId) ?? null,
+              ),
           strokeWidth: selecionadaAresta ? 2 : 1.5,
           ...(atrasoAresta ? { animationDelay: atrasoAresta } : {}),
         },

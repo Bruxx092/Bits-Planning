@@ -1,7 +1,10 @@
-import type { PreferenciaAnimacoes } from '../dominio/tipos';
+import type { CorCategoria, PreferenciaAnimacoes } from '../dominio/tipos';
+import { obterEstiloCorCategoria } from './estiloCorCategoria';
 
 interface AnelDeProgressoProps {
   readonly percentual: number;
+  readonly corCategoria?: CorCategoria | null;
+  readonly concluido?: boolean;
   readonly tamanho?: number;
   readonly espessura?: number;
   readonly animar?: boolean;
@@ -12,6 +15,8 @@ interface AnelDeProgressoProps {
 
 export function AnelDeProgresso({
   percentual,
+  corCategoria = null,
+  concluido = false,
   tamanho = 36,
   espessura = 3,
   animar = false,
@@ -24,6 +29,8 @@ export function AnelDeProgresso({
   const circunferencia = 2 * Math.PI * raio;
   const deslocamento = circunferencia * (1 - limitado / 100);
   const permiteAnimacao = modoAnimacao === 'normal';
+  const estiloCor = !concluido ? obterEstiloCorCategoria(corCategoria) : null;
+  const corTraco = estiloCor ? estiloCor.varIcon : 'var(--done-icon)';
 
   return (
     <span
@@ -62,7 +69,7 @@ export function AnelDeProgresso({
           cy={tamanho / 2}
           r={raio}
           fill="none"
-          stroke="var(--done-icon)"
+          stroke={corTraco}
           strokeWidth={espessura}
           strokeLinecap="round"
           strokeDasharray={circunferencia}

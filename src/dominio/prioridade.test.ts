@@ -37,6 +37,7 @@ function criarObjetivoTeste(params: {
     paiId: params.paiId ?? null,
     bloqueadoPorIds: params.bloqueadoPorIds ?? [],
     prioridade: params.prioridade ?? 'media',
+    cor: null,
     recompensa: null,
     link: null,
     iconeDataUrl: null,

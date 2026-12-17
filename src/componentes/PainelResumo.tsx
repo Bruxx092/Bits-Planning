@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { contarTarefasConcluidas } from '../dominio/conquistas';
+import { mapearCoresEfetivasObjetivos } from '../dominio/cores';
 import { formatarDataExibicao } from '../dominio/datas';
 import {
   contarTarefasRestantesGlobal,
@@ -26,6 +27,7 @@ import type {
   PreferenciaAnimacoes,
   Tarefa,
 } from '../dominio/tipos';
+import { obterEstiloCorCategoria } from './estiloCorCategoria';
 import { formatarTarefasRestantes } from './formatadoresHierarquia';
 import { PainelLateral } from './PainelLateral';
 import { SeloPrioridade } from './SeloPrioridade';
@@ -64,6 +66,11 @@ export function PainelResumo({
 
   const objetivosPorId = useMemo(
     () => new Map(objetivos.map((objetivo) => [objetivo.id, objetivo])),
+    [objetivos],
+  );
+
+  const coresEfetivasPorObjetivo = useMemo(
+    () => mapearCoresEfetivasObjetivos(objetivos),
     [objetivos],
   );
 
@@ -271,6 +278,12 @@ export function PainelResumo({
                 const { objetivo, profundidade, temFilhos, progresso } = item;
                 const pausado = objetivo.status === 'pausado';
                 const recuoPx = Math.min(profundidade, 3) * 14;
+                const corEfetiva =
+                  coresEfetivasPorObjetivo.get(objetivo.id) ?? null;
+                const estiloCor = obterEstiloCorCategoria(corEfetiva);
+                const classeIcone = estiloCor
+                  ? estiloCor.classeIcon
+                  : 'text-text-2';
 
                 return (
                   <li key={objetivo.id} style={{ paddingLeft: `${recuoPx}px` }}>
@@ -279,6 +292,7 @@ export function PainelResumo({
                         refsBotoesHierarquia.current[indice] = el;
                       }}
                       type="button"
+                      data-cor-categoria={corEfetiva ?? undefined}
                       onClick={() => aoSelecionarObjetivo(objetivo.id)}
                       onKeyDown={(evento) => {
                         if (evento.key === 'ArrowDown') {
@@ -290,28 +304,30 @@ export function PainelResumo({
                         }
                       }}
                       className={`flex min-h-[44px] w-full cursor-pointer items-center gap-2 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3 py-2 text-left transition-colors hover:bg-fill-subtle ${
-                        pausado ? 'opacity-65' : ''
-                      }`}
+                        estiloCor
+                          ? `border-l-[3px] ${estiloCor.classeBordaEsquerda}`
+                          : ''
+                      } ${pausado ? 'opacity-65' : ''}`}
                     >
                       {profundidade > 0 ? (
                         <CornerDownRight
                           size={14}
                           strokeWidth={1.5}
-                          className="shrink-0 text-text-2"
+                          className={`shrink-0 ${classeIcone}`}
                           aria-hidden="true"
                         />
                       ) : temFilhos ? (
                         <Layers
                           size={14}
                           strokeWidth={1.5}
-                          className="shrink-0 text-text-2"
+                          className={`shrink-0 ${classeIcone}`}
                           aria-hidden="true"
                         />
                       ) : (
                         <Target
                           size={14}
                           strokeWidth={1.5}
-                          className="shrink-0 text-text-2"
+                          className={`shrink-0 ${classeIcone}`}
                           aria-hidden="true"
                         />
                       )}
@@ -357,12 +373,21 @@ export function PainelResumo({
               aria-label="Ranking de prioridade"
               className="flex flex-col gap-2"
             >
-              {alocacao.itens.map((item, indice) => (
+              {alocacao.itens.map((item, indice) => {
+                const corEfetiva =
+                  coresEfetivasPorObjetivo.get(item.objetivoId) ?? null;
+                const estiloCor = obterEstiloCorCategoria(corEfetiva);
+                return (
                 <li key={item.objetivoId}>
                   <button
                     type="button"
+                    data-cor-categoria={corEfetiva ?? undefined}
                     onClick={() => aoSelecionarObjetivo(item.objetivoId)}
-                    className="flex min-h-[44px] w-full cursor-pointer flex-col gap-2 rounded-row border-[length:var(--hairline)] border-border bg-canvas p-3.5 text-left transition-colors hover:bg-fill-subtle"
+                    className={`flex min-h-[44px] w-full cursor-pointer flex-col gap-2 rounded-row border-[length:var(--hairline)] border-border bg-canvas p-3.5 text-left transition-colors hover:bg-fill-subtle ${
+                      estiloCor
+                        ? `border-l-[3px] ${estiloCor.classeBordaEsquerda}`
+                        : ''
+                    }`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <span className="min-w-0 flex-1 break-words text-sm font-semibold text-text">
@@ -394,7 +419,8 @@ export function PainelResumo({
                     </div>
                   </button>
                 </li>
-              ))}
+                );
+              })}
             </ol>
           )}
         </section>
