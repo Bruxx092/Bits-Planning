@@ -12,8 +12,8 @@ Sensação de app nativo minimalista (referência: Maestri para macOS): **quase 
 
 | Princípio | Regra prática |
 |---|---|
-| **Neutro primeiro** | ~90% da interface é neutra (canvas, superfícies, bordas, texto). Cor viva é exceção. |
-| **Cor é significado** | Cada acento tem papel semântico fixo; nunca use cor viva só como decoração. |
+| **Neutro primeiro** | A maior parte da interface continua neutra (canvas, superfícies dos cards, bordas, texto). A cor aparece de forma sutil e estrutural para diferenciar frentes de trabalho e estados sem poluir o olhar. |
+| **Cor é significado** | Cada acento tem papel semântico fixo (estado ou categoria de Meta/Objetivo/Tag); nunca use cor livre ou decorativa sem contraste garantido. |
 | **Botão primário neutro** | Fundo `--btn-primary-bg` e texto `--btn-primary-text` (preto no claro, branco no escuro). Azul não é cor de botão. |
 | **Azul só para seleção e foco** | `--focus` + `--focus-halo` aparecem apenas no anel de foco por teclado e na seleção do item ativo no canvas. |
 | **Pílula pastel** | Status usam pílulas arredondadas: fundo pastel quase branco (ou translúcido 16–18% no escuro), ícone fino na cor viva e texto na mesma família com contraste WCAG AA. Sem blocos sólidos coloridos. |
@@ -54,12 +54,28 @@ Todos os tokens vivem como CSS custom properties em `src/index.css` e são expos
 
 > \* `--done-text` (`#117A6D`) e `--priority-text` (`#9A5B00`) foram ajustados para garantir contraste **WCAG AA (≥ 4,5:1)** em pílulas de `12px` no modo claro.
 
+### Paleta de categorias (`#72` — Metas/Objetivos e futuras Tags `#71`)
+
+Paleta fechada de **8 cores curadas** (mais a opção **Neutro / sem cor**) definida em `src/index.css` com tokens `--cat-<cor>-bg`, `--cat-<cor>-icon`, `--cat-<cor>-text` e `--cat-<cor>-border`. Todas foram calibradas para não conflitar com `--focus` (seleção), `--done` (concluído), `--priority` (prioridade) e `--late` (atraso), garantindo contraste **WCAG AA** em claro e escuro (`>= 4,5:1` para texto; `>= 3,0:1` para ícones e traços):
+
+| Cor (`CorCategoria`) | Rótulo | Fundo claro (`-bg`) | Fundo escuro (`-bg`) | Ícone/acento claro (`-icon`) | Ícone/acento escuro (`-icon`) | Texto claro (`-text`) | Texto escuro (`-text`) |
+|---|---|---|---|---|---|---|---|
+| `indigo` | Índigo | `#F1F2FE` | `rgba(92, 90, 230, 0.18)` | `#5C5AE6` | `#8184FA` | `#4341C4` | `#9EA2FF` |
+| `violeta` | Violeta | `#F6F2FE` | `rgba(132, 84, 240, 0.18)` | `#8454F0` | `#A47EF8` | `#6938D6` | `#B898FF` |
+| `rosa` | Rosa | `#FDF2F8` | `rgba(219, 63, 141, 0.18)` | `#DB3F8D` | `#EC62A7` | `#A82265` | `#F78ABF` |
+| `coral` | Coral | `#FFF4EF` | `rgba(217, 93, 50, 0.18)` | `#D95D32` | `#EC7C52` | `#A83C17` | `#F79A76` |
+| `amarelo` | Amarelo | `#FEF9E7` | `rgba(212, 158, 18, 0.18)` | `#B58100` | `#E5B22E` | `#7D5700` | `#F0C44D` |
+| `esmeralda` | Esmeralda | `#EEFAF3` | `rgba(29, 151, 91, 0.18)` | `#1D975B` | `#35BA77` | `#136E41` | `#54D493` |
+| `ciano` | Ciano | `#EDF9FC` | `rgba(14, 140, 176, 0.18)` | `#0E8CB0` | `#2EB0D6` | `#0A6985` | `#52C8EA` |
+| `ardosia` | Ardósia | `#F2F5F8` | `rgba(88, 105, 128, 0.18)` | `#586980` | `#8699B3` | `#3F4E62` | `#A2B3CA` |
+
+> Bordas (`--cat-<cor>-border`) usam a cor viva da família com `35%` de opacidade no modo claro e `32%` no modo escuro. **Nunca** adicione color picker livre nem valores hexadecimais hardcoded nos componentes.
+
 ### Tokens reservados (não criar funcionalidade na v1)
 
 Os tokens abaixo existem apenas como reserva em `src/index.css` para evolução futura — **não adicione campos no modelo de dados nem funcionalidades para eles na v1**:
 
 - `--ai-bg`, `--ai-icon`, `--ai-text` (extensão de IA — fora da v1).
-- `--cat-indigo-bg` / `--cat-indigo`, `--cat-pink-bg` / `--cat-pink`, `--cat-yellow-bg` / `--cat-yellow` (categorias de objetivo — `Objetivo` na v1 não possui campo de cor/categoria).
 - `--note` (`#FEF9C6`, texto sempre `#1D1D1F` — nota adesiva não faz parte da v1).
 
 ---
@@ -84,8 +100,9 @@ Os tokens abaixo existem apenas como reserva em `src/index.css` para evolução 
 
 ## 5. Especificação de componentes (referência para `T02`–`T31`)
 
-- **Card de Meta / Objetivo (`NoObjetivo`):** fundo `--surface`, borda `1px` em `--border`, raio `--radius-card` (`16px`). Avatar circular neutro padrão (`--fill-subtle` com ícone fino em `--text-2` ou inicial do título — sem cores aleatórias), título em peso médio/semibold, barra de progresso fina (`4px`, trilho `--fill-subtle`, preenchimento `--done-icon` ou `--text`).
-- **Linha/Nó de Tarefa (`NoTarefa`):** mesmo estilo de superfície com raio `--radius-row` (`14px`), ligada ao objetivo por aresta de `1.5px` em `--border`. Título à esquerda e pílulas de status à direita. Tarefa concluída usa texto em `--text-2` + pílula "Concluída".
+- **Card de Meta / Objetivo (`NoObjetivo`):** fundo `--surface`, borda `1px` em `--border`, raio `--radius-card` (`16px`). Quando possui cor própria ou herdada da paleta `--cat-*`, exibe faixa fina de acento (`3px`) no topo do card, avatar padrão colorido (`--cat-*-bg` + ícone em `--cat-*-icon`, quando sem imagem customizada) e barra/anel de progresso em `--cat-*-icon` enquanto em andamento (voltando a `--done-icon` quando concluído). Sem cor, mantém o padrão neutro (`--fill-subtle` / `--text-2`). Arestas de hierarquia da subárvore recebem tingimento suave da cor efetiva, preservando o estilo distinto das arestas de bloqueio.
+- **Linha/Nó de Tarefa (`NoTarefa`):** mesmo estilo de superfície neutra com raio `--radius-row` (`14px`), ligada ao objetivo por aresta de `1.5px`. Quando herda cor do objetivo pai, exibe acento lateral discreto (`3px`) e avatar padrão na cor herdada, mantendo o interior limpo para pílulas de status e futuras tags (`#71`). Título à esquerda e pílulas de status à direita. Tarefa concluída usa texto em `--text-2` + pílula "Concluída".
+- **Vínculo de objetivo em Semana, Hoje e Foco da semana:** tarefas vinculadas a objetivos com cor efetiva exibem indicador lateral sutil (`3px`) e pílula pastel do objetivo (`--cat-*-bg`, `--cat-*-border`, `--cat-*-text`, ponto/ícone em `--cat-*-icon`), nunca dependendo apenas de cor. O card de **Foco da semana** reflete a cor efetiva no avatar, acento e barra de progresso quando focado em um objetivo colorido.
 - **Pílula de status:** `inline-flex items-center gap-[5px] px-[10px] py-[3px] rounded-pill text-xs`, fundo `--*-bg`, texto `--*-text`, ícone Lucide `14px` (`strokeWidth={1.5}`) em `--*-icon`, borda fina na cor viva com ~35% de opacidade no modo claro.
 - **Botão primário:** fundo `--btn-primary-bg`, texto `--btn-primary-text`, `rounded-pill`, altura/alvo de toque ≥ `44px` em mobile e controles interativos confortáveis.
 - **Item selecionado / foco:** borda em `--focus` + anel externo de `3px` em `--focus-halo`.
