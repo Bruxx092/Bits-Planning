@@ -15,6 +15,7 @@ import type {
   NivelPrioridade,
   PosicaoMapa,
   PreferenciaAnimacoes,
+  PreferenciaTema,
 } from '../dominio/tipos';
 import type { PlanoInicialObjetivo } from './reducer';
 
@@ -216,6 +217,7 @@ export interface ValorAppContext {
   readonly replanejarTarefasAtrasadas: () => ResultadoReplanejarAtrasadas;
   readonly atualizarLimiteDiarioTarefas: (limiteDiarioTarefas: number) => void;
   readonly atualizarAnimacoes: (animacoes: PreferenciaAnimacoes) => void;
+  readonly atualizarTema: (tema: PreferenciaTema) => void;
   readonly salvarReflexaoConquista: (
     conquistaId: string,
     reflexao: string | null,

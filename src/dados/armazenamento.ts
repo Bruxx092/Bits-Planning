@@ -1,6 +1,9 @@
 import { ambiente } from '../config/ambiente';
 import { normalizarPreferenciaAnimacoes } from '../dominio/conquistas';
-import { sanitizarCorCategoria } from '../dominio/cores';
+import {
+  normalizarPreferenciaTema,
+  sanitizarCorCategoria,
+} from '../dominio/cores';
 import { ehDataLocalValida } from '../dominio/datas';
 import {
   podeBloquearObjetivo,
@@ -28,6 +31,7 @@ import type {
   Objetivo,
   PosicaoMapa,
   PreferenciaAnimacoes,
+  PreferenciaTema,
   Tarefa,
 } from '../dominio/tipos';
 
@@ -52,6 +56,7 @@ export function detectarAnimacoesPadrao(): PreferenciaAnimacoes {
 export function criarEstadoInicial(
   limiteDiarioTarefas: number = ambiente.limiteDiarioTarefasPadrao,
   animacoes: PreferenciaAnimacoes = detectarAnimacoesPadrao(),
+  tema: PreferenciaTema = 'sistema',
 ): EstadoApp {
   return {
     versao: 1,
@@ -63,6 +68,7 @@ export function criarEstadoInicial(
     configuracoes: {
       limiteDiarioTarefas,
       animacoes,
+      tema,
     },
   };
 }
@@ -270,6 +276,10 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
     configBruta.animacoes,
     fallback.configuracoes.animacoes,
   );
+  const tema = normalizarPreferenciaTema(
+    configBruta.tema,
+    fallback.configuracoes.tema,
+  );
 
   const bloqueadoresBrutosPorObjetivo = new Map<string, string[]>();
   const objetivosBase: Objetivo[] = dados.objetivos
@@ -406,6 +416,7 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
     configuracoes: {
       limiteDiarioTarefas,
       animacoes,
+      tema,
     },
   };
 }

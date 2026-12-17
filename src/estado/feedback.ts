@@ -146,6 +146,8 @@ export function descreverAcaoParaHistorico(acao: AcaoApp): string | null {
       return 'alterar capacidade diária';
     case 'ATUALIZAR_ANIMACOES':
       return 'alterar preferência de animações';
+    case 'ATUALIZAR_TEMA':
+      return 'alterar tema';
     case 'SALVAR_REFLEXAO_CONQUISTA':
       return 'salvar lembrança de conquista';
     case 'DEFINIR_FOCO_SEMANAL':

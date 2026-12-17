@@ -56,6 +56,7 @@ function criarEstadoComTarefaConcluida(
     configuracoes: {
       limiteDiarioTarefas: 6,
       animacoes: 'normal',
+      tema: 'sistema',
     },
   };
 }
@@ -724,7 +725,11 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
       },
       conquistas: [],
       focosSemanais: {},
-      configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal' },
+      configuracoes: {
+        limiteDiarioTarefas: 6,
+        animacoes: 'normal',
+        tema: 'sistema',
+      },
     };
 
     const proximo = estadoReducer(inicial, {
@@ -856,7 +861,11 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
       mapa: { posicoes: {} },
       conquistas: [],
       focosSemanais: {},
-      configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal' },
+      configuracoes: {
+        limiteDiarioTarefas: 6,
+        animacoes: 'normal',
+        tema: 'sistema',
+      },
     };
 
     const proximo = estadoReducer(inicial, {
@@ -2993,5 +3002,28 @@ describe('estadoReducer — cor de categoria em objetivos (#72)', () => {
       },
     });
     expect(voltouNeutro.objetivos[0].cor).toBeNull();
+  });
+
+  it('atualiza preferencia de tema em ATUALIZAR_TEMA preservando referência quando igual (#72)', () => {
+    const inicial = criarEstadoInicial();
+    expect(inicial.configuracoes.tema).toBe('sistema');
+
+    const semMudanca = estadoReducer(inicial, {
+      type: 'ATUALIZAR_TEMA',
+      payload: { tema: 'sistema' },
+    });
+    expect(semMudanca).toBe(inicial);
+
+    const claro = estadoReducer(inicial, {
+      type: 'ATUALIZAR_TEMA',
+      payload: { tema: 'claro' },
+    });
+    expect(claro.configuracoes.tema).toBe('claro');
+
+    const escuro = estadoReducer(claro, {
+      type: 'ATUALIZAR_TEMA',
+      payload: { tema: 'escuro' },
+    });
+    expect(escuro.configuracoes.tema).toBe('escuro');
   });
 });

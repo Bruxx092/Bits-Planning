@@ -8,6 +8,7 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import { carregarEstado, salvarEstado } from '../dados/armazenamento';
+import { atributoDataTheme } from '../dominio/cores';
 import {
   ehDataLocalValida,
   formatarDataLocal,
@@ -44,6 +45,7 @@ import type {
   NivelPrioridade,
   PosicaoMapa,
   PreferenciaAnimacoes,
+  PreferenciaTema,
 } from '../dominio/tipos';
 import {
   AppContext,
@@ -117,6 +119,15 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       ativo = false;
     };
   }, [estadoReal]);
+
+  useEffect(() => {
+    const atributo = atributoDataTheme(estado.configuracoes.tema);
+    if (atributo === null) {
+      delete document.documentElement.dataset.theme;
+    } else {
+      document.documentElement.dataset.theme = atributo;
+    }
+  }, [estado.configuracoes.tema]);
 
   const dispensarErroArmazenamento = useCallback(() => {
     setErroArmazenamento(null);
@@ -802,6 +813,16 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     [dispatch],
   );
 
+  const atualizarTema = useCallback(
+    (tema: PreferenciaTema) => {
+      dispatch({
+        type: 'ATUALIZAR_TEMA',
+        payload: { tema },
+      });
+    },
+    [dispatch],
+  );
+
   const salvarReflexaoConquista = useCallback(
     (conquistaId: string, reflexao: string | null) => {
       dispatch({
@@ -983,6 +1004,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       replanejarTarefasAtrasadas,
       atualizarLimiteDiarioTarefas,
       atualizarAnimacoes,
+      atualizarTema,
       salvarReflexaoConquista,
       definirFocoSemanal,
       limparFocoSemanal,
@@ -1047,6 +1069,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       replanejarTarefasAtrasadas,
       atualizarLimiteDiarioTarefas,
       atualizarAnimacoes,
+      atualizarTema,
       salvarReflexaoConquista,
       definirFocoSemanal,
       limparFocoSemanal,

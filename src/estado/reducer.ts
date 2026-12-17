@@ -2,7 +2,10 @@ import {
   detectarNovasConquistas,
   normalizarPreferenciaAnimacoes,
 } from '../dominio/conquistas';
-import { sanitizarCorCategoria } from '../dominio/cores';
+import {
+  normalizarPreferenciaTema,
+  sanitizarCorCategoria,
+} from '../dominio/cores';
 import {
   ehDataLocalValida,
   extrairDataLocal,
@@ -68,6 +71,7 @@ import type {
   Objetivo,
   PosicaoMapa,
   PreferenciaAnimacoes,
+  PreferenciaTema,
   StatusObjetivo,
   Tarefa,
 } from '../dominio/tipos';
@@ -340,6 +344,12 @@ export type AcaoApp =
       readonly type: 'ATUALIZAR_ANIMACOES';
       readonly payload: {
         readonly animacoes: PreferenciaAnimacoes;
+      };
+    }
+  | {
+      readonly type: 'ATUALIZAR_TEMA';
+      readonly payload: {
+        readonly tema: PreferenciaTema;
       };
     }
   | {
@@ -1891,6 +1901,24 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         configuracoes: {
           ...estado.configuracoes,
           animacoes,
+        },
+      };
+    }
+
+    case 'ATUALIZAR_TEMA': {
+      const tema = normalizarPreferenciaTema(
+        acao.payload.tema,
+        estado.configuracoes.tema,
+      );
+      if (tema === estado.configuracoes.tema) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        configuracoes: {
+          ...estado.configuracoes,
+          tema,
         },
       };
     }

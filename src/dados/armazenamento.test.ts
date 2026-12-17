@@ -25,6 +25,7 @@ describe('armazenamento (localStorage)', () => {
       configuracoes: {
         limiteDiarioTarefas: ambiente.limiteDiarioTarefasPadrao,
         animacoes: 'normal',
+        tema: 'sistema',
       },
     });
   });
@@ -963,5 +964,43 @@ describe('armazenamento (localStorage)', () => {
     expect(
       carregado.objetivos.find((o) => o.id === 'obj-invalido')?.cor,
     ).toBeNull();
+  });
+
+  it('migra configuracoes sem tema para sistema, preserva claro/escuro e sanitiza valores inválidos (#72)', () => {
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [],
+        tarefas: [],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 5, animacoes: 'normal' },
+      }),
+    );
+    expect(carregarEstado().configuracoes.tema).toBe('sistema');
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [],
+        tarefas: [],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 5, animacoes: 'normal', tema: 'claro' },
+      }),
+    );
+    expect(carregarEstado().configuracoes.tema).toBe('claro');
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [],
+        tarefas: [],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 5, animacoes: 'normal', tema: 'neon' },
+      }),
+    );
+    expect(carregarEstado().configuracoes.tema).toBe('sistema');
   });
 });

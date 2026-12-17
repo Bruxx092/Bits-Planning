@@ -82,7 +82,7 @@ Os tokens abaixo existem apenas como reserva em `src/index.css` para evolução 
 
 ## 3. Tema, bordas e geometria
 
-- **Claro e escuro:** segue automaticamente o sistema via `@media (prefers-color-scheme: dark)` e já oferece o hook `:root[data-theme="light"]` / `:root[data-theme="dark"]` no CSS. Na v1 não há seletor manual de tema nos Ajustes.
+- **Claro e escuro:** segue automaticamente o sistema por padrão via `@media (prefers-color-scheme: dark)` e oferece seleção manual (`Automático`, `Claro` e `Escuro`) nos Ajustes via `:root[data-theme="light"]` / `:root[data-theme="dark"]` no CSS.
 - **Raios:** `--radius-card: 16px`, `--radius-row: 14px`, `--radius-pill: 999px`.
 - **Bordas (`--hairline`):** `1px` por padrão (para nitidez em telas Windows 1x/125% e legibilidade ao dar zoom out no canvas), afinando para `0.5px` em telas HiDPI (`@media (min-resolution: 2dppx)`). Dentro do canvas (`@xyflow/react`), mantenha `1px` nos nós para não sumir com zoom.
 

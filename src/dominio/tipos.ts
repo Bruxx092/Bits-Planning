@@ -73,9 +73,12 @@ export interface Conquista {
 
 export type PreferenciaAnimacoes = 'normal' | 'reduzida' | 'desligada';
 
+export type PreferenciaTema = 'sistema' | 'claro' | 'escuro';
+
 export interface Configuracoes {
   readonly limiteDiarioTarefas: number;
   readonly animacoes: PreferenciaAnimacoes;
+  readonly tema: PreferenciaTema;
 }
 
 export type DirecaoLayoutMapa =

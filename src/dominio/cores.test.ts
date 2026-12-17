@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  atributoDataTheme,
   CORES_CATEGORIA,
   corEfetivaDaTarefa,
   corEfetivaDoObjetivo,
   ehCorCategoria,
   mapearCoresEfetivasObjetivos,
+  normalizarPreferenciaTema,
   resolverCorDoObjetivo,
   rotuloCorCategoria,
   sanitizarCorCategoria,
@@ -194,5 +196,17 @@ describe('cores de categoria (domínio puro)', () => {
       criarObjetivo('m-extra', { cor: 'indigo' }),
     ];
     expect(sugerirProximaCorCategoria(comDuasIndigo)).toBe('violeta');
+  });
+
+  it('normaliza preferencia de tema e mapeia corretamente para atributo data-theme', () => {
+    expect(normalizarPreferenciaTema('claro')).toBe('claro');
+    expect(normalizarPreferenciaTema('escuro')).toBe('escuro');
+    expect(normalizarPreferenciaTema('sistema')).toBe('sistema');
+    expect(normalizarPreferenciaTema('invalido')).toBe('sistema');
+    expect(normalizarPreferenciaTema(undefined, 'escuro')).toBe('escuro');
+
+    expect(atributoDataTheme('claro')).toBe('light');
+    expect(atributoDataTheme('escuro')).toBe('dark');
+    expect(atributoDataTheme('sistema')).toBeNull();
   });
 });

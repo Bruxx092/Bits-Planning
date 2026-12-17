@@ -1,4 +1,9 @@
-import type { CorCategoria, Objetivo, Tarefa } from './tipos';
+import type {
+  CorCategoria,
+  Objetivo,
+  PreferenciaTema,
+  Tarefa,
+} from './tipos';
 
 export const CORES_CATEGORIA: readonly CorCategoria[] = [
   'indigo',
@@ -137,4 +142,26 @@ export function sugerirProximaCorCategoria(
   }
 
   return melhorCor;
+}
+
+export function normalizarPreferenciaTema(
+  valor: unknown,
+  fallback: PreferenciaTema = 'sistema',
+): PreferenciaTema {
+  if (valor === 'sistema' || valor === 'claro' || valor === 'escuro') {
+    return valor;
+  }
+  return fallback;
+}
+
+export function atributoDataTheme(
+  tema: PreferenciaTema,
+): 'light' | 'dark' | null {
+  if (tema === 'claro') {
+    return 'light';
+  }
+  if (tema === 'escuro') {
+    return 'dark';
+  }
+  return null;
 }

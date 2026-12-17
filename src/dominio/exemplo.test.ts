@@ -174,11 +174,13 @@ describe('criarEstadoExemplo (#62)', () => {
     const estado = criarEstadoExemplo(hoje, {
       limiteDiarioTarefas: 4,
       animacoes: 'reduzida',
+      tema: 'claro',
     });
 
     expect(estado.configuracoes).toEqual({
       limiteDiarioTarefas: 4,
       animacoes: 'reduzida',
+      tema: 'claro',
     });
 
     const atrasadas = listarTarefasAtrasadas(

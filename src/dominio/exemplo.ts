@@ -1,4 +1,5 @@
 import { normalizarPreferenciaAnimacoes } from './conquistas';
+import { normalizarPreferenciaTema } from './cores';
 import { adicionarDiasLocal, TODOS_OS_DIAS } from './datas';
 import { organizarPorDia } from './mapa';
 import type {
@@ -306,6 +307,7 @@ export function criarEstadoExemplo(
         configuracoes?.animacoes,
         'normal',
       ),
+      tema: normalizarPreferenciaTema(configuracoes?.tema, 'sistema'),
     },
   };
 }
