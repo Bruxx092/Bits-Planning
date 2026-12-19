@@ -7,6 +7,7 @@ import type {
   MotivoFalhaReplanejamento,
 } from '../dominio/tarefas';
 import type {
+  CorCategoria,
   DataLocal,
   DiaDaSemana,
   DirecaoLayoutMapa,
@@ -14,6 +15,7 @@ import type {
   NivelPrioridade,
   PosicaoMapa,
   PreferenciaAnimacoes,
+  PreferenciaTema,
 } from '../dominio/tipos';
 import type { PlanoInicialObjetivo } from './reducer';
 
@@ -70,6 +72,7 @@ export interface EntradaCriarObjetivo {
   readonly titulo: string;
   readonly paiId?: string | null;
   readonly prioridade?: NivelPrioridade;
+  readonly cor?: CorCategoria | null;
   readonly recompensa?: string | null;
   readonly link?: string | null;
   readonly iconeDataUrl?: string | null;
@@ -83,6 +86,7 @@ export interface EntradaEditarObjetivo {
   readonly titulo: string;
   readonly paiId?: string | null;
   readonly prioridade?: NivelPrioridade;
+  readonly cor?: CorCategoria | null;
   readonly recompensa?: string | null;
   readonly link?: string | null;
   readonly iconeDataUrl?: string | null;
@@ -213,6 +217,7 @@ export interface ValorAppContext {
   readonly replanejarTarefasAtrasadas: () => ResultadoReplanejarAtrasadas;
   readonly atualizarLimiteDiarioTarefas: (limiteDiarioTarefas: number) => void;
   readonly atualizarAnimacoes: (animacoes: PreferenciaAnimacoes) => void;
+  readonly atualizarTema: (tema: PreferenciaTema) => void;
   readonly salvarReflexaoConquista: (
     conquistaId: string,
     reflexao: string | null,

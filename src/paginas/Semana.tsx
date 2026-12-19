@@ -15,17 +15,21 @@ import {
 } from 'lucide-react';
 import { AvatarObjetivo } from '../componentes/AvatarObjetivo';
 import { Celebracao } from '../componentes/Celebracao';
+import { obterEstiloCorCategoria } from '../componentes/estiloCorCategoria';
 import { FocoSemanaCard } from '../componentes/FocoSemanaCard';
 import { mensagemLimiteAoAgendarTarefa } from '../componentes/mensagensLimiteDiario';
 import { PainelTarefa } from '../componentes/PainelTarefa';
 import { formatarTextoBloqueadores } from '../componentes/formatadoresDependencias';
 import { SeloBloqueio } from '../componentes/SeloBloqueio';
+import { SeloObjetivo } from '../componentes/SeloObjetivo';
 import { SeloPrioridade } from '../componentes/SeloPrioridade';
 import { usePrefereMovimentoReduzido } from '../componentes/usePrefereMovimentoReduzido';
 import { resolverModoAnimacao } from '../dominio/conquistas';
+import { mapearCoresEfetivasObjetivos } from '../dominio/cores';
 import { formatarDataLocal } from '../dominio/datas';
 import { obterBloqueadoresTarefa } from '../dominio/dependencias';
 import { contribuicaoDaTarefa } from '../dominio/hierarquia';
+import { ICONE_NENHUM } from '../dominio/links';
 import {
   deslocarSemana,
   formatarIntervaloSemana,
@@ -94,6 +98,11 @@ export function Semana() {
 
   const objetivosPorId = useMemo(
     () => new Map(estado.objetivos.map((objetivo) => [objetivo.id, objetivo])),
+    [estado.objetivos],
+  );
+
+  const coresEfetivasPorObjetivo = useMemo(
+    () => mapearCoresEfetivasObjetivos(estado.objetivos),
     [estado.objetivos],
   );
 
@@ -554,6 +563,13 @@ export function Semana() {
                             const objetivo = tarefa.objetivoId
                               ? (objetivosPorId.get(tarefa.objetivoId) ?? null)
                               : null;
+                            const corEfetiva = tarefa.objetivoId
+                              ? (coresEfetivasPorObjetivo.get(
+                                  tarefa.objetivoId,
+                                ) ?? null)
+                              : null;
+                            const estiloCor =
+                              obterEstiloCorCategoria(corEfetiva);
                             const selecionada =
                               tarefa.id === tarefaSelecionadaId;
 
@@ -563,13 +579,16 @@ export function Semana() {
                                 ? 'border-done-border/75 border-l-done-icon bg-done-bg/45'
                                 : atrasada
                                   ? 'border-late-border/80 border-l-late-icon bg-late-bg/40'
-                                  : altaPrioridade
-                                    ? 'border-priority-border/80 border-l-priority-icon bg-priority-bg/35'
-                                    : 'border-border border-l-border bg-surface hover:border-text-3';
+                                  : estiloCor
+                                    ? `border-border ${estiloCor.classeBordaEsquerda} bg-surface hover:border-text-3`
+                                    : altaPrioridade
+                                      ? 'border-priority-border/80 border-l-priority-icon bg-priority-bg/35'
+                                      : 'border-border border-l-border bg-surface hover:border-text-3';
 
                             return (
                               <li
                                 key={tarefa.id}
+                                data-cor-categoria={corEfetiva ?? undefined}
                                 draggable
                                 onDragStart={(evento) =>
                                   aoIniciarArraste(evento, tarefa.id)
@@ -643,25 +662,39 @@ export function Semana() {
                                     </span>
                                     <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-text-2">
                                       {tarefa.iconeDataUrl &&
-                                      tarefa.iconeDataUrl !== 'nenhum' ? (
+                                      tarefa.iconeDataUrl !== ICONE_NENHUM && (
                                         <AvatarObjetivo
                                           iconeDataUrl={tarefa.iconeDataUrl}
+                                          corCategoria={corEfetiva}
                                           variantePadrao="tarefa"
                                           tamanho="xs"
                                         />
-                                      ) : (
-                                        <Target
-                                          size={12}
-                                          strokeWidth={1.5}
-                                          className="shrink-0 text-text-2"
-                                          aria-hidden="true"
-                                        />
                                       )}
-                                      <span className="truncate">
-                                        {objetivo
-                                          ? objetivo.titulo
-                                          : 'Tarefa solta'}
-                                      </span>
+                                      {objetivo && corEfetiva ? (
+                                        <SeloObjetivo
+                                          titulo={objetivo.titulo}
+                                          corCategoria={corEfetiva}
+                                          compacto
+                                        />
+                                      ) : (
+                                        <>
+                                          {(!tarefa.iconeDataUrl ||
+                                            tarefa.iconeDataUrl ===
+                                              ICONE_NENHUM) && (
+                                            <Target
+                                              size={12}
+                                              strokeWidth={1.5}
+                                              className="shrink-0 text-text-2"
+                                              aria-hidden="true"
+                                            />
+                                          )}
+                                          <span className="truncate">
+                                            {objetivo
+                                              ? objetivo.titulo
+                                              : 'Tarefa solta'}
+                                          </span>
+                                        </>
+                                      )}
                                     </span>
                                   </button>
                                 </div>

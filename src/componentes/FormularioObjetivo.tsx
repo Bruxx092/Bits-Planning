@@ -1,9 +1,14 @@
 import { useRef, useState, type FormEvent } from 'react';
+import {
+  corEfetivaDoObjetivo,
+  sugerirProximaCorCategoria,
+} from '../dominio/cores';
 import { formatarDataLocal, TODOS_OS_DIAS } from '../dominio/datas';
 import { distribuirTarefas } from '../dominio/distribuicao';
 import { mensagemErroLink, validarLink } from '../dominio/links';
 import { PRIORIDADE_PADRAO } from '../dominio/prioridade';
 import type {
+  CorCategoria,
   DataLocal,
   DiaDaSemana,
   NivelPrioridade,
@@ -18,6 +23,7 @@ import type { ResultadoProcessamentoIcone } from './imagemIcone';
 import { mensagemLimiteAoPlanejarObjetivo } from './mensagensLimiteDiario';
 import { mensagemFalhaReplanejamento } from './mensagensReplanejamento';
 import { BotaoFecharPainel, PainelLateral } from './PainelLateral';
+import { SeletorCorCategoria } from './SeletorCorCategoria';
 import { SeletorIconeObjetivo } from './SeletorIconeObjetivo';
 import { SeletorPrioridade } from './SeletorPrioridade';
 
@@ -206,6 +212,10 @@ export function FormularioObjetivo({
   const [paiId, setPaiId] = useState('');
   const [prioridade, setPrioridade] =
     useState<NivelPrioridade>(PRIORIDADE_PADRAO);
+  const [cor, setCor] = useState<CorCategoria | null>(() =>
+    sugerirProximaCorCategoria(objetivos),
+  );
+  const [corAlteradaManualmente, setCorAlteradaManualmente] = useState(false);
   const [recompensa, setRecompensa] = useState('');
   const [link, setLink] = useState('');
   const [iconeDataUrl, setIconeDataUrl] = useState<string | null>(null);
@@ -224,6 +234,29 @@ export function FormularioObjetivo({
   const [erro, setErro] = useState<string | null>(null);
 
   const refTitulo = useRef<HTMLInputElement>(null);
+
+  const objetivoPaiSelecionado =
+    paiId.length > 0
+      ? (objetivos.find((item) => item.id === paiId) ?? null)
+      : null;
+  const corHerdadaDoPai = objetivoPaiSelecionado
+    ? corEfetivaDoObjetivo(objetivoPaiSelecionado.id, objetivos)
+    : null;
+  const corEfetivaPreview = cor ?? corHerdadaDoPai;
+
+  function aoAlterarPai(novoPaiId: string) {
+    setPaiId(novoPaiId);
+    if (!corAlteradaManualmente) {
+      setCor(
+        novoPaiId.length > 0 ? null : sugerirProximaCorCategoria(objetivos),
+      );
+    }
+  }
+
+  function aoAlterarCor(novaCor: CorCategoria | null) {
+    setCor(novaCor);
+    setCorAlteradaManualmente(true);
+  }
 
   function aoAlterarModo(novoModo: ModoCriacao) {
     setModo(novoModo);
@@ -279,6 +312,7 @@ export function FormularioObjetivo({
       titulo: tituloLimpo,
       paiId: paiId.length > 0 ? paiId : null,
       prioridade,
+      cor,
       recompensa: recompensaLimpa.length > 0 ? recompensaLimpa : null,
       link: resultadoLink.link,
       iconeDataUrl,
@@ -343,7 +377,7 @@ export function FormularioObjetivo({
             <select
               id="objetivo-meta-principal"
               value={paiId}
-              onChange={(e) => setPaiId(e.target.value)}
+              onChange={(e) => aoAlterarPai(e.target.value)}
               className="min-h-[44px] w-full min-w-0 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text"
             >
               <option value="">Nenhuma (meta raiz)</option>
@@ -364,6 +398,21 @@ export function FormularioObjetivo({
           valor={prioridade}
           descricao="Ajuda a ordenar suas tarefas do dia junto com a urgência do prazo."
           aoAlterar={setPrioridade}
+        />
+
+        <SeletorCorCategoria
+          nomeGrupo="objetivo-cor"
+          valor={cor}
+          herdaDe={
+            objetivoPaiSelecionado
+              ? {
+                  titulo: objetivoPaiSelecionado.titulo,
+                  cor: corHerdadaDoPai,
+                }
+              : null
+          }
+          descricao="Identifica esta frente no Mapa, na Semana e em Hoje. Objetivos filhos e tarefas herdam automaticamente."
+          aoAlterar={aoAlterarCor}
         />
 
         <fieldset className="flex flex-col gap-2 border-0 p-0">
@@ -608,6 +657,7 @@ export function FormularioObjetivo({
         <SeletorIconeObjetivo
           idInput="objetivo-icone"
           iconeDataUrl={iconeDataUrl}
+          corCategoria={corEfetivaPreview}
           aoAlterar={(novoIcone) => {
             setIconeDataUrl(novoIcone);
             setErro(null);

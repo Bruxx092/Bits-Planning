@@ -11,12 +11,23 @@ export type StatusObjetivo = 'ativo' | 'pausado' | 'concluido';
 
 export type NivelPrioridade = 'baixa' | 'media' | 'alta';
 
+export type CorCategoria =
+  | 'indigo'
+  | 'violeta'
+  | 'rosa'
+  | 'coral'
+  | 'amarelo'
+  | 'esmeralda'
+  | 'ciano'
+  | 'ardosia';
+
 export interface Objetivo {
   readonly id: string;
   readonly titulo: string;
   readonly paiId: string | null;
   readonly bloqueadoPorIds: readonly string[];
   readonly prioridade: NivelPrioridade;
+  readonly cor: CorCategoria | null;
   readonly recompensa: string | null;
   readonly link: string | null;
   readonly iconeDataUrl: string | null;
@@ -62,9 +73,12 @@ export interface Conquista {
 
 export type PreferenciaAnimacoes = 'normal' | 'reduzida' | 'desligada';
 
+export type PreferenciaTema = 'sistema' | 'claro' | 'escuro';
+
 export interface Configuracoes {
   readonly limiteDiarioTarefas: number;
   readonly animacoes: PreferenciaAnimacoes;
+  readonly tema: PreferenciaTema;
 }
 
 export type DirecaoLayoutMapa =

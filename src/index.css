@@ -38,18 +38,53 @@
   --late-text: #d12f35;
   --late-border: rgba(235, 69, 74, 0.35);
 
+  /* Paleta fechada de categorias (#72 — Metas/Objetivos e futuras Tags #71; WCAG AA >= 4,5:1) */
+  --cat-indigo-bg: #f1f2fe;
+  --cat-indigo-icon: #5c5ae6;
+  --cat-indigo-text: #4341c4;
+  --cat-indigo-border: rgba(92, 90, 230, 0.35);
+
+  --cat-violeta-bg: #f6f2fe;
+  --cat-violeta-icon: #8454f0;
+  --cat-violeta-text: #6938d6;
+  --cat-violeta-border: rgba(132, 84, 240, 0.35);
+
+  --cat-rosa-bg: #fdf2f8;
+  --cat-rosa-icon: #db3f8d;
+  --cat-rosa-text: #a82265;
+  --cat-rosa-border: rgba(219, 63, 141, 0.35);
+
+  --cat-coral-bg: #fff4ef;
+  --cat-coral-icon: #d95d32;
+  --cat-coral-text: #a83c17;
+  --cat-coral-border: rgba(217, 93, 50, 0.35);
+
+  --cat-amarelo-bg: #fef9e7;
+  --cat-amarelo-icon: #b58100;
+  --cat-amarelo-text: #7d5700;
+  --cat-amarelo-border: rgba(181, 129, 0, 0.35);
+
+  --cat-esmeralda-bg: #eefaf3;
+  --cat-esmeralda-icon: #1d975b;
+  --cat-esmeralda-text: #136e41;
+  --cat-esmeralda-border: rgba(29, 151, 91, 0.35);
+
+  --cat-ciano-bg: #edf9fc;
+  --cat-ciano-icon: #0e8cb0;
+  --cat-ciano-text: #0a6985;
+  --cat-ciano-border: rgba(14, 140, 176, 0.35);
+
+  --cat-ardosia-bg: #f2f5f8;
+  --cat-ardosia-icon: #586980;
+  --cat-ardosia-text: #3f4e62;
+  --cat-ardosia-border: rgba(88, 105, 128, 0.35);
+
   /* Tokens reservados (não criar funcionalidade na v1) */
   --ai-bg: #f7f3fe;
   --ai-icon: #8c5bf4;
   --ai-text: #6b3fd4;
   --ai-border: rgba(140, 91, 244, 0.35);
 
-  --cat-indigo-bg: #f4f4fe;
-  --cat-indigo: #6765ef;
-  --cat-pink-bg: #fdf2f8;
-  --cat-pink: #e9499a;
-  --cat-yellow-bg: #fffbf1;
-  --cat-yellow: #f8c035;
   --note: #fef9c6;
   --note-text: #1d1d1f;
 
@@ -97,6 +132,46 @@
     --ai-text: #a583f8;
     --ai-border: rgba(140, 91, 244, 0.3);
 
+    --cat-indigo-bg: rgba(92, 90, 230, 0.18);
+    --cat-indigo-icon: #8184fa;
+    --cat-indigo-text: #9ea2ff;
+    --cat-indigo-border: rgba(129, 132, 250, 0.32);
+
+    --cat-violeta-bg: rgba(132, 84, 240, 0.18);
+    --cat-violeta-icon: #a47ef8;
+    --cat-violeta-text: #b898ff;
+    --cat-violeta-border: rgba(164, 126, 248, 0.32);
+
+    --cat-rosa-bg: rgba(219, 63, 141, 0.18);
+    --cat-rosa-icon: #ec62a7;
+    --cat-rosa-text: #f78abf;
+    --cat-rosa-border: rgba(236, 98, 167, 0.32);
+
+    --cat-coral-bg: rgba(217, 93, 50, 0.18);
+    --cat-coral-icon: #ec7c52;
+    --cat-coral-text: #f79a76;
+    --cat-coral-border: rgba(236, 124, 82, 0.32);
+
+    --cat-amarelo-bg: rgba(212, 158, 18, 0.18);
+    --cat-amarelo-icon: #e5b22e;
+    --cat-amarelo-text: #f0c44d;
+    --cat-amarelo-border: rgba(229, 178, 46, 0.32);
+
+    --cat-esmeralda-bg: rgba(29, 151, 91, 0.18);
+    --cat-esmeralda-icon: #35ba77;
+    --cat-esmeralda-text: #54d493;
+    --cat-esmeralda-border: rgba(53, 186, 119, 0.32);
+
+    --cat-ciano-bg: rgba(14, 140, 176, 0.18);
+    --cat-ciano-icon: #2eb0d6;
+    --cat-ciano-text: #52c8ea;
+    --cat-ciano-border: rgba(46, 176, 214, 0.32);
+
+    --cat-ardosia-bg: rgba(88, 105, 128, 0.18);
+    --cat-ardosia-icon: #8699b3;
+    --cat-ardosia-text: #a2b3ca;
+    --cat-ardosia-border: rgba(134, 153, 179, 0.32);
+
     --celebration-glow: radial-gradient(
       circle,
       rgba(58, 30, 63, 0.85),
@@ -136,6 +211,46 @@
   --ai-bg: rgba(140, 91, 244, 0.18);
   --ai-text: #a583f8;
   --ai-border: rgba(140, 91, 244, 0.3);
+
+  --cat-indigo-bg: rgba(92, 90, 230, 0.18);
+  --cat-indigo-icon: #8184fa;
+  --cat-indigo-text: #9ea2ff;
+  --cat-indigo-border: rgba(129, 132, 250, 0.32);
+
+  --cat-violeta-bg: rgba(132, 84, 240, 0.18);
+  --cat-violeta-icon: #a47ef8;
+  --cat-violeta-text: #b898ff;
+  --cat-violeta-border: rgba(164, 126, 248, 0.32);
+
+  --cat-rosa-bg: rgba(219, 63, 141, 0.18);
+  --cat-rosa-icon: #ec62a7;
+  --cat-rosa-text: #f78abf;
+  --cat-rosa-border: rgba(236, 98, 167, 0.32);
+
+  --cat-coral-bg: rgba(217, 93, 50, 0.18);
+  --cat-coral-icon: #ec7c52;
+  --cat-coral-text: #f79a76;
+  --cat-coral-border: rgba(236, 124, 82, 0.32);
+
+  --cat-amarelo-bg: rgba(212, 158, 18, 0.18);
+  --cat-amarelo-icon: #e5b22e;
+  --cat-amarelo-text: #f0c44d;
+  --cat-amarelo-border: rgba(229, 178, 46, 0.32);
+
+  --cat-esmeralda-bg: rgba(29, 151, 91, 0.18);
+  --cat-esmeralda-icon: #35ba77;
+  --cat-esmeralda-text: #54d493;
+  --cat-esmeralda-border: rgba(53, 186, 119, 0.32);
+
+  --cat-ciano-bg: rgba(14, 140, 176, 0.18);
+  --cat-ciano-icon: #2eb0d6;
+  --cat-ciano-text: #52c8ea;
+  --cat-ciano-border: rgba(46, 176, 214, 0.32);
+
+  --cat-ardosia-bg: rgba(88, 105, 128, 0.18);
+  --cat-ardosia-icon: #8699b3;
+  --cat-ardosia-text: #a2b3ca;
+  --cat-ardosia-border: rgba(134, 153, 179, 0.32);
 
   --celebration-glow: radial-gradient(
     circle,
@@ -179,11 +294,45 @@
   --color-ai-border: var(--ai-border);
 
   --color-cat-indigo-bg: var(--cat-indigo-bg);
-  --color-cat-indigo: var(--cat-indigo);
-  --color-cat-pink-bg: var(--cat-pink-bg);
-  --color-cat-pink: var(--cat-pink);
-  --color-cat-yellow-bg: var(--cat-yellow-bg);
-  --color-cat-yellow: var(--cat-yellow);
+  --color-cat-indigo-icon: var(--cat-indigo-icon);
+  --color-cat-indigo-text: var(--cat-indigo-text);
+  --color-cat-indigo-border: var(--cat-indigo-border);
+
+  --color-cat-violeta-bg: var(--cat-violeta-bg);
+  --color-cat-violeta-icon: var(--cat-violeta-icon);
+  --color-cat-violeta-text: var(--cat-violeta-text);
+  --color-cat-violeta-border: var(--cat-violeta-border);
+
+  --color-cat-rosa-bg: var(--cat-rosa-bg);
+  --color-cat-rosa-icon: var(--cat-rosa-icon);
+  --color-cat-rosa-text: var(--cat-rosa-text);
+  --color-cat-rosa-border: var(--cat-rosa-border);
+
+  --color-cat-coral-bg: var(--cat-coral-bg);
+  --color-cat-coral-icon: var(--cat-coral-icon);
+  --color-cat-coral-text: var(--cat-coral-text);
+  --color-cat-coral-border: var(--cat-coral-border);
+
+  --color-cat-amarelo-bg: var(--cat-amarelo-bg);
+  --color-cat-amarelo-icon: var(--cat-amarelo-icon);
+  --color-cat-amarelo-text: var(--cat-amarelo-text);
+  --color-cat-amarelo-border: var(--cat-amarelo-border);
+
+  --color-cat-esmeralda-bg: var(--cat-esmeralda-bg);
+  --color-cat-esmeralda-icon: var(--cat-esmeralda-icon);
+  --color-cat-esmeralda-text: var(--cat-esmeralda-text);
+  --color-cat-esmeralda-border: var(--cat-esmeralda-border);
+
+  --color-cat-ciano-bg: var(--cat-ciano-bg);
+  --color-cat-ciano-icon: var(--cat-ciano-icon);
+  --color-cat-ciano-text: var(--cat-ciano-text);
+  --color-cat-ciano-border: var(--cat-ciano-border);
+
+  --color-cat-ardosia-bg: var(--cat-ardosia-bg);
+  --color-cat-ardosia-icon: var(--cat-ardosia-icon);
+  --color-cat-ardosia-text: var(--cat-ardosia-text);
+  --color-cat-ardosia-border: var(--cat-ardosia-border);
+
   --color-note: var(--note);
   --color-note-text: var(--note-text);
 

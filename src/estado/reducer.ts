@@ -3,6 +3,10 @@ import {
   normalizarPreferenciaAnimacoes,
 } from '../dominio/conquistas';
 import {
+  normalizarPreferenciaTema,
+  sanitizarCorCategoria,
+} from '../dominio/cores';
+import {
   ehDataLocalValida,
   extrairDataLocal,
   TODOS_OS_DIAS,
@@ -56,6 +60,7 @@ import {
 } from '../dominio/tarefas';
 import type {
   Conquista,
+  CorCategoria,
   DataLocal,
   DiaDaSemana,
   DirecaoLayoutMapa,
@@ -66,6 +71,7 @@ import type {
   Objetivo,
   PosicaoMapa,
   PreferenciaAnimacoes,
+  PreferenciaTema,
   StatusObjetivo,
   Tarefa,
 } from '../dominio/tipos';
@@ -91,6 +97,7 @@ export interface PayloadCriarObjetivo {
   readonly titulo: string;
   readonly paiId?: string | null;
   readonly prioridade?: NivelPrioridade;
+  readonly cor?: CorCategoria | null;
   readonly recompensa?: string | null;
   readonly link?: string | null;
   readonly iconeDataUrl?: string | null;
@@ -114,6 +121,7 @@ export type AcaoApp =
         readonly titulo: string;
         readonly paiId?: string | null;
         readonly prioridade?: NivelPrioridade;
+        readonly cor?: CorCategoria | null;
         readonly recompensa?: string | null;
         readonly link?: string | null;
         readonly iconeDataUrl?: string | null;
@@ -336,6 +344,12 @@ export type AcaoApp =
       readonly type: 'ATUALIZAR_ANIMACOES';
       readonly payload: {
         readonly animacoes: PreferenciaAnimacoes;
+      };
+    }
+  | {
+      readonly type: 'ATUALIZAR_TEMA';
+      readonly payload: {
+        readonly tema: PreferenciaTema;
       };
     }
   | {
@@ -891,6 +905,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         titulo,
         paiId,
         prioridade,
+        cor,
         recompensa,
         link,
         iconeDataUrl,
@@ -913,6 +928,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         paiId: paiNormalizado,
         bloqueadoPorIds: [],
         prioridade: normalizarPrioridade(prioridade),
+        cor: sanitizarCorCategoria(cor),
         recompensa: normalizarTextoOpcional(recompensa),
         link: sanitizarLinkPersistido(link),
         iconeDataUrl: sanitizarIconeDataUrl(iconeDataUrl),
@@ -962,6 +978,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         titulo,
         paiId,
         prioridade,
+        cor,
         recompensa,
         link,
         iconeDataUrl,
@@ -1002,6 +1019,8 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         prioridade !== undefined
           ? normalizarPrioridade(prioridade)
           : alvo.prioridade;
+      const proximaCor =
+        cor !== undefined ? sanitizarCorCategoria(cor) : alvo.cor;
       const proximaRecompensa =
         recompensa !== undefined
           ? normalizarTextoOpcional(recompensa)
@@ -1017,6 +1036,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         tituloLimpo === alvo.titulo &&
         proximoPaiId === alvo.paiId &&
         proximaPrioridade === alvo.prioridade &&
+        proximaCor === alvo.cor &&
         proximaRecompensa === alvo.recompensa &&
         proximoLink === alvo.link &&
         proximoIcone === alvo.iconeDataUrl &&
@@ -1035,6 +1055,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
                 titulo: tituloLimpo,
                 paiId: proximoPaiId,
                 prioridade: proximaPrioridade,
+                cor: proximaCor,
                 recompensa: proximaRecompensa,
                 link: proximoLink,
                 iconeDataUrl: proximoIcone,
@@ -1880,6 +1901,24 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         configuracoes: {
           ...estado.configuracoes,
           animacoes,
+        },
+      };
+    }
+
+    case 'ATUALIZAR_TEMA': {
+      const tema = normalizarPreferenciaTema(
+        acao.payload.tema,
+        estado.configuracoes.tema,
+      );
+      if (tema === estado.configuracoes.tema) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        configuracoes: {
+          ...estado.configuracoes,
+          tema,
         },
       };
     }

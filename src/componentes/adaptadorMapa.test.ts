@@ -907,4 +907,114 @@ describe('dependências no adaptador do Mapa (#57)', () => {
       1,
     );
   });
+
+  it('propaga corEfetiva com herança nos nós e tinge apenas arestas de hierarquia preservando bloqueios (#72)', () => {
+    let seq = 0;
+    const comMeta = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'meta-cor',
+        titulo: 'Carreira',
+        cor: 'indigo',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-20',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+      },
+    });
+    const comFilhoA = estadoReducer(comMeta, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'filho-a',
+        titulo: 'Etapa A',
+        paiId: 'meta-cor',
+        cor: null,
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-10',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:05:00.000Z',
+        criarIdTarefa: () => `t-${++seq}`,
+      },
+    });
+    const comFilhoB = estadoReducer(comFilhoA, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'filho-b',
+        titulo: 'Etapa B',
+        paiId: 'meta-cor',
+        cor: 'coral',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-15',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:10:00.000Z',
+      },
+    });
+    const comBloqueio = estadoReducer(comFilhoB, {
+      type: 'ADICIONAR_BLOQUEIO_OBJETIVO',
+      payload: {
+        objetivoId: 'filho-b',
+        preRequisitoId: 'filho-a',
+      },
+    });
+    const comSolta = estadoReducer(comBloqueio, {
+      type: 'CRIAR_TAREFA_LIVRE',
+      payload: { idTarefa: 't-solta', titulo: 'Tarefa solta' },
+    });
+
+    const { nodes, edges } = construirElementosMapa({
+      estado: comSolta,
+      hoje: '2026-12-01',
+      posicoesArrasto: {},
+      nosSelecionados: new Set(),
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+
+    const noMeta = nodes.find((n) => n.id === 'obj:meta-cor');
+    const noFilhoA = nodes.find((n) => n.id === 'obj:filho-a');
+    const noFilhoB = nodes.find((n) => n.id === 'obj:filho-b');
+    const noTarefaA = nodes.find((n) => n.id === 'tar:t-1');
+    const noSolta = nodes.find((n) => n.id === 'tar:t-solta');
+
+    expect(noMeta?.type === 'objetivo' ? noMeta.data.corEfetiva : null).toBe(
+      'indigo',
+    );
+    expect(
+      noFilhoA?.type === 'objetivo' ? noFilhoA.data.corEfetiva : null,
+    ).toBe('indigo');
+    expect(
+      noFilhoB?.type === 'objetivo' ? noFilhoB.data.corEfetiva : null,
+    ).toBe('coral');
+    expect(
+      noTarefaA?.type === 'tarefa' ? noTarefaA.data.corEfetiva : null,
+    ).toBe('indigo');
+    expect(
+      noSolta?.type === 'tarefa' ? noSolta.data.corEfetiva : undefined,
+    ).toBeNull();
+
+    const arestaMetaFilhoA = edges.find(
+      (e) => e.id === 'aresta:obj:meta-cor->obj:filho-a',
+    );
+    const arestaMetaFilhoB = edges.find(
+      (e) => e.id === 'aresta:obj:meta-cor->obj:filho-b',
+    );
+    const arestaTarefaA = edges.find(
+      (e) => e.id === 'aresta:obj:filho-a->tar:t-1',
+    );
+    const arestaBloqueio = edges.find(
+      (e) => e.id === 'dep:obj:filho-a->obj:filho-b',
+    );
+
+    expect(String(arestaMetaFilhoA?.style?.stroke)).toContain(
+      'var(--cat-indigo-icon)',
+    );
+    expect(String(arestaMetaFilhoB?.style?.stroke)).toContain(
+      'var(--cat-coral-icon)',
+    );
+    expect(String(arestaTarefaA?.style?.stroke)).toContain(
+      'var(--cat-indigo-icon)',
+    );
+    expect(arestaBloqueio?.style?.stroke).toBe('var(--priority-icon)');
+  });
 });

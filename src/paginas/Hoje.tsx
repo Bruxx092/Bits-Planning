@@ -15,13 +15,16 @@ import {
 import { Link } from 'react-router-dom';
 import { AvatarObjetivo } from '../componentes/AvatarObjetivo';
 import { Celebracao } from '../componentes/Celebracao';
+import { obterEstiloCorCategoria } from '../componentes/estiloCorCategoria';
 import { formatarFraseContribuicao } from '../componentes/formatadoresHierarquia';
 import { mensagemFalhaReplanejamento } from '../componentes/mensagensReplanejamento';
 import { PainelTarefa } from '../componentes/PainelTarefa';
 import { formatarTextoBloqueadores } from '../componentes/formatadoresDependencias';
 import { SeloBloqueio } from '../componentes/SeloBloqueio';
+import { SeloObjetivo } from '../componentes/SeloObjetivo';
 import { SeloPrioridade } from '../componentes/SeloPrioridade';
 import { SeloUrgencia } from '../componentes/SeloUrgencia';
+import { mapearCoresEfetivasObjetivos } from '../dominio/cores';
 import { formatarDataExibicao, formatarDataLocal } from '../dominio/datas';
 import { obterBloqueadoresTarefa } from '../dominio/dependencias';
 import { contribuicaoDaTarefa } from '../dominio/hierarquia';
@@ -88,6 +91,11 @@ export function Hoje() {
 
   const objetivosPorId = useMemo(
     () => new Map(estado.objetivos.map((objetivo) => [objetivo.id, objetivo])),
+    [estado.objetivos],
+  );
+
+  const coresEfetivasPorObjetivo = useMemo(
+    () => mapearCoresEfetivasObjetivos(estado.objetivos),
     [estado.objetivos],
   );
 
@@ -273,10 +281,21 @@ export function Hoje() {
           </section>
         )}
 
-        {proximaMelhor && (
+        {proximaMelhor && (() => {
+          const corProxima = proximaMelhor.tarefa.objetivoId
+            ? (coresEfetivasPorObjetivo.get(proximaMelhor.tarefa.objetivoId) ??
+              null)
+            : null;
+          const estiloCorProxima = obterEstiloCorCategoria(corProxima);
+          return (
           <section
             aria-labelledby="titulo-proxima-melhor"
-            className="flex flex-col gap-3 rounded-card border-[length:var(--hairline)] border-border bg-surface p-4 sm:p-5"
+            data-cor-categoria={corProxima ?? undefined}
+            className={`flex flex-col gap-3 rounded-card border bg-surface p-4 sm:p-5 ${
+              estiloCorProxima
+                ? `${estiloCorProxima.classeBorder} border-l-[3px] ${estiloCorProxima.classeBordaEsquerda}`
+                : 'border-[length:var(--hairline)] border-border'
+            }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -304,6 +323,7 @@ export function Hoje() {
             <div className="flex items-start gap-3">
               <AvatarObjetivo
                 iconeDataUrl={proximaMelhor.tarefa.iconeDataUrl}
+                corCategoria={corProxima}
                 variantePadrao="tarefa"
                 tamanho="sm"
               />
@@ -311,12 +331,20 @@ export function Hoje() {
                 <p className="break-words text-base font-semibold tracking-[-0.015em] text-text">
                   {proximaMelhor.tarefa.titulo}
                 </p>
-                <p className="mt-0.5 text-xs text-text-2">
-                  Objetivo:{' '}
-                  <span className="font-medium text-text">
-                    {proximaMelhor.item.titulo}
-                  </span>
-                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-text-2">
+                  <span>Objetivo:</span>
+                  {corProxima ? (
+                    <SeloObjetivo
+                      titulo={proximaMelhor.item.titulo}
+                      corCategoria={corProxima}
+                      compacto
+                    />
+                  ) : (
+                    <span className="font-medium text-text">
+                      {proximaMelhor.item.titulo}
+                    </span>
+                  )}
+                </div>
                 <p className="mt-1.5 text-xs text-text-2">
                   Motivo: {proximaMelhor.motivo}
                 </p>
@@ -360,7 +388,8 @@ export function Hoje() {
               outra tarefa abaixo.
             </p>
           </section>
-        )}
+          );
+        })()}
 
         {avisoReplanejamento && (
           <p
@@ -439,6 +468,9 @@ export function Hoje() {
                 const objetivo = tarefa.objetivoId
                   ? (objetivosPorId.get(tarefa.objetivoId) ?? null)
                   : null;
+                const corEfetiva = tarefa.objetivoId
+                  ? (coresEfetivasPorObjetivo.get(tarefa.objetivoId) ?? null)
+                  : null;
                 const fraseContribuicao = formatarFraseContribuicao(
                   contribuicaoDaTarefa(
                     tarefa.id,
@@ -460,6 +492,7 @@ export function Hoje() {
                 return (
                   <li
                     key={tarefa.id}
+                    data-cor-categoria={corEfetiva ?? undefined}
                     className={`flex flex-wrap items-center gap-2 rounded-row border bg-canvas px-2.5 py-2 transition-shadow sm:flex-nowrap ${
                       selecionada
                         ? 'border-focus shadow-[0_0_0_3px_var(--focus-halo)]'
@@ -499,6 +532,7 @@ export function Hoje() {
                     >
                       <AvatarObjetivo
                         iconeDataUrl={tarefa.iconeDataUrl}
+                        corCategoria={corEfetiva}
                         variantePadrao="tarefa"
                         tamanho="xs"
                       />
@@ -506,11 +540,20 @@ export function Hoje() {
                         <span className="truncate text-sm font-medium leading-snug text-text">
                           {tarefa.titulo}
                         </span>
-                        {objetivo && (
-                          <span className="truncate text-xs text-text-2">
-                            {objetivo.titulo}
-                          </span>
-                        )}
+                        {objetivo &&
+                          (corEfetiva ? (
+                            <span className="mt-1 inline-flex max-w-full">
+                              <SeloObjetivo
+                                titulo={objetivo.titulo}
+                                corCategoria={corEfetiva}
+                                compacto
+                              />
+                            </span>
+                          ) : (
+                            <span className="truncate text-xs text-text-2">
+                              {objetivo.titulo}
+                            </span>
+                          ))}
                         {bloqueada && (
                           <span className="mt-0.5 truncate text-xs text-text-2">
                             {textoBloqueio}
@@ -528,7 +571,7 @@ export function Hoje() {
                       bloqueada ||
                       tarefa.dataPlanejada ||
                       tarefa.prioridade !== 'media') && (
-                      <div className="mr-1.5 flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                      <div className="flex basis-full flex-wrap items-center justify-start gap-1.5 pl-12 sm:mr-1.5 sm:basis-auto sm:shrink-0 sm:justify-end sm:pl-0">
                         {tarefa.link && (
                           <a
                             href={tarefa.link}
@@ -604,6 +647,10 @@ export function Hoje() {
               const objetivo = tarefa.objetivoId
                 ? (objetivosPorId.get(tarefa.objetivoId) ?? null)
                 : null;
+              const corEfetiva = tarefa.objetivoId
+                ? (coresEfetivasPorObjetivo.get(tarefa.objetivoId) ?? null)
+                : null;
+              const estiloCor = obterEstiloCorCategoria(corEfetiva);
               const fraseContribuicao = formatarFraseContribuicao(
                 contribuicaoDaTarefa(
                   tarefa.id,
@@ -627,10 +674,15 @@ export function Hoje() {
               return (
                 <li
                   key={tarefa.id}
-                  className={`flex flex-wrap items-center gap-2 rounded-row border-[length:var(--hairline)] bg-surface px-2.5 py-2 transition-shadow sm:flex-nowrap ${
+                  data-cor-categoria={corEfetiva ?? undefined}
+                  className={`flex flex-wrap items-center gap-2 rounded-row border bg-surface px-2.5 py-2 transition-shadow sm:flex-nowrap ${
                     selecionada
-                      ? 'border-focus shadow-[0_0_0_3px_var(--focus-halo)]'
-                      : 'border-border'
+                      ? estiloCor
+                        ? 'border-focus border-l-[3px] border-l-focus shadow-[0_0_0_3px_var(--focus-halo)]'
+                        : 'border-focus shadow-[0_0_0_3px_var(--focus-halo)]'
+                      : estiloCor
+                        ? `border-border border-l-[3px] ${estiloCor.classeBordaEsquerda}`
+                        : 'border-[length:var(--hairline)] border-border'
                   }`}
                 >
                   <button
@@ -681,6 +733,7 @@ export function Hoje() {
                   >
                     <AvatarObjetivo
                       iconeDataUrl={tarefa.iconeDataUrl}
+                      corCategoria={corEfetiva}
                       variantePadrao="tarefa"
                       tamanho="xs"
                     />
@@ -692,11 +745,20 @@ export function Hoje() {
                       >
                         {tarefa.titulo}
                       </span>
-                      {objetivo && (
-                        <span className="truncate text-xs text-text-2">
-                          {objetivo.titulo}
-                        </span>
-                      )}
+                      {objetivo &&
+                        (corEfetiva ? (
+                          <span className="mt-1 inline-flex max-w-full">
+                            <SeloObjetivo
+                              titulo={objetivo.titulo}
+                              corCategoria={corEfetiva}
+                              compacto
+                            />
+                          </span>
+                        ) : (
+                          <span className="truncate text-xs text-text-2">
+                            {objetivo.titulo}
+                          </span>
+                        ))}
                       {bloqueada && (
                         <span className="mt-0.5 truncate text-xs text-text-2">
                           {textoBloqueio}
@@ -714,7 +776,7 @@ export function Hoje() {
                     feita ||
                     bloqueada ||
                     tarefa.prioridade !== 'media') && (
-                    <div className="mr-1.5 flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                    <div className="flex basis-full flex-wrap items-center justify-start gap-1.5 pl-12 sm:mr-1.5 sm:basis-auto sm:shrink-0 sm:justify-end sm:pl-0">
                       {tarefa.link && (
                         <a
                           href={tarefa.link}

@@ -4479,3 +4479,145 @@ describe('Usabilidade mobile e toque no Mapa (#64)', () => {
     }
   });
 });
+
+describe('Cores com significado no Mapa (#72)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.location.hash = '';
+  });
+
+  it('cria meta raiz com cor sugerida, herda em objetivo filho e tarefa, edita cor com persistência e suporta Desfazer', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<App />);
+
+    // 1. Cria Meta raiz — sugestão automática é Índigo
+    await user.click(screen.getByRole('button', { name: /Novo objetivo/i }));
+    const painelNovo = screen.getByRole('complementary', {
+      name: /Novo objetivo/i,
+    });
+    expect(
+      (
+        within(painelNovo).getByRole('radio', {
+          name: /Índigo/i,
+        }) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
+
+    await user.type(
+      within(painelNovo).getByLabelText(/Título do objetivo/i),
+      'Estudos 2027',
+    );
+    await user.click(
+      within(painelNovo).getByLabelText(/Sem tarefas iniciais/i),
+    );
+    await user.click(
+      within(painelNovo).getByRole('button', { name: /Criar objetivo/i }),
+    );
+
+    const cardMeta = screen.getByRole('button', { name: /Estudos 2027/i });
+    expect(cardMeta.getAttribute('data-cor-categoria')).toBe('indigo');
+
+    // 2. Cria Objetivo filho — ao escolher a meta pai, muda para Herdar do pai (Índigo)
+    await user.click(screen.getByRole('button', { name: /Novo objetivo/i }));
+    const painelFilho = screen.getByRole('complementary', {
+      name: /Novo objetivo/i,
+    });
+    await user.selectOptions(
+      within(painelFilho).getByLabelText(/Meta principal/i),
+      JSON.parse(window.localStorage.getItem(ambiente.storageKey) ?? '{}')
+        .objetivos[0].id,
+    );
+    expect(
+      (
+        within(painelFilho).getByRole('radio', {
+          name: /Herdar do pai/i,
+        }) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
+
+    await user.type(
+      within(painelFilho).getByLabelText(/Título do objetivo/i),
+      'Módulo React',
+    );
+    const campoQtd = within(painelFilho).getByLabelText(
+      /Quantidade de tarefas/i,
+    );
+    await user.clear(campoQtd);
+    await user.type(campoQtd, '1');
+    await user.click(
+      within(painelFilho).getByRole('button', { name: /Criar objetivo/i }),
+    );
+
+    const cardFilho = screen.getByRole('button', { name: /Módulo React/i });
+    const cardTarefa = screen.getByRole('button', { name: /Tarefa 1/i });
+    expect(cardFilho.getAttribute('data-cor-categoria')).toBe('indigo');
+    expect(cardTarefa.getAttribute('data-cor-categoria')).toBe('indigo');
+
+    // 3. Troca a cor da Meta raiz para Esmeralda no PainelObjetivo -> toda a subárvore atualiza
+    fireEvent.click(cardMeta);
+    const painelEditar = screen.getByRole('complementary', {
+      name: /Detalhes do objetivo/i,
+    });
+    await user.click(
+      within(painelEditar).getByRole('radio', { name: /Esmeralda/i }),
+    );
+    await user.click(
+      within(painelEditar).getByRole('button', { name: /Salvar alterações/i }),
+    );
+
+    expect(
+      screen
+        .getByRole('button', { name: /Estudos 2027/i })
+        .getAttribute('data-cor-categoria'),
+    ).toBe('esmeralda');
+    expect(
+      screen
+        .getByRole('button', { name: /Módulo React/i })
+        .getAttribute('data-cor-categoria'),
+    ).toBe('esmeralda');
+    expect(
+      screen
+        .getByRole('button', { name: /Tarefa 1/i })
+        .getAttribute('data-cor-categoria'),
+    ).toBe('esmeralda');
+
+    // 4. Desfazer restaura a cor anterior (Índigo) na subárvore e Refazer reaplica (Esmeralda)
+    await user.click(screen.getByRole('button', { name: /^Desfazer/i }));
+    expect(
+      screen
+        .getByRole('button', { name: /Estudos 2027/i })
+        .getAttribute('data-cor-categoria'),
+    ).toBe('indigo');
+    expect(
+      screen
+        .getByRole('button', { name: /Tarefa 1/i })
+        .getAttribute('data-cor-categoria'),
+    ).toBe('indigo');
+
+    await user.click(screen.getByRole('button', { name: /^Refazer/i }));
+    expect(
+      screen
+        .getByRole('button', { name: /Estudos 2027/i })
+        .getAttribute('data-cor-categoria'),
+    ).toBe('esmeralda');
+
+    // 5. Persiste ao recarregar
+    unmount();
+    render(<App />);
+    expect(
+      screen
+        .getByRole('button', { name: /Estudos 2027/i })
+        .getAttribute('data-cor-categoria'),
+    ).toBe('esmeralda');
+    expect(
+      screen
+        .getByRole('button', { name: /Módulo React/i })
+        .getAttribute('data-cor-categoria'),
+    ).toBe('esmeralda');
+    expect(
+      screen
+        .getByRole('button', { name: /Tarefa 1/i })
+        .getAttribute('data-cor-categoria'),
+    ).toBe('esmeralda');
+  });
+});

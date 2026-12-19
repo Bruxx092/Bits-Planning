@@ -15,6 +15,7 @@ import {
   type NoTarefaFlow,
 } from './adaptadorMapa';
 import { AvatarObjetivo } from './AvatarObjetivo';
+import { obterEstiloCorCategoria } from './estiloCorCategoria';
 import { formatarTextoBloqueadores } from './formatadoresDependencias';
 import { SeloBloqueio } from './SeloBloqueio';
 import { SeloPrioridade } from './SeloPrioridade';
@@ -22,6 +23,7 @@ import { SeloPrioridade } from './SeloPrioridade';
 export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
   const {
     tarefa,
+    corEfetiva,
     atrasada,
     bloqueadores,
     selecionada,
@@ -35,6 +37,7 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
   const feita = tarefa.status === 'feita';
   const bloqueada = !feita && bloqueadores.length > 0;
   const ativo = selecionada || selected;
+  const estiloCor = obterEstiloCorCategoria(corEfetiva);
   const saindo = transicaoRecolhimento?.tipo === 'saindo';
   const mostrarBotaoAdicionar =
     !saindo &&
@@ -134,7 +137,10 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
         }}
         data-atrasada={atrasada ? 'true' : undefined}
         data-bloqueada={bloqueada ? 'true' : undefined}
-        className={`block min-h-[44px] w-[196px] cursor-pointer rounded-row border bg-surface px-3.5 py-2.5 text-left transition-shadow focus-visible:border-focus focus-visible:shadow-[0_0_0_3px_var(--focus-halo)] focus-visible:outline-none ${
+        data-cor-categoria={corEfetiva ?? undefined}
+        className={`relative block min-h-[44px] w-[196px] cursor-pointer rounded-row border bg-surface py-2.5 pr-3.5 text-left transition-shadow focus-visible:border-focus focus-visible:shadow-[0_0_0_3px_var(--focus-halo)] focus-visible:outline-none ${
+          estiloCor ? 'pl-4' : 'pl-3.5'
+        } ${
           ativo
             ? 'border-focus shadow-[0_0_0_3px_var(--focus-halo)]'
             : atrasada
@@ -142,11 +148,18 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
               : 'border-border hover:border-text-3'
         }`}
       >
+        {estiloCor && (
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-y-2 left-1.5 w-[3px] rounded-pill ${estiloCor.classeFaixa} ${feita ? 'opacity-45' : ''}`}
+          />
+        )}
         <div
           className={`flex items-center gap-2 ${tarefa.link ? 'pr-9' : ''}`}
         >
           <AvatarObjetivo
             iconeDataUrl={tarefa.iconeDataUrl}
+            corCategoria={corEfetiva}
             variantePadrao="tarefa"
             tamanho="xs"
           />
