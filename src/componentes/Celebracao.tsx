@@ -331,7 +331,7 @@ function AvisoMarcoItem({
       role="status"
       aria-live="polite"
       data-animacao={modoAnimacao}
-      className={`pointer-events-auto relative flex max-w-full items-center gap-2.5 overflow-hidden rounded-card border border-done-border bg-surface px-3.5 py-2.5 shadow-md ${
+      className={`pointer-events-auto relative flex max-w-full shrink-0 items-center gap-2.5 overflow-hidden rounded-card border border-done-border bg-surface px-3.5 py-2.5 shadow-md ${
         animacaoAtiva ? 'animacao-entrada-aviso' : ''
       }`}
     >
@@ -365,6 +365,7 @@ export interface CelebracaoProps {
   readonly preferenciaAnimacoes: PreferenciaAnimacoes;
   readonly painelLateralAberto?: boolean;
   readonly reservarRodapeMobile?: boolean;
+  readonly ocultoPorMenuMobile?: boolean;
   readonly aoDispensarTarefa: () => void;
   readonly aoDispensarMarco: (id?: string) => void;
   readonly aoDispensarCelebracao: (conquistaId?: string) => void;
@@ -379,6 +380,7 @@ export function Celebracao({
   preferenciaAnimacoes,
   painelLateralAberto = false,
   reservarRodapeMobile = false,
+  ocultoPorMenuMobile = false,
   aoDispensarTarefa,
   aoDispensarMarco,
   aoDispensarCelebracao,
@@ -429,17 +431,24 @@ export function Celebracao({
         temCartaoCelebracao ? 'right-2.5' : 'right-[64px]'
       } sm:absolute sm:top-auto sm:right-auto sm:bottom-4 sm:left-4 sm:z-30 sm:gap-2.5`
     : reservarRodapeMobile
-      ? 'absolute right-3 bottom-[72px] left-3 z-30 gap-2.5 md:right-auto md:bottom-4 md:left-4'
+      ? 'absolute inset-x-3 top-[64px] bottom-[calc(76px+var(--safe-bottom))] z-30 justify-end gap-2.5 md:inset-x-auto md:top-auto md:bottom-4 md:left-4'
       : 'absolute right-4 bottom-4 left-4 z-30 gap-2.5 sm:right-auto sm:bottom-4 sm:left-4';
+
+  const classeListaCelebracoes =
+    reservarRodapeMobile && !painelLateralAberto
+      ? 'flex min-h-0 w-full shrink flex-col gap-3 overflow-y-auto p-1.5 md:max-h-[75vh] md:p-3.5'
+      : 'flex max-h-[calc(100vh-190px)] w-full flex-col gap-3 overflow-y-auto p-1.5 sm:max-h-[75vh] sm:p-3.5';
 
   return (
     <div
       aria-label="Feedback de progresso"
       data-posicao-mobile={posicaoMobile}
-      className={`pointer-events-none flex flex-col items-start sm:max-w-sm ${classePosicao}`}
+      className={`pointer-events-none ${
+        ocultoPorMenuMobile ? 'hidden md:flex' : 'flex'
+      } flex-col items-start sm:max-w-sm ${classePosicao}`}
     >
       {celebracoes.length > 0 && (
-        <div className="flex max-h-[calc(100vh-190px)] w-full flex-col gap-3 overflow-y-auto p-1.5 sm:max-h-[75vh] sm:p-3.5">
+        <div className={classeListaCelebracoes}>
           {celebracoes.map((item) => (
             <CartaoCelebracao
               key={item.conquistaId}
@@ -467,7 +476,7 @@ export function Celebracao({
           role="status"
           aria-live="polite"
           data-animacao={modoAnimacao}
-          className={`pointer-events-auto max-w-full overflow-hidden rounded-card border border-done-border bg-surface shadow-md ${
+          className={`pointer-events-auto max-w-full shrink-0 overflow-hidden rounded-card border border-done-border bg-surface shadow-md ${
             animacaoAtiva ? 'animacao-entrada-aviso' : ''
           }`}
         >

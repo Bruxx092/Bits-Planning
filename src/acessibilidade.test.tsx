@@ -455,12 +455,16 @@ describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
     try {
       render(<App />);
 
-      // FAB (+) acessível com alvo >= 44px
-      const fab = screen.getByRole('button', { name: /Adicionar ao Mapa/i });
-      expect(
-        fab.classList.contains('h-[52px]') &&
-          fab.classList.contains('w-[52px]'),
-      ).toBe(true);
+      // Dock inferior unificado (#70) com alvos >= 44px em todos os botões (incluindo +)
+      const dock = screen.getByRole('toolbar', { name: /Ações do Mapa/i });
+      expect(dock.getAttribute('data-posicao')).toBe('inferior');
+      const botaoAdicionar = within(dock).getByRole('button', {
+        name: /Adicionar ao Mapa/i,
+      });
+      expect(temAlvoMinimo44px(botaoAdicionar, true)).toBe(true);
+      for (const botao of within(dock).getAllByRole('button')) {
+        expect(temAlvoMinimo44px(botao)).toBe(true);
+      }
 
       // Entra no modo exemplo pelo atalho do estado vazio -> dicas iniciam recolhidas no mobile
       const main = screen.getByRole('main');

@@ -243,7 +243,7 @@ describe('Celebracao (T31)', () => {
     }
   });
 
-  it('posiciona o feedback fora da área do painel no mobile quando um painel lateral está aberto e reserva rodapé sobre o FAB quando sem painel (#64)', () => {
+  it('posiciona o feedback fora da área do painel no mobile quando um painel lateral está aberto, reserva topo/rodapé no Mapa e respeita ocultoPorMenuMobile (#64, #70)', () => {
     const { rerender } = render(
       <Celebracao
         feedback={{
@@ -284,6 +284,16 @@ describe('Celebracao (T31)', () => {
             feitasHoje: 1,
             totalHoje: 3,
           },
+          celebracoes: [
+            {
+              conquistaId: 'c-mobile',
+              objetivoId: 'obj-1',
+              tituloObjetivo: 'Arquitetura',
+              ehMeta: false,
+              recompensa: null,
+              resumo: { tarefas: 4, dias: 2, ritmoMedio: 2 },
+            },
+          ],
         }}
         preferenciaAnimacoes="normal"
         reservarRodapeMobile
@@ -298,7 +308,38 @@ describe('Celebracao (T31)', () => {
     expect(containerMapa.getAttribute('data-posicao-mobile')).toBe(
       'acima-rodape',
     );
-    expect(containerMapa.className).toContain('bottom-[72px]');
+    expect(containerMapa.className).toContain('top-[64px]');
+    expect(containerMapa.className).toContain(
+      'bottom-[calc(76px+var(--safe-bottom))]',
+    );
+    expect(containerMapa.className).toContain('justify-end');
+    expect(containerMapa.className).toContain('md:top-auto');
     expect(containerMapa.className).toContain('md:bottom-4');
+
+    // Quando o menu (+) do dock está aberto no mobile, Celebracao oculta no mobile sem desmontar o estado
+    rerender(
+      <Celebracao
+        feedback={{
+          ...FEEDBACK_VAZIO,
+          avisoTarefa: {
+            id: 'ev-rodape',
+            quantidadeConcluida: 1,
+            feitasHoje: 1,
+            totalHoje: 3,
+          },
+        }}
+        preferenciaAnimacoes="normal"
+        reservarRodapeMobile
+        ocultoPorMenuMobile
+        aoDispensarTarefa={vi.fn()}
+        aoDispensarMarco={vi.fn()}
+        aoDispensarCelebracao={vi.fn()}
+        aoSalvarReflexao={vi.fn()}
+      />,
+    );
+
+    const containerOculto = screen.getByLabelText(/Feedback de progresso/i);
+    expect(containerOculto.className).toContain('hidden');
+    expect(containerOculto.className).toContain('md:flex');
   });
 });

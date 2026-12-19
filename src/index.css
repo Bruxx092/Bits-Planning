@@ -90,6 +90,7 @@
 
   /* Geometria e conclusão */
   --hairline: 1px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
   --celebration-glow: linear-gradient(135deg, #dad7f6, #cfd3f1, #f5e7f8);
 }
 
