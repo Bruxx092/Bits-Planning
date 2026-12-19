@@ -4098,7 +4098,7 @@ describe('Usabilidade mobile e toque no Mapa (#64)', () => {
     window.location.hash = '#/';
   });
 
-  it('compacta a toolbar do Mapa em 1 linha no mobile (< md), oferece FAB (+) com opções explicadas de objetivo e tarefa e usa controles horizontais', async () => {
+  it('ancora o dock unificado (+, Organizar, Selecionar e Resumo) no rodapé no mobile (< md), oferece menu (+) acessível e posiciona o zoom horizontal no canto superior direito (#64, #70)', async () => {
     const user = userEvent.setup();
     const restaurarMedia = simularMatchMedia([
       '(max-width: 767px)',
@@ -4151,9 +4151,14 @@ describe('Usabilidade mobile e toque no Mapa (#64)', () => {
       render(<App />);
 
       const toolbar = screen.getByRole('toolbar', { name: /Ações do Mapa/i });
-      // No mobile, a barra superior traz apenas Organizar, Selecionar e Resumo em 1 linha
+      // No mobile, o dock inferior unificado reúne +, Organizar, Selecionar e Resumo
+      expect(toolbar.getAttribute('data-posicao')).toBe('inferior');
+      expect(toolbar.parentElement?.className).toContain('bottom-[');
+      expect(toolbar.parentElement?.className).toContain('--safe-bottom');
+      expect(toolbar.parentElement?.className).not.toMatch(/(?:^|\s)top-2(?:\s|$)/);
+
       const botoesBarra = within(toolbar).getAllByRole('button');
-      expect(botoesBarra).toHaveLength(3);
+      expect(botoesBarra).toHaveLength(4);
       for (const botao of botoesBarra) {
         expect(
           botao.classList.contains('min-h-[44px]') ||
@@ -4161,6 +4166,9 @@ describe('Usabilidade mobile e toque no Mapa (#64)', () => {
         ).toBe(true);
       }
 
+      const botaoAdicionar = within(toolbar).getByRole('button', {
+        name: /Adicionar ao Mapa/i,
+      });
       expect(
         within(toolbar).getByRole('button', { name: /Organizar tarefas/i }),
       ).toBeTruthy();
@@ -4171,30 +4179,29 @@ describe('Usabilidade mobile e toque no Mapa (#64)', () => {
         within(toolbar).getByRole('button', { name: /Resumo/i }),
       ).toBeTruthy();
 
-      // Controles de zoom ficam horizontais no mobile para economizar altura
+      // Controles de zoom ficam no canto superior direito em orientação horizontal no mobile
       const controlesZoom = screen.getByLabelText(
         /Controles de visualização do Mapa/i,
       );
+      expect(controlesZoom.classList.contains('top')).toBe(true);
+      expect(controlesZoom.classList.contains('right')).toBe(true);
       expect(controlesZoom.classList.contains('horizontal')).toBe(true);
 
-      // FAB (+) no canto inferior esquerdo oferece Novo objetivo e Nova tarefa com explicação clara
-      const botaoFab = screen.getByRole('button', {
-        name: /Adicionar ao Mapa/i,
-      });
-      expect(botaoFab.getAttribute('aria-expanded')).toBe('false');
+      // Botão (+) no dock inferior oferece Novo objetivo e Nova tarefa com explicação clara
+      expect(botaoAdicionar.getAttribute('aria-expanded')).toBe('false');
       expect(
-        botaoFab.classList.contains('h-[52px]') &&
-          botaoFab.classList.contains('w-[52px]') &&
-          botaoFab.classList.contains('rounded-pill'),
+        botaoAdicionar.classList.contains('h-11') &&
+          botaoAdicionar.classList.contains('w-11') &&
+          botaoAdicionar.classList.contains('rounded-pill'),
       ).toBe(true);
-      expect(botaoFab.getAttribute('aria-controls')).toBeNull();
+      expect(botaoAdicionar.getAttribute('aria-controls')).toBeNull();
       expect(
         screen.queryByRole('menu', { name: /Adicionar ao Mapa/i }),
       ).toBeNull();
 
-      await user.click(botaoFab);
-      expect(botaoFab.getAttribute('aria-expanded')).toBe('true');
-      expect(botaoFab.getAttribute('aria-controls')).toBe(
+      await user.click(botaoAdicionar);
+      expect(botaoAdicionar.getAttribute('aria-expanded')).toBe('true');
+      expect(botaoAdicionar.getAttribute('aria-controls')).toBe(
         'menu-adicionar-mapa-mobile',
       );
       const menuAdicionar = screen.getByRole('menu', {
@@ -4217,15 +4224,15 @@ describe('Usabilidade mobile e toque no Mapa (#64)', () => {
       await user.keyboard('{ArrowUp}');
       expect(document.activeElement).toBe(itensAdicionar[0]);
 
-      // Escape fecha o menu do FAB e devolve foco ao (+)
+      // Escape fecha o menu e devolve foco ao (+) no dock
       await user.keyboard('{Escape}');
       expect(
         screen.queryByRole('menu', { name: /Adicionar ao Mapa/i }),
       ).toBeNull();
-      expect(document.activeElement).toBe(botaoFab);
+      expect(document.activeElement).toBe(botaoAdicionar);
 
-      // Escolher Novo objetivo pelo FAB abre FormularioObjetivo
-      await user.click(botaoFab);
+      // Escolher Novo objetivo pelo dock abre FormularioObjetivo e oculta o dock; Escape devolve foco ao (+)
+      await user.click(botaoAdicionar);
       await user.click(
         within(screen.getByRole('menu', { name: /Adicionar ao Mapa/i })).getByRole(
           'menuitem',
@@ -4235,9 +4242,28 @@ describe('Usabilidade mobile e toque no Mapa (#64)', () => {
       expect(
         screen.getByRole('complementary', { name: /Novo objetivo/i }),
       ).toBeTruthy();
+      expect(
+        screen.queryByRole('toolbar', { name: /Ações do Mapa/i }),
+      ).toBeNull();
       await user.keyboard('{Escape}');
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: /Adicionar ao Mapa/i }),
+      );
 
-      // Escolher Nova tarefa pelo FAB cria tarefa livre e abre PainelTarefa
+      // Abrir Resumo pelo dock oculta o dock sem sobreposição; fechar devolve foco ao botão Resumo
+      await user.click(screen.getByRole('button', { name: /Resumo/i }));
+      expect(
+        screen.getByRole('complementary', { name: /Resumo de prioridade/i }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('toolbar', { name: /Ações do Mapa/i }),
+      ).toBeNull();
+      await user.keyboard('{Escape}');
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: /Resumo/i }),
+      );
+
+      // Escolher Nova tarefa pelo dock cria tarefa livre, abre PainelTarefa e Escape devolve foco ao (+)
       await user.click(
         screen.getByRole('button', { name: /Adicionar ao Mapa/i }),
       );
@@ -4250,6 +4276,54 @@ describe('Usabilidade mobile e toque no Mapa (#64)', () => {
       expect(
         screen.getByRole('complementary', { name: /Detalhes da tarefa/i }),
       ).toBeTruthy();
+      expect(
+        screen.queryByRole('toolbar', { name: /Ações do Mapa/i }),
+      ).toBeNull();
+      await user.keyboard('{Escape}');
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: /Adicionar ao Mapa/i }),
+      );
+
+      // Ordem lógica no DOM (toolbar antes do menu com flex-col-reverse) e Tab saindo do menu fecha o menu
+      const botaoMais = screen.getByRole('button', {
+        name: /Adicionar ao Mapa/i,
+      });
+      await user.click(botaoMais);
+      const toolbarAtual = screen.getByRole('toolbar', {
+        name: /Ações do Mapa/i,
+      });
+      const menuAberto = screen.getByRole('menu', {
+        name: /Adicionar ao Mapa/i,
+      });
+      expect(
+        Boolean(
+          toolbarAtual.compareDocumentPosition(menuAberto) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ),
+      ).toBe(true);
+      expect(toolbarAtual.parentElement?.className).toContain('z-40');
+
+      // Tab saindo do último item fecha o menu; Shift+Tab a partir do primeiro também fecha ao voltar para a toolbar
+      await user.keyboard('{ArrowDown}');
+      expect(document.activeElement).toBe(
+        within(menuAberto).getByRole('menuitem', { name: /Nova tarefa/i }),
+      );
+      await user.tab();
+      expect(
+        screen.queryByRole('menu', { name: /Adicionar ao Mapa/i }),
+      ).toBeNull();
+
+      await user.click(botaoMais);
+      expect(
+        screen.getByRole('menu', { name: /Adicionar ao Mapa/i }),
+      ).toBeTruthy();
+      await user.tab({ shift: true });
+      expect(
+        screen.queryByRole('menu', { name: /Adicionar ao Mapa/i }),
+      ).toBeNull();
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: /Resumo/i }),
+      );
     } finally {
       restaurarMedia();
     }
@@ -4393,10 +4467,13 @@ describe('Usabilidade mobile e toque no Mapa (#64)', () => {
 
       render(<App />);
 
-      // Ativa Selecionar vários direto pela barra mobile -> NÃO abre PainelSelecaoLote ainda e oculta o FAB (+)
+      // Ativa Selecionar vários direto pelo dock mobile -> NÃO abre PainelSelecaoLote ainda e substitui o dock inteiro pela barra de seleção
       await user.click(
         screen.getByRole('button', { name: /Selecionar vários/i }),
       );
+      expect(
+        screen.queryByRole('toolbar', { name: /Ações do Mapa/i }),
+      ).toBeNull();
       expect(
         screen.queryByRole('button', { name: /Adicionar ao Mapa/i }),
       ).toBeNull();
@@ -4408,6 +4485,14 @@ describe('Usabilidade mobile e toque no Mapa (#64)', () => {
       const barraSelecao = screen.getByRole('region', {
         name: /Seleção múltipla/i,
       });
+      expect(barraSelecao.className).toContain('--safe-bottom');
+      // Controles de zoom no topo direito permanecem sem deslocamento inferior extra
+      const controlesZoomSelecao = screen.getByLabelText(
+        /Controles de visualização do Mapa/i,
+      );
+      expect(controlesZoomSelecao.classList.contains('top')).toBe(true);
+      expect(controlesZoomSelecao.classList.contains('right')).toBe(true);
+      expect(controlesZoomSelecao.className).not.toContain('!bottom-[68px]');
       expect(barraSelecao.textContent).toMatch(/0 selecionados/i);
       const botaoAcoes = within(barraSelecao).getByRole('button', {
         name: /^Ações$/i,
@@ -4466,16 +4551,286 @@ describe('Usabilidade mobile e toque no Mapa (#64)', () => {
         within(barraPosPainel).getByRole('button', { name: /^Ações$/i }),
       );
 
-      // Escape na barra encerra a seleção múltipla e devolve foco ao botão Selecionar vários
+      // Escape na barra encerra a seleção múltipla, restaura o dock e devolve foco ao botão Selecionar vários
       await user.keyboard('{Escape}');
       expect(
         screen.queryByRole('region', { name: /Seleção múltipla/i }),
       ).toBeNull();
+      expect(
+        screen.getByRole('toolbar', { name: /Ações do Mapa/i }),
+      ).toBeTruthy();
       expect(document.activeElement).toBe(
         screen.getByRole('button', { name: /Selecionar vários/i }),
       );
     } finally {
       restaurarMedia();
+    }
+  });
+
+  it('mantém no desktop (>= md) a toolbar no topo com 5 ações e controles de zoom verticais no canto inferior direito (#70)', () => {
+    const restaurarMedia = simularMatchMedia([]);
+    try {
+      render(<App />);
+
+      const toolbar = screen.getByRole('toolbar', { name: /Ações do Mapa/i });
+      expect(toolbar.getAttribute('data-posicao')).toBe('superior');
+      expect(toolbar.parentElement?.className).toContain('top-2');
+      expect(within(toolbar).getAllByRole('button')).toHaveLength(5);
+      expect(
+        screen.queryByRole('button', { name: /Adicionar ao Mapa/i }),
+      ).toBeNull();
+
+      const controlesZoom = screen.getByLabelText(
+        /Controles de visualização do Mapa/i,
+      );
+      expect(controlesZoom.classList.contains('bottom')).toBe(true);
+      expect(controlesZoom.classList.contains('right')).toBe(true);
+      expect(controlesZoom.classList.contains('vertical')).toBe(true);
+    } finally {
+      restaurarMedia();
+    }
+  });
+
+  it('no mobile, convive sem sobreposição com estado vazio, sobrecarga, AvisoHistorico e fechamento do PainelSelecaoLote em tablet estreito (#70)', async () => {
+    const user = userEvent.setup();
+    // 1) Estado vazio em mobile estreito (< sm)
+    const restaurarMobileSm = simularMatchMedia([
+      '(max-width: 767px)',
+      '(max-width: 639px)',
+      '(pointer: coarse)',
+    ]);
+
+    try {
+      const { unmount } = render(<App />);
+
+      const cartaoVazio = screen
+        .getByText(/Nenhum objetivo ainda\. Crie o primeiro no Mapa\./i)
+        .closest('section');
+      expect(cartaoVazio?.parentElement?.className).toContain('top-[64px]');
+      expect(cartaoVazio?.parentElement?.className).toContain('--safe-bottom');
+
+      const toolbarVazio = screen.getByRole('toolbar', {
+        name: /Ações do Mapa/i,
+      });
+      expect(toolbarVazio.getAttribute('data-posicao')).toBe('inferior');
+      expect(
+        within(toolbarVazio).getByRole('button', { name: /Organizar tarefas/i }),
+      ).toHaveProperty('disabled', true);
+      expect(
+        within(toolbarVazio).getByRole('button', { name: /Selecionar vários/i }),
+      ).toHaveProperty('disabled', true);
+      expect(
+        within(toolbarVazio).getByRole('button', { name: /Adicionar ao Mapa/i }),
+      ).toHaveProperty('disabled', false);
+
+      // Cria tarefa solta via menu (+), abre menu novamente e aciona Desfazer -> menu fecha e AvisoHistorico respeita safe-area
+      await user.click(
+        within(toolbarVazio).getByRole('button', { name: /Adicionar ao Mapa/i }),
+      );
+      await user.click(
+        within(screen.getByRole('menu', { name: /Adicionar ao Mapa/i })).getByRole(
+          'menuitem',
+          { name: /Nova tarefa/i },
+        ),
+      );
+      await user.keyboard('{Escape}');
+
+      await user.click(
+        screen.getByRole('button', { name: /Adicionar ao Mapa/i }),
+      );
+      expect(
+        screen.getByRole('menu', { name: /Adicionar ao Mapa/i }),
+      ).toBeTruthy();
+
+      await user.click(screen.getByRole('button', { name: /^Desfazer$/i }));
+      expect(
+        screen.queryByRole('menu', { name: /Adicionar ao Mapa/i }),
+      ).toBeNull();
+      const botaoDispensarHistorico = screen.getByRole('button', {
+        name: /Dispensar aviso de histórico/i,
+      });
+      const containerAvisoHistorico =
+        botaoDispensarHistorico.parentElement?.parentElement;
+      expect(containerAvisoHistorico?.className).toContain(
+        'bottom-[calc(76px+var(--safe-bottom))]',
+      );
+
+      // Abrir menu (+) enquanto AvisoHistorico está visível dispensa o aviso para evitar sobreposição
+      await user.click(
+        screen.getByRole('button', { name: /Adicionar ao Mapa/i }),
+      );
+      expect(
+        screen.getByRole('menu', { name: /Adicionar ao Mapa/i }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: /Dispensar aviso de histórico/i }),
+      ).toBeNull();
+
+      // Clicar em botão desabilitado do dock também fecha o menu (+)
+      fireEvent.pointerDown(
+        screen.getByRole('button', { name: /Organizar tarefas/i }),
+      );
+      expect(
+        screen.queryByRole('menu', { name: /Adicionar ao Mapa/i }),
+      ).toBeNull();
+
+      // Abrir menu (+) enquanto Celebracao está ativa oculta a celebração no mobile sem perder seu estado
+      await user.click(
+        screen.getByRole('button', { name: /Adicionar ao Mapa/i }),
+      );
+      await user.click(
+        within(screen.getByRole('menu', { name: /Adicionar ao Mapa/i })).getByRole(
+          'menuitem',
+          { name: /Nova tarefa/i },
+        ),
+      );
+      const painelNovaTarefa = screen.getByRole('complementary', {
+        name: /Detalhes da tarefa/i,
+      });
+      await user.click(
+        within(painelNovaTarefa).getByRole('button', {
+          name: /Concluir tarefa/i,
+        }),
+      );
+      await user.keyboard('{Escape}');
+
+      const feedbackAntesMenu = screen.getByLabelText(/Feedback de progresso/i);
+      expect(feedbackAntesMenu.className).not.toContain('hidden');
+      await user.click(
+        screen.getByRole('button', { name: /Adicionar ao Mapa/i }),
+      );
+      expect(
+        screen.getByLabelText(/Feedback de progresso/i).className,
+      ).toContain('hidden');
+      await user.keyboard('{Escape}');
+      expect(
+        screen.getByLabelText(/Feedback de progresso/i).className,
+      ).not.toContain('hidden');
+
+      unmount();
+    } finally {
+      restaurarMobileSm();
+    }
+
+    // 2) Tablet estreito (640px–767px: ehMobileMd && !ehMobileSm), sobrecarga no Resumo e aviso de erro abaixo do zoom
+    const restaurarTabletEstreito = simularMatchMedia(['(max-width: 767px)']);
+    try {
+      const hoje = dataDaquiADias(0);
+      window.localStorage.setItem(
+        ambiente.storageKey,
+        JSON.stringify({
+          versao: 1,
+          objetivos: [
+            {
+              id: 'obj-sob',
+              titulo: 'Objetivo Sobrecarga',
+              paiId: null,
+              bloqueadoPorIds: [],
+              prioridade: 'alta',
+              nomeUnidade: 'Tarefa',
+              primeiraUnidade: 1,
+              ultimaUnidade: 2,
+              tarefasPorUnidade: 1,
+              prazo: hoje,
+              diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+              status: 'ativo',
+              criadoEm: '2026-12-01T10:00:00.000Z',
+            },
+          ],
+          tarefas: [
+            {
+              id: 'tar-sob-1',
+              objetivoId: 'obj-sob',
+              bloqueadaPorIds: [],
+              unidade: 1,
+              parte: 1,
+              titulo: 'Sobrecarga 1',
+              dataPlanejada: hoje,
+              prioridade: 'alta',
+              status: 'pendente',
+              concluidaEm: null,
+            },
+            {
+              id: 'tar-sob-2',
+              objetivoId: 'obj-sob',
+              bloqueadaPorIds: [],
+              unidade: 2,
+              parte: 1,
+              titulo: 'Sobrecarga 2',
+              dataPlanejada: hoje,
+              prioridade: 'alta',
+              status: 'pendente',
+              concluidaEm: null,
+            },
+            {
+              id: 'tar-concluida-solta',
+              objetivoId: null,
+              bloqueadaPorIds: [],
+              unidade: null,
+              parte: 1,
+              titulo: 'Concluída Solta',
+              dataPlanejada: hoje,
+              prioridade: 'media',
+              status: 'feita',
+              concluidaEm: '2026-12-18T10:00:00.000Z',
+            },
+          ],
+          mapa: { posicoes: {} },
+          configuracoes: { limiteDiarioTarefas: 1, animacoes: 'reduzida' },
+        }),
+      );
+
+      render(<App />);
+
+      const toolbar = screen.getByRole('toolbar', { name: /Ações do Mapa/i });
+      expect(
+        within(toolbar).getByLabelText(/Com sobrecarga hoje/i),
+      ).toBeTruthy();
+
+      // Erro de conexão no mobile aparece em top-[64px], abaixo dos controles de zoom no canto superior direito
+      fireEvent.click(
+        screen.getByLabelText(/Conectar tarefa Concluída Solta a um objetivo/i),
+      );
+      fireEvent.click(
+        screen.getByLabelText(
+          /Conectar filhos ou tarefas ao objetivo Objetivo Sobrecarga/i,
+        ),
+      );
+      const alertaConexao = screen.getByRole('alert');
+      expect(alertaConexao.parentElement?.className).toContain('top-[64px]');
+
+      await user.click(
+        within(toolbar).getByRole('button', { name: /Selecionar vários/i }),
+      );
+      expect(
+        screen.getByRole('complementary', { name: /Seleção em lote/i }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('toolbar', { name: /Ações do Mapa/i }),
+      ).toBeNull();
+
+      await user.keyboard('{Escape}');
+      expect(
+        screen.queryByRole('complementary', { name: /Seleção em lote/i }),
+      ).toBeNull();
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: /Selecionar vários/i }),
+      );
+
+      // Abrir Como usar no tablet estreito (640-767px) oculta o dock para evitar cobertura parcial
+      await user.click(screen.getByRole('button', { name: /Como usar/i }));
+      expect(
+        screen.getByRole('complementary', { name: /Como usar/i }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('toolbar', { name: /Ações do Mapa/i }),
+      ).toBeNull();
+      await user.keyboard('{Escape}');
+      expect(
+        screen.getByRole('toolbar', { name: /Ações do Mapa/i }),
+      ).toBeTruthy();
+    } finally {
+      restaurarTabletEstreito();
     }
   });
 });
