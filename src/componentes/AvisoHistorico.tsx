@@ -46,7 +46,7 @@ export function AvisoHistorico({
   const Icone = aviso.tipo === 'refazer' ? Redo2 : Undo2;
 
   return (
-    <div className="pointer-events-none absolute right-3 bottom-[72px] left-3 z-30 flex flex-col items-start md:right-auto md:bottom-4 md:left-4 md:max-w-sm">
+    <div className="pointer-events-none absolute right-3 bottom-[calc(76px+var(--safe-bottom))] left-3 z-30 flex flex-col items-start md:right-auto md:bottom-4 md:left-4 md:max-w-sm">
       <div
         key={aviso.id}
         data-animacao={modoAnimacao}

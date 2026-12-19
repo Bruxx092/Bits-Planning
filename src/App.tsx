@@ -131,7 +131,15 @@ function ConteudoApp() {
       <AvisoArmazenamento />
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         <Routes key={versaoSessao}>
-          <Route path="/" element={<Mapa aoAbrirComoUsar={abrirComoUsar} />} />
+          <Route
+            path="/"
+            element={
+              <Mapa
+                aoAbrirComoUsar={abrirComoUsar}
+                painelExternoAberto={comoUsarAberto}
+              />
+            }
+          />
           <Route path="/semana" element={<Semana />} />
           <Route path="/hoje" element={<Hoje />} />
           <Route path="/ajustes" element={<Ajustes />} />

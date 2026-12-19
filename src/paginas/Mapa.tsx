@@ -116,9 +116,10 @@ function ehEventoDeToque(evento: unknown): boolean {
 
 interface MapaProps {
   readonly aoAbrirComoUsar?: () => void;
+  readonly painelExternoAberto?: boolean;
 }
 
-function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
+function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps) {
   const {
     estado,
     revisaoHistorico,
@@ -163,6 +164,7 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
     dispensarAvisoTarefa,
     dispensarMarco,
     dispensarCelebracao,
+    dispensarAvisoHistorico,
   } = useAppEstado();
   const prefereMovimentoReduzido = usePrefereMovimentoReduzido();
   const ehMobileMd = useMediaQuery(CONSULTA_MOBILE_MD, false);
@@ -269,14 +271,34 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
   const [transicoesRecolhimento, setTransicoesRecolhimento] = useState<
     ReadonlyMap<string, TransicaoRecolhimentoNo>
   >(() => new Map());
-  const [menuAdicionarAberto, setMenuAdicionarAberto] = useState(false);
-  const refGrupoFab = useRef<HTMLDivElement>(null);
+  const [revisaoMenuAdicionar, setRevisaoMenuAdicionar] = useState<
+    number | null
+  >(null);
+  const menuAdicionarAberto = revisaoMenuAdicionar === revisaoHistorico;
+  const fecharMenuAdicionar = useCallback(() => {
+    setRevisaoMenuAdicionar(null);
+  }, []);
+  const alternarMenuAdicionar = useCallback(() => {
+    if (menuAdicionarAberto) {
+      setRevisaoMenuAdicionar(null);
+      return;
+    }
+    dispensarAvisoHistorico();
+    setRevisaoMenuAdicionar(revisaoHistorico);
+  }, [menuAdicionarAberto, revisaoHistorico, dispensarAvisoHistorico]);
+  const refMenuAdicionar = useRef<HTMLDivElement>(null);
   const refBotaoAdicionarMovel = useRef<HTMLButtonElement>(null);
   const refItemNovoObjetivo = useRef<HTMLButtonElement>(null);
   const refItemNovaTarefa = useRef<HTMLButtonElement>(null);
   const refBotaoSelecionarVarios = useRef<HTMLButtonElement>(null);
+  const refBotaoResumo = useRef<HTMLButtonElement>(null);
   const refBotaoAcoesSelecao = useRef<HTMLButtonElement>(null);
   const refFocarAcoesAoVoltar = useRef(false);
+  const refFocoRetornoDock = useRef<
+    'adicionar' | 'selecionar' | 'resumo' | null
+  >(null);
+  const refOrigemFormulario = useRef<'dock' | 'outro'>('outro');
+  const refTarefaLivreDoDockId = useRef<string | null>(null);
   const refArrastoRecente = useRef(false);
   const refTimerArrasto = useRef<number | null>(null);
 
@@ -688,8 +710,8 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
   const aoIniciarArrastoNo = useCallback<OnNodeDrag<NoMapa>>(() => {
     limparTimerArrasto();
     refArrastoRecente.current = true;
-    setMenuAdicionarAberto(false);
-  }, [limparTimerArrasto]);
+    fecharMenuAdicionar();
+  }, [limparTimerArrasto, fecharMenuAdicionar]);
 
   const aoSoltarNo = useCallback<OnNodeDrag<NoMapa>>(
     (evento, no, nos) => {
@@ -708,8 +730,8 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
   const aoIniciarConexao = useCallback<OnConnectStart>(() => {
     limparTimerArrasto();
     refArrastoRecente.current = true;
-    setMenuAdicionarAberto(false);
-  }, [limparTimerArrasto]);
+    fecharMenuAdicionar();
+  }, [limparTimerArrasto, fecharMenuAdicionar]);
 
   const aoFinalizarConexao = useCallback<OnConnectEnd>(
     (evento) => {
@@ -722,18 +744,19 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
 
   const aoClicarNo = useCallback(
     (evento: React.MouseEvent, no: NoMapa) => {
-      setMenuAdicionarAberto(false);
+      fecharMenuAdicionar();
       const alternarMultiplo =
         evento.ctrlKey || evento.metaKey || evento.shiftKey;
       selecionarChave(no.id, alternarMultiplo);
     },
-    [selecionarChave],
+    [selecionarChave, fecharMenuAdicionar],
   );
 
   const aoClicarFundo = useCallback(() => {
-    setMenuAdicionarAberto(false);
+    refTarefaLivreDoDockId.current = null;
+    fecharMenuAdicionar();
     dispatchUi({ type: 'CLICAR_FUNDO' });
-  }, []);
+  }, [fecharMenuAdicionar]);
 
   const aoAlterarArestas = useCallback<OnEdgesChange<Edge>>((changes) => {
     const selecoes = changes.getByType('select');
@@ -862,12 +885,13 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
   }, [arestaSelecionadaId, edges, aoExcluirArestas]);
 
   const aoCriarTarefaLivre = useCallback(
-    (posicao?: PosicaoMapa) => {
-      setMenuAdicionarAberto(false);
+    (posicao?: PosicaoMapa, origem: 'dock' | 'outro' = 'outro') => {
+      fecharMenuAdicionar();
       const novaTarefaId = criarTarefaLivre({ posicao });
+      refTarefaLivreDoDockId.current = origem === 'dock' ? novaTarefaId : null;
       dispatchUi({ type: 'SELECIONAR_NOVA_TAREFA', tarefaId: novaTarefaId });
     },
-    [criarTarefaLivre],
+    [criarTarefaLivre, fecharMenuAdicionar],
   );
 
   const aoCapturarCliqueCanvas = useCallback(
@@ -908,23 +932,34 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
     [aoCriarTarefaLivre, screenToFlowPosition],
   );
 
-  const abrirFormulario = useCallback(() => {
-    setMenuAdicionarAberto(false);
-    dispatchUi({ type: 'ABRIR_FORMULARIO' });
-  }, []);
+  const abrirFormulario = useCallback(
+    (origem: 'dock' | 'outro' = 'outro') => {
+      refOrigemFormulario.current = origem;
+      fecharMenuAdicionar();
+      dispatchUi({ type: 'ABRIR_FORMULARIO' });
+    },
+    [fecharMenuAdicionar],
+  );
 
   const fecharFormulario = useCallback(() => {
+    if (ehMobileMd && refOrigemFormulario.current === 'dock') {
+      refFocoRetornoDock.current = 'adicionar';
+    }
+    refOrigemFormulario.current = 'outro';
     dispatchUi({ type: 'FECHAR_FORMULARIO' });
-  }, []);
+  }, [ehMobileMd]);
 
   const aoAlternarResumo = useCallback(() => {
-    setMenuAdicionarAberto(false);
+    fecharMenuAdicionar();
     dispatchUi({ type: 'ALTERNAR_RESUMO' });
-  }, []);
+  }, [fecharMenuAdicionar]);
 
   const fecharResumo = useCallback(() => {
+    if (ehMobileMd) {
+      refFocoRetornoDock.current = 'resumo';
+    }
     dispatchUi({ type: 'FECHAR_RESUMO' });
-  }, []);
+  }, [ehMobileMd]);
 
   const selecionarObjetivoDoResumo = useCallback(
     (objetivoId: string) => {
@@ -974,17 +1009,31 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
   );
 
   const limparSelecao = useCallback(() => {
+    if (
+      ehMobileMd &&
+      refTarefaLivreDoDockId.current !== null &&
+      nosSelecionadosEfetivos.size === 1 &&
+      nosSelecionadosEfetivos.has(
+        chaveNoTarefa(refTarefaLivreDoDockId.current),
+      )
+    ) {
+      refFocoRetornoDock.current = 'adicionar';
+    }
+    refTarefaLivreDoDockId.current = null;
     dispatchUi({ type: 'LIMPAR_SELECAO' });
-  }, []);
+  }, [ehMobileMd, nosSelecionadosEfetivos]);
 
   const fecharPainelLote = useCallback(() => {
+    if (ehMobileMd) {
+      refFocoRetornoDock.current = 'selecionar';
+    }
     dispatchUi({ type: 'FECHAR_LOTE' });
-  }, []);
+  }, [ehMobileMd]);
 
   const abrirPainelLote = useCallback(() => {
-    setMenuAdicionarAberto(false);
+    fecharMenuAdicionar();
     dispatchUi({ type: 'ABRIR_PAINEL_LOTE' });
-  }, []);
+  }, [fecharMenuAdicionar]);
 
   const ocultarPainelLote = useCallback(() => {
     refFocarAcoesAoVoltar.current = true;
@@ -992,20 +1041,20 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
   }, []);
 
   const aoAlternarModoSelecao = useCallback(() => {
-    setMenuAdicionarAberto(false);
+    fecharMenuAdicionar();
     dispatchUi({
       type: 'ALTERNAR_MODO_SELECAO',
       abrirPainel: !ehMobileSm,
     });
-  }, [ehMobileSm]);
+  }, [ehMobileSm, fecharMenuAdicionar]);
 
   const opcoesAjusteVisao = useMemo(
     () =>
       ehMobileMd
         ? {
             padding: {
-              top: '72px' as const,
-              bottom: '68px' as const,
+              top: '68px' as const,
+              bottom: '76px' as const,
               left: '16px' as const,
               right: '16px' as const,
             },
@@ -1020,6 +1069,7 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
       if (!resultado.ok) {
         return resultado;
       }
+      refOrigemFormulario.current = 'outro';
       dispatchUi({ type: 'FECHAR_FORMULARIO' });
       requestAnimationFrame(() => {
         void fitView({ ...opcoesAjusteVisao, duration: duracaoTransicaoMapa });
@@ -1030,13 +1080,19 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
   );
 
   const aoOrganizarPorDia = useCallback(() => {
-    setMenuAdicionarAberto(false);
+    fecharMenuAdicionar();
     setPosicoesArrasto({});
     organizarMapaPorDia();
     requestAnimationFrame(() => {
       void fitView({ ...opcoesAjusteVisao, duration: duracaoTransicaoMapa });
     });
-  }, [organizarMapaPorDia, fitView, opcoesAjusteVisao, duracaoTransicaoMapa]);
+  }, [
+    organizarMapaPorDia,
+    fitView,
+    opcoesAjusteVisao,
+    duracaoTransicaoMapa,
+    fecharMenuAdicionar,
+  ]);
 
   const aoOrganizarObjetivoNoMapa = useCallback(
     (objetivoId: string, direcao: DirecaoLayoutMapa) => {
@@ -1084,9 +1140,28 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
     Boolean(dadosObjetivoSelecionado) ||
     Boolean(tarefaSelecionada) ||
     mostrarPainelLote;
-  const mostrarFabAdicionar =
-    ehMobileMd && !mostrarBarraSelecaoMovel && !painelLateralAberto;
-  const menuAdicionarVisivel = mostrarFabAdicionar && menuAdicionarAberto;
+  const mostrarDockMobile =
+    ehMobileMd &&
+    !mostrarBarraSelecaoMovel &&
+    !painelLateralAberto &&
+    !painelExternoAberto;
+  const menuAdicionarVisivel = mostrarDockMobile && menuAdicionarAberto;
+
+  useEffect(() => {
+    if (!mostrarDockMobile || refFocoRetornoDock.current === null) {
+      return;
+    }
+
+    const alvo = refFocoRetornoDock.current;
+    refFocoRetornoDock.current = null;
+    if (alvo === 'adicionar') {
+      refBotaoAdicionarMovel.current?.focus();
+    } else if (alvo === 'selecionar') {
+      refBotaoSelecionarVarios.current?.focus();
+    } else {
+      refBotaoResumo.current?.focus();
+    }
+  }, [mostrarDockMobile]);
 
   useEffect(() => {
     if (!menuAdicionarVisivel) {
@@ -1099,7 +1174,7 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
       if (evento.key === 'Escape') {
         evento.preventDefault();
         evento.stopPropagation();
-        setMenuAdicionarAberto(false);
+        fecharMenuAdicionar();
         refBotaoAdicionarMovel.current?.focus();
         return;
       }
@@ -1138,25 +1213,44 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
       }
     }
 
-    function aoInteragirForaDoFab(evento: Event) {
+    function aoInteragirForaDoMenuAdicionar(evento: Event) {
       if (
         evento.target instanceof Node &&
-        refGrupoFab.current?.contains(evento.target)
+        (refMenuAdicionar.current?.contains(evento.target) ||
+          refBotaoAdicionarMovel.current?.contains(evento.target))
       ) {
         return;
       }
-      setMenuAdicionarAberto(false);
+      fecharMenuAdicionar();
     }
 
+    function aoSairFocoDoMenu(evento: FocusEvent) {
+      const proximoFoco = evento.relatedTarget;
+      if (
+        proximoFoco instanceof Node &&
+        (refMenuAdicionar.current?.contains(proximoFoco) ||
+          refBotaoAdicionarMovel.current?.contains(proximoFoco))
+      ) {
+        return;
+      }
+      fecharMenuAdicionar();
+    }
+
+    const elementoMenu = refMenuAdicionar.current;
     window.addEventListener('keydown', aoTeclarMenuAdicionar);
-    document.addEventListener('pointerdown', aoInteragirForaDoFab);
-    document.addEventListener('focusin', aoInteragirForaDoFab);
+    document.addEventListener('pointerdown', aoInteragirForaDoMenuAdicionar);
+    document.addEventListener('focusin', aoInteragirForaDoMenuAdicionar);
+    elementoMenu?.addEventListener('focusout', aoSairFocoDoMenu);
     return () => {
       window.removeEventListener('keydown', aoTeclarMenuAdicionar);
-      document.removeEventListener('pointerdown', aoInteragirForaDoFab);
-      document.removeEventListener('focusin', aoInteragirForaDoFab);
+      document.removeEventListener(
+        'pointerdown',
+        aoInteragirForaDoMenuAdicionar,
+      );
+      document.removeEventListener('focusin', aoInteragirForaDoMenuAdicionar);
+      elementoMenu?.removeEventListener('focusout', aoSairFocoDoMenu);
     };
-  }, [menuAdicionarVisivel]);
+  }, [menuAdicionarVisivel, fecharMenuAdicionar]);
 
   useEffect(() => {
     if (!mostrarBarraSelecaoMovel) {
@@ -1175,7 +1269,6 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
       evento.preventDefault();
       evento.stopPropagation();
       fecharPainelLote();
-      refBotaoSelecionarVarios.current?.focus();
     }
 
     window.addEventListener('keydown', aoTeclarBarraSelecao);
@@ -1206,10 +1299,14 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
 
   const aoExcluirTarefaIndividual = useCallback(
     (tarefaId: string) => {
+      if (ehMobileMd && refTarefaLivreDoDockId.current === tarefaId) {
+        refFocoRetornoDock.current = 'adicionar';
+      }
+      refTarefaLivreDoDockId.current = null;
       excluirTarefas([tarefaId]);
       dispatchUi({ type: 'LIMPAR_SELECAO' });
     },
-    [excluirTarefas],
+    [ehMobileMd, excluirTarefas],
   );
 
   const aoExcluirTarefasLote = useCallback(
@@ -1246,22 +1343,103 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
   );
 
   const mapaVazio = estado.objetivos.length === 0 && estado.tarefas.length === 0;
+  const mostrarAvisosTopo =
+    Boolean(erroConexaoCanvas) || Boolean(arestaSelecionadaEfetiva);
+  const mostrarFaixaTopo = !ehMobileMd || mostrarAvisosTopo;
+
+  const classeBotaoAcaoSecundaria = ehMobileMd
+    ? 'inline-flex min-h-[44px] shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-pill border px-2.5 py-1 text-[11px] leading-none font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50'
+    : 'inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-pill border px-3.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:px-4';
+
+  const botoesAcoesMapa = (
+    <>
+      <button
+        type="button"
+        aria-label="Organizar tarefas"
+        onClick={aoOrganizarPorDia}
+        disabled={mapaVazio}
+        className={`${classeBotaoAcaoSecundaria} ${
+          ehMobileMd
+            ? 'border-transparent bg-transparent text-text hover:bg-fill-subtle'
+            : 'border-[length:var(--hairline)] border-border bg-surface text-text hover:bg-fill-subtle'
+        }`}
+      >
+        <LayoutGrid size={16} strokeWidth={1.5} aria-hidden="true" />
+        <span>{ehMobileMd ? 'Organizar' : 'Organizar tarefas'}</span>
+      </button>
+
+      <button
+        ref={refBotaoSelecionarVarios}
+        type="button"
+        aria-label="Selecionar vários"
+        aria-pressed={modoSelecaoMultipla}
+        onClick={aoAlternarModoSelecao}
+        disabled={mapaVazio}
+        className={`${classeBotaoAcaoSecundaria} ${
+          modoSelecaoMultipla
+            ? 'border-focus bg-surface text-text shadow-[0_0_0_3px_var(--focus-halo)]'
+            : ehMobileMd
+              ? 'border-transparent bg-transparent text-text hover:bg-fill-subtle'
+              : 'border-[length:var(--hairline)] border-border bg-surface text-text hover:bg-fill-subtle'
+        }`}
+      >
+        <CheckSquare size={16} strokeWidth={1.5} aria-hidden="true" />
+        <span>{ehMobileMd ? 'Selecionar' : 'Selecionar vários'}</span>
+      </button>
+
+      <button
+        ref={refBotaoResumo}
+        type="button"
+        aria-pressed={resumoAberto}
+        onClick={aoAlternarResumo}
+        className={`${classeBotaoAcaoSecundaria} ${
+          resumoAberto
+            ? 'border-focus bg-surface text-text shadow-[0_0_0_3px_var(--focus-halo)]'
+            : ehMobileMd
+              ? 'border-transparent bg-transparent text-text hover:bg-fill-subtle'
+              : 'border-[length:var(--hairline)] border-border bg-surface text-text hover:bg-fill-subtle'
+        }`}
+      >
+        <span className="relative inline-flex items-center">
+          <ListOrdered size={16} strokeWidth={1.5} aria-hidden="true" />
+          {ehMobileMd && alocacaoDia.sobrecarga && (
+            <span
+              role="img"
+              aria-label="Com sobrecarga hoje"
+              className="absolute -top-0.5 -right-2 h-2 w-2 rounded-pill bg-late-icon"
+            />
+          )}
+        </span>
+        <span>Resumo</span>
+        {!ehMobileMd && alocacaoDia.sobrecarga && (
+          <span
+            role="img"
+            aria-label="Com sobrecarga hoje"
+            className="h-2 w-2 rounded-pill bg-late-icon"
+          />
+        )}
+      </button>
+    </>
+  );
 
   return (
     <main className="relative min-h-0 flex-1 overflow-hidden">
-      <div className="pointer-events-none absolute inset-x-0 top-2 z-10 flex flex-col items-center gap-2 px-2.5 sm:top-4 sm:px-4">
+      {mostrarFaixaTopo && (
         <div
-          role="toolbar"
-          aria-label="Ações do Mapa"
-          className={`pointer-events-auto inline-flex max-w-full items-center justify-center rounded-card border-[length:var(--hairline)] border-border bg-surface/90 shadow-sm backdrop-blur-md md:rounded-pill ${
-            ehMobileMd ? 'flex-nowrap gap-1 p-1' : 'flex-wrap gap-1.5 p-1.5 sm:gap-2'
+          className={`pointer-events-none absolute inset-x-0 z-10 flex flex-col items-center gap-2 ${
+            ehMobileMd ? 'top-[64px] px-2.5' : 'top-2 px-2.5 sm:top-4 sm:px-4'
           }`}
         >
           {!ehMobileMd && (
-            <>
+            <div
+              role="toolbar"
+              aria-label="Ações do Mapa"
+              data-posicao="superior"
+              className="pointer-events-auto inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-card border-[length:var(--hairline)] border-border bg-surface/90 p-1.5 shadow-sm backdrop-blur-md sm:gap-2 md:rounded-pill"
+            >
               <button
                 type="button"
-                onClick={abrirFormulario}
+                onClick={() => abrirFormulario()}
                 className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill bg-btn-primary-bg px-3.5 text-sm font-medium text-btn-primary-text transition-opacity hover:opacity-90 sm:px-4"
               >
                 <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
@@ -1276,112 +1454,42 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
                 <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
                 Nova tarefa
               </button>
-            </>
+
+              {botoesAcoesMapa}
+            </div>
           )}
 
-          <button
-            type="button"
-            aria-label="Organizar tarefas"
-            onClick={aoOrganizarPorDia}
-            disabled={mapaVazio}
-            className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center rounded-pill border-[length:var(--hairline)] border-border bg-surface font-medium text-text transition-colors hover:bg-fill-subtle disabled:cursor-not-allowed disabled:opacity-50 ${
-              ehMobileMd
-                ? 'gap-1 px-2.5 text-xs'
-                : 'gap-1.5 px-3.5 text-sm sm:px-4'
-            }`}
-          >
-            <LayoutGrid
-              size={ehMobileMd ? 15 : 16}
-              strokeWidth={1.5}
-              aria-hidden="true"
-            />
-            <span>{ehMobileMd ? 'Organizar' : 'Organizar tarefas'}</span>
-          </button>
+          {erroConexaoCanvas && (
+            <div
+              role="alert"
+              className="pointer-events-auto flex w-full max-w-md items-center justify-between gap-3 rounded-row border border-late-border bg-late-bg px-4 py-2 text-sm font-medium text-late-text shadow-sm"
+            >
+              <span className="min-w-0 break-words">{erroConexaoCanvas}</span>
+              <button
+                type="button"
+                onClick={() =>
+                  dispatchUi({ type: 'DEFINIR_ERRO_CONEXAO', erro: null })
+                }
+                aria-label="Fechar aviso"
+                className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill text-late-text transition-colors hover:bg-surface/60"
+              >
+                <X size={16} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            </div>
+          )}
 
-          <button
-            ref={refBotaoSelecionarVarios}
-            type="button"
-            aria-label="Selecionar vários"
-            aria-pressed={modoSelecaoMultipla}
-            onClick={aoAlternarModoSelecao}
-            disabled={mapaVazio}
-            className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center rounded-pill border font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-              ehMobileMd
-                ? 'gap-1 px-2.5 text-xs'
-                : 'gap-1.5 px-3.5 text-sm sm:px-4'
-            } ${
-              modoSelecaoMultipla
-                ? 'border-focus bg-surface text-text shadow-[0_0_0_3px_var(--focus-halo)]'
-                : 'border-[length:var(--hairline)] border-border bg-surface text-text hover:bg-fill-subtle'
-            }`}
-          >
-            <CheckSquare
-              size={ehMobileMd ? 15 : 16}
-              strokeWidth={1.5}
-              aria-hidden="true"
-            />
-            <span>{ehMobileMd ? 'Selecionar' : 'Selecionar vários'}</span>
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={resumoAberto}
-            onClick={aoAlternarResumo}
-            className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center rounded-pill border font-medium transition-colors ${
-              ehMobileMd
-                ? 'gap-1 px-2.5 text-xs'
-                : 'gap-1.5 px-3.5 text-sm sm:px-4'
-            } ${
-              resumoAberto
-                ? 'border-focus bg-surface text-text shadow-[0_0_0_3px_var(--focus-halo)]'
-                : 'border-[length:var(--hairline)] border-border bg-surface text-text hover:bg-fill-subtle'
-            }`}
-          >
-            <ListOrdered
-              size={ehMobileMd ? 15 : 16}
-              strokeWidth={1.5}
-              aria-hidden="true"
-            />
-            <span>Resumo</span>
-            {alocacaoDia.sobrecarga && (
-              <span
-                aria-label="Com sobrecarga hoje"
-                className="h-2 w-2 rounded-pill bg-late-icon"
-              />
-            )}
-          </button>
-        </div>
-
-        {erroConexaoCanvas && (
-          <div
-            role="alert"
-            className="pointer-events-auto flex w-full max-w-md items-center justify-between gap-3 rounded-row border border-late-border bg-late-bg px-4 py-2 text-sm font-medium text-late-text shadow-sm"
-          >
-            <span className="min-w-0 break-words">{erroConexaoCanvas}</span>
+          {arestaSelecionadaEfetiva && !erroConexaoCanvas && (
             <button
               type="button"
-              onClick={() =>
-                dispatchUi({ type: 'DEFINIR_ERRO_CONEXAO', erro: null })
-              }
-              aria-label="Fechar aviso"
-              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill text-late-text transition-colors hover:bg-surface/60"
+              onClick={aoDesligarArestaSelecionada}
+              className="pointer-events-auto inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface/95 px-4 text-sm font-medium text-text shadow-sm backdrop-blur-md transition-colors hover:bg-fill-subtle"
             >
-              <X size={16} strokeWidth={1.5} aria-hidden="true" />
+              <Unlink size={15} strokeWidth={1.5} aria-hidden="true" />
+              Desligar ligação
             </button>
-          </div>
-        )}
-
-        {arestaSelecionadaEfetiva && !erroConexaoCanvas && (
-          <button
-            type="button"
-            onClick={aoDesligarArestaSelecionada}
-            className="pointer-events-auto inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface/95 px-4 text-sm font-medium text-text shadow-sm backdrop-blur-md transition-colors hover:bg-fill-subtle"
-          >
-            <Unlink size={15} strokeWidth={1.5} aria-hidden="true" />
-            Desligar ligação
-          </button>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
         <div
           className="h-full w-full"
@@ -1428,9 +1536,15 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
               color="var(--border)"
             />
             <Controls
-              position="bottom-right"
+              position={ehMobileMd ? 'top-right' : 'bottom-right'}
               orientation={ehMobileMd ? 'horizontal' : 'vertical'}
-              className={mostrarBarraSelecaoMovel ? '!bottom-[68px]' : undefined}
+              className={
+                ehMobileMd
+                  ? '!top-2.5 !right-2.5 !m-0'
+                  : mostrarBarraSelecaoMovel
+                    ? '!bottom-[68px]'
+                    : undefined
+              }
               showZoom={false}
               showFitView={false}
               showInteractive={false}
@@ -1470,7 +1584,7 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
         </div>
 
         {mapaVazio && !formularioAberto && !resumoAberto && (
-          <div className="pointer-events-none absolute inset-x-0 top-[64px] bottom-0 flex items-start justify-center overflow-y-auto px-3 pt-2 pb-16 sm:items-center sm:p-6">
+          <div className="pointer-events-none absolute inset-x-0 top-[64px] bottom-0 flex items-start justify-center overflow-y-auto px-3 pt-2 pb-[calc(80px+var(--safe-bottom))] sm:items-center sm:px-6 sm:pt-6 md:pb-6">
             <section className="pointer-events-auto w-full max-w-md rounded-card border-[length:var(--hairline)] border-border bg-surface p-4 text-center shadow-sm sm:p-6">
               <span
                 className="mx-auto inline-flex h-10 w-10 items-center justify-center rounded-pill bg-fill-subtle text-text-2"
@@ -1487,7 +1601,7 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
                 <button
                   type="button"
-                  onClick={abrirFormulario}
+                  onClick={() => abrirFormulario()}
                   className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill bg-btn-primary-bg px-5 text-sm font-medium text-btn-primary-text transition-opacity hover:opacity-90"
                 >
                   <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
@@ -1599,47 +1713,61 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
           />
         )}
 
-        {mostrarFabAdicionar && (
+        {mostrarDockMobile && (
           <div
-            ref={refGrupoFab}
-            className="pointer-events-none absolute bottom-3 left-3 z-10 flex flex-col-reverse items-start gap-2"
+            className={`pointer-events-none absolute inset-x-0 bottom-[calc(0.75rem+var(--safe-bottom))] flex flex-col-reverse items-center gap-2 px-2.5 ${
+              menuAdicionarVisivel ? 'z-40' : 'z-10'
+            }`}
           >
-            <button
-              ref={refBotaoAdicionarMovel}
-              type="button"
-              aria-label="Adicionar ao Mapa"
-              aria-haspopup="menu"
-              aria-expanded={menuAdicionarVisivel}
-              aria-controls={
-                menuAdicionarVisivel ? 'menu-adicionar-mapa-mobile' : undefined
-              }
-              onClick={() => setMenuAdicionarAberto((atual) => !atual)}
-              className="pointer-events-auto inline-flex h-[52px] w-[52px] cursor-pointer items-center justify-center rounded-pill bg-btn-primary-bg text-btn-primary-text shadow-md transition-opacity hover:opacity-90"
+            <div
+              role="toolbar"
+              aria-label="Ações do Mapa"
+              data-posicao="inferior"
+              className="pointer-events-auto inline-flex max-w-full flex-nowrap items-center justify-center gap-1 rounded-pill border-[length:var(--hairline)] border-border bg-surface/95 p-1 shadow-md backdrop-blur-md"
             >
-              <Plus
-                size={22}
-                strokeWidth={1.5}
-                className={`${
-                  modoAnimacao === 'normal'
-                    ? 'transition-transform duration-200 motion-reduce:transition-none'
-                    : ''
-                } ${menuAdicionarVisivel ? 'rotate-45' : ''}`}
-                aria-hidden="true"
-              />
-            </button>
+              <button
+                ref={refBotaoAdicionarMovel}
+                type="button"
+                aria-label="Adicionar ao Mapa"
+                aria-haspopup="menu"
+                aria-expanded={menuAdicionarVisivel}
+                aria-controls={
+                  menuAdicionarVisivel
+                    ? 'menu-adicionar-mapa-mobile'
+                    : undefined
+                }
+                onClick={alternarMenuAdicionar}
+                className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill bg-btn-primary-bg text-btn-primary-text transition-opacity hover:opacity-90"
+              >
+                <Plus
+                  size={20}
+                  strokeWidth={1.5}
+                  className={`${
+                    modoAnimacao === 'normal'
+                      ? 'transition-transform duration-200 motion-reduce:transition-none'
+                      : ''
+                  } ${menuAdicionarVisivel ? 'rotate-45' : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {botoesAcoesMapa}
+            </div>
 
             {menuAdicionarVisivel && (
               <div
+                ref={refMenuAdicionar}
                 id="menu-adicionar-mapa-mobile"
                 role="menu"
+                tabIndex={-1}
                 aria-label="Adicionar ao Mapa"
-                className="pointer-events-auto flex w-[min(calc(100vw-24px),272px)] flex-col gap-1 rounded-card border-[length:var(--hairline)] border-border bg-surface/95 p-1.5 shadow-md backdrop-blur-md"
+                className="pointer-events-auto flex w-[min(calc(100vw-24px),280px)] flex-col gap-1 rounded-card border-[length:var(--hairline)] border-border bg-surface/95 p-1.5 shadow-md backdrop-blur-md focus:outline-none"
               >
                 <button
                   ref={refItemNovoObjetivo}
                   type="button"
                   role="menuitem"
-                  onClick={abrirFormulario}
+                  onClick={() => abrirFormulario('dock')}
                   className="flex min-h-[44px] w-full cursor-pointer items-start gap-2.5 rounded-row px-3 py-2 text-left transition-colors hover:bg-fill-subtle"
                 >
                   <Target
@@ -1662,7 +1790,7 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
                   ref={refItemNovaTarefa}
                   type="button"
                   role="menuitem"
-                  onClick={() => aoCriarTarefaLivre()}
+                  onClick={() => aoCriarTarefaLivre(undefined, 'dock')}
                   className="flex min-h-[44px] w-full cursor-pointer items-start gap-2.5 rounded-row px-3 py-2 text-left transition-colors hover:bg-fill-subtle"
                 >
                   <CheckCircle2
@@ -1689,7 +1817,7 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
           <div
             role="region"
             aria-label="Seleção múltipla"
-            className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-3"
+            className="pointer-events-none absolute inset-x-0 bottom-[calc(0.75rem+var(--safe-bottom))] z-20 flex justify-center px-3"
           >
             <div className="pointer-events-auto flex w-full max-w-md items-center justify-between gap-2 rounded-pill border-[length:var(--hairline)] border-border bg-surface/95 py-1 pr-1.5 pl-4 shadow-md backdrop-blur-md">
               <span className="min-w-0 truncate text-xs font-medium text-text tabular-nums">
@@ -1708,10 +1836,7 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    fecharPainelLote();
-                    refBotaoSelecionarVarios.current?.focus();
-                  }}
+                  onClick={fecharPainelLote}
                   className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] border-border bg-surface px-3 text-xs font-medium text-text transition-colors hover:bg-fill-subtle"
                 >
                   Cancelar
@@ -1743,8 +1868,9 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
         <Celebracao
           feedback={feedback}
           preferenciaAnimacoes={estado.configuracoes.animacoes}
-          painelLateralAberto={painelLateralAberto}
+          painelLateralAberto={painelLateralAberto || painelExternoAberto}
           reservarRodapeMobile
+          ocultoPorMenuMobile={menuAdicionarVisivel}
           aoDispensarTarefa={dispensarAvisoTarefa}
           aoDispensarMarco={dispensarMarco}
           aoDispensarCelebracao={dispensarCelebracao}
@@ -1754,10 +1880,16 @@ function CanvasMapa({ aoAbrirComoUsar }: MapaProps) {
   );
 }
 
-export function Mapa({ aoAbrirComoUsar }: MapaProps = {}) {
+export function Mapa({
+  aoAbrirComoUsar,
+  painelExternoAberto,
+}: MapaProps = {}) {
   return (
     <ReactFlowProvider>
-      <CanvasMapa aoAbrirComoUsar={aoAbrirComoUsar} />
+      <CanvasMapa
+        aoAbrirComoUsar={aoAbrirComoUsar}
+        painelExternoAberto={painelExternoAberto}
+      />
     </ReactFlowProvider>
   );
 }
