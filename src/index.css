@@ -704,6 +704,47 @@
   }
 }
 
+@keyframes demo-fluxo-traco {
+  0% {
+    stroke-dashoffset: 16;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes demo-pulso-suave {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.78;
+    transform: scale(0.985);
+  }
+}
+
+@keyframes demo-destaque-suave {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  50% {
+    box-shadow: 0 0 0 3px var(--focus-halo);
+  }
+}
+
+@keyframes demo-destaque-concluido {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  50% {
+    box-shadow: 0 0 0 3px var(--done-border);
+  }
+}
+
 .animacao-entrada-aviso {
   animation: entrada-aviso-spring 0.45s cubic-bezier(0.22, 1.28, 0.36, 1) 1 both;
 }
@@ -811,6 +852,22 @@
   animation: entrada-pilula-recolhida 0.32s cubic-bezier(0.16, 1, 0.3, 1) 1 both;
 }
 
+.animacao-demo-fluxo {
+  animation: demo-fluxo-traco 2.8s linear infinite;
+}
+
+.animacao-demo-pulso {
+  animation: demo-pulso-suave 3.4s ease-in-out infinite;
+}
+
+.animacao-demo-destaque {
+  animation: demo-destaque-suave 3.4s ease-in-out infinite;
+}
+
+.animacao-demo-destaque-concluido {
+  animation: demo-destaque-concluido 3.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animacao-entrada-aviso,
   .animacao-entrada-celebracao,
@@ -830,7 +887,11 @@
   .animacao-recolher-aresta-mapa .react-flow__edge-path,
   .animacao-expandir-handle,
   .animacao-recolher-handle,
-  .animacao-pilula-recolhida {
+  .animacao-pilula-recolhida,
+  .animacao-demo-fluxo,
+  .animacao-demo-pulso,
+  .animacao-demo-destaque,
+  .animacao-demo-destaque-concluido {
     animation: none !important;
   }
 

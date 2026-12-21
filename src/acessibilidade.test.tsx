@@ -517,4 +517,45 @@ describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
       window.matchMedia = matchMediaOriginal;
     }
   });
+
+  it('integra atalhos de navegação e preferência de animações nas demonstrações visuais do Como usar (#67)', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [],
+        tarefas: [],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 4, animacoes: 'reduzida' },
+      }),
+    );
+
+    render(<App />);
+
+    const header = screen.getByRole('banner');
+    const gatilhoComoUsar = within(header).getByRole('button', {
+      name: /Como usar/i,
+    });
+    await user.click(gatilhoComoUsar);
+
+    const painel = screen.getByRole('complementary', { name: /Como usar/i });
+    const demonstracoes = within(painel).getAllByRole('img');
+    expect(demonstracoes).toHaveLength(5);
+    for (const demo of demonstracoes) {
+      expect(demo.getAttribute('data-animacao')).toBe('reduzida');
+    }
+
+    const botaoAbrirHoje = within(painel).getByRole('button', {
+      name: /Abrir Hoje/i,
+    });
+    expect(temAlvoMinimo44px(botaoAbrirHoje)).toBe(true);
+    await user.click(botaoAbrirHoje);
+
+    expect(
+      screen.queryByRole('complementary', { name: /Como usar/i }),
+    ).toBeNull();
+    expect(window.location.hash).toBe('#/hoje');
+    expect(document.activeElement).toBe(gatilhoComoUsar);
+  });
 });
