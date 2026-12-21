@@ -19,6 +19,7 @@ describe('armazenamento (localStorage)', () => {
       versao: 1,
       objetivos: [],
       tarefas: [],
+      tags: [],
       mapa: { posicoes: {} },
       conquistas: [],
       focosSemanais: {},
@@ -41,6 +42,7 @@ describe('armazenamento (localStorage)', () => {
           bloqueadoPorIds: [],
           prioridade: 'alta',
           cor: null,
+          tagIds: [],
           recompensa: 'Sair para jantar',
           link: null,
           iconeDataUrl: null,
@@ -1002,5 +1004,104 @@ describe('armazenamento (localStorage)', () => {
       }),
     );
     expect(carregarEstado().configuracoes.tema).toBe('sistema');
+  });
+
+  it('migra estados antigos sem tags/tagIds, preserva catálogo válido e remove referências órfãs ou duplicadas (#71)', () => {
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-legado',
+            titulo: 'Legado sem tagIds',
+            paiId: null,
+            prioridade: 'media',
+            cor: null,
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-20',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-legada',
+            objetivoId: 'obj-legado',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Tarefa sem tagIds',
+            dataPlanejada: '2026-12-20',
+            prioridade: 'media',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+      }),
+    );
+
+    const migradoLegado = carregarEstado();
+    expect(migradoLegado.tags).toEqual([]);
+    expect(migradoLegado.objetivos[0]?.tagIds).toEqual([]);
+    expect(migradoLegado.tarefas[0]?.tagIds).toEqual([]);
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        tags: [
+          { id: 'tag-1', nome: '  Produto  ', cor: 'indigo' },
+          { id: 'tag-dup', nome: 'produto', cor: 'rosa' },
+          { id: 'tag-2', nome: 'Estudo', cor: 'invalida' },
+          { id: 'tag-vazia', nome: '   ', cor: 'ciano' },
+        ],
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Objetivo com tags',
+            paiId: null,
+            prioridade: 'media',
+            cor: null,
+            tagIds: ['tag-1', 'tag-1', 'tag-fantasma', 'tag-2'],
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-20',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-1',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Tarefa com tags',
+            dataPlanejada: '2026-12-20',
+            prioridade: 'media',
+            tagIds: ['tag-2', 'tag-dup', 'tag-2'],
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+      }),
+    );
+
+    const carregado = carregarEstado();
+    expect(carregado.tags).toEqual([
+      { id: 'tag-1', nome: 'Produto', cor: 'indigo' },
+      { id: 'tag-2', nome: 'Estudo', cor: null },
+    ]);
+    expect(carregado.objetivos[0]?.tagIds).toEqual(['tag-1', 'tag-2']);
+    expect(carregado.tarefas[0]?.tagIds).toEqual(['tag-2']);
   });
 });

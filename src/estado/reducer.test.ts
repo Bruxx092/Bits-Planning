@@ -16,6 +16,7 @@ function criarEstadoComTarefaConcluida(
         bloqueadoPorIds: [],
         prioridade: 'media',
         cor: null,
+        tagIds: [],
         recompensa: null,
         link: null,
         iconeDataUrl: null,
@@ -39,12 +40,14 @@ function criarEstadoComTarefaConcluida(
         titulo: 'Tarefa 1',
         dataPlanejada: '2026-11-28',
         prioridade: 'media',
+        tagIds: [],
         link: null,
         iconeDataUrl: null,
         status: 'feita',
         concluidaEm: '2026-11-28T14:00:00.000Z',
       },
     ],
+    tags: [],
     mapa: {
       posicoes: {
         'obj:obj-1': { x: 0, y: 0 },
@@ -114,6 +117,7 @@ describe('estadoReducer — CRIAR_OBJETIVO (T04)', () => {
       bloqueadoPorIds: [],
       prioridade: 'media',
       cor: null,
+      tagIds: [],
       recompensa: null,
       link: null,
       iconeDataUrl: null,
@@ -658,6 +662,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           bloqueadoPorIds: [],
           prioridade: 'media',
           cor: null,
+          tagIds: [],
           recompensa: null,
           link: null,
           iconeDataUrl: null,
@@ -681,6 +686,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           titulo: 'Tarefa 1',
           dataPlanejada: '2026-11-28',
           prioridade: 'media',
+          tagIds: [],
           link: null,
           iconeDataUrl: null,
           status: 'feita',
@@ -695,6 +701,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           titulo: 'Tarefa 2',
           dataPlanejada: '2026-11-29',
           prioridade: 'media',
+          tagIds: [],
           link: null,
           iconeDataUrl: null,
           status: 'pendente',
@@ -709,12 +716,14 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           titulo: 'Tarefa 3',
           dataPlanejada: null,
           prioridade: 'media',
+          tagIds: [],
           link: null,
           iconeDataUrl: null,
           status: 'pendente',
           concluidaEm: null,
         },
       ],
+      tags: [],
       mapa: {
         posicoes: {
           'obj:obj-1': { x: 100, y: 50 },
@@ -782,6 +791,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           bloqueadoPorIds: [],
           prioridade: 'media',
           cor: null,
+          tagIds: [],
           recompensa: null,
           link: null,
           iconeDataUrl: null,
@@ -801,6 +811,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           bloqueadoPorIds: [],
           prioridade: 'media',
           cor: null,
+          tagIds: [],
           recompensa: null,
           link: null,
           iconeDataUrl: null,
@@ -824,6 +835,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           titulo: 'Tarefa 1',
           dataPlanejada: '2026-11-27',
           prioridade: 'media',
+          tagIds: [],
           link: null,
           iconeDataUrl: null,
           status: 'pendente',
@@ -838,6 +850,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           titulo: 'Tarefa 2',
           dataPlanejada: '2026-11-28',
           prioridade: 'media',
+          tagIds: [],
           link: null,
           iconeDataUrl: null,
           status: 'pendente',
@@ -852,12 +865,14 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           titulo: 'Tarefa Vencida',
           dataPlanejada: '2026-11-27',
           prioridade: 'media',
+          tagIds: [],
           link: null,
           iconeDataUrl: null,
           status: 'pendente',
           concluidaEm: null,
         },
       ],
+      tags: [],
       mapa: { posicoes: {} },
       conquistas: [],
       focosSemanais: {},
@@ -914,6 +929,7 @@ describe('estadoReducer — tarefas livres e conexões (T26)', () => {
         titulo: 'Pesquisar referências',
         dataPlanejada: null,
         prioridade: 'media',
+        tagIds: [],
         link: null,
         iconeDataUrl: null,
         status: 'pendente',
@@ -1011,6 +1027,7 @@ describe('estadoReducer — tarefas livres e conexões (T26)', () => {
           titulo: 'Tarefa 2',
           dataPlanejada: '2026-12-01',
           prioridade: 'media',
+          tagIds: [],
           link: null,
           iconeDataUrl: null,
           status: 'pendente',
@@ -1088,6 +1105,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           titulo: 'Solta',
           dataPlanejada: null,
           prioridade: 'media',
+          tagIds: [],
           link: null,
           iconeDataUrl: null,
           status: 'pendente',
@@ -1102,6 +1120,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           titulo: 'De Obj 2',
           dataPlanejada: '2026-12-01',
           prioridade: 'media',
+          tagIds: [],
           link: null,
           iconeDataUrl: null,
           status: 'pendente',
@@ -1158,6 +1177,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           titulo: 'P1',
           dataPlanejada: '2026-12-01',
           prioridade: 'media',
+          tagIds: [],
           link: null,
           iconeDataUrl: null,
           status: 'pendente',
@@ -1172,6 +1192,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           titulo: 'P2',
           dataPlanejada: '2026-12-02',
           prioridade: 'media',
+          tagIds: [],
           link: null,
           iconeDataUrl: null,
           status: 'pendente',
@@ -1271,6 +1292,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           titulo: 'Pendente',
           dataPlanejada: '2026-12-01',
           prioridade: 'media',
+          tagIds: [],
           link: null,
           iconeDataUrl: null,
           status: 'pendente',
@@ -1285,6 +1307,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           titulo: 'Solta',
           dataPlanejada: null,
           prioridade: 'media',
+          tagIds: [],
           link: null,
           iconeDataUrl: null,
           status: 'pendente',
@@ -3025,5 +3048,94 @@ describe('estadoReducer — cor de categoria em objetivos (#72)', () => {
       payload: { tema: 'escuro' },
     });
     expect(escuro.configuracoes.tema).toBe('escuro');
+  });
+});
+
+describe('estadoReducer — Sistema de tags (#71)', () => {
+  it('cria, atualiza e exclui tags no catálogo evitando duplicatas e limpando referências em objetivos e tarefas', () => {
+    let estado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_TAG',
+      payload: { idTag: 'tag-1', nome: '  Produto  ', cor: 'indigo' },
+    });
+    expect(estado.tags).toEqual([
+      { id: 'tag-1', nome: 'Produto', cor: 'indigo' },
+    ]);
+
+    // Ignora duplicata ignorando caixa/acentos
+    const dup = estadoReducer(estado, {
+      type: 'CRIAR_TAG',
+      payload: { idTag: 'tag-2', nome: 'produto', cor: 'rosa' },
+    });
+    expect(dup).toBe(estado);
+
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_TAG',
+      payload: { idTag: 'tag-2', nome: 'Saúde', cor: null },
+    });
+    expect(estado.tags).toHaveLength(2);
+
+    // Aplica tags ao criar objetivo e em tarefa
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-1',
+        titulo: 'Projeto',
+        tagIds: ['tag-1', 'tag-fantasma', 'tag-1'],
+        plano: { modo: 'livre' },
+        prazo: '2026-12-30',
+        hoje: '2026-12-21',
+        criadoEm: '2026-12-21T10:00:00.000Z',
+      },
+    });
+    expect(estado.objetivos[0]?.tagIds).toEqual(['tag-1']);
+
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_TAREFA_LIVRE',
+      payload: { idTarefa: 'tar-1', titulo: 'Tarefa solta' },
+    });
+    estado = estadoReducer(estado, {
+      type: 'DEFINIR_TAGS_TAREFA',
+      payload: { tarefaId: 'tar-1', tagIds: ['tag-1', 'tag-2', 'inexistente'] },
+    });
+    expect(estado.tarefas[0]?.tagIds).toEqual(['tag-1', 'tag-2']);
+
+    // Atualizar tag reflete nome e cor, bloqueando colisão com outra tag
+    const conflito = estadoReducer(estado, {
+      type: 'ATUALIZAR_TAG',
+      payload: { tagId: 'tag-2', nome: 'PRODUTO', cor: 'esmeralda' },
+    });
+    expect(conflito).toBe(estado);
+
+    estado = estadoReducer(estado, {
+      type: 'ATUALIZAR_TAG',
+      payload: { tagId: 'tag-2', nome: 'Bem-estar', cor: 'esmeralda' },
+    });
+    expect(estado.tags[1]).toEqual({
+      id: 'tag-2',
+      nome: 'Bem-estar',
+      cor: 'esmeralda',
+    });
+
+    // EDITAR_OBJETIVO atualiza tagIds e preserva identidade quando igual
+    estado = estadoReducer(estado, {
+      type: 'EDITAR_OBJETIVO',
+      payload: {
+        objetivoId: 'obj-1',
+        titulo: 'Projeto',
+        tagIds: ['tag-1', 'tag-2'],
+        prazo: '2026-12-30',
+        diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+      },
+    });
+    expect(estado.objetivos[0]?.tagIds).toEqual(['tag-1', 'tag-2']);
+
+    // Excluir tag limpa de objetivos e tarefas
+    estado = estadoReducer(estado, {
+      type: 'EXCLUIR_TAG',
+      payload: { tagId: 'tag-1' },
+    });
+    expect(estado.tags.map((t) => t.id)).toEqual(['tag-2']);
+    expect(estado.objetivos[0]?.tagIds).toEqual(['tag-2']);
+    expect(estado.tarefas[0]?.tagIds).toEqual(['tag-2']);
   });
 });

@@ -12,6 +12,7 @@ function criarTarefa(id: string, status: Tarefa['status']): Tarefa {
     titulo: `Tarefa ${id}`,
     dataPlanejada: '2026-11-24',
     prioridade: 'media',
+    tagIds: [],
     link: null,
     iconeDataUrl: null,
     status,

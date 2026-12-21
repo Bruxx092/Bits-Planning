@@ -21,6 +21,12 @@ export type CorCategoria =
   | 'ciano'
   | 'ardosia';
 
+export interface Tag {
+  readonly id: string;
+  readonly nome: string;
+  readonly cor: CorCategoria | null;
+}
+
 export interface Objetivo {
   readonly id: string;
   readonly titulo: string;
@@ -28,6 +34,7 @@ export interface Objetivo {
   readonly bloqueadoPorIds: readonly string[];
   readonly prioridade: NivelPrioridade;
   readonly cor: CorCategoria | null;
+  readonly tagIds: readonly string[];
   readonly recompensa: string | null;
   readonly link: string | null;
   readonly iconeDataUrl: string | null;
@@ -52,6 +59,7 @@ export interface Tarefa {
   readonly titulo: string;
   readonly dataPlanejada: DataLocal | null;
   readonly prioridade: NivelPrioridade;
+  readonly tagIds: readonly string[];
   readonly link: string | null;
   readonly iconeDataUrl: string | null;
   readonly status: StatusTarefa;
@@ -103,6 +111,7 @@ export interface EstadoApp {
   readonly versao: 1;
   readonly objetivos: readonly Objetivo[];
   readonly tarefas: readonly Tarefa[];
+  readonly tags: readonly Tag[];
   readonly mapa: MapaEstado;
   readonly conquistas: readonly Conquista[];
   readonly focosSemanais: Readonly<Record<DataLocal, FocoSemanal>>;

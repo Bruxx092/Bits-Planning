@@ -8,7 +8,7 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import { carregarEstado, salvarEstado } from '../dados/armazenamento';
-import { atributoDataTheme } from '../dominio/cores';
+import { atributoDataTheme, sanitizarCorCategoria } from '../dominio/cores';
 import {
   ehDataLocalValida,
   formatarDataLocal,
@@ -39,13 +39,20 @@ import {
   replanejar,
   replanejarAtrasadas,
 } from '../dominio/tarefas';
+import {
+  chaveComparacaoTag,
+  encontrarTagPorNome,
+  validarNomeTag,
+} from '../dominio/tags';
 import type {
+  CorCategoria,
   DataLocal,
   DirecaoLayoutMapa,
   NivelPrioridade,
   PosicaoMapa,
   PreferenciaAnimacoes,
   PreferenciaTema,
+  Tag,
 } from '../dominio/tipos';
 import {
   AppContext,
@@ -53,9 +60,11 @@ import {
   type EntradaCriarTarefaLivre,
   type EntradaEditarObjetivo,
   type ResultadoAgendamentoTarefa,
+  type ResultadoAtualizarTag,
   type ResultadoBloqueio,
   type ResultadoConexaoTarefa,
   type ResultadoCriarObjetivo,
+  type ResultadoCriarTag,
   type ResultadoDistribuicaoObjetivo,
   type ResultadoHierarquiaObjetivo,
   type ResultadoReplanejarAtrasadas,
@@ -229,6 +238,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
           paiId: entrada.paiId,
           prioridade: entrada.prioridade,
           cor: entrada.cor,
+          tagIds: entrada.tagIds,
           recompensa: entrada.recompensa,
           link: entrada.link,
           iconeDataUrl: entrada.iconeDataUrl,
@@ -937,6 +947,98 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     [dispatch],
   );
 
+  const criarTag = useCallback(
+    (nome: string, cor: CorCategoria | null): ResultadoCriarTag => {
+      const validacao = validarNomeTag(nome);
+      if (!validacao.ok) {
+        return { ok: false, motivo: validacao.motivo };
+      }
+
+      const existente = encontrarTagPorNome(estado.tags, validacao.nome);
+      if (existente) {
+        return { ok: true, tag: existente, criada: false };
+      }
+
+      const novaTag: Tag = {
+        id: crypto.randomUUID(),
+        nome: validacao.nome,
+        cor: sanitizarCorCategoria(cor),
+      };
+      dispatch({
+        type: 'CRIAR_TAG',
+        payload: {
+          idTag: novaTag.id,
+          nome: novaTag.nome,
+          cor: novaTag.cor,
+        },
+      });
+      return { ok: true, tag: novaTag, criada: true };
+    },
+    [dispatch, estado.tags],
+  );
+
+  const atualizarTag = useCallback(
+    (
+      tagId: string,
+      nome: string,
+      cor: CorCategoria | null,
+    ): ResultadoAtualizarTag => {
+      const alvo = estado.tags.find((tag) => tag.id === tagId);
+      if (!alvo) {
+        return { ok: false, motivo: 'NAO_ENCONTRADA' };
+      }
+
+      const validacao = validarNomeTag(nome);
+      if (!validacao.ok) {
+        return { ok: false, motivo: validacao.motivo };
+      }
+
+      const chaveNova = chaveComparacaoTag(validacao.nome);
+      const conflito = estado.tags.some(
+        (tag) => tag.id !== tagId && chaveComparacaoTag(tag.nome) === chaveNova,
+      );
+      if (conflito) {
+        return { ok: false, motivo: 'DUPLICADA' };
+      }
+
+      const atualizada: Tag = {
+        id: tagId,
+        nome: validacao.nome,
+        cor: sanitizarCorCategoria(cor),
+      };
+      dispatch({
+        type: 'ATUALIZAR_TAG',
+        payload: {
+          tagId,
+          nome: atualizada.nome,
+          cor: atualizada.cor,
+        },
+      });
+      return { ok: true, tag: atualizada };
+    },
+    [dispatch, estado.tags],
+  );
+
+  const excluirTag = useCallback(
+    (tagId: string) => {
+      dispatch({
+        type: 'EXCLUIR_TAG',
+        payload: { tagId },
+      });
+    },
+    [dispatch],
+  );
+
+  const definirTagsTarefa = useCallback(
+    (tarefaId: string, tagIds: readonly string[]) => {
+      dispatch({
+        type: 'DEFINIR_TAGS_TAREFA',
+        payload: { tarefaId, tagIds },
+      });
+    },
+    [dispatch],
+  );
+
   const dispensarAvisoTarefa = useCallback(() => {
     dispatchProvider({ kind: 'DISPENSAR_AVISO_TAREFA' });
   }, []);
@@ -1014,6 +1116,10 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       removerBloqueioObjetivo,
       encadearTarefasDoObjetivo,
       limparEncadeamentoDoObjetivo,
+      criarTag,
+      atualizarTag,
+      excluirTag,
+      definirTagsTarefa,
       dispensarAvisoTarefa,
       dispensarMarco,
       dispensarCelebracao,
@@ -1079,6 +1185,10 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       removerBloqueioObjetivo,
       encadearTarefasDoObjetivo,
       limparEncadeamentoDoObjetivo,
+      criarTag,
+      atualizarTag,
+      excluirTag,
+      definirTagsTarefa,
       dispensarAvisoTarefa,
       dispensarMarco,
       dispensarCelebracao,

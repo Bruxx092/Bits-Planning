@@ -6,6 +6,7 @@ import type {
   FalhaReplanejamento,
   MotivoFalhaReplanejamento,
 } from '../dominio/tarefas';
+import type { MotivoNomeTagInvalido } from '../dominio/tags';
 import type {
   CorCategoria,
   DataLocal,
@@ -16,6 +17,7 @@ import type {
   PosicaoMapa,
   PreferenciaAnimacoes,
   PreferenciaTema,
+  Tag,
 } from '../dominio/tipos';
 import type { PlanoInicialObjetivo } from './reducer';
 
@@ -68,11 +70,23 @@ export type ResultadoBloqueio =
   | { readonly ok: true }
   | { readonly ok: false; readonly motivo: MotivoFalhaBloqueio };
 
+export type ResultadoCriarTag =
+  | { readonly ok: true; readonly tag: Tag; readonly criada: boolean }
+  | { readonly ok: false; readonly motivo: MotivoNomeTagInvalido };
+
+export type ResultadoAtualizarTag =
+  | { readonly ok: true; readonly tag: Tag }
+  | {
+      readonly ok: false;
+      readonly motivo: MotivoNomeTagInvalido | 'DUPLICADA' | 'NAO_ENCONTRADA';
+    };
+
 export interface EntradaCriarObjetivo {
   readonly titulo: string;
   readonly paiId?: string | null;
   readonly prioridade?: NivelPrioridade;
   readonly cor?: CorCategoria | null;
+  readonly tagIds?: readonly string[];
   readonly recompensa?: string | null;
   readonly link?: string | null;
   readonly iconeDataUrl?: string | null;
@@ -87,6 +101,7 @@ export interface EntradaEditarObjetivo {
   readonly paiId?: string | null;
   readonly prioridade?: NivelPrioridade;
   readonly cor?: CorCategoria | null;
+  readonly tagIds?: readonly string[];
   readonly recompensa?: string | null;
   readonly link?: string | null;
   readonly iconeDataUrl?: string | null;
@@ -246,6 +261,20 @@ export interface ValorAppContext {
   ) => void;
   readonly encadearTarefasDoObjetivo: (objetivoId: string) => void;
   readonly limparEncadeamentoDoObjetivo: (objetivoId: string) => void;
+  readonly criarTag: (
+    nome: string,
+    cor: CorCategoria | null,
+  ) => ResultadoCriarTag;
+  readonly atualizarTag: (
+    tagId: string,
+    nome: string,
+    cor: CorCategoria | null,
+  ) => ResultadoAtualizarTag;
+  readonly excluirTag: (tagId: string) => void;
+  readonly definirTagsTarefa: (
+    tarefaId: string,
+    tagIds: readonly string[],
+  ) => void;
   readonly dispensarAvisoTarefa: () => void;
   readonly dispensarMarco: (id?: string) => void;
   readonly dispensarCelebracao: (conquistaId?: string) => void;
