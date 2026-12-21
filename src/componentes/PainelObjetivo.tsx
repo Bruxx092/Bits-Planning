@@ -36,6 +36,7 @@ import {
 } from '../dominio/links';
 import { DIRECAO_LAYOUT_PADRAO } from '../dominio/mapa';
 import type { Progresso } from '../dominio/progresso';
+import { resolverTagsEfetivasObjetivo } from '../dominio/tags';
 import type {
   CorCategoria,
   DataLocal,
@@ -44,10 +45,13 @@ import type {
   NivelPrioridade,
   Objetivo,
   PreferenciaAnimacoes,
+  Tag,
   Tarefa,
 } from '../dominio/tipos';
 import type {
+  ResultadoAtualizarTag,
   ResultadoBloqueio,
+  ResultadoCriarTag,
   ResultadoDistribuicaoObjetivo,
 } from '../estado/contexto';
 import { AnelDeProgresso } from './AnelDeProgresso';
@@ -67,6 +71,7 @@ import { SeletorCorCategoria } from './SeletorCorCategoria';
 import { SeletorDirecaoMapa } from './SeletorDirecaoMapa';
 import { SeletorIconeObjetivo } from './SeletorIconeObjetivo';
 import { SeletorPrioridade } from './SeletorPrioridade';
+import { SeletorTags } from './SeletorTags';
 import { formatarTextoBloqueadores } from './formatadoresDependencias';
 import { SeloBloqueio } from './SeloBloqueio';
 
@@ -75,6 +80,7 @@ export interface DadosEdicaoObjetivo {
   readonly paiId?: string | null;
   readonly prioridade: NivelPrioridade;
   readonly cor: CorCategoria | null;
+  readonly tagIds?: readonly string[];
   readonly recompensa?: string | null;
   readonly link?: string | null;
   readonly iconeDataUrl?: string | null;
@@ -86,6 +92,7 @@ interface PainelObjetivoProps {
   readonly objetivo: Objetivo;
   readonly objetivos?: readonly Objetivo[];
   readonly tarefas?: readonly Tarefa[];
+  readonly tags?: readonly Tag[];
   readonly progresso: Progresso;
   readonly ritmo?: ResultadoRitmoNecessario;
   readonly temPendentesProprias?: boolean;
@@ -100,6 +107,16 @@ interface PainelObjetivoProps {
   readonly revisaoHistorico?: number;
   readonly erroExterno?: string | null;
   readonly aoSalvar: (dados: DadosEdicaoObjetivo) => void;
+  readonly aoCriarTag?: (
+    nome: string,
+    cor: CorCategoria | null,
+  ) => ResultadoCriarTag;
+  readonly aoAtualizarTag?: (
+    tagId: string,
+    nome: string,
+    cor: CorCategoria | null,
+  ) => ResultadoAtualizarTag;
+  readonly aoExcluirTag?: (tagId: string) => void;
   readonly aoAdicionarTarefa?: (objetivoId: string) => void;
   readonly aoDistribuir?: (objetivoId: string) => ResultadoDistribuicaoObjetivo;
   readonly aoOrganizarTarefas?: (
@@ -142,6 +159,13 @@ const DIAS_DA_SEMANA: readonly {
   { valor: 6, sigla: 'Sáb', nome: 'Sábado' },
 ];
 
+function mesmosIds(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+  return a.every((item, indice) => item === b[indice]);
+}
+
 function mesmosDias(
   a: readonly DiaDaSemana[],
   b: readonly DiaDaSemana[],
@@ -158,6 +182,7 @@ export function PainelObjetivo({
   objetivo,
   objetivos,
   tarefas,
+  tags = [],
   progresso,
   ritmo,
   temPendentesProprias,
@@ -172,6 +197,9 @@ export function PainelObjetivo({
   revisaoHistorico = 0,
   erroExterno = null,
   aoSalvar,
+  aoCriarTag,
+  aoAtualizarTag,
+  aoExcluirTag,
   aoAdicionarTarefa,
   aoDistribuir,
   aoOrganizarTarefas,
@@ -194,6 +222,7 @@ export function PainelObjetivo({
     objetivo.prioridade,
   );
   const [cor, setCor] = useState<CorCategoria | null>(objetivo.cor);
+  const [tagIds, setTagIds] = useState<readonly string[]>(objetivo.tagIds);
   const [recompensa, setRecompensa] = useState(objetivo.recompensa ?? '');
   const [link, setLink] = useState(objetivo.link ?? '');
   const [iconeDataUrl, setIconeDataUrl] = useState<string | null>(
@@ -226,6 +255,7 @@ export function PainelObjetivo({
     setPaiId(objetivo.paiId ?? '');
     setPrioridade(objetivo.prioridade);
     setCor(objetivo.cor);
+    setTagIds(objetivo.tagIds);
     setRecompensa(objetivo.recompensa ?? '');
     setLink(objetivo.link ?? '');
     setIconeDataUrl(objetivo.iconeDataUrl);
@@ -253,6 +283,14 @@ export function PainelObjetivo({
       }
       if (objetivo.cor !== objetivoAnterior.cor) {
         setCor(objetivo.cor);
+      }
+      if (!mesmosIds(objetivo.tagIds, objetivoAnterior.tagIds)) {
+        if (mesmosIds(tagIds, objetivoAnterior.tagIds)) {
+          setTagIds(objetivo.tagIds);
+        } else {
+          const idsCatalogoValidos = new Set(tags.map((item) => item.id));
+          setTagIds(tagIds.filter((id) => idsCatalogoValidos.has(id)));
+        }
       }
       if (objetivo.recompensa !== objetivoAnterior.recompensa) {
         setRecompensa(objetivo.recompensa ?? '');
@@ -372,6 +410,7 @@ export function PainelObjetivo({
       ...(objetivos ? { paiId: proximoPaiId } : {}),
       prioridade,
       cor,
+      ...(aoCriarTag ? { tagIds } : {}),
       recompensa: recompensaLimpa.length > 0 ? recompensaLimpa : null,
       link: resultadoLink.link,
       iconeDataUrl,
@@ -413,6 +452,13 @@ export function PainelObjetivo({
       ? corEfetivaDoObjetivo(objetivoPaiAtual.id, objetivos)
       : null;
   const corEfetivaAtual = cor ?? corHerdadaDoPai;
+  const tagsPorId = new Map(tags.map((tag) => [tag.id, tag]));
+  const tagsHerdadasDoPai =
+    objetivoPaiAtual && objetivos
+      ? resolverTagsEfetivasObjetivo(objetivoPaiAtual.id, objetivos)
+          .map((id) => tagsPorId.get(id))
+          .filter((tag): tag is Tag => tag !== undefined)
+      : [];
   const estiloCorAtual = obterEstiloCorCategoria(corEfetivaAtual);
   const classeBarraProgresso =
     concluido || !estiloCorAtual ? 'bg-done-icon' : estiloCorAtual.classeFaixa;
@@ -767,6 +813,23 @@ export function PainelObjetivo({
               setErro(null);
             }}
           />
+
+          {aoCriarTag && (
+            <SeletorTags
+              idCampo="painel-objetivo-tags"
+              catalogoTags={tags}
+              tagIdsSelecionadas={tagIds}
+              tagsHerdadas={tagsHerdadasDoPai}
+              descricao="Tarefas vinculadas herdam estas tags automaticamente ao filtrar."
+              aoAlterarTagIds={(proximas) => {
+                setTagIds(proximas);
+                setErro(null);
+              }}
+              aoCriarTag={aoCriarTag}
+              aoAtualizarTag={aoAtualizarTag}
+              aoExcluirTag={aoExcluirTag}
+            />
+          )}
 
           <div className="flex flex-col gap-1.5">
             <label

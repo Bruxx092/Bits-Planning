@@ -49,6 +49,7 @@ import {
   type TransicaoRecolhimentoNo,
 } from '../componentes/adaptadorMapa';
 import { ehCampoEditavel } from '../componentes/atalhosTeclado';
+import { BarraFiltroTags } from '../componentes/BarraFiltroTags';
 import { Celebracao } from '../componentes/Celebracao';
 import {
   CONSULTA_MOBILE_MD,
@@ -160,6 +161,10 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     removerBloqueioObjetivo,
     encadearTarefasDoObjetivo,
     limparEncadeamentoDoObjetivo,
+    criarTag,
+    atualizarTag,
+    excluirTag,
+    definirTagsTarefa,
     salvarReflexaoConquista,
     dispensarAvisoTarefa,
     dispensarMarco,
@@ -268,6 +273,34 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
   const [posicoesArrasto, setPosicoesArrasto] = useState<
     Record<string, PosicaoMapa>
   >({});
+  const [filtroTagIdsBruto, setFiltroTagIdsBruto] = useState<string[]>([]);
+  const filtroTagIds = useMemo(() => {
+    if (filtroTagIdsBruto.length === 0) {
+      return [];
+    }
+    const idsExistentes = new Set(estado.tags.map((tag) => tag.id));
+    return filtroTagIdsBruto.filter((id) => idsExistentes.has(id));
+  }, [estado.tags, filtroTagIdsBruto]);
+
+  const alternarFiltroTag = useCallback((tagId: string) => {
+    setFiltroTagIdsBruto((atual) =>
+      atual.includes(tagId)
+        ? atual.filter((id) => id !== tagId)
+        : [...atual, tagId],
+    );
+  }, []);
+
+  const limparFiltroTags = useCallback(() => {
+    setFiltroTagIdsBruto([]);
+  }, []);
+
+  const aoExcluirTag = useCallback(
+    (tagId: string) => {
+      setFiltroTagIdsBruto((atual) => atual.filter((id) => id !== tagId));
+      excluirTag(tagId);
+    },
+    [excluirTag],
+  );
   const [transicoesRecolhimento, setTransicoesRecolhimento] = useState<
     ReadonlyMap<string, TransicaoRecolhimentoNo>
   >(() => new Map());
@@ -576,6 +609,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
         modoSelecaoMultipla,
         arestaSelecionadaId,
         marcosRecentesIds,
+        filtroTagIds,
         modoAnimacao,
         transicoesRecolhimento:
           modoAnimacao === 'normal' ? transicoesRecolhimento : undefined,
@@ -594,6 +628,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
       modoSelecaoMultipla,
       arestaSelecionadaId,
       marcosRecentesIds,
+      filtroTagIds,
       modoAnimacao,
       transicoesRecolhimento,
       selecionarObjetivo,
@@ -1053,14 +1088,16 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
       ehMobileMd
         ? {
             padding: {
-              top: '68px' as const,
+              top: (estado.tags.length > 0 ? '124px' : '68px') as
+                | '124px'
+                | '68px',
               bottom: '76px' as const,
               left: '16px' as const,
               right: '16px' as const,
             },
           }
         : { padding: 0.2 },
-    [ehMobileMd],
+    [ehMobileMd, estado.tags.length],
   );
 
   const aoCriarObjetivo = useCallback(
@@ -1343,9 +1380,24 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
   );
 
   const mapaVazio = estado.objetivos.length === 0 && estado.tarefas.length === 0;
+  const mostrarFiltroTags = !mapaVazio && estado.tags.length > 0;
+  const totalCorrespondentesFiltro = useMemo(() => {
+    if (filtroTagIds.length === 0) {
+      return 0;
+    }
+    return nodes.filter((no) => no.data.correspondeFiltro).length;
+  }, [filtroTagIds.length, nodes]);
+  const resumoFiltroTags =
+    filtroTagIds.length > 0
+      ? totalCorrespondentesFiltro === 0
+        ? 'Nenhum item com este filtro'
+        : totalCorrespondentesFiltro === 1
+          ? '1 item'
+          : `${totalCorrespondentesFiltro} itens`
+      : null;
   const mostrarAvisosTopo =
     Boolean(erroConexaoCanvas) || Boolean(arestaSelecionadaEfetiva);
-  const mostrarFaixaTopo = !ehMobileMd || mostrarAvisosTopo;
+  const mostrarFaixaTopo = !ehMobileMd || mostrarAvisosTopo || mostrarFiltroTags;
 
   const classeBotaoAcaoSecundaria = ehMobileMd
     ? 'inline-flex min-h-[44px] shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-pill border px-2.5 py-1 text-[11px] leading-none font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50'
@@ -1457,6 +1509,17 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
 
               {botoesAcoesMapa}
             </div>
+          )}
+
+          {mostrarFiltroTags && (
+            <BarraFiltroTags
+              tags={estado.tags}
+              tagIdsSelecionadas={filtroTagIds}
+              aoAlternarTag={alternarFiltroTag}
+              aoLimparFiltro={limparFiltroTags}
+              variante="flutuante"
+              resumoContagem={resumoFiltroTags}
+            />
           )}
 
           {erroConexaoCanvas && (
@@ -1625,6 +1688,10 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
         {formularioAberto && (
           <FormularioObjetivo
             objetivos={estado.objetivos}
+            tags={estado.tags}
+            aoCriarTag={criarTag}
+            aoAtualizarTag={atualizarTag}
+            aoExcluirTag={aoExcluirTag}
             aoCriar={aoCriarObjetivo}
             aoFechar={fecharFormulario}
           />
@@ -1636,6 +1703,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
             objetivo={dadosObjetivoSelecionado.objetivo}
             objetivos={estado.objetivos}
             tarefas={estado.tarefas}
+            tags={estado.tags}
             progresso={dadosObjetivoSelecionado.progresso}
             ritmo={dadosObjetivoSelecionado.ritmo}
             temPendentesProprias={dadosObjetivoSelecionado.temPendentes}
@@ -1657,6 +1725,9 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
             revisaoHistorico={revisaoHistorico}
             erroExterno={erroDistribuicaoPainel}
             aoSalvar={aoSalvarObjetivo}
+            aoCriarTag={criarTag}
+            aoAtualizarTag={atualizarTag}
+            aoExcluirTag={aoExcluirTag}
             aoAdicionarTarefa={aoCriarTarefaNoObjetivo}
             aoDistribuir={aoDistribuirNoPainel}
             aoOrganizarTarefas={aoOrganizarObjetivoNoMapa}
@@ -1681,6 +1752,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
             objetivo={objetivoDaTarefa}
             objetivos={estado.objetivos}
             tarefas={estado.tarefas}
+            tags={estado.tags}
             limiteDiario={estado.configuracoes.limiteDiarioTarefas}
             contribuicoes={contribuicoesTarefaSelecionada}
             revisaoHistorico={revisaoHistorico}
@@ -1689,6 +1761,10 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
             aoEditarLink={definirLinkTarefa}
             aoEditarIcone={definirIconeTarefa}
             aoAlterarPrioridade={definirPrioridadeTarefa}
+            aoAlterarTags={definirTagsTarefa}
+            aoCriarTag={criarTag}
+            aoAtualizarTag={atualizarTag}
+            aoExcluirTag={aoExcluirTag}
             aoConectar={conectarTarefaAoObjetivo}
             aoDesconectar={desconectarTarefaDoObjetivo}
             aoAdicionarBloqueio={adicionarBloqueioTarefa}

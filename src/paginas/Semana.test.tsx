@@ -767,4 +767,161 @@ describe('Semana — navegação e quadro semanal (#56)', () => {
     expect(itemBloqueada?.getAttribute('data-cor-categoria')).toBe('violeta');
     expect(within(itemBloqueada!).getByText('Bloqueada')).toBeTruthy();
   });
+
+  it('filtra tarefas por tags (incluindo herança do objetivo e lógica OU) mantendo a carga real do dia e permite editar tags no PainelTarefa (#71)', async () => {
+    const user = userEvent.setup();
+    const hoje = formatarDataLocal(new Date());
+    const prazo = adicionarDias(hoje, 7);
+    window.location.hash = '#/semana';
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        tags: [
+          { id: 'tag-prod', nome: 'Produto', cor: 'indigo' },
+          { id: 'tag-leitura', nome: 'Leitura', cor: 'esmeralda' },
+        ],
+        objetivos: [
+          {
+            id: 'obj-prod',
+            titulo: 'Lançar App',
+            paiId: null,
+            bloqueadoPorIds: [],
+            prioridade: 'alta',
+            cor: 'indigo',
+            tagIds: ['tag-prod'],
+            recompensa: null,
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: 'Etapa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T08:00:00.000Z',
+          },
+          {
+            id: 'obj-pessoal',
+            titulo: 'Rotina',
+            paiId: null,
+            bloqueadoPorIds: [],
+            prioridade: 'media',
+            cor: null,
+            tagIds: [],
+            recompensa: null,
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: 'Etapa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T08:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 't-prod',
+            objetivoId: 'obj-prod',
+            bloqueadaPorIds: [],
+            unidade: 1,
+            parte: 1,
+            titulo: 'Publicar release',
+            dataPlanejada: hoje,
+            prioridade: 'alta',
+            tagIds: [],
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-leitura',
+            objetivoId: 'obj-pessoal',
+            bloqueadaPorIds: [],
+            unidade: 1,
+            parte: 1,
+            titulo: 'Ler artigo técnico',
+            dataPlanejada: hoje,
+            prioridade: 'media',
+            tagIds: ['tag-leitura'],
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-outra',
+            objetivoId: 'obj-pessoal',
+            bloqueadaPorIds: [],
+            unidade: 2,
+            parte: 1,
+            titulo: 'Arrumar mesa',
+            dataPlanejada: hoje,
+            prioridade: 'baixa',
+            tagIds: [],
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal' },
+      }),
+    );
+
+    render(<App />);
+
+    // Todas as 3 tarefas aparecem inicialmente; só t-leitura exibe pílula própria "Leitura"
+    expect(screen.getByText('Publicar release')).toBeTruthy();
+    expect(screen.getByText('Ler artigo técnico')).toBeTruthy();
+    expect(screen.getByText('Arrumar mesa')).toBeTruthy();
+    const itemLeitura = screen.getByText('Ler artigo técnico').closest('li');
+    expect(within(itemLeitura!).getByText('Leitura')).toBeTruthy();
+
+    // Filtra por "Produto" -> tarefa herda tag do objetivo "Lançar App"
+    const barra = screen.getByRole('region', { name: 'Filtrar por tags' });
+    await user.click(within(barra).getByRole('button', { name: 'Produto' }));
+    expect(screen.getByText('Publicar release')).toBeTruthy();
+    expect(screen.queryByText('Ler artigo técnico')).toBeNull();
+    expect(screen.queryByText('Arrumar mesa')).toBeNull();
+    // Carga real do dia permanece 3 / 6 (não altera dados planejados)
+    expect(screen.getByText('3 / 6')).toBeTruthy();
+
+    // Lógica OU: adiciona "Leitura"
+    await user.click(within(barra).getByRole('button', { name: 'Leitura' }));
+    expect(screen.getByText('Publicar release')).toBeTruthy();
+    expect(screen.getByText('Ler artigo técnico')).toBeTruthy();
+    expect(screen.queryByText('Arrumar mesa')).toBeNull();
+
+    // Limpa filtro
+    await user.click(
+      within(barra).getByRole('button', { name: 'Limpar filtro' }),
+    );
+    expect(screen.getByText('Arrumar mesa')).toBeTruthy();
+
+    // Abre PainelTarefa na Semana e aplica tag existente "Leitura" em "Arrumar mesa"
+    await user.click(screen.getByRole('button', { name: /^Arrumar mesa/i }));
+    const painel = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    await user.click(
+      within(painel).getByRole('button', { name: 'Adicionar tag Leitura' }),
+    );
+    expect(
+      within(painel).getByRole('button', { name: 'Remover tag Leitura' }),
+    ).toBeTruthy();
+    await user.click(
+      within(painel).getByRole('button', { name: /Fechar painel da tarefa/i }),
+    );
+
+    const itemArrumar = screen.getByText('Arrumar mesa').closest('li');
+    expect(within(itemArrumar!).getByText('Leitura')).toBeTruthy();
+  });
 });

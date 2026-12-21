@@ -7,16 +7,20 @@ import { formatarDataLocal, TODOS_OS_DIAS } from '../dominio/datas';
 import { distribuirTarefas } from '../dominio/distribuicao';
 import { mensagemErroLink, validarLink } from '../dominio/links';
 import { PRIORIDADE_PADRAO } from '../dominio/prioridade';
+import { resolverTagsEfetivasObjetivo } from '../dominio/tags';
 import type {
   CorCategoria,
   DataLocal,
   DiaDaSemana,
   NivelPrioridade,
   Objetivo,
+  Tag,
 } from '../dominio/tipos';
 import type {
   EntradaCriarObjetivo,
+  ResultadoAtualizarTag,
   ResultadoCriarObjetivo,
+  ResultadoCriarTag,
 } from '../estado/contexto';
 import type { PlanoInicialObjetivo } from '../estado/reducer';
 import type { ResultadoProcessamentoIcone } from './imagemIcone';
@@ -26,6 +30,7 @@ import { BotaoFecharPainel, PainelLateral } from './PainelLateral';
 import { SeletorCorCategoria } from './SeletorCorCategoria';
 import { SeletorIconeObjetivo } from './SeletorIconeObjetivo';
 import { SeletorPrioridade } from './SeletorPrioridade';
+import { SeletorTags } from './SeletorTags';
 
 export type DadosFormularioObjetivo = EntradaCriarObjetivo;
 
@@ -34,6 +39,17 @@ type ModoCriacao = PlanoInicialObjetivo['modo'];
 interface FormularioObjetivoProps {
   readonly hoje?: DataLocal;
   readonly objetivos?: readonly Objetivo[];
+  readonly tags?: readonly Tag[];
+  readonly aoCriarTag?: (
+    nome: string,
+    cor: CorCategoria | null,
+  ) => ResultadoCriarTag;
+  readonly aoAtualizarTag?: (
+    tagId: string,
+    nome: string,
+    cor: CorCategoria | null,
+  ) => ResultadoAtualizarTag;
+  readonly aoExcluirTag?: (tagId: string) => void;
   readonly aoCriar: (
     dados: DadosFormularioObjetivo,
   ) => ResultadoCriarObjetivo | void;
@@ -202,6 +218,10 @@ function validarPlanoInicial(campos: {
 export function FormularioObjetivo({
   hoje: hojeProp,
   objetivos = [],
+  tags = [],
+  aoCriarTag,
+  aoAtualizarTag,
+  aoExcluirTag,
   aoCriar,
   aoFechar,
   processarIcone,
@@ -216,6 +236,7 @@ export function FormularioObjetivo({
     sugerirProximaCorCategoria(objetivos),
   );
   const [corAlteradaManualmente, setCorAlteradaManualmente] = useState(false);
+  const [tagIds, setTagIds] = useState<readonly string[]>([]);
   const [recompensa, setRecompensa] = useState('');
   const [link, setLink] = useState('');
   const [iconeDataUrl, setIconeDataUrl] = useState<string | null>(null);
@@ -243,6 +264,12 @@ export function FormularioObjetivo({
     ? corEfetivaDoObjetivo(objetivoPaiSelecionado.id, objetivos)
     : null;
   const corEfetivaPreview = cor ?? corHerdadaDoPai;
+  const tagsPorId = new Map(tags.map((tag) => [tag.id, tag]));
+  const tagsHerdadasDoPai = objetivoPaiSelecionado
+    ? resolverTagsEfetivasObjetivo(objetivoPaiSelecionado.id, objetivos)
+        .map((id) => tagsPorId.get(id))
+        .filter((tag): tag is Tag => tag !== undefined)
+    : [];
 
   function aoAlterarPai(novoPaiId: string) {
     setPaiId(novoPaiId);
@@ -313,6 +340,7 @@ export function FormularioObjetivo({
       paiId: paiId.length > 0 ? paiId : null,
       prioridade,
       cor,
+      tagIds,
       recompensa: recompensaLimpa.length > 0 ? recompensaLimpa : null,
       link: resultadoLink.link,
       iconeDataUrl,
@@ -414,6 +442,20 @@ export function FormularioObjetivo({
           descricao="Identifica esta frente no Mapa, na Semana e em Hoje. Objetivos filhos e tarefas herdam automaticamente."
           aoAlterar={aoAlterarCor}
         />
+
+        {aoCriarTag && (
+          <SeletorTags
+            idCampo="objetivo-tags"
+            catalogoTags={tags}
+            tagIdsSelecionadas={tagIds}
+            tagsHerdadas={tagsHerdadasDoPai}
+            descricao="Opcional: ajuda a filtrar objetivos e tarefas no Mapa, na Semana e em Hoje."
+            aoAlterarTagIds={setTagIds}
+            aoCriarTag={aoCriarTag}
+            aoAtualizarTag={aoAtualizarTag}
+            aoExcluirTag={aoExcluirTag}
+          />
+        )}
 
         <fieldset className="flex flex-col gap-2 border-0 p-0">
           <legend className="mb-1.5 text-sm font-medium text-text">
