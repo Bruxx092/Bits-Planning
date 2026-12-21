@@ -1,4 +1,5 @@
 import {
+  ArrowUpRight,
   BookOpen,
   CalendarCheck2,
   CalendarDays,
@@ -9,61 +10,105 @@ import {
   Map as IconeMapa,
   RotateCcw,
 } from 'lucide-react';
+import { resolverModoAnimacao } from '../dominio/conquistas';
+import type { PreferenciaAnimacoes } from '../dominio/tipos';
+import {
+  DemonstracaoPassoComoUsar,
+  type PassoDemonstracaoComoUsar,
+} from './DemonstracoesComoUsar';
 import { BotaoFecharPainel, PainelLateral } from './PainelLateral';
+import { usePrefereMovimentoReduzido } from './usePrefereMovimentoReduzido';
 
-const PASSOS_ROTEIRO = [
+export type RotaGuiaComoUsar = '/' | '/semana' | '/hoje' | '/ajustes';
+
+interface PassoRoteiro {
+  readonly id: PassoDemonstracaoComoUsar;
+  readonly numero: number;
+  readonly titulo: string;
+  readonly descricao: string;
+  readonly rota: RotaGuiaComoUsar;
+  readonly rotuloAtalho: string;
+  readonly Icone: typeof IconeMapa;
+}
+
+const PASSOS_ROTEIRO: readonly PassoRoteiro[] = [
   {
+    id: 'mapa-hierarquia',
     numero: 1,
     titulo: 'Mapa e hierarquia',
     descricao:
-      'Arraste metas, objetivos e tarefas pelo canvas, use Organizar tarefas para alinhar por dia e recolha ou expanda qualquer ramo.',
+      'Monte sua estrutura de Meta → Objetivo → Tarefa no canvas, acompanhe o progresso automático e use Organizar tarefas ou recolha ramos quando quiser.',
+    rota: '/',
+    rotuloAtalho: 'Abrir Mapa',
     Icone: IconeMapa,
   },
   {
+    id: 'bloqueios-encadeamento',
     numero: 2,
     titulo: 'Bloqueios e encadeamento',
     descricao:
-      'Conclua a primeira tarefa de Validar protótipo para destravar a próxima etapa da sequência e liberar Publicar primeira versão.',
+      'Conecte um item ao próximo pelo ponto de ligação ou pelo painel lateral para marcar pré-requisitos. Ao concluir o primeiro, o bloqueio sai automaticamente.',
+    rota: '/',
+    rotuloAtalho: 'Conectar no Mapa',
     Icone: Link2,
   },
   {
+    id: 'semana',
     numero: 3,
     titulo: 'Semana',
     descricao:
-      'Abra Semana para acompanhar a carga diária, ajustar o foco da semana e mover tarefas entre os dias.',
+      'Tarefas com data planejada aparecem automaticamente na Semana. Acompanhe a carga de cada dia, mova tarefas e ajuste o foco da semana.',
+    rota: '/semana',
+    rotuloAtalho: 'Abrir Semana',
     Icone: CalendarDays,
   },
   {
+    id: 'hoje',
     numero: 4,
     titulo: 'Hoje',
     descricao:
-      'Em Hoje, siga a Próxima melhor tarefa, teste Replanejar em De dias anteriores e conclua uma tarefa para atualizar o progresso.',
+      'Em Hoje, siga a Próxima melhor tarefa explicada, use Replanejar em De dias anteriores e conclua uma tarefa para atualizar o progresso.',
+    rota: '/hoje',
+    rotuloAtalho: 'Abrir Hoje',
     Icone: CalendarCheck2,
   },
   {
+    id: 'resumo-ajustes',
     numero: 5,
     titulo: 'Resumo e Ajustes',
     descricao:
-      'Abra Resumo no Mapa para ver o ranking de prioridade e o histórico de conquistas, e use Ajustes para mudar capacidade diária e animações.',
+      'No Resumo do Mapa consulte o ranking de prioridade e as conquistas; em Ajustes defina capacidade diária, tema e animações.',
+    rota: '/ajustes',
+    rotuloAtalho: 'Abrir Ajustes',
     Icone: ListOrdered,
   },
-] as const;
+];
 
 export interface PainelComoUsarProps {
   readonly modoExemplo: boolean;
+  readonly preferenciaAnimacoes?: PreferenciaAnimacoes;
   readonly aoEntrarModoExemplo: () => void;
   readonly aoResetarModoExemplo: () => void;
   readonly aoSairModoExemplo: () => void;
+  readonly aoNavegarPara?: (rota: RotaGuiaComoUsar) => void;
   readonly aoFechar: () => void;
 }
 
 export function PainelComoUsar({
   modoExemplo,
+  preferenciaAnimacoes = 'normal',
   aoEntrarModoExemplo,
   aoResetarModoExemplo,
   aoSairModoExemplo,
+  aoNavegarPara,
   aoFechar,
 }: PainelComoUsarProps) {
+  const prefereMovimentoReduzido = usePrefereMovimentoReduzido();
+  const modoAnimacao = resolverModoAnimacao(
+    preferenciaAnimacoes,
+    prefereMovimentoReduzido,
+  );
+
   return (
     <PainelLateral
       ariaLabel="Como usar"
@@ -169,32 +214,65 @@ export function PainelComoUsar({
 
           <ol
             aria-label="Roteiro rápido em 5 passos"
-            className="flex flex-col gap-2.5"
+            className="flex flex-col gap-3"
           >
-            {PASSOS_ROTEIRO.map(({ numero, titulo, descricao, Icone }) => (
-              <li
-                key={numero}
-                className="flex items-start gap-3 rounded-row border-[length:var(--hairline)] border-border bg-canvas p-3.5"
-              >
-                <span
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-pill bg-fill-subtle text-text-2"
-                  aria-hidden="true"
+            {PASSOS_ROTEIRO.map(
+              ({
+                id,
+                numero,
+                titulo,
+                descricao,
+                rota,
+                rotuloAtalho,
+                Icone,
+              }) => (
+                <li
+                  key={id}
+                  className="flex min-w-0 flex-col gap-2.5 rounded-row border-[length:var(--hairline)] border-border bg-canvas p-3.5"
                 >
-                  <Icone size={15} strokeWidth={1.5} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold tracking-[-0.015em] text-text">
-                    <span className="mr-1.5 text-text-2 tabular-nums">
-                      {numero}.
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-pill bg-fill-subtle text-text-2"
+                      aria-hidden="true"
+                    >
+                      <Icone size={15} strokeWidth={1.5} />
                     </span>
-                    {titulo}
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-text-2">
+                    <p className="min-w-0 text-sm font-semibold tracking-[-0.015em] text-text">
+                      <span className="mr-1.5 text-text-2 tabular-nums">
+                        {numero}.
+                      </span>
+                      {titulo}
+                    </p>
+                  </div>
+
+                  <p className="text-xs leading-relaxed text-text-2">
                     {descricao}
                   </p>
-                </div>
-              </li>
-            ))}
+
+                  <DemonstracaoPassoComoUsar
+                    passo={id}
+                    modoAnimacao={modoAnimacao}
+                  />
+
+                  {aoNavegarPara && (
+                    <div className="flex justify-end">
+                      <BotaoFecharPainel
+                        onClick={() => aoNavegarPara(rota)}
+                        className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-3.5 py-2 text-xs font-medium text-text transition-colors hover:bg-fill-subtle"
+                      >
+                        <span>{rotuloAtalho}</span>
+                        <ArrowUpRight
+                          size={14}
+                          strokeWidth={1.5}
+                          className="shrink-0 text-text-2"
+                          aria-hidden="true"
+                        />
+                      </BotaoFecharPainel>
+                    </div>
+                  )}
+                </li>
+              ),
+            )}
           </ol>
         </section>
 

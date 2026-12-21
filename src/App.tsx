@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
-import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
+import {
+  HashRouter,
+  Navigate,
+  Route,
+  Routes,
+  useNavigate,
+} from 'react-router-dom';
 import {
   ehCampoEditavel,
   identificarAtalhoHistorico,
@@ -8,7 +14,10 @@ import {
 import { AvisoHistorico } from './componentes/AvisoHistorico';
 import { BarraNavegacao } from './componentes/BarraNavegacao';
 import { FaixaModoExemplo } from './componentes/FaixaModoExemplo';
-import { PainelComoUsar } from './componentes/PainelComoUsar';
+import {
+  PainelComoUsar,
+  type RotaGuiaComoUsar,
+} from './componentes/PainelComoUsar';
 import { AppProvider } from './estado/AppContext';
 import { useAppEstado } from './estado/contexto';
 import { Ajustes } from './paginas/Ajustes';
@@ -63,6 +72,7 @@ function ConteudoApp() {
     refazer,
     dispensarAvisoHistorico,
   } = useAppEstado();
+  const navegar = useNavigate();
   const [comoUsarAberto, setComoUsarAberto] = useState(false);
 
   useEffect(() => {
@@ -112,6 +122,13 @@ function ConteudoApp() {
     setComoUsarAberto(false);
   }, []);
 
+  const navegarPeloComoUsar = useCallback(
+    (rota: RotaGuiaComoUsar) => {
+      navegar(rota);
+    },
+    [navegar],
+  );
+
   return (
     <div className="flex h-full flex-col overflow-hidden bg-canvas text-text">
       <BarraNavegacao
@@ -155,9 +172,11 @@ function ConteudoApp() {
         {comoUsarAberto && (
           <PainelComoUsar
             modoExemplo={modoExemplo}
+            preferenciaAnimacoes={estado.configuracoes.animacoes}
             aoEntrarModoExemplo={entrarModoExemplo}
             aoResetarModoExemplo={resetarModoExemplo}
             aoSairModoExemplo={sairModoExemplo}
+            aoNavegarPara={navegarPeloComoUsar}
             aoFechar={fecharComoUsar}
           />
         )}
