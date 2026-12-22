@@ -6,6 +6,7 @@ import {
   Lock,
   RotateCcw,
   SlidersHorizontal,
+  Tag as IconeTag,
   Target,
   Unlock,
 } from 'lucide-react';
@@ -14,6 +15,7 @@ import type { PreferenciaAnimacoes } from '../dominio/tipos';
 export type PassoDemonstracaoComoUsar =
   | 'mapa-hierarquia'
   | 'bloqueios-encadeamento'
+  | 'tags-filtros'
   | 'semana'
   | 'hoje'
   | 'resumo-ajustes';
@@ -29,6 +31,8 @@ const ROTULOS_ACESSIVEIS: Readonly<Record<PassoDemonstracaoComoUsar, string>> =
       'Demonstração visual da hierarquia Meta → Objetivo → Tarefa conectada com barra de progresso automática',
     'bloqueios-encadeamento':
       'Demonstração visual de bloqueio e encadeamento: concluir uma etapa libera automaticamente a próxima',
+    'tags-filtros':
+      'Demonstração visual de tags e filtros: selecionar uma tag destaca os objetivos e tarefas correspondentes e esmaece os demais',
     semana:
       'Demonstração visual da tela Semana mostrando carga distribuída pelos dias e o foco da semana',
     hoje:
@@ -190,6 +194,67 @@ function DemonstracaoBloqueios({
           <span className="inline-flex items-center gap-0.5 rounded-pill border border-done-border bg-done-bg px-1.5 py-[1px] text-[11px] font-medium text-done-text">
             <Unlock size={10} strokeWidth={1.5} className="text-done-icon" />
             Livre
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DemonstracaoTagsFiltros({
+  animacaoAtiva,
+}: {
+  readonly animacaoAtiva: boolean;
+}) {
+  return (
+    <div aria-hidden="true" className="flex flex-col gap-2">
+      {/* Mini barra de filtro por tags */}
+      <div className="flex flex-wrap items-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-canvas px-2 py-1">
+        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-text-2">
+          <IconeTag size={10} strokeWidth={1.5} />
+          Tags
+        </span>
+        <span className="inline-flex items-center gap-1 rounded-pill border border-cat-indigo-border bg-cat-indigo-bg px-2 py-[1px] text-[10px] font-medium text-cat-indigo-text">
+          <Check size={10} strokeWidth={1.5} className="text-cat-indigo-icon" />
+          Trabalho
+        </span>
+        <span className="inline-flex items-center gap-1 rounded-pill border border-border bg-surface px-2 py-[1px] text-[10px] font-medium text-text">
+          <span className="h-1.5 w-1.5 rounded-pill bg-cat-esmeralda-icon" />
+          Estudo
+        </span>
+      </div>
+
+      {/* Dois mini itens: um destacado pelo filtro e outro esmaecido */}
+      <div className="grid grid-cols-2 gap-1.5">
+        <div
+          className={`flex min-w-0 flex-col gap-1 rounded-[10px] border border-cat-indigo-border bg-canvas px-2 py-1.5 ${
+            animacaoAtiva ? 'animacao-demo-destaque' : ''
+          }`}
+        >
+          <span className="truncate text-[11px] font-semibold text-text">
+            Projeto A
+          </span>
+          <span className="inline-flex w-fit items-center gap-1 rounded-pill border border-cat-indigo-border bg-cat-indigo-bg px-1.5 py-[1px] text-[10px] font-medium text-cat-indigo-text">
+            <IconeTag
+              size={9}
+              strokeWidth={1.5}
+              className="text-cat-indigo-icon"
+            />
+            Trabalho
+          </span>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-1 rounded-[10px] border-[length:var(--hairline)] border-border bg-canvas px-2 py-1.5 opacity-35">
+          <span className="truncate text-[11px] font-medium text-text">
+            Projeto B
+          </span>
+          <span className="inline-flex w-fit items-center gap-1 rounded-pill border border-cat-esmeralda-border bg-cat-esmeralda-bg px-1.5 py-[1px] text-[10px] font-medium text-cat-esmeralda-text">
+            <IconeTag
+              size={9}
+              strokeWidth={1.5}
+              className="text-cat-esmeralda-icon"
+            />
+            Estudo
           </span>
         </div>
       </div>
@@ -387,6 +452,9 @@ export function DemonstracaoPassoComoUsar({
       )}
       {passo === 'bloqueios-encadeamento' && (
         <DemonstracaoBloqueios animacaoAtiva={animacaoAtiva} />
+      )}
+      {passo === 'tags-filtros' && (
+        <DemonstracaoTagsFiltros animacaoAtiva={animacaoAtiva} />
       )}
       {passo === 'semana' && (
         <DemonstracaoSemana animacaoAtiva={animacaoAtiva} />

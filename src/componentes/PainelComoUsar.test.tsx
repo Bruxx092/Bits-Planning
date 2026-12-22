@@ -70,7 +70,7 @@ afterEach(() => {
 });
 
 describe('PainelComoUsar (#62 e #67)', () => {
-  it('abre com foco inicial, lista o roteiro em 5 passos e devolve o foco ao gatilho ao fechar com Escape', async () => {
+  it('abre com foco inicial, lista o roteiro em 6 passos e devolve o foco ao gatilho ao fechar com Escape', async () => {
     const user = userEvent.setup();
     render(<CenarioComoUsar />);
 
@@ -87,9 +87,10 @@ describe('PainelComoUsar (#62 e #67)', () => {
       name: /Roteiro rápido/i,
     });
     const itens = within(listaPassos).getAllByRole('listitem');
-    expect(itens).toHaveLength(5);
+    expect(itens).toHaveLength(6);
     expect(painel.textContent).toMatch(/Mapa e hierarquia/i);
     expect(painel.textContent).toMatch(/Bloqueios e encadeamento/i);
+    expect(painel.textContent).toMatch(/Tags e filtros/i);
     expect(painel.textContent).toMatch(/Semana/i);
     expect(painel.textContent).toMatch(/Hoje/i);
     expect(painel.textContent).toMatch(/Resumo e Ajustes/i);
@@ -167,7 +168,7 @@ describe('PainelComoUsar (#62 e #67)', () => {
     expect(aoSair).toHaveBeenCalledTimes(1);
   });
 
-  it('exibe uma demonstração visual acessível em cada um dos 5 passos sem depender de nomes do modo exemplo', async () => {
+  it('exibe uma demonstração visual acessível em cada um dos 6 passos sem depender de nomes do modo exemplo', async () => {
     const user = userEvent.setup();
     render(<CenarioComoUsar modoExemplo={false} />);
 
@@ -181,7 +182,7 @@ describe('PainelComoUsar (#62 e #67)', () => {
       name: /Roteiro rápido/i,
     });
     const itens = within(listaPassos).getAllByRole('listitem');
-    expect(itens).toHaveLength(5);
+    expect(itens).toHaveLength(6);
 
     for (const item of itens) {
       const demonstracao = within(item).getByRole('img');
@@ -194,6 +195,9 @@ describe('PainelComoUsar (#62 e #67)', () => {
     ).toBeTruthy();
     expect(
       within(painel).getByRole('img', { name: /bloqueio/i }),
+    ).toBeTruthy();
+    expect(
+      within(painel).getByRole('img', { name: /tags e filtros/i }),
     ).toBeTruthy();
     expect(
       within(painel).getByRole('img', { name: /Semana/i }),
@@ -251,6 +255,7 @@ describe('PainelComoUsar (#62 e #67)', () => {
     }> = [
       { nome: /Abrir Mapa/i, rota: '/' },
       { nome: /Conectar no Mapa/i, rota: '/' },
+      { nome: /Filtrar no Mapa/i, rota: '/' },
       { nome: /Abrir Semana/i, rota: '/semana' },
       { nome: /Abrir Hoje/i, rota: '/hoje' },
       { nome: /Abrir Ajustes/i, rota: '/ajustes' },

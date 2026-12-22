@@ -1096,7 +1096,16 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
               right: '16px' as const,
             },
           }
-        : { padding: 0.2 },
+        : estado.tags.length > 0
+          ? {
+              padding: {
+                top: '136px' as const,
+                bottom: '32px' as const,
+                left: '32px' as const,
+                right: '32px' as const,
+              },
+            }
+          : { padding: 0.2 },
     [ehMobileMd, estado.tags.length],
   );
 

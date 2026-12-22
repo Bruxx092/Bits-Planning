@@ -9,6 +9,7 @@ import {
   LogOut,
   Map as IconeMapa,
   RotateCcw,
+  Tag as IconeTag,
 } from 'lucide-react';
 import { resolverModoAnimacao } from '../dominio/conquistas';
 import type { PreferenciaAnimacoes } from '../dominio/tipos';
@@ -53,8 +54,18 @@ const PASSOS_ROTEIRO: readonly PassoRoteiro[] = [
     Icone: Link2,
   },
   {
-    id: 'semana',
+    id: 'tags-filtros',
     numero: 3,
+    titulo: 'Tags e filtros',
+    descricao:
+      'Crie tags com cor em objetivos e tarefas para organizar frentes transversais. Ao filtrar no Mapa, na Semana ou em Hoje, tarefas herdam as tags do objetivo pai.',
+    rota: '/',
+    rotuloAtalho: 'Filtrar no Mapa',
+    Icone: IconeTag,
+  },
+  {
+    id: 'semana',
+    numero: 4,
     titulo: 'Semana',
     descricao:
       'Tarefas com data planejada aparecem automaticamente na Semana. Acompanhe a carga de cada dia, mova tarefas e ajuste o foco da semana.',
@@ -64,7 +75,7 @@ const PASSOS_ROTEIRO: readonly PassoRoteiro[] = [
   },
   {
     id: 'hoje',
-    numero: 4,
+    numero: 5,
     titulo: 'Hoje',
     descricao:
       'Em Hoje, siga a Próxima melhor tarefa explicada, use Replanejar em De dias anteriores e conclua uma tarefa para atualizar o progresso.',
@@ -74,7 +85,7 @@ const PASSOS_ROTEIRO: readonly PassoRoteiro[] = [
   },
   {
     id: 'resumo-ajustes',
-    numero: 5,
+    numero: 6,
     titulo: 'Resumo e Ajustes',
     descricao:
       'No Resumo do Mapa consulte o ranking de prioridade e as conquistas; em Ajustes defina capacidade diária, tema e animações.',
@@ -152,7 +163,7 @@ export function PainelComoUsar({
           <p className="text-xs leading-relaxed text-text-2">
             {modoExemplo
               ? 'Você está explorando um canvas pronto em memória. Suas alterações aqui não modificam nem apagam seus dados reais.'
-              : 'Carregue um canvas já montado com meta, objetivos, bloqueios, tarefas e conquista para testar todas as telas sem alterar seus dados reais.'}
+              : 'Carregue um canvas já montado com meta, objetivos, tags, bloqueios, tarefas e conquista para testar todas as telas sem alterar seus dados reais.'}
           </p>
 
           {modoExemplo ? (
@@ -209,11 +220,11 @@ export function PainelComoUsar({
             >
               Roteiro rápido
             </h3>
-            <span className="text-xs text-text-2 tabular-nums">5 passos</span>
+            <span className="text-xs text-text-2 tabular-nums">6 passos</span>
           </div>
 
           <ol
-            aria-label="Roteiro rápido em 5 passos"
+            aria-label="Roteiro rápido em 6 passos"
             className="flex flex-col gap-3"
           >
             {PASSOS_ROTEIRO.map(

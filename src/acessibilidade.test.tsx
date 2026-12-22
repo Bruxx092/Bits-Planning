@@ -541,7 +541,7 @@ describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
 
     const painel = screen.getByRole('complementary', { name: /Como usar/i });
     const demonstracoes = within(painel).getAllByRole('img');
-    expect(demonstracoes).toHaveLength(5);
+    expect(demonstracoes).toHaveLength(6);
     for (const demo of demonstracoes) {
       expect(demo.getAttribute('data-animacao')).toBe('reduzida');
     }
