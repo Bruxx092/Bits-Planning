@@ -285,7 +285,6 @@ export function Hoje() {
           tagIdsSelecionadas={filtroTagIds}
           aoAlternarTag={alternarFiltroTag}
           aoLimparFiltro={limparFiltroTags}
-          variante="pagina"
           resumoContagem={resumoFiltroTags}
         />
 

@@ -5023,7 +5023,11 @@ describe('Sistema de tags e filtros no Mapa (#71)', () => {
       within(painelTarefa).getByRole('button', { name: /Fechar painel da tarefa/i }),
     );
 
-    // 3. Filtra por "Produto": Lançar App e Tarefa 1 (herdada) ficam destacados; Organizar Finanças e Nova tarefa esmaecem
+    // 3. Abre o popover Tags integrado na toolbar e filtra por "Produto": Lançar App e Tarefa 1 (herdada) ficam destacados; Organizar Finanças e Nova tarefa esmaecem
+    const toolbar = screen.getByRole('toolbar', { name: /Ações do Mapa/i });
+    const botaoTags = within(toolbar).getByRole('button', { name: /Tags/i });
+    await user.click(botaoTags);
+
     const barraFiltro = screen.getByRole('region', {
       name: 'Filtrar por tags',
     });
@@ -5056,9 +5060,15 @@ describe('Sistema de tags e filtros no Mapa (#71)', () => {
     );
     expect(cardFinancas?.getAttribute('data-filtrado-fora')).toBeNull();
 
-    // 6. Recarrega a página -> tags e vínculo persistem
+    // 6. Recarrega a página -> tags e vínculo persistem no popover integrado da toolbar
     unmount();
     render(<App />);
+    const toolbarRecarregada = screen.getByRole('toolbar', {
+      name: /Ações do Mapa/i,
+    });
+    await user.click(
+      within(toolbarRecarregada).getByRole('button', { name: /Tags/i }),
+    );
     const barraRecarregada = screen.getByRole('region', {
       name: 'Filtrar por tags',
     });

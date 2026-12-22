@@ -406,7 +406,6 @@ export function Semana() {
             tagIdsSelecionadas={filtroTagIds}
             aoAlternarTag={alternarFiltroTag}
             aoLimparFiltro={limparFiltroTags}
-            variante="pagina"
             resumoContagem={resumoFiltroTags}
           />
 

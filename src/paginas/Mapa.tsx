@@ -49,7 +49,7 @@ import {
   type TransicaoRecolhimentoNo,
 } from '../componentes/adaptadorMapa';
 import { ehCampoEditavel } from '../componentes/atalhosTeclado';
-import { BarraFiltroTags } from '../componentes/BarraFiltroTags';
+import { FiltroTagsPopover } from '../componentes/BarraFiltroTags';
 import { Celebracao } from '../componentes/Celebracao';
 import {
   CONSULTA_MOBILE_MD,
@@ -1088,25 +1088,21 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
       ehMobileMd
         ? {
             padding: {
-              top: (estado.tags.length > 0 ? '124px' : '68px') as
-                | '124px'
-                | '68px',
+              top: '68px' as const,
               bottom: '76px' as const,
               left: '16px' as const,
               right: '16px' as const,
             },
           }
-        : estado.tags.length > 0
-          ? {
-              padding: {
-                top: '136px' as const,
-                bottom: '32px' as const,
-                left: '32px' as const,
-                right: '32px' as const,
-              },
-            }
-          : { padding: 0.2 },
-    [ehMobileMd, estado.tags.length],
+        : {
+            padding: {
+              top: '84px' as const,
+              bottom: '32px' as const,
+              left: '32px' as const,
+              right: '32px' as const,
+            },
+          },
+    [ehMobileMd],
   );
 
   const aoCriarObjetivo = useCallback(
@@ -1406,7 +1402,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
       : null;
   const mostrarAvisosTopo =
     Boolean(erroConexaoCanvas) || Boolean(arestaSelecionadaEfetiva);
-  const mostrarFaixaTopo = !ehMobileMd || mostrarAvisosTopo || mostrarFiltroTags;
+  const mostrarFaixaTopo = !ehMobileMd || mostrarAvisosTopo;
 
   const classeBotaoAcaoSecundaria = ehMobileMd
     ? 'inline-flex min-h-[44px] shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-pill border px-2.5 py-1 text-[11px] leading-none font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50'
@@ -1485,6 +1481,26 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
 
   return (
     <main className="relative min-h-0 flex-1 overflow-hidden">
+      {ehMobileMd && mostrarFiltroTags && (
+        <div className="pointer-events-none absolute top-2.5 left-2.5 z-20 flex items-start">
+          <div className="pointer-events-auto">
+            <FiltroTagsPopover
+              tags={estado.tags}
+              tagIdsSelecionadas={filtroTagIds}
+              aoAlternarTag={alternarFiltroTag}
+              aoLimparFiltro={limparFiltroTags}
+              resumoContagem={resumoFiltroTags}
+              alinhamento="esquerda"
+              flutuante
+              aoAbrir={() => {
+                fecharMenuAdicionar();
+                dispensarAvisoHistorico();
+              }}
+            />
+          </div>
+        </div>
+      )}
+
       {mostrarFaixaTopo && (
         <div
           className={`pointer-events-none absolute inset-x-0 z-10 flex flex-col items-center gap-2 ${
@@ -1517,18 +1533,19 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
               </button>
 
               {botoesAcoesMapa}
-            </div>
-          )}
 
-          {mostrarFiltroTags && (
-            <BarraFiltroTags
-              tags={estado.tags}
-              tagIdsSelecionadas={filtroTagIds}
-              aoAlternarTag={alternarFiltroTag}
-              aoLimparFiltro={limparFiltroTags}
-              variante="flutuante"
-              resumoContagem={resumoFiltroTags}
-            />
+              {mostrarFiltroTags && (
+                <FiltroTagsPopover
+                  tags={estado.tags}
+                  tagIdsSelecionadas={filtroTagIds}
+                  aoAlternarTag={alternarFiltroTag}
+                  aoLimparFiltro={limparFiltroTags}
+                  resumoContagem={resumoFiltroTags}
+                  alinhamento="direita"
+                  aoAbrir={dispensarAvisoHistorico}
+                />
+              )}
+            </div>
           )}
 
           {erroConexaoCanvas && (

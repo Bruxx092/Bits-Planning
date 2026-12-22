@@ -1,11 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { encontrarTagPorNome, validarNomeTag } from '../dominio/tags';
 import type { CorCategoria, Tag } from '../dominio/tipos';
 import type { ResultadoAtualizarTag, ResultadoCriarTag } from '../estado/contexto';
-import { BarraFiltroTags } from './BarraFiltroTags';
+import { BarraFiltroTags, FiltroTagsPopover } from './BarraFiltroTags';
 import { SeletorTags } from './SeletorTags';
 
 function HarnessSeletorTags({
@@ -184,7 +184,6 @@ describe('SeletorTags e BarraFiltroTags (#71)', () => {
             )
           }
           aoLimparFiltro={() => setSelecionadas([])}
-          variante="pagina"
           resumoContagem={selecionadas.length > 0 ? '2 itens' : null}
         />
       );
@@ -205,5 +204,53 @@ describe('SeletorTags e BarraFiltroTags (#71)', () => {
     await user.click(screen.getByRole('button', { name: 'Limpar filtro' }));
     expect(btnProduto.getAttribute('aria-pressed')).toBe('false');
     expect(btnEstudo.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('FiltroTagsPopover abre popover integrado, permite seleção múltipla sem fechar e fecha com Escape devolvendo foco', async () => {
+    const user = userEvent.setup();
+    function HarnessPopover() {
+      const [selecionadas, setSelecionadas] = useState<string[]>([]);
+      const tags: Tag[] = [
+        { id: 't1', nome: 'Produto', cor: 'indigo' },
+        { id: 't2', nome: 'Estudo', cor: 'esmeralda' },
+      ];
+      return (
+        <FiltroTagsPopover
+          tags={tags}
+          tagIdsSelecionadas={selecionadas}
+          aoAlternarTag={(id) =>
+            setSelecionadas((atual) =>
+              atual.includes(id)
+                ? atual.filter((item) => item !== id)
+                : [...atual, id],
+            )
+          }
+          aoLimparFiltro={() => setSelecionadas([])}
+          resumoContagem={
+            selecionadas.length > 0 ? `${selecionadas.length} itens` : null
+          }
+        />
+      );
+    }
+
+    render(<HarnessPopover />);
+
+    const gatilho = screen.getByRole('button', { name: /Tags/i });
+    expect(gatilho.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('region', { name: 'Filtrar por tags' })).toBeNull();
+
+    await user.click(gatilho);
+    expect(gatilho.getAttribute('aria-expanded')).toBe('true');
+
+    const popover = screen.getByRole('region', { name: 'Filtrar por tags' });
+    await user.click(
+      within(popover).getByRole('button', { name: 'Produto' }),
+    );
+    await user.click(within(popover).getByRole('button', { name: 'Estudo' }));
+    expect(gatilho.textContent).toContain('2');
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('region', { name: 'Filtrar por tags' })).toBeNull();
+    expect(document.activeElement).toBe(gatilho);
   });
 });
