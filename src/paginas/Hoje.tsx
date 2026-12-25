@@ -255,7 +255,7 @@ export function Hoje({ painelExternoAberto = false }: HojeProps = {}) {
   );
 
   return (
-    <main className="relative min-h-0 flex-1 overflow-hidden bg-canvas">
+    <main className="relative min-h-0 flex-1 overflow-clip bg-canvas">
       <div className="h-full w-full overflow-x-hidden overflow-y-auto">
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">

@@ -1485,7 +1485,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
   );
 
   return (
-    <main className="relative min-h-0 flex-1 overflow-hidden">
+    <main className="relative min-h-0 flex-1 overflow-clip">
       {ehMobileMd &&
         mostrarFiltroTags &&
         !painelLateralAberto &&

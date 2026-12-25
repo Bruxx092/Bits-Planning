@@ -156,7 +156,7 @@ export function PainelLateral({
       <InterceptarEscapeContext.Provider value={registrarInterceptadorEscape}>
         <aside
           aria-label={ariaLabel}
-          className="absolute inset-y-0 right-0 z-20 flex w-full flex-col overflow-hidden border-l-[length:var(--hairline)] border-border bg-surface shadow-sm sm:max-w-[400px]"
+          className="absolute inset-y-0 right-0 z-20 flex w-full flex-col overflow-clip border-l-[length:var(--hairline)] border-border bg-surface shadow-sm sm:max-w-[400px]"
         >
           <div className="flex shrink-0 items-center justify-between gap-2 border-b-[length:var(--hairline)] border-border bg-surface px-4 py-3.5 sm:px-5 sm:py-4">
             <div className="flex min-w-0 items-center gap-2">
@@ -180,7 +180,7 @@ export function PainelLateral({
             </button>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
+          <div className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
             {children}
           </div>
         </aside>

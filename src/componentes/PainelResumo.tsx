@@ -389,14 +389,14 @@ export function PainelResumo({
                         : ''
                     }`}
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <span className="min-w-0 flex-1 break-words text-sm font-semibold text-text">
+                    <div className="flex flex-col gap-1.5">
+                      <span className="min-w-0 break-words text-sm font-semibold text-text">
                         <span className="mr-1.5 text-text-2 tabular-nums">
                           {indice + 1}.
                         </span>
                         {item.titulo}
                       </span>
-                      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <SeloPrioridade prioridade={item.prioridade} />
                         <SeloUrgencia urgencia={item.urgencia} />
                       </div>

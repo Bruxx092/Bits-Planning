@@ -31,10 +31,11 @@ function temAlvoMinimo44px(elemento: HTMLElement, exigirLargura = false): boolea
 }
 
 function verificarEstruturaRolavelPainel(painel: HTMLElement) {
-  expect(painel.classList.contains('overflow-hidden')).toBe(true);
+  expect(painel.classList.contains('overflow-clip')).toBe(true);
   const cabecalho = painel.firstElementChild as HTMLElement | null;
   const areaRolagem = cabecalho?.nextElementSibling as HTMLElement | null;
   expect(cabecalho?.classList.contains('shrink-0')).toBe(true);
+  expect(areaRolagem?.classList.contains('relative')).toBe(true);
   expect(areaRolagem?.classList.contains('min-h-0')).toBe(true);
   expect(areaRolagem?.classList.contains('flex-1')).toBe(true);
   expect(areaRolagem?.classList.contains('overflow-y-auto')).toBe(true);

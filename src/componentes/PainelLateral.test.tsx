@@ -189,7 +189,7 @@ describe('PainelLateral', () => {
     expect(aoFecharFundo).toHaveBeenCalledTimes(1);
   });
 
-  it('mantém cabeçalho fixo (shrink-0) separado da área de rolagem isolada dentro do aside com overflow-hidden (#85)', () => {
+  it('mantém cabeçalho fixo (shrink-0) separado da área de rolagem isolada dentro do aside com overflow-clip (#85)', () => {
     render(
       <PainelLateral
         ariaLabel="Painel rolável"
@@ -208,7 +208,7 @@ describe('PainelLateral', () => {
     });
     expect(aside.classList.contains('flex')).toBe(true);
     expect(aside.classList.contains('flex-col')).toBe(true);
-    expect(aside.classList.contains('overflow-hidden')).toBe(true);
+    expect(aside.classList.contains('overflow-clip')).toBe(true);
 
     const titulo = screen.getByRole('heading', {
       name: /Título longo do painel/i,
@@ -228,6 +228,7 @@ describe('PainelLateral', () => {
     const areaRolagem = cabecalho.nextElementSibling as HTMLElement;
     expect(areaRolagem).toBeTruthy();
     expect(areaRolagem.contains(conteudo)).toBe(true);
+    expect(areaRolagem.classList.contains('relative')).toBe(true);
     expect(areaRolagem.classList.contains('min-h-0')).toBe(true);
     expect(areaRolagem.classList.contains('flex-1')).toBe(true);
     expect(areaRolagem.classList.contains('overflow-y-auto')).toBe(true);
