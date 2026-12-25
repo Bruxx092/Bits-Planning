@@ -28,6 +28,7 @@ import {
   type ResultadoAlocacaoDia,
 } from '../dominio/prioridade';
 import type { Progresso } from '../dominio/progresso';
+import { calcularCorrespondenciaMapaPorTags } from '../dominio/tags';
 import { tarefaEstaAtrasada } from '../dominio/tarefas';
 import type {
   CorCategoria,
@@ -36,6 +37,7 @@ import type {
   Objetivo,
   PosicaoMapa,
   PreferenciaAnimacoes,
+  Tag,
   Tarefa,
 } from '../dominio/tipos';
 import { corArestaHierarquia } from './estiloCorCategoria';
@@ -250,6 +252,9 @@ function atrasoArestaParaTransicao(
 export interface DadosNoObjetivo extends Record<string, unknown> {
   readonly objetivo: Objetivo;
   readonly corEfetiva: CorCategoria | null;
+  readonly tagsProprias: readonly Tag[];
+  readonly esmaecidoPorFiltro: boolean;
+  readonly correspondeFiltro: boolean;
   readonly progresso: Progresso;
   readonly tarefasRestantes: number;
   readonly ritmo: ResultadoRitmoNecessario;
@@ -278,6 +283,9 @@ export interface DadosNoObjetivo extends Record<string, unknown> {
 export interface DadosNoTarefa extends Record<string, unknown> {
   readonly tarefa: Tarefa;
   readonly corEfetiva: CorCategoria | null;
+  readonly tagsProprias: readonly Tag[];
+  readonly esmaecidoPorFiltro: boolean;
+  readonly correspondeFiltro: boolean;
   readonly atrasada: boolean;
   readonly bloqueadores: readonly BloqueadorTarefa[];
   readonly selecionada: boolean;
@@ -465,6 +473,7 @@ export interface EntradaElementosMapa {
   readonly modoSelecaoMultipla?: boolean;
   readonly arestaSelecionadaId?: string | null;
   readonly marcosRecentesIds?: ReadonlySet<string>;
+  readonly filtroTagIds?: readonly string[];
   readonly modoAnimacao?: PreferenciaAnimacoes;
   readonly transicoesRecolhimento?: ReadonlyMap<
     string,
@@ -496,6 +505,7 @@ export function construirElementosMapa({
   modoSelecaoMultipla = false,
   arestaSelecionadaId = null,
   marcosRecentesIds,
+  filtroTagIds = [],
   modoAnimacao = 'normal',
   transicoesRecolhimento,
   aoSelecionarObjetivo,
@@ -524,6 +534,15 @@ export function construirElementosMapa({
   const coresEfetivasPorObjetivo = mapearCoresEfetivasObjetivos(
     estado.objetivos,
   );
+  const tagsPorId = new Map<string, Tag>(
+    estado.tags.map((tag) => [tag.id, tag]),
+  );
+  const correspondenciaFiltro = calcularCorrespondenciaMapaPorTags({
+    objetivos: estado.objetivos,
+    tarefas: estado.tarefas,
+    filtroTagIds,
+  });
+  const nosEsmaecidos = new Set<string>();
 
   const capacidadeDiaria = estado.configuracoes.limiteDiarioTarefas;
 
@@ -612,6 +631,21 @@ export function construirElementosMapa({
       posOrigemAnimacao,
     );
     const selecionado = !saindo && nosSelecionados.has(chave);
+    const recolhido = recolhidosSet.has(objetivo.id);
+    const correspondeFiltro =
+      correspondenciaFiltro.ativo &&
+      (correspondenciaFiltro.objetivosCorrespondentes.has(objetivo.id) ||
+        (recolhido &&
+          correspondenciaFiltro.objetivosComDescendenteCorrespondente.has(
+            objetivo.id,
+          )));
+    const esmaecidoPorFiltro = correspondenciaFiltro.ativo && !correspondeFiltro;
+    if (esmaecidoPorFiltro) {
+      nosEsmaecidos.add(chave);
+    }
+    const tagsProprias = objetivo.tagIds
+      .map((id) => tagsPorId.get(id))
+      .filter((tag): tag is Tag => tag !== undefined);
     const resumoSubarvore = contagemSubarvorePorObjetivo.get(objetivo.id) ?? {
       objetivosDescendentes: 0,
       tarefasSubarvore: 0,
@@ -628,6 +662,9 @@ export function construirElementosMapa({
       data: {
         objetivo,
         corEfetiva: coresEfetivasPorObjetivo.get(objetivo.id) ?? null,
+        tagsProprias,
+        esmaecidoPorFiltro,
+        correspondeFiltro,
         progresso,
         tarefasRestantes,
         ritmo,
@@ -645,7 +682,7 @@ export function construirElementosMapa({
             : obterBloqueadoresObjetivo(objetivo.id, estado.objetivos),
         temPendentes: temPendentesDiretas,
         temTarefasDiretas: ultimaTarefaPorObjetivo.has(objetivo.id),
-        recolhido: recolhidosSet.has(objetivo.id),
+        recolhido,
         quantidadeObjetivosDescendentes: resumoSubarvore.objetivosDescendentes,
         quantidadeTarefasSubarvore: resumoSubarvore.tarefasSubarvore,
         ...(animacaoRecolhimento
@@ -708,6 +745,10 @@ export function construirElementosMapa({
               coresEfetivasPorObjetivo.get(objetivo.id) ?? null,
             ),
         strokeWidth: selecionadaAresta ? 2 : 1.5,
+        ...(correspondenciaFiltro.ativo &&
+        (nosEsmaecidos.has(origem) || nosEsmaecidos.has(chave))
+          ? { opacity: 0.22 }
+          : {}),
         ...(atrasoAresta ? { animationDelay: atrasoAresta } : {}),
       },
     });
@@ -741,6 +782,16 @@ export function construirElementosMapa({
     );
 
     const selecionada = !saindo && nosSelecionados.has(chave);
+    const correspondeFiltro =
+      correspondenciaFiltro.ativo &&
+      correspondenciaFiltro.tarefasCorrespondentes.has(tarefa.id);
+    const esmaecidoPorFiltro = correspondenciaFiltro.ativo && !correspondeFiltro;
+    if (esmaecidoPorFiltro) {
+      nosEsmaecidos.add(chave);
+    }
+    const tagsProprias = tarefa.tagIds
+      .map((id) => tagsPorId.get(id))
+      .filter((tag): tag is Tag => tag !== undefined);
     const ehUltimaDoObjetivo =
       tarefa.objetivoId !== null &&
       ultimaTarefaPorObjetivo.get(tarefa.objetivoId) === tarefa.id;
@@ -763,6 +814,9 @@ export function construirElementosMapa({
           tarefa.objetivoId !== null
             ? (coresEfetivasPorObjetivo.get(tarefa.objetivoId) ?? null)
             : null,
+        tagsProprias,
+        esmaecidoPorFiltro,
+        correspondeFiltro,
         atrasada: tarefaEstaAtrasada(tarefa, hoje),
         bloqueadores:
           tarefa.status === 'feita'
@@ -814,6 +868,10 @@ export function construirElementosMapa({
                 coresEfetivasPorObjetivo.get(tarefa.objetivoId) ?? null,
               ),
           strokeWidth: selecionadaAresta ? 2 : 1.5,
+          ...(correspondenciaFiltro.ativo &&
+          (nosEsmaecidos.has(origem) || nosEsmaecidos.has(chave))
+            ? { opacity: 0.22 }
+            : {}),
           ...(atrasoAresta ? { animationDelay: atrasoAresta } : {}),
         },
       });
@@ -867,7 +925,13 @@ export function construirElementosMapa({
           stroke: corAresta,
           strokeWidth: selecionadaAresta ? 2 : 1.5,
           strokeDasharray: '6 4',
-          opacity: selecionadaAresta || ativa ? 1 : 0.45,
+          opacity:
+            correspondenciaFiltro.ativo &&
+            (nosEsmaecidos.has(chaveOrigem) || nosEsmaecidos.has(chaveDestino))
+              ? 0.2
+              : selecionadaAresta || ativa
+                ? 1
+                : 0.45,
         },
       });
     }
@@ -918,7 +982,13 @@ export function construirElementosMapa({
           stroke: corAresta,
           strokeWidth: selecionadaAresta ? 2 : 1.5,
           strokeDasharray: '6 4',
-          opacity: selecionadaAresta || ativa ? 1 : 0.45,
+          opacity:
+            correspondenciaFiltro.ativo &&
+            (nosEsmaecidos.has(chaveOrigem) || nosEsmaecidos.has(chaveDestino))
+              ? 0.2
+              : selecionadaAresta || ativa
+                ? 1
+                : 0.45,
         },
       });
     }

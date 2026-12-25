@@ -43,7 +43,7 @@ function obterDicaParaRota(pathname: string): DicaTela {
   return {
     titulo: 'No Mapa, experimente:',
     texto:
-      'arrastar nós e usar Organizar tarefas, recolher ramos na meta, concluir a 1ª etapa encadeada para destravar as próximas e o objetivo bloqueado, vincular a tarefa solta a um objetivo e abrir Resumo para ver prioridade e conquistas.',
+      'arrastar nós e usar Organizar tarefas, filtrar por tags no topo, recolher ramos na meta, concluir a 1ª etapa encadeada para destravar as próximas e o objetivo bloqueado, vincular a tarefa solta a um objetivo e abrir Resumo para ver prioridade e conquistas.',
   };
 }
 

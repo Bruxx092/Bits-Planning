@@ -166,6 +166,14 @@ export function descreverAcaoParaHistorico(acao: AcaoApp): string | null {
       return 'encadear tarefas do objetivo';
     case 'LIMPAR_ENCADEAMENTO_OBJETIVO':
       return 'limpar sequência do objetivo';
+    case 'CRIAR_TAG':
+      return 'criar tag';
+    case 'ATUALIZAR_TAG':
+      return 'atualizar tag';
+    case 'EXCLUIR_TAG':
+      return 'excluir tag';
+    case 'DEFINIR_TAGS_TAREFA':
+      return 'alterar tags da tarefa';
   }
 }
 

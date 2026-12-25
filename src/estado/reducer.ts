@@ -53,6 +53,12 @@ import {
 import { normalizarPrioridade } from '../dominio/prioridade';
 import { inicioDaSemana } from '../dominio/semana';
 import {
+  chaveComparacaoTag,
+  encontrarTagPorNome,
+  sanitizarTagIds,
+  validarNomeTag,
+} from '../dominio/tags';
+import {
   extrairMotivoFalhaReplanejamento,
   gerarTarefas,
   replanejar,
@@ -73,6 +79,7 @@ import type {
   PreferenciaAnimacoes,
   PreferenciaTema,
   StatusObjetivo,
+  Tag,
   Tarefa,
 } from '../dominio/tipos';
 
@@ -98,6 +105,7 @@ export interface PayloadCriarObjetivo {
   readonly paiId?: string | null;
   readonly prioridade?: NivelPrioridade;
   readonly cor?: CorCategoria | null;
+  readonly tagIds?: readonly string[];
   readonly recompensa?: string | null;
   readonly link?: string | null;
   readonly iconeDataUrl?: string | null;
@@ -122,6 +130,7 @@ export type AcaoApp =
         readonly paiId?: string | null;
         readonly prioridade?: NivelPrioridade;
         readonly cor?: CorCategoria | null;
+        readonly tagIds?: readonly string[];
         readonly recompensa?: string | null;
         readonly link?: string | null;
         readonly iconeDataUrl?: string | null;
@@ -412,6 +421,35 @@ export type AcaoApp =
       readonly payload: {
         readonly objetivoId: string;
       };
+    }
+  | {
+      readonly type: 'CRIAR_TAG';
+      readonly payload: {
+        readonly idTag: string;
+        readonly nome: string;
+        readonly cor: CorCategoria | null;
+      };
+    }
+  | {
+      readonly type: 'ATUALIZAR_TAG';
+      readonly payload: {
+        readonly tagId: string;
+        readonly nome: string;
+        readonly cor: CorCategoria | null;
+      };
+    }
+  | {
+      readonly type: 'EXCLUIR_TAG';
+      readonly payload: {
+        readonly tagId: string;
+      };
+    }
+  | {
+      readonly type: 'DEFINIR_TAGS_TAREFA';
+      readonly payload: {
+        readonly tarefaId: string;
+        readonly tagIds: readonly string[];
+      };
     };
 
 function normalizarTextoOpcional(valor?: string | null): string | null {
@@ -465,6 +503,13 @@ function removerPosicoes(
     }
   }
   return novasPosicoes;
+}
+
+function mesmosIds(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+  return a.every((item, indice) => item === b[indice]);
 }
 
 function mesmosDiasAtivos(
@@ -906,6 +951,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         paiId,
         prioridade,
         cor,
+        tagIds,
         recompensa,
         link,
         iconeDataUrl,
@@ -922,6 +968,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
           ? paiId
           : null;
 
+      const idsTagsValidos = new Set(estado.tags.map((tag) => tag.id));
       const novoObjetivo: Objetivo = {
         id: idObjetivo,
         titulo: titulo.trim(),
@@ -929,6 +976,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         bloqueadoPorIds: [],
         prioridade: normalizarPrioridade(prioridade),
         cor: sanitizarCorCategoria(cor),
+        tagIds: sanitizarTagIds(tagIds, idsTagsValidos),
         recompensa: normalizarTextoOpcional(recompensa),
         link: sanitizarLinkPersistido(link),
         iconeDataUrl: sanitizarIconeDataUrl(iconeDataUrl),
@@ -979,6 +1027,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         paiId,
         prioridade,
         cor,
+        tagIds,
         recompensa,
         link,
         iconeDataUrl,
@@ -1021,6 +1070,13 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
           : alvo.prioridade;
       const proximaCor =
         cor !== undefined ? sanitizarCorCategoria(cor) : alvo.cor;
+      const proximasTagIds =
+        tagIds !== undefined
+          ? sanitizarTagIds(
+              tagIds,
+              new Set(estado.tags.map((tag) => tag.id)),
+            )
+          : alvo.tagIds;
       const proximaRecompensa =
         recompensa !== undefined
           ? normalizarTextoOpcional(recompensa)
@@ -1037,6 +1093,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         proximoPaiId === alvo.paiId &&
         proximaPrioridade === alvo.prioridade &&
         proximaCor === alvo.cor &&
+        mesmosIds(proximasTagIds, alvo.tagIds) &&
         proximaRecompensa === alvo.recompensa &&
         proximoLink === alvo.link &&
         proximoIcone === alvo.iconeDataUrl &&
@@ -1056,6 +1113,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
                 paiId: proximoPaiId,
                 prioridade: proximaPrioridade,
                 cor: proximaCor,
+                tagIds: proximasTagIds,
                 recompensa: proximaRecompensa,
                 link: proximoLink,
                 iconeDataUrl: proximoIcone,
@@ -1570,6 +1628,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         titulo: tituloLimpo.length > 0 ? tituloLimpo : 'Nova tarefa',
         dataPlanejada: null,
         prioridade: normalizarPrioridade(prioridade),
+        tagIds: [],
         link: null,
         iconeDataUrl: null,
         status: 'pendente',
@@ -1623,6 +1682,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         titulo: tituloLimpo.length > 0 ? tituloLimpo : 'Nova tarefa',
         dataPlanejada: null,
         prioridade: normalizarPrioridade(prioridade),
+        tagIds: [],
         link: null,
         iconeDataUrl: null,
         status: 'pendente',
@@ -2154,6 +2214,121 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       return {
         ...estado,
         tarefas: novasTarefas,
+      };
+    }
+
+    case 'CRIAR_TAG': {
+      const { idTag, nome, cor } = acao.payload;
+      const idLimpo = idTag.trim();
+      const validacao = validarNomeTag(nome);
+      if (idLimpo.length === 0 || !validacao.ok) {
+        return estado;
+      }
+
+      if (
+        estado.tags.some((tag) => tag.id === idLimpo) ||
+        encontrarTagPorNome(estado.tags, validacao.nome) !== undefined
+      ) {
+        return estado;
+      }
+
+      const novaTag: Tag = {
+        id: idLimpo,
+        nome: validacao.nome,
+        cor: sanitizarCorCategoria(cor),
+      };
+
+      return {
+        ...estado,
+        tags: [...estado.tags, novaTag],
+      };
+    }
+
+    case 'ATUALIZAR_TAG': {
+      const { tagId, nome, cor } = acao.payload;
+      const alvo = estado.tags.find((tag) => tag.id === tagId);
+      if (!alvo) {
+        return estado;
+      }
+
+      const validacao = validarNomeTag(nome);
+      if (!validacao.ok) {
+        return estado;
+      }
+
+      const chaveNova = chaveComparacaoTag(validacao.nome);
+      const conflito = estado.tags.some(
+        (tag) => tag.id !== tagId && chaveComparacaoTag(tag.nome) === chaveNova,
+      );
+      if (conflito) {
+        return estado;
+      }
+
+      const corNormalizada = sanitizarCorCategoria(cor);
+      if (alvo.nome === validacao.nome && alvo.cor === corNormalizada) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        tags: estado.tags.map((tag) =>
+          tag.id === tagId
+            ? { ...tag, nome: validacao.nome, cor: corNormalizada }
+            : tag,
+        ),
+      };
+    }
+
+    case 'EXCLUIR_TAG': {
+      const { tagId } = acao.payload;
+      if (!estado.tags.some((tag) => tag.id === tagId)) {
+        return estado;
+      }
+
+      const novasTags = estado.tags.filter((tag) => tag.id !== tagId);
+      const novosObjetivos = estado.objetivos.map((objetivo) =>
+        objetivo.tagIds.includes(tagId)
+          ? {
+              ...objetivo,
+              tagIds: objetivo.tagIds.filter((id) => id !== tagId),
+            }
+          : objetivo,
+      );
+      const novasTarefas = estado.tarefas.map((tarefa) =>
+        tarefa.tagIds.includes(tagId)
+          ? {
+              ...tarefa,
+              tagIds: tarefa.tagIds.filter((id) => id !== tagId),
+            }
+          : tarefa,
+      );
+
+      return {
+        ...estado,
+        tags: novasTags,
+        objetivos: novosObjetivos,
+        tarefas: novasTarefas,
+      };
+    }
+
+    case 'DEFINIR_TAGS_TAREFA': {
+      const { tarefaId, tagIds } = acao.payload;
+      const alvo = estado.tarefas.find((tarefa) => tarefa.id === tarefaId);
+      if (!alvo) {
+        return estado;
+      }
+
+      const idsValidos = new Set(estado.tags.map((tag) => tag.id));
+      const normalizadas = sanitizarTagIds(tagIds, idsValidos);
+      if (mesmosIds(normalizadas, alvo.tagIds)) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        tarefas: estado.tarefas.map((tarefa) =>
+          tarefa.id === tarefaId ? { ...tarefa, tagIds: normalizadas } : tarefa,
+        ),
       };
     }
   }

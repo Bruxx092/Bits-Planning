@@ -14,11 +14,13 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { AvatarObjetivo } from '../componentes/AvatarObjetivo';
+import { BarraFiltroTags } from '../componentes/BarraFiltroTags';
 import { Celebracao } from '../componentes/Celebracao';
 import { obterEstiloCorCategoria } from '../componentes/estiloCorCategoria';
 import { formatarFraseContribuicao } from '../componentes/formatadoresHierarquia';
 import { mensagemFalhaReplanejamento } from '../componentes/mensagensReplanejamento';
 import { PainelTarefa } from '../componentes/PainelTarefa';
+import { ListaTagsCompacta } from '../componentes/PilhaTag';
 import { formatarTextoBloqueadores } from '../componentes/formatadoresDependencias';
 import { SeloBloqueio } from '../componentes/SeloBloqueio';
 import { SeloObjetivo } from '../componentes/SeloObjetivo';
@@ -39,6 +41,8 @@ import {
   listarTarefasDeHoje,
   type FalhaReplanejamento,
 } from '../dominio/tarefas';
+import { filtrarTarefasPorTags } from '../dominio/tags';
+import type { Tag } from '../dominio/tipos';
 import { useAppEstado } from '../estado/contexto';
 
 export function Hoje() {
@@ -58,6 +62,10 @@ export function Hoje() {
     desconectarTarefaDoObjetivo,
     adicionarBloqueioTarefa,
     removerBloqueioTarefa,
+    criarTag,
+    atualizarTag,
+    excluirTag,
+    definirTagsTarefa,
     replanejarTarefasAtrasadas,
     salvarReflexaoConquista,
     dispensarAvisoTarefa,
@@ -73,6 +81,7 @@ export function Hoje() {
   const [avisoReplanejamento, setAvisoReplanejamento] = useState<string | null>(
     null,
   );
+  const [filtroTagIdsBruto, setFiltroTagIdsBruto] = useState<string[]>([]);
   const [revisaoAnterior, setRevisaoAnterior] = useState(revisaoHistorico);
 
   if (revisaoHistorico !== revisaoAnterior) {
@@ -99,6 +108,35 @@ export function Hoje() {
     [estado.objetivos],
   );
 
+  const tagsPorId = useMemo(
+    () => new Map<string, Tag>(estado.tags.map((tag) => [tag.id, tag])),
+    [estado.tags],
+  );
+
+  const filtroTagIds = useMemo(() => {
+    if (filtroTagIdsBruto.length === 0) {
+      return [];
+    }
+    return filtroTagIdsBruto.filter((id) => tagsPorId.has(id));
+  }, [filtroTagIdsBruto, tagsPorId]);
+
+  function alternarFiltroTag(tagId: string) {
+    setFiltroTagIdsBruto((atual) =>
+      atual.includes(tagId)
+        ? atual.filter((id) => id !== tagId)
+        : [...atual, tagId],
+    );
+  }
+
+  function limparFiltroTags() {
+    setFiltroTagIdsBruto([]);
+  }
+
+  function aoExcluirTag(tagId: string) {
+    setFiltroTagIdsBruto((atual) => atual.filter((id) => id !== tagId));
+    excluirTag(tagId);
+  }
+
   const alocacaoDia = useMemo(
     () =>
       alocarTarefasDoDia({
@@ -115,10 +153,15 @@ export function Hoje() {
     ],
   );
 
-  const tarefasDeHoje = useMemo(() => {
+  const tarefasDeHojeTotais = useMemo(() => {
     const brutas = listarTarefasDeHoje(estado.objetivos, estado.tarefas, hoje);
     return ordenarTarefasDeHojePorPrioridade(brutas, alocacaoDia);
   }, [estado.objetivos, estado.tarefas, hoje, alocacaoDia]);
+
+  const tarefasDeHoje = useMemo(
+    () => filtrarTarefasPorTags(tarefasDeHojeTotais, estado.objetivos, filtroTagIds),
+    [tarefasDeHojeTotais, estado.objetivos, filtroTagIds],
+  );
 
   const proximaMelhor = useMemo(
     () =>
@@ -129,15 +172,36 @@ export function Hoje() {
     [tarefasDeHoje, alocacaoDia, estado.objetivos, estado.tarefas],
   );
 
-  const tarefasAtrasadas = useMemo(
+  const tarefasAtrasadasTotais = useMemo(
     () => listarTarefasAtrasadas(estado.objetivos, estado.tarefas, hoje),
     [estado.objetivos, estado.tarefas, hoje],
   );
 
-  const progresso = useMemo(
-    () => progressoDoObjetivo(tarefasDeHoje),
-    [tarefasDeHoje],
+  const tarefasAtrasadas = useMemo(
+    () =>
+      filtrarTarefasPorTags(
+        tarefasAtrasadasTotais,
+        estado.objetivos,
+        filtroTagIds,
+      ),
+    [tarefasAtrasadasTotais, estado.objetivos, filtroTagIds],
   );
+
+  const progresso = useMemo(
+    () => progressoDoObjetivo(tarefasDeHojeTotais),
+    [tarefasDeHojeTotais],
+  );
+
+  const totalFiltradoHojeEAtrasadas =
+    tarefasDeHoje.length + tarefasAtrasadas.length;
+  const resumoFiltroTags =
+    filtroTagIds.length > 0
+      ? totalFiltradoHojeEAtrasadas === 0
+        ? 'Nenhuma tarefa com este filtro'
+        : totalFiltradoHojeEAtrasadas === 1
+          ? '1 tarefa'
+          : `${totalFiltradoHojeEAtrasadas} tarefas`
+      : null;
 
   function aoReplanejarAtrasadas() {
     const resultado = replanejarTarefasAtrasadas();
@@ -215,6 +279,14 @@ export function Hoje() {
             </span>
           </p>
         </div>
+
+        <BarraFiltroTags
+          tags={estado.tags}
+          tagIdsSelecionadas={filtroTagIds}
+          aoAlternarTag={alternarFiltroTag}
+          aoLimparFiltro={limparFiltroTags}
+          resumoContagem={resumoFiltroTags}
+        />
 
         {alocacaoDia.sobrecarga && (
           <section
@@ -348,6 +420,16 @@ export function Hoje() {
                 <p className="mt-1.5 text-xs text-text-2">
                   Motivo: {proximaMelhor.motivo}
                 </p>
+                {proximaMelhor.tarefa.tagIds.length > 0 && (
+                  <ListaTagsCompacta
+                    tags={proximaMelhor.tarefa.tagIds
+                      .map((id) => tagsPorId.get(id))
+                      .filter((tag): tag is Tag => tag !== undefined)}
+                    limite={3}
+                    compacto
+                    className="mt-2"
+                  />
+                )}
               </div>
             </div>
 
@@ -488,6 +570,9 @@ export function Hoje() {
                 const textoBloqueio = bloqueada
                   ? formatarTextoBloqueadores(bloqueadores, 'f', 2)
                   : '';
+                const tagsProprias = tarefa.tagIds
+                  .map((id) => tagsPorId.get(id))
+                  .filter((tag): tag is Tag => tag !== undefined);
 
                 return (
                   <li
@@ -564,6 +649,14 @@ export function Hoje() {
                             {fraseContribuicao}
                           </span>
                         )}
+                        {tagsProprias.length > 0 && (
+                          <ListaTagsCompacta
+                            tags={tagsProprias}
+                            limite={2}
+                            compacto
+                            className="mt-1"
+                          />
+                        )}
                       </div>
                     </button>
 
@@ -618,28 +711,47 @@ export function Hoje() {
         )}
 
         {tarefasDeHoje.length === 0 ? (
-          <section className="rounded-card border-[length:var(--hairline)] border-border bg-surface p-6 text-center">
-            <span
-              className="mx-auto inline-flex h-10 w-10 items-center justify-center rounded-pill bg-fill-subtle text-text-2"
-              aria-hidden="true"
-            >
-              <CalendarCheck2 size={18} strokeWidth={1.5} />
-            </span>
-            <h3 className="mt-3 text-base font-semibold tracking-[-0.015em] text-text">
-              Nenhuma tarefa planejada para hoje.
-            </h3>
-            <p className="mt-1.5 text-sm text-text-2">
-              Crie um objetivo ou distribua suas tarefas no Mapa para vê-las
-              aqui.
-            </p>
-            <Link
-              to="/"
-              className="mt-5 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-pill bg-btn-primary-bg px-5 text-sm font-medium text-btn-primary-text transition-opacity hover:opacity-90"
-            >
-              <IconeMapa size={16} strokeWidth={1.5} aria-hidden="true" />
-              Ir para o Mapa
-            </Link>
-          </section>
+          filtroTagIds.length > 0 && tarefasDeHojeTotais.length > 0 ? (
+            <section className="rounded-card border-[length:var(--hairline)] border-border bg-surface p-6 text-center">
+              <h3 className="text-base font-semibold tracking-[-0.015em] text-text">
+                Nenhuma tarefa de hoje com este filtro.
+              </h3>
+              <p className="mt-1.5 text-sm text-text-2">
+                Limpe ou ajuste as tags selecionadas para ver todas as tarefas
+                planejadas para hoje.
+              </p>
+              <button
+                type="button"
+                onClick={limparFiltroTags}
+                className="mt-4 inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] border-border bg-canvas px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
+              >
+                Limpar filtro
+              </button>
+            </section>
+          ) : (
+            <section className="rounded-card border-[length:var(--hairline)] border-border bg-surface p-6 text-center">
+              <span
+                className="mx-auto inline-flex h-10 w-10 items-center justify-center rounded-pill bg-fill-subtle text-text-2"
+                aria-hidden="true"
+              >
+                <CalendarCheck2 size={18} strokeWidth={1.5} />
+              </span>
+              <h3 className="mt-3 text-base font-semibold tracking-[-0.015em] text-text">
+                Nenhuma tarefa planejada para hoje.
+              </h3>
+              <p className="mt-1.5 text-sm text-text-2">
+                Crie um objetivo ou distribua suas tarefas no Mapa para vê-las
+                aqui.
+              </p>
+              <Link
+                to="/"
+                className="mt-5 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-pill bg-btn-primary-bg px-5 text-sm font-medium text-btn-primary-text transition-opacity hover:opacity-90"
+              >
+                <IconeMapa size={16} strokeWidth={1.5} aria-hidden="true" />
+                Ir para o Mapa
+              </Link>
+            </section>
+          )
         ) : (
           <ul aria-label="Tarefas de hoje" className="flex flex-col gap-2.5">
             {tarefasDeHoje.map((tarefa) => {
@@ -670,6 +782,9 @@ export function Hoje() {
               const textoBloqueio = bloqueada
                 ? formatarTextoBloqueadores(bloqueadores, 'f', 2)
                 : '';
+              const tagsProprias = tarefa.tagIds
+                .map((id) => tagsPorId.get(id))
+                .filter((tag): tag is Tag => tag !== undefined);
 
               return (
                 <li
@@ -769,6 +884,14 @@ export function Hoje() {
                           {fraseContribuicao}
                         </span>
                       )}
+                      {tagsProprias.length > 0 && (
+                        <ListaTagsCompacta
+                          tags={tagsProprias}
+                          limite={3}
+                          compacto
+                          className="mt-1"
+                        />
+                      )}
                     </div>
                   </button>
 
@@ -827,6 +950,7 @@ export function Hoje() {
           objetivo={objetivoDaTarefa}
           objetivos={estado.objetivos}
           tarefas={estado.tarefas}
+          tags={estado.tags}
           limiteDiario={estado.configuracoes.limiteDiarioTarefas}
           contribuicoes={contribuicoesTarefaSelecionada}
           revisaoHistorico={revisaoHistorico}
@@ -835,6 +959,10 @@ export function Hoje() {
           aoEditarLink={definirLinkTarefa}
           aoEditarIcone={definirIconeTarefa}
           aoAlterarPrioridade={definirPrioridadeTarefa}
+          aoAlterarTags={definirTagsTarefa}
+          aoCriarTag={criarTag}
+          aoAtualizarTag={atualizarTag}
+          aoExcluirTag={aoExcluirTag}
           aoConectar={conectarTarefaAoObjetivo}
           aoDesconectar={desconectarTarefaDoObjetivo}
           aoAdicionarBloqueio={adicionarBloqueioTarefa}

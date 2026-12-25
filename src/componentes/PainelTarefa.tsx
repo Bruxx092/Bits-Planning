@@ -29,16 +29,21 @@ import {
   rotuloCurtoDoLink,
   validarLink,
 } from '../dominio/links';
+import { resolverTagsEfetivasObjetivo } from '../dominio/tags';
 import type {
+  CorCategoria,
   DataLocal,
   NivelPrioridade,
   Objetivo,
+  Tag,
   Tarefa,
 } from '../dominio/tipos';
 import type {
   ResultadoAgendamentoTarefa,
+  ResultadoAtualizarTag,
   ResultadoBloqueio,
   ResultadoConexaoTarefa,
+  ResultadoCriarTag,
 } from '../estado/contexto';
 import { AvatarObjetivo } from './AvatarObjetivo';
 import { obterEstiloCorCategoria } from './estiloCorCategoria';
@@ -49,6 +54,7 @@ import { mensagemLimiteAoAgendarTarefa } from './mensagensLimiteDiario';
 import { PainelLateral } from './PainelLateral';
 import { SeletorIconeObjetivo } from './SeletorIconeObjetivo';
 import { SeletorPrioridade } from './SeletorPrioridade';
+import { SeletorTags } from './SeletorTags';
 import { formatarTextoBloqueadores } from './formatadoresDependencias';
 import { SeloBloqueio } from './SeloBloqueio';
 import { SeloPrioridade } from './SeloPrioridade';
@@ -58,6 +64,7 @@ interface PainelTarefaProps {
   readonly objetivo: Objetivo | null;
   readonly objetivos?: readonly Objetivo[];
   readonly tarefas?: readonly Tarefa[];
+  readonly tags?: readonly Tag[];
   readonly limiteDiario?: number;
   readonly contribuicoes?: readonly ContribuicaoAncestral[];
   readonly revisaoHistorico?: number;
@@ -78,6 +85,20 @@ interface PainelTarefaProps {
     tarefaId: string,
     prioridade: NivelPrioridade,
   ) => void;
+  readonly aoAlterarTags?: (
+    tarefaId: string,
+    tagIds: readonly string[],
+  ) => void;
+  readonly aoCriarTag?: (
+    nome: string,
+    cor: CorCategoria | null,
+  ) => ResultadoCriarTag;
+  readonly aoAtualizarTag?: (
+    tagId: string,
+    nome: string,
+    cor: CorCategoria | null,
+  ) => ResultadoAtualizarTag;
+  readonly aoExcluirTag?: (tagId: string) => void;
   readonly aoConectar?: (
     tarefaId: string,
     objetivoId: string,
@@ -103,6 +124,7 @@ export function PainelTarefa({
   objetivo,
   objetivos,
   tarefas,
+  tags = [],
   limiteDiario,
   contribuicoes = [],
   revisaoHistorico = 0,
@@ -112,6 +134,10 @@ export function PainelTarefa({
   aoEditarIcone,
   processarIcone,
   aoAlterarPrioridade,
+  aoAlterarTags,
+  aoCriarTag,
+  aoAtualizarTag,
+  aoExcluirTag,
   aoConectar,
   aoDesconectar,
   aoAdicionarBloqueio,
@@ -205,6 +231,16 @@ export function PainelTarefa({
         : (objetivo?.cor ?? null)
       : null;
   const estiloCorObjetivo = obterEstiloCorCategoria(corEfetivaTarefa);
+  const tagsPorId = new Map(tags.map((tag) => [tag.id, tag]));
+  const tagsHerdadasObjetivo =
+    objetivoEfetivoId !== null
+      ? (objetivos && objetivos.length > 0
+          ? resolverTagsEfetivasObjetivo(objetivoEfetivoId, objetivos)
+          : (objetivo?.tagIds ?? [])
+        )
+          .map((id) => tagsPorId.get(id))
+          .filter((tag): tag is Tag => tag !== undefined)
+      : [];
   const podeGerenciarBloqueios = Boolean(
     tarefas && (aoAdicionarBloqueio || aoRemoverBloqueio),
   );
@@ -645,6 +681,24 @@ export function PainelTarefa({
             </p>
           )}
         </>
+        )}
+
+        {aoAlterarTags && aoCriarTag && (
+          <SeletorTags
+            idCampo="painel-tarefa-tags"
+            catalogoTags={tags}
+            tagIdsSelecionadas={tarefa.tagIds}
+            tagsHerdadas={tagsHerdadasObjetivo}
+            descricao="Salvas imediatamente. Ao filtrar, esta tarefa também herda as tags do objetivo."
+            aoAlterarTagIds={(proximas) => {
+              setErro(null);
+              aoAlterarTags(tarefa.id, proximas);
+              setAviso('Tags da tarefa atualizadas.');
+            }}
+            aoCriarTag={aoCriarTag}
+            aoAtualizarTag={aoAtualizarTag}
+            aoExcluirTag={aoExcluirTag}
+          />
         )}
 
         {podeEditar && (

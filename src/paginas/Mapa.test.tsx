@@ -4976,3 +4976,107 @@ describe('Cores com significado no Mapa (#72)', () => {
     ).toBe('esmeralda');
   });
 });
+
+describe('Sistema de tags e filtros no Mapa (#71)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.location.hash = '#/';
+  });
+
+  it('cria tags em objetivo e tarefa, filtra no Mapa com lógica OU esmaecendo demais nós, limpa filtro e persiste ao recarregar', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<App />);
+
+    // 1. Cria objetivo A com tag "Produto" (cor Índigo)
+    await user.click(
+      screen.getByRole('button', { name: /Criar primeiro objetivo/i }),
+    );
+    const formA = screen.getByRole('complementary', { name: /Novo objetivo/i });
+    await user.type(within(formA).getByLabelText(/Título do objetivo/i), 'Lançar App');
+    await user.clear(within(formA).getByLabelText(/Quantidade de tarefas/i));
+    await user.type(within(formA).getByLabelText(/Quantidade de tarefas/i), '1');
+
+    const campoTagA = within(formA).getByLabelText('Adicionar ou buscar tag');
+    await user.type(campoTagA, 'Produto');
+    await user.click(within(formA).getByRole('button', { name: 'Criar tag' }));
+    await user.click(within(formA).getByRole('button', { name: /Criar objetivo/i }));
+
+    // 2. Cria objetivo B sem tags e aplica tag "Estudo" em uma tarefa solta
+    await user.click(screen.getByRole('button', { name: /Novo objetivo/i }));
+    const formB = screen.getByRole('complementary', { name: /Novo objetivo/i });
+    await user.type(within(formB).getByLabelText(/Título do objetivo/i), 'Organizar Finanças');
+    await user.click(within(formB).getByText(/Sem tarefas iniciais/i));
+    await user.click(within(formB).getByRole('button', { name: /Criar objetivo/i }));
+
+    await user.click(screen.getByRole('button', { name: /Nova tarefa/i }));
+    const painelTarefa = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    const campoTagTarefa = within(painelTarefa).getByLabelText(
+      'Adicionar ou buscar tag',
+    );
+    await user.type(campoTagTarefa, 'Estudo');
+    await user.click(
+      within(painelTarefa).getByRole('button', { name: 'Criar tag' }),
+    );
+    await user.click(
+      within(painelTarefa).getByRole('button', { name: /Fechar painel da tarefa/i }),
+    );
+
+    // 3. Abre o popover Tags integrado na toolbar e filtra por "Produto": Lançar App e Tarefa 1 (herdada) ficam destacados; Organizar Finanças e Nova tarefa esmaecem
+    const toolbar = screen.getByRole('toolbar', { name: /Ações do Mapa/i });
+    const botaoTags = within(toolbar).getByRole('button', { name: /Tags/i });
+    await user.click(botaoTags);
+
+    const barraFiltro = screen.getByRole('region', {
+      name: 'Filtrar por tags',
+    });
+    await user.click(within(barraFiltro).getByRole('button', { name: 'Produto' }));
+
+    const cardLancar = screen
+      .getByRole('button', { name: /Lançar App/i })
+      .closest('[data-corresponde-filtro], [data-filtrado-fora]');
+    const cardFinancas = screen
+      .getByRole('button', { name: /Organizar Finanças/i })
+      .closest('[data-corresponde-filtro], [data-filtrado-fora]');
+    const cardTarefa1 = screen.getByRole('button', { name: /Tarefa 1/i });
+    const cardSolta = screen.getByRole('button', {
+      name: /Nova tarefa.*Solta/i,
+    });
+
+    expect(cardLancar?.getAttribute('data-corresponde-filtro')).toBe('true');
+    expect(cardTarefa1.getAttribute('data-corresponde-filtro')).toBe('true');
+    expect(cardFinancas?.getAttribute('data-filtrado-fora')).toBe('true');
+    expect(cardSolta.getAttribute('data-filtrado-fora')).toBe('true');
+
+    // 4. Seleciona também "Estudo" (lógica OU): Nova tarefa também fica destacada
+    await user.click(within(barraFiltro).getByRole('button', { name: 'Estudo' }));
+    expect(cardSolta.getAttribute('data-corresponde-filtro')).toBe('true');
+    expect(cardFinancas?.getAttribute('data-filtrado-fora')).toBe('true');
+
+    // 5. Limpa o filtro -> nenhum nó fica esmaecido
+    await user.click(
+      within(barraFiltro).getByRole('button', { name: 'Limpar filtro' }),
+    );
+    expect(cardFinancas?.getAttribute('data-filtrado-fora')).toBeNull();
+
+    // 6. Recarrega a página -> tags e vínculo persistem no popover integrado da toolbar
+    unmount();
+    render(<App />);
+    const toolbarRecarregada = screen.getByRole('toolbar', {
+      name: /Ações do Mapa/i,
+    });
+    await user.click(
+      within(toolbarRecarregada).getByRole('button', { name: /Tags/i }),
+    );
+    const barraRecarregada = screen.getByRole('region', {
+      name: 'Filtrar por tags',
+    });
+    expect(
+      within(barraRecarregada).getByRole('button', { name: 'Produto' }),
+    ).toBeTruthy();
+    expect(
+      within(barraRecarregada).getByRole('button', { name: 'Estudo' }),
+    ).toBeTruthy();
+  });
+});

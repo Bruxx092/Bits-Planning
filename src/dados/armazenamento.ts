@@ -21,6 +21,7 @@ import {
   normalizarPrioridade,
 } from '../dominio/prioridade';
 import { inicioDaSemana } from '../dominio/semana';
+import { sanitizarCatalogoTags, sanitizarTagIds } from '../dominio/tags';
 import type {
   Conquista,
   DataLocal,
@@ -62,6 +63,7 @@ export function criarEstadoInicial(
     versao: 1,
     objetivos: [],
     tarefas: [],
+    tags: [],
     mapa: { posicoes: {} },
     conquistas: [],
     focosSemanais: {},
@@ -281,6 +283,9 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
     fallback.configuracoes.tema,
   );
 
+  const tagsNormalizadas = sanitizarCatalogoTags(dados.tags);
+  const idsTagsValidos = new Set(tagsNormalizadas.map((tag) => tag.id));
+
   const bloqueadoresBrutosPorObjetivo = new Map<string, string[]>();
   const objetivosBase: Objetivo[] = dados.objetivos
     .filter(
@@ -304,6 +309,7 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
         bloqueadoPorIds: [],
         prioridade,
         cor: sanitizarCorCategoria(item.cor),
+        tagIds: sanitizarTagIds(item.tagIds, idsTagsValidos),
         recompensa: sanitizarTextoOpcional(item.recompensa),
         link: sanitizarLinkPersistido(item.link),
         iconeDataUrl: sanitizarIconeDataUrl(item.iconeDataUrl),
@@ -326,6 +332,7 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
         ...(item as unknown as Tarefa),
         bloqueadaPorIds: [],
         prioridade: normalizarPrioridade(item.prioridade),
+        tagIds: sanitizarTagIds(item.tagIds, idsTagsValidos),
         link: sanitizarLinkPersistido(item.link),
         iconeDataUrl: sanitizarIconeDataUrl(item.iconeDataUrl),
       };
@@ -403,6 +410,7 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
     versao: 1,
     objetivos: objetivosNormalizados,
     tarefas: tarefasNormalizadas,
+    tags: tagsNormalizadas,
     mapa: {
       posicoes: sanitizarPosicoes(mapaBruto.posicoes),
       ...(direcoesSanitizadas ? { direcoes: direcoesSanitizadas } : {}),

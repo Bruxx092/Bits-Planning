@@ -35,6 +35,7 @@ import {
   formatarTarefasRestantes,
 } from './formatadoresHierarquia';
 import { formatarTextoBloqueadores } from './formatadoresDependencias';
+import { ListaTagsCompacta } from './PilhaTag';
 import { SeloBloqueio } from './SeloBloqueio';
 import { SeloPrioridade } from './SeloPrioridade';
 import { SeloUrgencia } from './SeloUrgencia';
@@ -43,6 +44,9 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
   const {
     objetivo,
     corEfetiva,
+    tagsProprias,
+    esmaecidoPorFiltro,
+    correspondeFiltro,
     progresso,
     tarefasRestantes,
     ritmo,
@@ -168,7 +172,11 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
       <div className={classeAnimacao} style={estiloAnimacao}>
         <div
           data-cor-categoria={corEfetiva ?? undefined}
-          className={`relative w-[260px] overflow-hidden rounded-card border bg-surface transition-shadow has-[>button:focus-visible]:border-focus has-[>button:focus-visible]:shadow-[0_0_0_3px_var(--focus-halo)] ${
+          data-filtrado-fora={esmaecidoPorFiltro ? 'true' : undefined}
+          data-corresponde-filtro={correspondeFiltro ? 'true' : undefined}
+          className={`relative w-[260px] overflow-hidden rounded-card border bg-surface transition-[box-shadow,opacity] has-[>button:focus-visible]:border-focus has-[>button:focus-visible]:shadow-[0_0_0_3px_var(--focus-halo)] ${
+          esmaecidoPorFiltro ? 'opacity-35' : ''
+        } ${
           ativo
             ? 'border-focus shadow-[0_0_0_3px_var(--focus-halo)]'
             : pausado
@@ -328,6 +336,15 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
                 <p className="mt-1.5 truncate text-xs text-text-2">
                   {formatarTextoBloqueadores(bloqueadores, 'm', 2)}
                 </p>
+              )}
+
+              {tagsProprias.length > 0 && (
+                <ListaTagsCompacta
+                  tags={tagsProprias}
+                  limite={3}
+                  compacto
+                  className="mt-2"
+                />
               )}
 
               {recolhido && temItensParaRecolher && (
@@ -490,7 +507,9 @@ export function NoObjetivo({ data, selected }: NodeProps<NoObjetivoFlow>) {
             evento.stopPropagation();
             aoAdicionarTarefa(objetivo.id);
           }}
-          className="nodrag nopan absolute top-1/2 -right-[72px] z-10 inline-flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] border-border bg-surface text-text-2 shadow-sm transition-colors hover:border-text-3 hover:bg-fill-subtle hover:text-text focus-visible:border-focus focus-visible:shadow-[0_0_0_3px_var(--focus-halo)] focus-visible:outline-none"
+          className={`nodrag nopan absolute top-1/2 -right-[72px] z-10 inline-flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] border-border bg-surface text-text-2 shadow-sm transition-[color,background-color,border-color,opacity] hover:border-text-3 hover:bg-fill-subtle hover:text-text focus-visible:border-focus focus-visible:shadow-[0_0_0_3px_var(--focus-halo)] focus-visible:outline-none ${
+            esmaecidoPorFiltro ? 'opacity-35' : ''
+          }`}
         >
           <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
         </button>

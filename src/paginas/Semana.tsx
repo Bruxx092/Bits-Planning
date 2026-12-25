@@ -14,11 +14,13 @@ import {
   X,
 } from 'lucide-react';
 import { AvatarObjetivo } from '../componentes/AvatarObjetivo';
+import { BarraFiltroTags } from '../componentes/BarraFiltroTags';
 import { Celebracao } from '../componentes/Celebracao';
 import { obterEstiloCorCategoria } from '../componentes/estiloCorCategoria';
 import { FocoSemanaCard } from '../componentes/FocoSemanaCard';
 import { mensagemLimiteAoAgendarTarefa } from '../componentes/mensagensLimiteDiario';
 import { PainelTarefa } from '../componentes/PainelTarefa';
+import { ListaTagsCompacta } from '../componentes/PilhaTag';
 import { formatarTextoBloqueadores } from '../componentes/formatadoresDependencias';
 import { SeloBloqueio } from '../componentes/SeloBloqueio';
 import { SeloObjetivo } from '../componentes/SeloObjetivo';
@@ -38,7 +40,8 @@ import {
   resolverFocoSemanal,
 } from '../dominio/semana';
 import { tarefaEstaAtrasada } from '../dominio/tarefas';
-import type { DataLocal } from '../dominio/tipos';
+import { filtrarTarefasPorTags } from '../dominio/tags';
+import type { DataLocal, Tag } from '../dominio/tipos';
 import { useAppEstado } from '../estado/contexto';
 
 export function Semana() {
@@ -58,6 +61,10 @@ export function Semana() {
     desconectarTarefaDoObjetivo,
     adicionarBloqueioTarefa,
     removerBloqueioTarefa,
+    criarTag,
+    atualizarTag,
+    excluirTag,
+    definirTagsTarefa,
     salvarReflexaoConquista,
     definirFocoSemanal,
     limparFocoSemanal,
@@ -83,6 +90,7 @@ export function Semana() {
   );
   const [colunaAlvoDrag, setColunaAlvoDrag] = useState<DataLocal | null>(null);
   const [alertaMovimento, setAlertaMovimento] = useState<string | null>(null);
+  const [filtroTagIdsBruto, setFiltroTagIdsBruto] = useState<string[]>([]);
   const [revisaoAnterior, setRevisaoAnterior] = useState(revisaoHistorico);
 
   if (revisaoHistorico !== revisaoAnterior) {
@@ -105,6 +113,35 @@ export function Semana() {
     () => mapearCoresEfetivasObjetivos(estado.objetivos),
     [estado.objetivos],
   );
+
+  const tagsPorId = useMemo(
+    () => new Map<string, Tag>(estado.tags.map((tag) => [tag.id, tag])),
+    [estado.tags],
+  );
+
+  const filtroTagIds = useMemo(() => {
+    if (filtroTagIdsBruto.length === 0) {
+      return [];
+    }
+    return filtroTagIdsBruto.filter((id) => tagsPorId.has(id));
+  }, [filtroTagIdsBruto, tagsPorId]);
+
+  function alternarFiltroTag(tagId: string) {
+    setFiltroTagIdsBruto((atual) =>
+      atual.includes(tagId)
+        ? atual.filter((id) => id !== tagId)
+        : [...atual, tagId],
+    );
+  }
+
+  function limparFiltroTags() {
+    setFiltroTagIdsBruto([]);
+  }
+
+  function aoExcluirTag(tagId: string) {
+    setFiltroTagIdsBruto((atual) => atual.filter((id) => id !== tagId));
+    excluirTag(tagId);
+  }
 
   const quadro = useMemo(
     () =>
@@ -178,15 +215,38 @@ export function Semana() {
   const colunasComResumo = useMemo(
     () =>
       quadro.colunas.map((coluna) => {
+        const tarefasVisiveis = filtrarTarefasPorTags(
+          coluna.tarefas,
+          estado.objetivos,
+          filtroTagIds,
+        );
         const feitasNoDia = coluna.tarefas.filter(
           (tarefa) => tarefa.status === 'feita',
         ).length;
         const diaConcluido =
           coluna.tarefas.length > 0 && feitasNoDia === coluna.tarefas.length;
-        return { coluna, feitasNoDia, diaConcluido };
+        return { coluna, tarefasVisiveis, feitasNoDia, diaConcluido };
       }),
-    [quadro.colunas],
+    [quadro.colunas, estado.objetivos, filtroTagIds],
   );
+
+  const totalTarefasVisiveisSemana = useMemo(
+    () =>
+      colunasComResumo.reduce(
+        (acumulado, item) => acumulado + item.tarefasVisiveis.length,
+        0,
+      ),
+    [colunasComResumo],
+  );
+
+  const resumoFiltroTags =
+    filtroTagIds.length > 0
+      ? totalTarefasVisiveisSemana === 0
+        ? 'Nenhuma tarefa nesta semana'
+        : totalTarefasVisiveisSemana === 1
+          ? '1 tarefa nesta semana'
+          : `${totalTarefasVisiveisSemana} tarefas nesta semana`
+      : null;
 
   function aoMoverTarefaParaDia(tarefaId: string, novaData: DataLocal) {
     setAlertaMovimento(null);
@@ -341,6 +401,14 @@ export function Semana() {
             aoLimpar={limparFocoSemanal}
           />
 
+          <BarraFiltroTags
+            tags={estado.tags}
+            tagIdsSelecionadas={filtroTagIds}
+            aoAlternarTag={alternarFiltroTag}
+            aoLimparFiltro={limparFiltroTags}
+            resumoContagem={resumoFiltroTags}
+          />
+
           <nav
             aria-label="Ir para um dia da semana"
             className="grid grid-cols-7 gap-0.5 md:hidden"
@@ -409,7 +477,8 @@ export function Semana() {
 
           <div className="md:overflow-x-auto md:pb-2">
             <div className="flex flex-col gap-3 md:grid md:min-w-[1620px] md:grid-cols-7 md:items-start">
-              {colunasComResumo.map(({ coluna, feitasNoDia, diaConcluido }) => {
+              {colunasComResumo.map(
+                ({ coluna, tarefasVisiveis, feitasNoDia, diaConcluido }) => {
                 const percentualCarga = diaConcluido
                   ? 100
                   : Math.min(
@@ -535,16 +604,18 @@ export function Semana() {
                     </header>
 
                     <div className="flex flex-1 flex-col gap-2.5 p-2.5">
-                      {coluna.tarefas.length === 0 ? (
+                      {tarefasVisiveis.length === 0 ? (
                         <p className="rounded-row border border-dashed border-border/80 bg-canvas/50 px-3 py-6 text-center text-xs text-text-2">
-                          Sem tarefas
+                          {filtroTagIds.length > 0 && coluna.tarefas.length > 0
+                            ? 'Nenhuma tarefa com este filtro'
+                            : 'Sem tarefas'}
                         </p>
                       ) : (
                         <ul
                           aria-label={`Tarefas de ${coluna.rotuloCompleto}, ${coluna.dataCurta}`}
                           className="flex flex-col gap-2.5"
                         >
-                          {coluna.tarefas.map((tarefa) => {
+                          {tarefasVisiveis.map((tarefa) => {
                             const feita = tarefa.status === 'feita';
                             const atrasada = tarefaEstaAtrasada(tarefa, hoje);
                             const bloqueadores = !feita
@@ -570,6 +641,9 @@ export function Semana() {
                               : null;
                             const estiloCor =
                               obterEstiloCorCategoria(corEfetiva);
+                            const tagsProprias = tarefa.tagIds
+                              .map((id) => tagsPorId.get(id))
+                              .filter((tag): tag is Tag => tag !== undefined);
                             const selecionada =
                               tarefa.id === tarefaSelecionadaId;
 
@@ -747,6 +821,15 @@ export function Semana() {
                                   </p>
                                 )}
 
+                                {tagsProprias.length > 0 && (
+                                  <ListaTagsCompacta
+                                    tags={tagsProprias}
+                                    limite={2}
+                                    compacto
+                                    className="pl-1"
+                                  />
+                                )}
+
                                 <div className="flex items-center gap-1.5 border-t-[length:var(--hairline)] border-border/60 pt-1.5">
                                   <span
                                     className="hidden shrink-0 cursor-grab items-center text-text-3 md:inline-flex"
@@ -832,6 +915,7 @@ export function Semana() {
           objetivo={objetivoDaTarefaSelecionada}
           objetivos={estado.objetivos}
           tarefas={estado.tarefas}
+          tags={estado.tags}
           limiteDiario={estado.configuracoes.limiteDiarioTarefas}
           contribuicoes={contribuicoesTarefaSelecionada}
           revisaoHistorico={revisaoHistorico}
@@ -840,6 +924,10 @@ export function Semana() {
           aoEditarLink={definirLinkTarefa}
           aoEditarIcone={definirIconeTarefa}
           aoAlterarPrioridade={definirPrioridadeTarefa}
+          aoAlterarTags={definirTagsTarefa}
+          aoCriarTag={criarTag}
+          aoAtualizarTag={atualizarTag}
+          aoExcluirTag={aoExcluirTag}
           aoConectar={conectarTarefaAoObjetivo}
           aoDesconectar={desconectarTarefaDoObjetivo}
           aoAdicionarBloqueio={adicionarBloqueioTarefa}

@@ -1018,3 +1018,97 @@ describe('dependências no adaptador do Mapa (#57)', () => {
     expect(arestaBloqueio?.style?.stroke).toBe('var(--priority-icon)');
   });
 });
+
+describe('sistema de tags e filtro no adaptador do Mapa (#71)', () => {
+  it('esmaece nós e arestas fora do filtro OU, propaga herança às tarefas e destaca objetivo recolhido com descendente correspondente', () => {
+    let seq = 0;
+    let estado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_TAG',
+      payload: { idTag: 'tag-prod', nome: 'Produto', cor: 'indigo' },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_TAG',
+      payload: { idTag: 'tag-leitura', nome: 'Leitura', cor: 'esmeralda' },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-prod',
+        titulo: 'Lançar App',
+        tagIds: ['tag-prod'],
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-20',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+        criarIdTarefa: () => `t-${++seq}`,
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-outro',
+        titulo: 'Estudos',
+        tagIds: [],
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-20',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:01:00.000Z',
+        criarIdTarefa: () => `t-${++seq}`,
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'DEFINIR_TAGS_TAREFA',
+      payload: { tarefaId: 't-2', tagIds: ['tag-leitura'] },
+    });
+
+    // Filtra apenas por Produto -> obj-prod e t-1 (herdada) ficam destacados; obj-outro e t-2 esmaecidos
+    const filtradoProd = construirElementosMapa({
+      estado,
+      hoje: '2026-12-01',
+      posicoesArrasto: {},
+      nosSelecionados: new Set(),
+      filtroTagIds: ['tag-prod'],
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+
+    const noObjProd = filtradoProd.nodes.find((n) => n.id === 'obj:obj-prod');
+    const noT1 = filtradoProd.nodes.find((n) => n.id === 'tar:t-1');
+    const noObjOutro = filtradoProd.nodes.find((n) => n.id === 'obj:obj-outro');
+    const noT2 = filtradoProd.nodes.find((n) => n.id === 'tar:t-2');
+
+    expect(noObjProd?.data.esmaecidoPorFiltro).toBe(false);
+    expect(noT1?.data.esmaecidoPorFiltro).toBe(false);
+    expect(noObjOutro?.data.esmaecidoPorFiltro).toBe(true);
+    expect(noT2?.data.esmaecidoPorFiltro).toBe(true);
+
+    const arestaOutro = filtradoProd.edges.find(
+      (e) => e.id === 'aresta:obj:obj-outro->tar:t-2',
+    );
+    expect(arestaOutro?.style?.opacity).toBe(0.22);
+
+    // Quando obj-outro está recolhido e filtramos por Leitura (tag só da tarefa t-2 oculta),
+    // obj-outro permanece destacado para não esconder correspondência dentro da subárvore recolhida
+    const recolhido = estadoReducer(estado, {
+      type: 'ALTERNAR_RECOLHIMENTO_OBJETIVO',
+      payload: { objetivoId: 'obj-outro' },
+    });
+    const filtradoRecolhido = construirElementosMapa({
+      estado: recolhido,
+      hoje: '2026-12-01',
+      posicoesArrasto: {},
+      nosSelecionados: new Set(),
+      filtroTagIds: ['tag-leitura'],
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+
+    const noObjOutroRecolhido = filtradoRecolhido.nodes.find(
+      (n) => n.id === 'obj:obj-outro',
+    );
+    expect(noObjOutroRecolhido?.data.esmaecidoPorFiltro).toBe(false);
+    expect(noObjOutroRecolhido?.data.correspondeFiltro).toBe(true);
+  });
+});

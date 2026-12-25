@@ -8,12 +8,16 @@ import type {
   DataLocal,
   EstadoApp,
   Objetivo,
+  Tag,
   Tarefa,
 } from './tipos';
 
 const LIMITE_DIARIO_PADRAO_EXEMPLO = 6;
 
 const IDS_EXEMPLO = {
+  tagProduto: 'exemplo-tag-produto',
+  tagEstudo: 'exemplo-tag-estudo',
+  tagDesign: 'exemplo-tag-design',
   metaPai: 'exemplo-meta-lancamento',
   objetivoA: 'exemplo-obj-prototipo',
   objetivoB: 'exemplo-obj-publicacao',
@@ -57,6 +61,12 @@ export function criarEstadoExemplo(
   const dataMais8 = adicionarDiasLocal(hoje, 8);
   const prazoObjetivoB = adicionarDiasLocal(hoje, 10);
 
+  const tags: readonly Tag[] = [
+    { id: IDS_EXEMPLO.tagProduto, nome: 'Produto', cor: 'indigo' },
+    { id: IDS_EXEMPLO.tagEstudo, nome: 'Estudo', cor: 'esmeralda' },
+    { id: IDS_EXEMPLO.tagDesign, nome: 'Design', cor: 'violeta' },
+  ];
+
   const objetivos: readonly Objetivo[] = [
     {
       id: IDS_EXEMPLO.metaPai,
@@ -65,6 +75,7 @@ export function criarEstadoExemplo(
       bloqueadoPorIds: [],
       prioridade: 'alta',
       cor: 'indigo',
+      tagIds: [IDS_EXEMPLO.tagProduto],
       recompensa: 'Jantar especial para comemorar o lançamento',
       link: null,
       iconeDataUrl: null,
@@ -84,6 +95,7 @@ export function criarEstadoExemplo(
       bloqueadoPorIds: [],
       prioridade: 'alta',
       cor: null,
+      tagIds: [IDS_EXEMPLO.tagDesign],
       recompensa: null,
       link: 'https://example.com/roteiro-prototipo',
       iconeDataUrl: null,
@@ -103,6 +115,7 @@ export function criarEstadoExemplo(
       bloqueadoPorIds: [IDS_EXEMPLO.objetivoA],
       prioridade: 'media',
       cor: null,
+      tagIds: [],
       recompensa: null,
       link: null,
       iconeDataUrl: null,
@@ -122,6 +135,7 @@ export function criarEstadoExemplo(
       bloqueadoPorIds: [],
       prioridade: 'media',
       cor: 'esmeralda',
+      tagIds: [IDS_EXEMPLO.tagEstudo],
       recompensa: 'Café especial no domingo',
       link: null,
       iconeDataUrl: null,
@@ -146,6 +160,7 @@ export function criarEstadoExemplo(
       titulo: 'Definir escopo da primeira versão',
       dataPlanejada: hoje,
       prioridade: 'alta',
+      tagIds: [],
       link: null,
       iconeDataUrl: null,
       status: 'pendente',
@@ -160,6 +175,7 @@ export function criarEstadoExemplo(
       titulo: 'Montar fluxo principal de telas',
       dataPlanejada: dataMais2,
       prioridade: 'media',
+      tagIds: [],
       link: null,
       iconeDataUrl: null,
       status: 'pendente',
@@ -174,6 +190,7 @@ export function criarEstadoExemplo(
       titulo: 'Testar protótipo com 3 pessoas',
       dataPlanejada: dataMais4,
       prioridade: 'media',
+      tagIds: [],
       link: null,
       iconeDataUrl: null,
       status: 'pendente',
@@ -188,6 +205,7 @@ export function criarEstadoExemplo(
       titulo: 'Revisar checklist de publicação',
       dataPlanejada: dataMais6,
       prioridade: 'media',
+      tagIds: [],
       link: null,
       iconeDataUrl: null,
       status: 'pendente',
@@ -202,6 +220,7 @@ export function criarEstadoExemplo(
       titulo: 'Compartilhar link com convidados',
       dataPlanejada: dataMais8,
       prioridade: 'media',
+      tagIds: [],
       link: null,
       iconeDataUrl: null,
       status: 'pendente',
@@ -216,6 +235,7 @@ export function criarEstadoExemplo(
       titulo: 'Capítulo 1 — Fundamentos',
       dataPlanejada: dataConcluida,
       prioridade: 'media',
+      tagIds: [],
       link: null,
       iconeDataUrl: null,
       status: 'feita',
@@ -230,6 +250,7 @@ export function criarEstadoExemplo(
       titulo: 'Capítulo 2 — Gatilhos diários',
       dataPlanejada: dataAtrasada,
       prioridade: 'media',
+      tagIds: [],
       link: null,
       iconeDataUrl: null,
       status: 'pendente',
@@ -244,6 +265,7 @@ export function criarEstadoExemplo(
       titulo: 'Capítulo 3 — Rotina mínima',
       dataPlanejada: hoje,
       prioridade: 'media',
+      tagIds: [],
       link: null,
       iconeDataUrl: null,
       status: 'pendente',
@@ -258,6 +280,7 @@ export function criarEstadoExemplo(
       titulo: 'Capítulo 4 — Revisão prática',
       dataPlanejada: dataMais2,
       prioridade: 'media',
+      tagIds: [],
       link: null,
       iconeDataUrl: null,
       status: 'pendente',
@@ -272,6 +295,7 @@ export function criarEstadoExemplo(
       titulo: 'Separar referências visuais',
       dataPlanejada: null,
       prioridade: 'media',
+      tagIds: [IDS_EXEMPLO.tagDesign],
       link: null,
       iconeDataUrl: null,
       status: 'pendente',
@@ -294,6 +318,7 @@ export function criarEstadoExemplo(
     versao: 1,
     objetivos,
     tarefas,
+    tags,
     mapa: {
       posicoes: organizarPorDia({ objetivos, tarefas }),
     },

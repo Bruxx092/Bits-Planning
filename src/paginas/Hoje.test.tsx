@@ -1604,4 +1604,143 @@ describe('Hierarquia e contribuição em Hoje (#11)', () => {
     expect(itemBloqueada?.getAttribute('data-cor-categoria')).toBe('coral');
     expect(within(itemBloqueada!).getByText('Bloqueada')).toBeTruthy();
   });
+
+  it('filtra tarefas de Hoje e atrasadas por tags (com herança e lógica OU), atualiza Próxima melhor tarefa e oferece limpar filtro no estado vazio (#71)', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const ontem = dataDaquiADias(-1);
+    const prazo = dataDaquiADias(6);
+    window.location.hash = '#/hoje';
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        tags: [
+          { id: 'tag-prod', nome: 'Produto', cor: 'indigo' },
+          { id: 'tag-estudo', nome: 'Estudo', cor: 'esmeralda' },
+          { id: 'tag-vazia', nome: 'Vazia', cor: 'coral' },
+        ],
+        objetivos: [
+          {
+            id: 'obj-prod',
+            titulo: 'Lançar App',
+            paiId: null,
+            bloqueadoPorIds: [],
+            prioridade: 'alta',
+            cor: 'indigo',
+            tagIds: ['tag-prod'],
+            recompensa: null,
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: 'Etapa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T08:00:00.000Z',
+          },
+          {
+            id: 'obj-estudo',
+            titulo: 'Ler Arquitetura',
+            paiId: null,
+            bloqueadoPorIds: [],
+            prioridade: 'media',
+            cor: 'esmeralda',
+            tagIds: [],
+            recompensa: null,
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: 'Capítulo',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T08:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 't-prod-hoje',
+            objetivoId: 'obj-prod',
+            bloqueadaPorIds: [],
+            unidade: 1,
+            parte: 1,
+            titulo: 'Revisar landing',
+            dataPlanejada: hoje,
+            prioridade: 'alta',
+            tagIds: [],
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-prod-atrasada',
+            objetivoId: 'obj-prod',
+            bloqueadaPorIds: [],
+            unidade: 2,
+            parte: 1,
+            titulo: 'Ajustar copy',
+            dataPlanejada: ontem,
+            prioridade: 'media',
+            tagIds: [],
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-estudo-hoje',
+            objetivoId: 'obj-estudo',
+            bloqueadaPorIds: [],
+            unidade: 1,
+            parte: 1,
+            titulo: 'Ler capítulo 3',
+            dataPlanejada: hoje,
+            prioridade: 'media',
+            tagIds: ['tag-estudo'],
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal' },
+      }),
+    );
+
+    render(<App />);
+
+    const barra = screen.getByRole('region', { name: 'Filtrar por tags' });
+
+    // Filtra por Estudo -> Próxima melhor tarefa passa a ser "Ler capítulo 3" e atrasada de Produto some
+    await user.click(within(barra).getByRole('button', { name: 'Estudo' }));
+    const sugestao = screen.getByRole('region', {
+      name: /Próxima melhor tarefa/i,
+    });
+    expect(within(sugestao).getByText('Ler capítulo 3')).toBeTruthy();
+    expect(screen.queryByText('Revisar landing')).toBeNull();
+    expect(screen.queryByText('Ajustar copy')).toBeNull();
+
+    // Filtra por tag sem correspondências -> exibe estado vazio dedicado com Limpar filtro
+    await user.click(within(barra).getByRole('button', { name: 'Estudo' }));
+    await user.click(within(barra).getByRole('button', { name: 'Vazia' }));
+    expect(
+      screen.getByText('Nenhuma tarefa de hoje com este filtro.'),
+    ).toBeTruthy();
+
+    // Limpa o filtro -> todas voltam
+    await user.click(
+      within(barra).getByRole('button', { name: 'Limpar filtro' }),
+    );
+    expect(screen.getAllByText('Revisar landing').length).toBeGreaterThan(0);
+    expect(screen.getByText('Ler capítulo 3')).toBeTruthy();
+    expect(screen.getByText('Ajustar copy')).toBeTruthy();
+  });
 });

@@ -17,6 +17,7 @@ import {
 import { AvatarObjetivo } from './AvatarObjetivo';
 import { obterEstiloCorCategoria } from './estiloCorCategoria';
 import { formatarTextoBloqueadores } from './formatadoresDependencias';
+import { ListaTagsCompacta } from './PilhaTag';
 import { SeloBloqueio } from './SeloBloqueio';
 import { SeloPrioridade } from './SeloPrioridade';
 
@@ -24,6 +25,9 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
   const {
     tarefa,
     corEfetiva,
+    tagsProprias,
+    esmaecidoPorFiltro,
+    correspondeFiltro,
     atrasada,
     bloqueadores,
     selecionada,
@@ -138,7 +142,11 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
         data-atrasada={atrasada ? 'true' : undefined}
         data-bloqueada={bloqueada ? 'true' : undefined}
         data-cor-categoria={corEfetiva ?? undefined}
-        className={`relative block min-h-[44px] w-[196px] cursor-pointer rounded-row border bg-surface py-2.5 pr-3.5 text-left transition-shadow focus-visible:border-focus focus-visible:shadow-[0_0_0_3px_var(--focus-halo)] focus-visible:outline-none ${
+        data-filtrado-fora={esmaecidoPorFiltro ? 'true' : undefined}
+        data-corresponde-filtro={correspondeFiltro ? 'true' : undefined}
+        className={`relative block min-h-[44px] w-[196px] cursor-pointer rounded-row border bg-surface py-2.5 pr-3.5 text-left transition-[box-shadow,opacity] focus-visible:border-focus focus-visible:shadow-[0_0_0_3px_var(--focus-halo)] focus-visible:outline-none ${
+          esmaecidoPorFiltro ? 'opacity-35' : ''
+        } ${
           estiloCor ? 'pl-4' : 'pl-3.5'
         } ${
           ativo
@@ -223,6 +231,15 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
             {formatarTextoBloqueadores(bloqueadores, 'f', 1)}
           </p>
         )}
+
+        {tagsProprias.length > 0 && (
+          <ListaTagsCompacta
+            tags={tagsProprias}
+            limite={2}
+            compacto
+            className="mt-1.5"
+          />
+        )}
       </button>
 
       {tarefa.link && !saindo && (
@@ -238,7 +255,9 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
           onClick={(evento) => {
             evento.stopPropagation();
           }}
-          className="nodrag nopan absolute top-0.5 right-0.5 inline-flex h-11 w-11 items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text focus-visible:border-focus focus-visible:shadow-[0_0_0_3px_var(--focus-halo)] focus-visible:outline-none"
+          className={`nodrag nopan absolute top-0.5 right-0.5 inline-flex h-11 w-11 items-center justify-center rounded-pill text-text-2 transition-[color,background-color,opacity] hover:bg-fill-subtle hover:text-text focus-visible:border-focus focus-visible:shadow-[0_0_0_3px_var(--focus-halo)] focus-visible:outline-none ${
+            esmaecidoPorFiltro ? 'opacity-35' : ''
+          }`}
         >
           <ExternalLink size={14} strokeWidth={1.5} aria-hidden="true" />
         </a>
@@ -260,7 +279,9 @@ export function NoTarefa({ data, selected }: NodeProps<NoTarefaFlow>) {
               aoAdicionarTarefaNoObjetivo(tarefa.objetivoId);
             }
           }}
-          className="nodrag nopan absolute top-1/2 -right-14 inline-flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] border-border bg-surface text-text-2 shadow-sm transition-colors hover:border-text-3 hover:bg-fill-subtle hover:text-text focus-visible:border-focus focus-visible:shadow-[0_0_0_3px_var(--focus-halo)] focus-visible:outline-none"
+          className={`nodrag nopan absolute top-1/2 -right-14 inline-flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] border-border bg-surface text-text-2 shadow-sm transition-[color,background-color,border-color,opacity] hover:border-text-3 hover:bg-fill-subtle hover:text-text focus-visible:border-focus focus-visible:shadow-[0_0_0_3px_var(--focus-halo)] focus-visible:outline-none ${
+            esmaecidoPorFiltro ? 'opacity-35' : ''
+          }`}
         >
           <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
         </button>

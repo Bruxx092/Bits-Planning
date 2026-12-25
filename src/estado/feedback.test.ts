@@ -21,6 +21,7 @@ function criarEstadoComMetaEFilho(): EstadoProvider {
         bloqueadoPorIds: [],
         prioridade: 'alta',
         cor: null,
+        tagIds: [],
         recompensa: 'Jantar especial',
         link: null,
         iconeDataUrl: null,
@@ -40,6 +41,7 @@ function criarEstadoComMetaEFilho(): EstadoProvider {
         bloqueadoPorIds: [],
         prioridade: 'alta',
         cor: null,
+        tagIds: [],
         recompensa: 'Café especial',
         link: null,
         iconeDataUrl: null,
@@ -63,6 +65,7 @@ function criarEstadoComMetaEFilho(): EstadoProvider {
         titulo: 'Capítulo 1',
         dataPlanejada: '2026-12-02',
         prioridade: 'media',
+        tagIds: [],
         link: null,
         iconeDataUrl: null,
         status: 'pendente',
@@ -77,6 +80,7 @@ function criarEstadoComMetaEFilho(): EstadoProvider {
         titulo: 'Capítulo 2',
         dataPlanejada: '2026-12-02',
         prioridade: 'media',
+        tagIds: [],
         link: null,
         iconeDataUrl: null,
         status: 'pendente',
@@ -593,5 +597,49 @@ describe('providerReducer (feedback de transições)', () => {
     expect(atual.historicoFuturo).toHaveLength(0);
     expect(atual.avisoHistorico).toBeNull();
     expect(providerReducer(atual, { kind: 'DESFAZER' })).toBe(atual);
+  });
+
+  it('registra no histórico Desfazer/Refazer a criação, edição, aplicação e exclusão de tags (#71)', () => {
+    let atual = criarEstadoComMetaEFilho();
+
+    atual = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      acao: {
+        type: 'CRIAR_TAG',
+        payload: { idTag: 'tag-1', nome: 'Produto', cor: 'indigo' },
+      },
+    });
+    atual = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      acao: {
+        type: 'DEFINIR_TAGS_TAREFA',
+        payload: { tarefaId: 't1', tagIds: ['tag-1'] },
+      },
+    });
+    atual = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      acao: {
+        type: 'EXCLUIR_TAG',
+        payload: { tagId: 'tag-1' },
+      },
+    });
+    expect(atual.estado.tags).toHaveLength(0);
+    expect(atual.estado.tarefas.find((t) => t.id === 't1')?.tagIds).toEqual([]);
+
+    // Desfaz exclusão -> restaura tag e vínculo na tarefa
+    const aposDesfazer = providerReducer(atual, { kind: 'DESFAZER' });
+    expect(aposDesfazer.estado.tags).toHaveLength(1);
+    expect(aposDesfazer.estado.tarefas.find((t) => t.id === 't1')?.tagIds).toEqual([
+      'tag-1',
+    ]);
+    expect(aposDesfazer.avisoHistorico?.mensagem).toBe('Desfeito: excluir tag.');
+
+    // Refaz exclusão
+    const aposRefazer = providerReducer(aposDesfazer, { kind: 'REFAZER' });
+    expect(aposRefazer.estado.tags).toHaveLength(0);
+    expect(aposRefazer.avisoHistorico?.mensagem).toBe('Refeito: excluir tag.');
   });
 });
