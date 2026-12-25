@@ -640,7 +640,12 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
   );
 
   const chavesNosVisiveis = useMemo(
-    () => new Set(nodes.map((item) => item.id)),
+    () =>
+      new Set(
+        nodes
+          .filter((item) => item.selectable !== false)
+          .map((item) => item.id),
+      ),
     [nodes],
   );
   const idsArestasValidas = useMemo(

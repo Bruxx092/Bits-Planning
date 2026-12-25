@@ -182,7 +182,7 @@ export function FiltroTagsPopover({
       }
     }
 
-    function aoClicarFora(evento: PointerEvent) {
+    function aoInteragirFora(evento: Event) {
       if (
         evento.target instanceof Node &&
         refContainer.current?.contains(evento.target)
@@ -193,10 +193,12 @@ export function FiltroTagsPopover({
     }
 
     window.addEventListener('keydown', aoTeclar, { capture: true });
-    document.addEventListener('pointerdown', aoClicarFora);
+    document.addEventListener('pointerdown', aoInteragirFora);
+    document.addEventListener('focusin', aoInteragirFora);
     return () => {
       window.removeEventListener('keydown', aoTeclar, { capture: true });
-      document.removeEventListener('pointerdown', aoClicarFora);
+      document.removeEventListener('pointerdown', aoInteragirFora);
+      document.removeEventListener('focusin', aoInteragirFora);
     };
   }, [visivel]);
 

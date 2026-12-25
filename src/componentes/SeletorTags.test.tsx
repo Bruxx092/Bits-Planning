@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -344,6 +344,77 @@ describe('SeletorTags e BarraFiltroTags (#71)', () => {
     expect(aoFecharPainel).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(gatilho);
 
+    await user.keyboard('{Escape}');
+    expect(aoFecharPainel).toHaveBeenCalledTimes(1);
+  });
+
+  it('não engole Escape do PainelLateral quando a tag em confirmação desaparece do catálogo e fecha FiltroTagsPopover ao mover foco para fora (#85)', async () => {
+    const user = userEvent.setup();
+    const aoFecharPainel = vi.fn();
+
+    function CenarioTagRemovidaExternamente() {
+      const [catalogo, setCatalogo] = useState<Tag[]>([
+        { id: 't1', nome: 'Produto', cor: 'indigo' },
+      ]);
+      return (
+        <div>
+          <button type="button" onClick={() => setCatalogo([])}>
+            Simular Ctrl+Z externo
+          </button>
+          <FiltroTagsPopover
+            tags={[{ id: 't-fixa', nome: 'Fixa', cor: 'esmeralda' }]}
+            tagIdsSelecionadas={[]}
+            aoAlternarTag={vi.fn()}
+            aoLimparFiltro={vi.fn()}
+          />
+          <PainelLateral
+            ariaLabel="Painel com catálogo"
+            titulo="Painel com catálogo"
+            rotuloFechar="Fechar painel catálogo"
+            aoFechar={aoFecharPainel}
+          >
+            <SeletorTags
+              idCampo="tags-externo"
+              catalogoTags={catalogo}
+              tagIdsSelecionadas={[]}
+              aoAlterarTagIds={vi.fn()}
+              aoCriarTag={() => ({ ok: false, motivo: 'VAZIO' })}
+              aoAtualizarTag={() => ({ ok: false, motivo: 'NAO_ENCONTRADA' })}
+              aoExcluirTag={vi.fn()}
+            />
+          </PainelLateral>
+        </div>
+      );
+    }
+
+    render(<CenarioTagRemovidaExternamente />);
+
+    // Popover fecha ao mover foco para fora via teclado/focusin
+    const gatilhoPopover = screen.getByRole('button', { name: /^Tags$/i });
+    await user.click(gatilhoPopover);
+    expect(
+      screen.getByRole('region', { name: 'Filtrar por tags' }),
+    ).toBeTruthy();
+    const botaoExterno = screen.getByRole('button', {
+      name: /Simular Ctrl\+Z externo/i,
+    });
+    act(() => {
+      botaoExterno.focus();
+    });
+    expect(
+      screen.queryByRole('region', { name: 'Filtrar por tags' }),
+    ).toBeNull();
+
+    // Abre confirmação de exclusão e remove tag externamente (como em Ctrl+Z)
+    await user.click(
+      screen.getByRole('button', { name: /Gerenciar catálogo de tags/i }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Excluir tag Produto' }),
+    );
+    await user.click(botaoExterno);
+
+    // Próximo Escape fecha o PainelLateral imediatamente em vez de ficar preso
     await user.keyboard('{Escape}');
     expect(aoFecharPainel).toHaveBeenCalledTimes(1);
   });

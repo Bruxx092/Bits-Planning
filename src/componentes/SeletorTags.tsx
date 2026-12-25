@@ -101,6 +101,28 @@ export function SeletorTags({
     string | null
   >(null);
 
+  const tagsOrdenadas = useMemo(
+    () => ordenarTagsParaExibicao(catalogoTags),
+    [catalogoTags],
+  );
+  const tagsPorId = useMemo(
+    () => new Map(catalogoTags.map((tag) => [tag.id, tag])),
+    [catalogoTags],
+  );
+  const podeGerenciarCatalogo =
+    catalogoTags.length > 0 &&
+    (aoAtualizarTag !== undefined || aoExcluirTag !== undefined);
+  const editandoTagAtiva =
+    gerenciadorAberto &&
+    podeGerenciarCatalogo &&
+    tagEditandoId !== null &&
+    tagsPorId.has(tagEditandoId);
+  const confirmandoExclusaoAtiva =
+    gerenciadorAberto &&
+    podeGerenciarCatalogo &&
+    confirmandoExclusaoId !== null &&
+    tagsPorId.has(confirmandoExclusaoId);
+
   const refInputEdicao = useRef<HTMLInputElement>(null);
   const refBotaoCancelarExclusao = useRef<HTMLButtonElement>(null);
   const refsBotoesEditar = useRef<Map<string, HTMLButtonElement>>(new Map());
@@ -111,19 +133,19 @@ export function SeletorTags({
   } | null>(null);
 
   useEffect(() => {
-    if (tagEditandoId !== null) {
+    if (editandoTagAtiva) {
       refInputEdicao.current?.focus();
     }
-  }, [tagEditandoId]);
+  }, [editandoTagAtiva, tagEditandoId]);
 
   useEffect(() => {
-    if (confirmandoExclusaoId !== null) {
+    if (confirmandoExclusaoAtiva) {
       refBotaoCancelarExclusao.current?.focus();
     }
-  }, [confirmandoExclusaoId]);
+  }, [confirmandoExclusaoAtiva, confirmandoExclusaoId]);
 
   useEffect(() => {
-    if (tagEditandoId !== null || confirmandoExclusaoId !== null) {
+    if (editandoTagAtiva || confirmandoExclusaoAtiva) {
       return;
     }
     const retorno = refFocoRetorno.current;
@@ -134,7 +156,7 @@ export function SeletorTags({
     const mapa =
       retorno.tipo === 'editar' ? refsBotoesEditar.current : refsBotoesExcluir.current;
     mapa.get(retorno.tagId)?.focus();
-  }, [tagEditandoId, confirmandoExclusaoId]);
+  }, [editandoTagAtiva, confirmandoExclusaoAtiva]);
 
   function cancelarEdicaoTag() {
     if (tagEditandoId !== null) {
@@ -152,13 +174,13 @@ export function SeletorTags({
   }
 
   useInterceptarEscapePainel(
-    tagEditandoId !== null || confirmandoExclusaoId !== null
+    editandoTagAtiva || confirmandoExclusaoAtiva
       ? () => {
-          if (tagEditandoId !== null) {
+          if (editandoTagAtiva) {
             cancelarEdicaoTag();
             return true;
           }
-          if (confirmandoExclusaoId !== null) {
+          if (confirmandoExclusaoAtiva) {
             cancelarExclusaoTag();
             return true;
           }
@@ -167,14 +189,6 @@ export function SeletorTags({
       : null,
   );
 
-  const tagsOrdenadas = useMemo(
-    () => ordenarTagsParaExibicao(catalogoTags),
-    [catalogoTags],
-  );
-  const tagsPorId = useMemo(
-    () => new Map(catalogoTags.map((tag) => [tag.id, tag])),
-    [catalogoTags],
-  );
   const selecionadasSet = useMemo(
     () => new Set(tagIdsSelecionadas),
     [tagIdsSelecionadas],
@@ -212,9 +226,6 @@ export function SeletorTags({
   }, [tagsOrdenadas, selecionadasSet, chaveBusca]);
 
   const mostrandoCriacao = textoBusca.trim().length > 0 && tagExata === undefined;
-  const podeGerenciarCatalogo =
-    catalogoTags.length > 0 &&
-    (aoAtualizarTag !== undefined || aoExcluirTag !== undefined);
 
   function aplicarTagId(tagId: string) {
     if (selecionadasSet.has(tagId)) {

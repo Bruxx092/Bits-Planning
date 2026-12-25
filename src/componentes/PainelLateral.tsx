@@ -68,6 +68,10 @@ export function PainelLateral({
   const refBotaoFechar = useRef<HTMLButtonElement>(null);
   const refElementoAnterior = useRef<HTMLElement | null>(null);
   const refInterceptadoresEscape = useRef<InterceptadorEscapePainel[]>([]);
+  const refFecharPainel = useRef<() => void>(() => {});
+  const refAoPressionarEscape = useRef<(() => boolean) | undefined>(
+    aoPressionarEscape,
+  );
 
   const registrarInterceptadorEscape = useCallback(
     (interceptador: InterceptadorEscapePainel) => {
@@ -105,6 +109,11 @@ export function PainelLateral({
   }, [aoFechar]);
 
   useEffect(() => {
+    refFecharPainel.current = fecharPainel;
+    refAoPressionarEscape.current = aoPressionarEscape;
+  });
+
+  useEffect(() => {
     const idPainel = Symbol('PainelLateral');
     pilhaPaineisAbertos.push(idPainel);
 
@@ -117,6 +126,9 @@ export function PainelLateral({
       }
       evento.preventDefault();
       evento.stopPropagation();
+      if (refAoPressionarEscape.current?.()) {
+        return;
+      }
       for (
         let i = refInterceptadoresEscape.current.length - 1;
         i >= 0;
@@ -126,10 +138,7 @@ export function PainelLateral({
           return;
         }
       }
-      if (aoPressionarEscape?.()) {
-        return;
-      }
-      fecharPainel();
+      refFecharPainel.current();
     }
 
     document.addEventListener('keydown', aoTeclar, { capture: true });
@@ -140,37 +149,41 @@ export function PainelLateral({
         pilhaPaineisAbertos.splice(indice, 1);
       }
     };
-  }, [fecharPainel, aoPressionarEscape]);
+  }, []);
 
   return (
     <FecharPainelContext.Provider value={fecharPainel}>
       <InterceptarEscapeContext.Provider value={registrarInterceptadorEscape}>
-      <aside
-        aria-label={ariaLabel}
-        className="absolute inset-y-0 right-0 z-20 flex w-full flex-col overflow-hidden border-l-[length:var(--hairline)] border-border bg-surface shadow-sm sm:max-w-[400px]"
-      >
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b-[length:var(--hairline)] border-border bg-surface px-4 py-3.5 sm:px-5 sm:py-4">
-          <div className="flex min-w-0 items-center gap-2">
-            {icone}
-            <h2 className="truncate text-base font-semibold tracking-[-0.015em] text-text">
-              {titulo}
-            </h2>
+        <aside
+          aria-label={ariaLabel}
+          className="absolute inset-y-0 right-0 z-20 flex w-full flex-col overflow-hidden border-l-[length:var(--hairline)] border-border bg-surface shadow-sm sm:max-w-[400px]"
+        >
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b-[length:var(--hairline)] border-border bg-surface px-4 py-3.5 sm:px-5 sm:py-4">
+            <div className="flex min-w-0 items-center gap-2">
+              {icone && (
+                <span className="inline-flex shrink-0 items-center">
+                  {icone}
+                </span>
+              )}
+              <h2 className="truncate text-base font-semibold tracking-[-0.015em] text-text">
+                {titulo}
+              </h2>
+            </div>
+            <button
+              ref={refBotaoFechar}
+              type="button"
+              onClick={fecharPainel}
+              aria-label={rotuloFechar}
+              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
+            >
+              <X size={18} strokeWidth={1.5} aria-hidden="true" />
+            </button>
           </div>
-          <button
-            ref={refBotaoFechar}
-            type="button"
-            onClick={fecharPainel}
-            aria-label={rotuloFechar}
-            className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
-          >
-            <X size={18} strokeWidth={1.5} aria-hidden="true" />
-          </button>
-        </div>
 
-        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
-          {children}
-        </div>
-      </aside>
+          <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
+            {children}
+          </div>
+        </aside>
       </InterceptarEscapeContext.Provider>
     </FecharPainelContext.Provider>
   );

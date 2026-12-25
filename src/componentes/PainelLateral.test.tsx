@@ -234,4 +234,57 @@ describe('PainelLateral', () => {
     expect(areaRolagem.classList.contains('overflow-x-hidden')).toBe(true);
     expect(areaRolagem.classList.contains('overscroll-contain')).toBe(true);
   });
+
+  it('mantém a ordem da pilha de Escape mesmo quando o painel inferior re-renderiza com callback inline (#85)', async () => {
+    const user = userEvent.setup();
+    const aoFecharFundo = vi.fn();
+    const aoFecharTopo = vi.fn();
+
+    function DoisPaineisComRerender() {
+      const [contador, setContador] = useState(0);
+      const [topoAberto, setTopoAberto] = useState(true);
+      const [fundoAberto, setFundoAberto] = useState(true);
+
+      return (
+        <div>
+          <button type="button" onClick={() => setContador((c) => c + 1)}>
+            Re-renderizar ({contador})
+          </button>
+          {fundoAberto && (
+            <PainelLateral
+              ariaLabel="Painel inferior"
+              titulo="Inferior"
+              rotuloFechar="Fechar inferior"
+              aoFechar={() => {
+                aoFecharFundo();
+                setFundoAberto(false);
+              }}
+            >
+              <p>Inferior {contador}</p>
+            </PainelLateral>
+          )}
+          {topoAberto && (
+            <PainelLateral
+              ariaLabel="Painel superior"
+              titulo="Superior"
+              rotuloFechar="Fechar superior"
+              aoFechar={() => {
+                aoFecharTopo();
+                setTopoAberto(false);
+              }}
+            >
+              <p>Superior</p>
+            </PainelLateral>
+          )}
+        </div>
+      );
+    }
+
+    render(<DoisPaineisComRerender />);
+    await user.click(screen.getByRole('button', { name: /Re-renderizar/i }));
+
+    await user.keyboard('{Escape}');
+    expect(aoFecharTopo).toHaveBeenCalledTimes(1);
+    expect(aoFecharFundo).not.toHaveBeenCalled();
+  });
 });
