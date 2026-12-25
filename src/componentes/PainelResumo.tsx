@@ -121,7 +121,7 @@ export function PainelResumo({
       }
       aoFechar={aoFechar}
     >
-      <div className="flex flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-4 sm:p-5">
+      <div className="flex min-h-full flex-col gap-5 p-4 sm:p-5">
         <section
           aria-labelledby="resumo-visao-global"
           className="rounded-card border-[length:var(--hairline)] border-border bg-canvas p-4"

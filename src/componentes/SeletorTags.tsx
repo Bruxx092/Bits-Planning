@@ -1,4 +1,10 @@
-import { useMemo, useState, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 import {
   Check,
   ChevronDown,
@@ -27,6 +33,7 @@ import type {
   ResultadoAtualizarTag,
   ResultadoCriarTag,
 } from '../estado/contexto';
+import { useInterceptarEscapePainel } from './contextoPainelLateral';
 import {
   ESTILOS_COR_CATEGORIA,
   obterEstiloCorCategoria,
@@ -93,6 +100,72 @@ export function SeletorTags({
   const [confirmandoExclusaoId, setConfirmandoExclusaoId] = useState<
     string | null
   >(null);
+
+  const refInputEdicao = useRef<HTMLInputElement>(null);
+  const refBotaoCancelarExclusao = useRef<HTMLButtonElement>(null);
+  const refsBotoesEditar = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const refsBotoesExcluir = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const refFocoRetorno = useRef<{
+    readonly tipo: 'editar' | 'excluir';
+    readonly tagId: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (tagEditandoId !== null) {
+      refInputEdicao.current?.focus();
+    }
+  }, [tagEditandoId]);
+
+  useEffect(() => {
+    if (confirmandoExclusaoId !== null) {
+      refBotaoCancelarExclusao.current?.focus();
+    }
+  }, [confirmandoExclusaoId]);
+
+  useEffect(() => {
+    if (tagEditandoId !== null || confirmandoExclusaoId !== null) {
+      return;
+    }
+    const retorno = refFocoRetorno.current;
+    if (!retorno) {
+      return;
+    }
+    refFocoRetorno.current = null;
+    const mapa =
+      retorno.tipo === 'editar' ? refsBotoesEditar.current : refsBotoesExcluir.current;
+    mapa.get(retorno.tagId)?.focus();
+  }, [tagEditandoId, confirmandoExclusaoId]);
+
+  function cancelarEdicaoTag() {
+    if (tagEditandoId !== null) {
+      refFocoRetorno.current = { tipo: 'editar', tagId: tagEditandoId };
+    }
+    setTagEditandoId(null);
+    setErroEdicao(null);
+  }
+
+  function cancelarExclusaoTag() {
+    if (confirmandoExclusaoId !== null) {
+      refFocoRetorno.current = { tipo: 'excluir', tagId: confirmandoExclusaoId };
+    }
+    setConfirmandoExclusaoId(null);
+  }
+
+  useInterceptarEscapePainel(
+    tagEditandoId !== null || confirmandoExclusaoId !== null
+      ? () => {
+          if (tagEditandoId !== null) {
+            cancelarEdicaoTag();
+            return true;
+          }
+          if (confirmandoExclusaoId !== null) {
+            cancelarExclusaoTag();
+            return true;
+          }
+          return false;
+        }
+      : null,
+  );
 
   const tagsOrdenadas = useMemo(
     () => ordenarTagsParaExibicao(catalogoTags),
@@ -205,6 +278,7 @@ export function SeletorTags({
       return;
     }
 
+    refFocoRetorno.current = { tipo: 'editar', tagId: tagEditandoId };
     setTagEditandoId(null);
     setErroEdicao(null);
   }
@@ -465,6 +539,7 @@ export function SeletorTags({
                         Renomear tag {tag.nome}
                       </label>
                       <input
+                        ref={refInputEdicao}
                         id={`editar-tag-${tag.id}`}
                         type="text"
                         value={nomeEdicao}
@@ -480,8 +555,7 @@ export function SeletorTags({
                           } else if (evento.key === 'Escape') {
                             evento.preventDefault();
                             evento.stopPropagation();
-                            setTagEditandoId(null);
-                            setErroEdicao(null);
+                            cancelarEdicaoTag();
                           }
                         }}
                         className="min-h-[44px] w-full rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3 text-sm text-text"
@@ -502,10 +576,7 @@ export function SeletorTags({
                       <div className="flex flex-wrap items-center justify-end gap-1.5">
                         <button
                           type="button"
-                          onClick={() => {
-                            setTagEditandoId(null);
-                            setErroEdicao(null);
-                          }}
+                          onClick={cancelarEdicaoTag}
                           className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] border-border bg-surface px-3 text-xs font-medium text-text hover:bg-fill-subtle"
                         >
                           Cancelar
@@ -534,8 +605,9 @@ export function SeletorTags({
                     {confirmandoExclusao ? (
                       <div className="flex items-center gap-1.5">
                         <button
+                          ref={refBotaoCancelarExclusao}
                           type="button"
-                          onClick={() => setConfirmandoExclusaoId(null)}
+                          onClick={cancelarExclusaoTag}
                           className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] border-border bg-canvas px-3 text-xs font-medium text-text hover:bg-fill-subtle"
                         >
                           Cancelar
@@ -552,6 +624,13 @@ export function SeletorTags({
                       <div className="flex items-center gap-1">
                         {aoAtualizarTag && (
                           <button
+                            ref={(el) => {
+                              if (el) {
+                                refsBotoesEditar.current.set(tag.id, el);
+                              } else {
+                                refsBotoesEditar.current.delete(tag.id);
+                              }
+                            }}
                             type="button"
                             aria-label={`Editar tag ${tag.nome}`}
                             onClick={() => iniciarEdicao(tag)}
@@ -562,6 +641,13 @@ export function SeletorTags({
                         )}
                         {aoExcluirTag && (
                           <button
+                            ref={(el) => {
+                              if (el) {
+                                refsBotoesExcluir.current.set(tag.id, el);
+                              } else {
+                                refsBotoesExcluir.current.delete(tag.id);
+                              }
+                            }}
                             type="button"
                             aria-label={`Excluir tag ${tag.nome}`}
                             onClick={() => {

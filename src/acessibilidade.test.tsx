@@ -30,6 +30,19 @@ function temAlvoMinimo44px(elemento: HTMLElement, exigirLargura = false): boolea
   return temAltura && temLargura;
 }
 
+function verificarEstruturaRolavelPainel(painel: HTMLElement) {
+  expect(painel.classList.contains('overflow-hidden')).toBe(true);
+  const cabecalho = painel.firstElementChild as HTMLElement | null;
+  const areaRolagem = cabecalho?.nextElementSibling as HTMLElement | null;
+  expect(cabecalho?.classList.contains('shrink-0')).toBe(true);
+  expect(areaRolagem?.classList.contains('min-h-0')).toBe(true);
+  expect(areaRolagem?.classList.contains('flex-1')).toBe(true);
+  expect(areaRolagem?.classList.contains('overflow-y-auto')).toBe(true);
+  expect(areaRolagem?.classList.contains('overflow-x-hidden')).toBe(true);
+  const filhoInterno = areaRolagem?.firstElementChild as HTMLElement | null;
+  expect(filhoInterno?.classList.contains('overflow-y-auto')).toBe(false);
+}
+
 describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -160,6 +173,7 @@ describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
     const painelResumo = screen.getByRole('complementary', {
       name: /Resumo de prioridade/i,
     });
+    verificarEstruturaRolavelPainel(painelResumo);
     const linkCapacidade = within(painelResumo).getByRole('link', {
       name: /Ajustar capacidade/i,
     });
@@ -292,7 +306,7 @@ describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
     const painelNovo = screen.getByRole('complementary', {
       name: /Novo objetivo/i,
     });
-    expect(painelNovo.querySelector('.overflow-x-hidden')).not.toBeNull();
+    verificarEstruturaRolavelPainel(painelNovo);
     verificarAcessibilidadeControles(painelNovo);
 
     await user.type(
@@ -340,7 +354,7 @@ describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
     const painelObjetivo = screen.getByRole('complementary', {
       name: /Detalhes do objetivo/i,
     });
-    expect(painelObjetivo.querySelector('.overflow-x-hidden')).not.toBeNull();
+    verificarEstruturaRolavelPainel(painelObjetivo);
     verificarAcessibilidadeControles(painelObjetivo);
 
     await user.selectOptions(
@@ -360,7 +374,7 @@ describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
     const painelTarefa = screen.getByRole('complementary', {
       name: /Detalhes da tarefa/i,
     });
-    expect(painelTarefa.querySelector('.overflow-x-hidden')).not.toBeNull();
+    verificarEstruturaRolavelPainel(painelTarefa);
     verificarAcessibilidadeControles(painelTarefa);
 
     await user.selectOptions(
@@ -387,7 +401,7 @@ describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
     const painelLote = screen.getByRole('complementary', {
       name: /Seleção em lote/i,
     });
-    expect(painelLote.querySelector('.overflow-x-hidden')).not.toBeNull();
+    verificarEstruturaRolavelPainel(painelLote);
     verificarAcessibilidadeControles(painelLote);
     await user.keyboard('{Escape}');
 
@@ -421,7 +435,7 @@ describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
 
     await user.click(botaoBarra);
     const painel = screen.getByRole('complementary', { name: /Como usar/i });
-    expect(painel.querySelector('.overflow-x-hidden')).not.toBeNull();
+    verificarEstruturaRolavelPainel(painel);
 
     const botaoExplorar = within(painel).getByRole('button', {
       name: /Explorar mapa de exemplo/i,

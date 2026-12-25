@@ -536,7 +536,7 @@ export function PainelTarefa({
       aoPressionarEscape={aoPressionarEscape}
       aoFechar={aoFechar}
     >
-      <div className="flex flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-4 pb-6 sm:p-5">
+      <div className="flex min-h-full flex-col gap-5 p-4 pb-6 sm:p-5">
         <div>
           <div className="flex items-center gap-3">
             <AvatarObjetivo

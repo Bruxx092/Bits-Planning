@@ -176,6 +176,7 @@ export function FiltroTagsPopover({
       if (evento.key === 'Escape') {
         evento.preventDefault();
         evento.stopPropagation();
+        evento.stopImmediatePropagation();
         setAberto(false);
         refGatilho.current?.focus();
       }
@@ -191,10 +192,10 @@ export function FiltroTagsPopover({
       setAberto(false);
     }
 
-    window.addEventListener('keydown', aoTeclar);
+    window.addEventListener('keydown', aoTeclar, { capture: true });
     document.addEventListener('pointerdown', aoClicarFora);
     return () => {
-      window.removeEventListener('keydown', aoTeclar);
+      window.removeEventListener('keydown', aoTeclar, { capture: true });
       document.removeEventListener('pointerdown', aoClicarFora);
     };
   }, [visivel]);

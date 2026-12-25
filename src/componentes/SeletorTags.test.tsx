@@ -1,11 +1,12 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { encontrarTagPorNome, validarNomeTag } from '../dominio/tags';
 import type { CorCategoria, Tag } from '../dominio/tipos';
 import type { ResultadoAtualizarTag, ResultadoCriarTag } from '../estado/contexto';
 import { BarraFiltroTags, FiltroTagsPopover } from './BarraFiltroTags';
+import { PainelLateral } from './PainelLateral';
 import { SeletorTags } from './SeletorTags';
 
 function HarnessSeletorTags({
@@ -252,5 +253,98 @@ describe('SeletorTags e BarraFiltroTags (#71)', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('region', { name: 'Filtrar por tags' })).toBeNull();
     expect(document.activeElement).toBe(gatilho);
+  });
+
+  it('dentro de PainelLateral, Escape cancela edição e confirmação de exclusão de tag sem fechar o painel (#85)', async () => {
+    const user = userEvent.setup();
+    const aoFecharPainel = vi.fn();
+
+    render(
+      <PainelLateral
+        ariaLabel="Detalhes de teste"
+        titulo="Detalhes de teste"
+        rotuloFechar="Fechar detalhes"
+        aoFechar={aoFecharPainel}
+      >
+        <HarnessSeletorTags
+          tagsIniciais={[{ id: 't1', nome: 'Produto', cor: 'indigo' }]}
+          selecionadasIniciais={['t1']}
+        />
+      </PainelLateral>,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: /Gerenciar catálogo de tags/i }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Editar tag Produto' }),
+    );
+
+    const campoRenomear = screen.getByLabelText('Renomear tag Produto');
+    expect(document.activeElement).toBe(campoRenomear);
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByLabelText('Renomear tag Produto')).toBeNull();
+    expect(aoFecharPainel).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Editar tag Produto' }),
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Excluir tag Produto' }),
+    );
+    const botaoCancelarExclusao = screen.getByRole('button', {
+      name: 'Cancelar',
+    });
+    expect(document.activeElement).toBe(botaoCancelarExclusao);
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('button', { name: 'Excluir' })).toBeNull();
+    expect(aoFecharPainel).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Excluir tag Produto' }),
+    );
+
+    // Próximo Escape agora fecha o painel normalmente
+    await user.keyboard('{Escape}');
+    expect(aoFecharPainel).toHaveBeenCalledTimes(1);
+  });
+
+  it('Escape no FiltroTagsPopover aberto fecha apenas o popover antes de fechar PainelLateral (#85)', async () => {
+    const user = userEvent.setup();
+    const aoFecharPainel = vi.fn();
+
+    render(
+      <div>
+        <FiltroTagsPopover
+          tags={[{ id: 't1', nome: 'Produto', cor: 'indigo' }]}
+          tagIdsSelecionadas={[]}
+          aoAlternarTag={vi.fn()}
+          aoLimparFiltro={vi.fn()}
+        />
+        <PainelLateral
+          ariaLabel="Painel aberto"
+          titulo="Painel aberto"
+          rotuloFechar="Fechar painel aberto"
+          aoFechar={aoFecharPainel}
+        >
+          <p>Conteúdo</p>
+        </PainelLateral>
+      </div>,
+    );
+
+    const gatilho = screen.getByRole('button', { name: /Tags/i });
+    await user.click(gatilho);
+    expect(
+      screen.getByRole('region', { name: 'Filtrar por tags' }),
+    ).toBeTruthy();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('region', { name: 'Filtrar por tags' })).toBeNull();
+    expect(aoFecharPainel).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(gatilho);
+
+    await user.keyboard('{Escape}');
+    expect(aoFecharPainel).toHaveBeenCalledTimes(1);
   });
 });
