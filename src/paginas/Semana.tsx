@@ -44,7 +44,11 @@ import { filtrarTarefasPorTags } from '../dominio/tags';
 import type { DataLocal, Tag } from '../dominio/tipos';
 import { useAppEstado } from '../estado/contexto';
 
-export function Semana() {
+interface SemanaProps {
+  readonly painelExternoAberto?: boolean;
+}
+
+export function Semana({ painelExternoAberto = false }: SemanaProps = {}) {
   const {
     estado,
     revisaoHistorico,
@@ -946,7 +950,7 @@ export function Semana() {
       <Celebracao
         feedback={feedback}
         preferenciaAnimacoes={estado.configuracoes.animacoes}
-        painelLateralAberto={tarefaSelecionada !== null}
+        painelLateralAberto={tarefaSelecionada !== null || painelExternoAberto}
         aoDispensarTarefa={dispensarAvisoTarefa}
         aoDispensarMarco={dispensarMarco}
         aoDispensarCelebracao={dispensarCelebracao}

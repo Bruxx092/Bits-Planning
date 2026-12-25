@@ -767,4 +767,74 @@ describe('App', () => {
       ).disabled,
     ).toBe(true);
   });
+
+  it('permite Ctrl+Z logo após alterar opção de rádio em Ajustes e propaga painelExternoAberto (Como usar) para Celebracao em Hoje (#85)', async () => {
+    const user = userEvent.setup();
+    const hoje = formatarDataLocal(new Date());
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Objetivo Hoje',
+            paiId: null,
+            prioridade: 'media',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 1,
+            tarefasPorUnidade: 1,
+            prazo: hoje,
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: `${hoje}T09:00:00.000Z`,
+          },
+        ],
+        tarefas: [
+          {
+            id: 't-hoje',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Tarefa de Hoje',
+            dataPlanejada: hoje,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal', tema: 'sistema' },
+      }),
+    );
+
+    window.location.hash = '#/ajustes';
+    render(<App />);
+
+    const opcaoEscuro = screen.getByRole('radio', { name: /^Escuro/i });
+    await user.click(opcaoEscuro);
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(document.activeElement).toBe(opcaoEscuro);
+
+    // Mesmo com o foco no input[type="radio"], Ctrl+Z desfaz a alteração de tema
+    fireEvent.keyDown(opcaoEscuro, { key: 'z', ctrlKey: true });
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+
+    // Em Hoje, abrir Como usar posiciona Celebracao em topo-painel (evitando sobreposição no mobile)
+    const nav = screen.getByRole('navigation', { name: /Navegação principal/i });
+    await user.click(within(nav).getByRole('link', { name: /Hoje/i }));
+    await user.click(
+      screen.getByRole('button', { name: /Concluir sugestão: Tarefa de Hoje/i }),
+    );
+    const header = screen.getByRole('banner');
+    await user.click(within(header).getByRole('button', { name: /Como usar/i }));
+
+    const feedbackHoje = screen.getByLabelText(/Feedback de progresso/i);
+    expect(feedbackHoje.getAttribute('data-posicao-mobile')).toBe('topo-painel');
+
+    // O mesmo vale em Semana quando Como usar está aberto
+    await user.click(within(nav).getByRole('link', { name: /Semana/i }));
+    const feedbackSemana = screen.getByLabelText(/Feedback de progresso/i);
+    expect(feedbackSemana.getAttribute('data-posicao-mobile')).toBe('topo-painel');
+  });
 });

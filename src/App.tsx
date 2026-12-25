@@ -157,8 +157,14 @@ function ConteudoApp() {
               />
             }
           />
-          <Route path="/semana" element={<Semana />} />
-          <Route path="/hoje" element={<Hoje />} />
+          <Route
+            path="/semana"
+            element={<Semana painelExternoAberto={comoUsarAberto} />}
+          />
+          <Route
+            path="/hoje"
+            element={<Hoje painelExternoAberto={comoUsarAberto} />}
+          />
           <Route path="/ajustes" element={<Ajustes />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

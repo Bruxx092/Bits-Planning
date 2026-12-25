@@ -367,6 +367,14 @@ export function interpretarConexaoHierarquia(
   }
 
   if (
+    handleOrigem &&
+    handleDestino &&
+    handleOrigem === handleDestino
+  ) {
+    return null;
+  }
+
+  if (
     handleOrigem === HANDLE_OBJETIVO_SAIDA &&
     handleDestino === HANDLE_META_ENTRADA
   ) {

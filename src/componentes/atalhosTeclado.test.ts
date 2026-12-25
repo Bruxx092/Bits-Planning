@@ -73,13 +73,22 @@ describe('atalhosTeclado (#69)', () => {
 
     const botao = document.createElement('button');
     const link = document.createElement('a');
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    const inputNumerico = document.createElement('input');
+    inputNumerico.type = 'number';
 
     expect(ehCampoEditavel(input)).toBe(true);
+    expect(ehCampoEditavel(inputNumerico)).toBe(true);
     expect(ehCampoEditavel(textarea)).toBe(true);
     expect(ehCampoEditavel(select)).toBe(true);
     expect(ehCampoEditavel(editavel)).toBe(true);
     expect(ehCampoEditavel(filhoEditavel)).toBe(true);
 
+    expect(ehCampoEditavel(radio)).toBe(false);
+    expect(ehCampoEditavel(checkbox)).toBe(false);
     expect(ehCampoEditavel(botao)).toBe(false);
     expect(ehCampoEditavel(link)).toBe(false);
     expect(ehCampoEditavel(null)).toBe(false);

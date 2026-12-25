@@ -1481,8 +1481,11 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
 
   return (
     <main className="relative min-h-0 flex-1 overflow-hidden">
-      {ehMobileMd && mostrarFiltroTags && (
-        <div className="pointer-events-none absolute top-2.5 left-2.5 z-20 flex items-start">
+      {ehMobileMd &&
+        mostrarFiltroTags &&
+        !painelLateralAberto &&
+        !painelExternoAberto && (
+        <div className="pointer-events-none absolute top-2.5 left-2.5 z-[35] flex items-start">
           <div className="pointer-events-auto">
             <FiltroTagsPopover
               tags={estado.tags}
@@ -1953,6 +1956,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
             objetivos={estado.objetivos}
             tarefas={estado.tarefas}
             nosSelecionados={nosSelecionadosEfetivos}
+            chavesVisiveis={chavesNosVisiveis}
             focarAoAbrir={modoSelecaoMultipla}
             revisaoHistorico={revisaoHistorico}
             aoAlternarChave={alternarChaveSelecionada}

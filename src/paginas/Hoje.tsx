@@ -45,7 +45,11 @@ import { filtrarTarefasPorTags } from '../dominio/tags';
 import type { Tag } from '../dominio/tipos';
 import { useAppEstado } from '../estado/contexto';
 
-export function Hoje() {
+interface HojeProps {
+  readonly painelExternoAberto?: boolean;
+}
+
+export function Hoje({ painelExternoAberto = false }: HojeProps = {}) {
   const {
     estado,
     revisaoHistorico,
@@ -981,7 +985,7 @@ export function Hoje() {
       <Celebracao
         feedback={feedback}
         preferenciaAnimacoes={estado.configuracoes.animacoes}
-        painelLateralAberto={tarefaSelecionada !== null}
+        painelLateralAberto={tarefaSelecionada !== null || painelExternoAberto}
         aoDispensarTarefa={dispensarAvisoTarefa}
         aoDispensarMarco={dispensarMarco}
         aoDispensarCelebracao={dispensarCelebracao}
