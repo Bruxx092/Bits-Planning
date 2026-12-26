@@ -44,7 +44,11 @@ import { filtrarTarefasPorTags } from '../dominio/tags';
 import type { DataLocal, Tag } from '../dominio/tipos';
 import { useAppEstado } from '../estado/contexto';
 
-export function Semana() {
+interface SemanaProps {
+  readonly painelExternoAberto?: boolean;
+}
+
+export function Semana({ painelExternoAberto = false }: SemanaProps = {}) {
   const {
     estado,
     revisaoHistorico,
@@ -334,7 +338,7 @@ export function Semana() {
   }
 
   return (
-    <main className="relative min-h-0 flex-1 overflow-hidden bg-canvas">
+    <main className="relative min-h-0 flex-1 overflow-clip bg-canvas">
       <div className="h-full w-full overflow-x-hidden overflow-y-auto">
         <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-3.5 px-2.5 py-3.5 sm:gap-5 sm:px-6 sm:py-8">
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
@@ -946,7 +950,7 @@ export function Semana() {
       <Celebracao
         feedback={feedback}
         preferenciaAnimacoes={estado.configuracoes.animacoes}
-        painelLateralAberto={tarefaSelecionada !== null}
+        painelLateralAberto={tarefaSelecionada !== null || painelExternoAberto}
         aoDispensarTarefa={dispensarAvisoTarefa}
         aoDispensarMarco={dispensarMarco}
         aoDispensarCelebracao={dispensarCelebracao}

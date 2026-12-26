@@ -176,12 +176,13 @@ export function FiltroTagsPopover({
       if (evento.key === 'Escape') {
         evento.preventDefault();
         evento.stopPropagation();
+        evento.stopImmediatePropagation();
         setAberto(false);
         refGatilho.current?.focus();
       }
     }
 
-    function aoClicarFora(evento: PointerEvent) {
+    function aoInteragirFora(evento: Event) {
       if (
         evento.target instanceof Node &&
         refContainer.current?.contains(evento.target)
@@ -191,11 +192,13 @@ export function FiltroTagsPopover({
       setAberto(false);
     }
 
-    window.addEventListener('keydown', aoTeclar);
-    document.addEventListener('pointerdown', aoClicarFora);
+    window.addEventListener('keydown', aoTeclar, { capture: true });
+    document.addEventListener('pointerdown', aoInteragirFora);
+    document.addEventListener('focusin', aoInteragirFora);
     return () => {
-      window.removeEventListener('keydown', aoTeclar);
-      document.removeEventListener('pointerdown', aoClicarFora);
+      window.removeEventListener('keydown', aoTeclar, { capture: true });
+      document.removeEventListener('pointerdown', aoInteragirFora);
+      document.removeEventListener('focusin', aoInteragirFora);
     };
   }, [visivel]);
 

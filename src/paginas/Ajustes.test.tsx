@@ -31,6 +31,11 @@ describe('Ajustes — capacidade diária (#10)', () => {
       /Capacidade diária atualizada para 4 tarefas/i,
     );
     expect(carregarEstado().configuracoes.limiteDiarioTarefas).toBe(4);
+
+    // Editar o valor novamente limpa o aviso de sucesso obsoleto (#85)
+    await user.clear(campo);
+    await user.type(campo, '5');
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('valida valor inválido e impede salvar capacidade menor que 1', async () => {

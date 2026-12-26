@@ -799,4 +799,61 @@ describe('PainelObjetivo (T08)', () => {
         .checked,
     ).toBe(true);
   });
+
+  it('recusa salvar troca de meta principal quando entra em conflito com pré-requisito existente (#85)', async () => {
+    const user = userEvent.setup();
+    const aoSalvar = vi.fn();
+    const metaA = criarObjetivo({
+      id: 'meta-a',
+      titulo: 'Meta A',
+    });
+    const objetivoB = criarObjetivo({
+      id: 'obj-b',
+      titulo: 'Objetivo B',
+      paiId: null,
+      bloqueadoPorIds: [],
+    });
+
+    const { rerender } = render(
+      <PainelObjetivo
+        objetivo={objetivoB}
+        objetivos={[metaA, objetivoB]}
+        progresso={PROGRESSO_PADRAO}
+        aoSalvar={aoSalvar}
+        aoPausar={vi.fn()}
+        aoRetomar={vi.fn()}
+        aoConcluir={vi.fn()}
+        aoExcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    // Usuário seleciona Meta A no formulário (ainda não salvou)
+    await user.selectOptions(
+      screen.getByLabelText(/Meta principal/i),
+      'meta-a',
+    );
+
+    // Antes de salvar, Meta A vira pré-requisito de Objetivo B (conflito hierarquia x bloqueio)
+    const objetivoBBloqueado = { ...objetivoB, bloqueadoPorIds: ['meta-a'] };
+    rerender(
+      <PainelObjetivo
+        objetivo={objetivoBBloqueado}
+        objetivos={[metaA, objetivoBBloqueado]}
+        progresso={PROGRESSO_PADRAO}
+        aoSalvar={aoSalvar}
+        aoPausar={vi.fn()}
+        aoRetomar={vi.fn()}
+        aoConcluir={vi.fn()}
+        aoExcluir={vi.fn()}
+        aoFechar={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Salvar alterações/i }));
+
+    expect(aoSalvar).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toMatch(/conflito/i);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
 });

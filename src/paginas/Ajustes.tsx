@@ -191,6 +191,7 @@ export function Ajustes() {
                   onChange={(e) => {
                     setLimiteTexto(e.target.value);
                     setErro(null);
+                    setAviso(null);
                   }}
                   className="min-h-[44px] w-full min-w-0 rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text tabular-nums"
                 />

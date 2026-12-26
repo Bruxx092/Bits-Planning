@@ -393,6 +393,18 @@ export function PainelObjetivo({
       return;
     }
 
+    if (
+      objetivos &&
+      proximoPaiId !== objetivo.paiId &&
+      !dependenciasValidasComNovoPai(objetivos, objetivo.id, proximoPaiId)
+    ) {
+      setErro(
+        'Não é possível definir esta meta principal porque entraria em conflito com os pré-requisitos atuais.',
+      );
+      setAviso(null);
+      return;
+    }
+
     const resultadoLink = validarLink(link);
     if (!resultadoLink.ok) {
       setErro(mensagemErroLink(resultadoLink.motivo));
@@ -622,7 +634,7 @@ export function PainelObjetivo({
       aoPressionarEscape={aoPressionarEscape}
       aoFechar={aoFechar}
     >
-      <div className="flex flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-4 sm:p-5">
+      <div className="flex min-h-full flex-col gap-5 p-4 sm:p-5">
         <div className="rounded-card border-[length:var(--hairline)] border-border bg-canvas p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">

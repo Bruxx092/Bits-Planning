@@ -23,6 +23,7 @@ interface PainelSelecaoLoteProps {
   readonly objetivos: readonly Objetivo[];
   readonly tarefas: readonly Tarefa[];
   readonly nosSelecionados: ReadonlySet<string>;
+  readonly chavesVisiveis?: ReadonlySet<string>;
   readonly focarAoAbrir: boolean;
   readonly revisaoHistorico?: number;
   readonly aoAlternarChave: (chaveNo: string) => void;
@@ -78,6 +79,7 @@ export function PainelSelecaoLote({
   objetivos,
   tarefas,
   nosSelecionados,
+  chavesVisiveis,
   focarAoAbrir,
   revisaoHistorico = 0,
   aoAlternarChave,
@@ -294,6 +296,31 @@ export function PainelSelecaoLote({
     );
   }
 
+  const tarefasListaVisiveis = useMemo(
+    () =>
+      chavesVisiveis
+        ? tarefas.filter((tarefa) =>
+            chavesVisiveis.has(chaveNoTarefa(tarefa.id)),
+          )
+        : tarefas,
+    [tarefas, chavesVisiveis],
+  );
+
+  const objetivosListaVisiveis = useMemo(
+    () =>
+      chavesVisiveis
+        ? objetivos.filter((objetivo) =>
+            chavesVisiveis.has(chaveNoObjetivo(objetivo.id)),
+          )
+        : objetivos,
+    [objetivos, chavesVisiveis],
+  );
+
+  const quantidadeOcultosRecolhidos =
+    tarefas.length -
+    tarefasListaVisiveis.length +
+    (objetivos.length - objetivosListaVisiveis.length);
+
   const resumo = resumirSelecao(
     tarefasSelecionadas.length,
     objetivosSelecionados.length,
@@ -308,7 +335,7 @@ export function PainelSelecaoLote({
       aoPressionarEscape={aoPressionarEscape}
       aoFechar={aoFechar}
     >
-      <div className="flex flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-4 sm:p-5">
+      <div className="flex min-h-full flex-col gap-5 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border-[length:var(--hairline)] border-border bg-canvas px-4 py-3">
           <p className="text-sm font-medium text-text tabular-nums">{resumo}</p>
           {nosSelecionados.size > 0 && (
@@ -515,12 +542,20 @@ export function PainelSelecaoLote({
             Marcar itens pelo teclado ou lista
           </h3>
 
-          {tarefas.length > 0 && (
+          {quantidadeOcultosRecolhidos > 0 && (
+            <p className="text-xs text-text-2">
+              {quantidadeOcultosRecolhidos === 1
+                ? '1 item em ramo recolhido fica oculto até expandir no Mapa.'
+                : `${quantidadeOcultosRecolhidos} itens em ramos recolhidos ficam ocultos até expandir no Mapa.`}
+            </p>
+          )}
+
+          {tarefasListaVisiveis.length > 0 && (
             <fieldset className="flex flex-col gap-1.5">
               <legend className="mb-1 text-xs font-medium text-text-2">
                 Tarefas
               </legend>
-              {tarefas.map((tarefa) => {
+              {tarefasListaVisiveis.map((tarefa) => {
                 const chave = chaveNoTarefa(tarefa.id);
                 const marcada = nosSelecionados.has(chave);
                 const tituloObjetivo = tarefa.objetivoId
@@ -562,12 +597,12 @@ export function PainelSelecaoLote({
             </fieldset>
           )}
 
-          {objetivos.length > 0 && (
+          {objetivosListaVisiveis.length > 0 && (
             <fieldset className="flex flex-col gap-1.5">
               <legend className="mb-1 text-xs font-medium text-text-2">
                 Objetivos
               </legend>
-              {objetivos.map((objetivo) => {
+              {objetivosListaVisiveis.map((objetivo) => {
                 const chave = chaveNoObjetivo(objetivo.id);
                 const marcada = nosSelecionados.has(chave);
                 return (

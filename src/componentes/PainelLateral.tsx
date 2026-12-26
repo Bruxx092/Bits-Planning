@@ -8,6 +8,10 @@ import {
   type RefObject,
 } from 'react';
 import { X } from 'lucide-react';
+import {
+  InterceptarEscapeContext,
+  type InterceptadorEscapePainel,
+} from './contextoPainelLateral';
 
 const FecharPainelContext = createContext<(() => void) | null>(null);
 const pilhaPaineisAbertos: symbol[] = [];
@@ -63,6 +67,26 @@ export function PainelLateral({
 }: PainelLateralProps) {
   const refBotaoFechar = useRef<HTMLButtonElement>(null);
   const refElementoAnterior = useRef<HTMLElement | null>(null);
+  const refInterceptadoresEscape = useRef<InterceptadorEscapePainel[]>([]);
+  const refFecharPainel = useRef<() => void>(() => {});
+  const refAoPressionarEscape = useRef<(() => boolean) | undefined>(
+    aoPressionarEscape,
+  );
+
+  const registrarInterceptadorEscape = useCallback(
+    (interceptador: InterceptadorEscapePainel) => {
+      refInterceptadoresEscape.current.push(interceptador);
+      return () => {
+        const indice = refInterceptadoresEscape.current.lastIndexOf(
+          interceptador,
+        );
+        if (indice >= 0) {
+          refInterceptadoresEscape.current.splice(indice, 1);
+        }
+      };
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!focarAoAbrir) {
@@ -85,6 +109,11 @@ export function PainelLateral({
   }, [aoFechar]);
 
   useEffect(() => {
+    refFecharPainel.current = fecharPainel;
+    refAoPressionarEscape.current = aoPressionarEscape;
+  });
+
+  useEffect(() => {
     const idPainel = Symbol('PainelLateral');
     pilhaPaineisAbertos.push(idPainel);
 
@@ -97,48 +126,65 @@ export function PainelLateral({
       }
       evento.preventDefault();
       evento.stopPropagation();
-      if (aoPressionarEscape?.()) {
+      if (refAoPressionarEscape.current?.()) {
         return;
       }
-      fecharPainel();
+      for (
+        let i = refInterceptadoresEscape.current.length - 1;
+        i >= 0;
+        i -= 1
+      ) {
+        if (refInterceptadoresEscape.current[i]?.()) {
+          return;
+        }
+      }
+      refFecharPainel.current();
     }
 
-    window.addEventListener('keydown', aoTeclar, { capture: true });
+    document.addEventListener('keydown', aoTeclar, { capture: true });
     return () => {
-      window.removeEventListener('keydown', aoTeclar, { capture: true });
+      document.removeEventListener('keydown', aoTeclar, { capture: true });
       const indice = pilhaPaineisAbertos.lastIndexOf(idPainel);
       if (indice >= 0) {
         pilhaPaineisAbertos.splice(indice, 1);
       }
     };
-  }, [fecharPainel, aoPressionarEscape]);
+  }, []);
 
   return (
     <FecharPainelContext.Provider value={fecharPainel}>
-      <aside
-        aria-label={ariaLabel}
-        className="absolute inset-y-0 right-0 z-20 flex w-full flex-col border-l-[length:var(--hairline)] border-border bg-surface shadow-sm sm:max-w-[400px]"
-      >
-        <div className="flex items-center justify-between gap-2 border-b-[length:var(--hairline)] border-border px-4 py-3.5 sm:px-5 sm:py-4">
-          <div className="flex min-w-0 items-center gap-2">
-            {icone}
-            <h2 className="truncate text-base font-semibold tracking-[-0.015em] text-text">
-              {titulo}
-            </h2>
+      <InterceptarEscapeContext.Provider value={registrarInterceptadorEscape}>
+        <aside
+          aria-label={ariaLabel}
+          className="absolute inset-y-0 right-0 z-20 flex w-full flex-col overflow-clip border-l-[length:var(--hairline)] border-border bg-surface shadow-sm sm:max-w-[400px]"
+        >
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b-[length:var(--hairline)] border-border bg-surface px-4 py-3.5 sm:px-5 sm:py-4">
+            <div className="flex min-w-0 items-center gap-2">
+              {icone && (
+                <span className="inline-flex shrink-0 items-center">
+                  {icone}
+                </span>
+              )}
+              <h2 className="truncate text-base font-semibold tracking-[-0.015em] text-text">
+                {titulo}
+              </h2>
+            </div>
+            <button
+              ref={refBotaoFechar}
+              type="button"
+              onClick={fecharPainel}
+              aria-label={rotuloFechar}
+              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
+            >
+              <X size={18} strokeWidth={1.5} aria-hidden="true" />
+            </button>
           </div>
-          <button
-            ref={refBotaoFechar}
-            type="button"
-            onClick={fecharPainel}
-            aria-label={rotuloFechar}
-            className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
-          >
-            <X size={18} strokeWidth={1.5} aria-hidden="true" />
-          </button>
-        </div>
 
-        {children}
-      </aside>
+          <div className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
+            {children}
+          </div>
+        </aside>
+      </InterceptarEscapeContext.Provider>
     </FecharPainelContext.Provider>
   );
 }

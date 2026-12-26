@@ -188,4 +188,104 @@ describe('PainelLateral', () => {
     await user.keyboard('{Escape}');
     expect(aoFecharFundo).toHaveBeenCalledTimes(1);
   });
+
+  it('mantém cabeçalho fixo (shrink-0) separado da área de rolagem isolada dentro do aside com overflow-clip (#85)', () => {
+    render(
+      <PainelLateral
+        ariaLabel="Painel rolável"
+        titulo="Título longo do painel"
+        rotuloFechar="Fechar painel rolável"
+        aoFechar={vi.fn()}
+      >
+        <div>
+          <p>Conteúdo longo do painel</p>
+        </div>
+      </PainelLateral>,
+    );
+
+    const aside = screen.getByRole('complementary', {
+      name: /Painel rolável/i,
+    });
+    expect(aside.classList.contains('flex')).toBe(true);
+    expect(aside.classList.contains('flex-col')).toBe(true);
+    expect(aside.classList.contains('overflow-clip')).toBe(true);
+
+    const titulo = screen.getByRole('heading', {
+      name: /Título longo do painel/i,
+    });
+    const botaoFechar = screen.getByRole('button', {
+      name: /Fechar painel rolável/i,
+    });
+    const cabecalho = botaoFechar.parentElement as HTMLElement;
+    expect(cabecalho).toBeTruthy();
+    expect(cabecalho.contains(titulo)).toBe(true);
+    expect(cabecalho.classList.contains('shrink-0')).toBe(true);
+    expect(botaoFechar.classList.contains('shrink-0')).toBe(true);
+
+    const conteudo = screen.getByText(/Conteúdo longo do painel/i);
+    expect(cabecalho.contains(conteudo)).toBe(false);
+
+    const areaRolagem = cabecalho.nextElementSibling as HTMLElement;
+    expect(areaRolagem).toBeTruthy();
+    expect(areaRolagem.contains(conteudo)).toBe(true);
+    expect(areaRolagem.classList.contains('relative')).toBe(true);
+    expect(areaRolagem.classList.contains('min-h-0')).toBe(true);
+    expect(areaRolagem.classList.contains('flex-1')).toBe(true);
+    expect(areaRolagem.classList.contains('overflow-y-auto')).toBe(true);
+    expect(areaRolagem.classList.contains('overflow-x-hidden')).toBe(true);
+    expect(areaRolagem.classList.contains('overscroll-contain')).toBe(true);
+  });
+
+  it('mantém a ordem da pilha de Escape mesmo quando o painel inferior re-renderiza com callback inline (#85)', async () => {
+    const user = userEvent.setup();
+    const aoFecharFundo = vi.fn();
+    const aoFecharTopo = vi.fn();
+
+    function DoisPaineisComRerender() {
+      const [contador, setContador] = useState(0);
+      const [topoAberto, setTopoAberto] = useState(true);
+      const [fundoAberto, setFundoAberto] = useState(true);
+
+      return (
+        <div>
+          <button type="button" onClick={() => setContador((c) => c + 1)}>
+            Re-renderizar ({contador})
+          </button>
+          {fundoAberto && (
+            <PainelLateral
+              ariaLabel="Painel inferior"
+              titulo="Inferior"
+              rotuloFechar="Fechar inferior"
+              aoFechar={() => {
+                aoFecharFundo();
+                setFundoAberto(false);
+              }}
+            >
+              <p>Inferior {contador}</p>
+            </PainelLateral>
+          )}
+          {topoAberto && (
+            <PainelLateral
+              ariaLabel="Painel superior"
+              titulo="Superior"
+              rotuloFechar="Fechar superior"
+              aoFechar={() => {
+                aoFecharTopo();
+                setTopoAberto(false);
+              }}
+            >
+              <p>Superior</p>
+            </PainelLateral>
+          )}
+        </div>
+      );
+    }
+
+    render(<DoisPaineisComRerender />);
+    await user.click(screen.getByRole('button', { name: /Re-renderizar/i }));
+
+    await user.keyboard('{Escape}');
+    expect(aoFecharTopo).toHaveBeenCalledTimes(1);
+    expect(aoFecharFundo).not.toHaveBeenCalled();
+  });
 });

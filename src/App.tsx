@@ -130,7 +130,7 @@ function ConteudoApp() {
   );
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-canvas text-text">
+    <div className="flex h-full flex-col overflow-clip bg-canvas text-text">
       <BarraNavegacao
         comoUsarAberto={comoUsarAberto}
         aoAlternarComoUsar={alternarComoUsar}
@@ -146,7 +146,7 @@ function ConteudoApp() {
         />
       )}
       <AvisoArmazenamento />
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-clip">
         <Routes key={versaoSessao}>
           <Route
             path="/"
@@ -157,8 +157,14 @@ function ConteudoApp() {
               />
             }
           />
-          <Route path="/semana" element={<Semana />} />
-          <Route path="/hoje" element={<Hoje />} />
+          <Route
+            path="/semana"
+            element={<Semana painelExternoAberto={comoUsarAberto} />}
+          />
+          <Route
+            path="/hoje"
+            element={<Hoje painelExternoAberto={comoUsarAberto} />}
+          />
           <Route path="/ajustes" element={<Ajustes />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

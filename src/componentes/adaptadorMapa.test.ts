@@ -775,6 +775,23 @@ describe('interpretarConexaoHierarquia e extrairFilhoIdDaArestaHierarquia', () =
       paiId: 'carreira',
     });
 
+    expect(
+      interpretarConexaoHierarquia(
+        'obj:A',
+        'obj:carreira',
+        HANDLE_OBJETIVO_SAIDA,
+        HANDLE_OBJETIVO_SAIDA,
+      ),
+    ).toBeNull();
+    expect(
+      interpretarConexaoHierarquia(
+        'obj:A',
+        'obj:carreira',
+        HANDLE_META_ENTRADA,
+        HANDLE_META_ENTRADA,
+      ),
+    ).toBeNull();
+
     expect(interpretarConexaoHierarquia('obj:A', 'tar:1')).toBeNull();
     expect(
       extrairFilhoIdDaArestaHierarquia({

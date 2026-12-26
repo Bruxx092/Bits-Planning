@@ -5079,4 +5079,145 @@ describe('Sistema de tags e filtros no Mapa (#71)', () => {
       within(barraRecarregada).getByRole('button', { name: 'Estudo' }),
     ).toBeTruthy();
   });
+
+  it('oculta itens de ramos recolhidos na lista do PainelSelecaoLote para não desmarcarem sozinhos (#85)', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Projeto Recolhido',
+            paiId: null,
+            prioridade: 'media',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-30',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 't-oculta',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Tarefa Oculta No Ramo',
+            dataPlanejada: '2026-12-26',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-solta',
+            objetivoId: null,
+            unidade: null,
+            parte: null,
+            titulo: 'Tarefa Visível Solta',
+            dataPlanejada: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {}, recolhidos: ['obj-1'] },
+      }),
+    );
+
+    render(<App />);
+
+    await user.click(
+      screen.getByRole('button', { name: /Selecionar vários/i }),
+    );
+    const painelLote = screen.getByRole('complementary', {
+      name: /Seleção em lote/i,
+    });
+
+    expect(
+      within(painelLote).getByRole('checkbox', {
+        name: /Tarefa Visível Solta/i,
+      }),
+    ).toBeTruthy();
+    expect(
+      within(painelLote).queryByRole('checkbox', {
+        name: /Tarefa Oculta No Ramo/i,
+      }),
+    ).toBeNull();
+    expect(painelLote.textContent).toMatch(/recolhid/i);
+  });
+
+  it('no mobile, oculta o botão flutuante Tags quando um painel lateral ou Como usar está aberto (#85)', async () => {
+    const user = userEvent.setup();
+    const matchMediaOriginal = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches:
+        query === '(max-width: 767px)' ||
+        query === '(max-width: 639px)' ||
+        query === '(pointer: coarse)',
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    try {
+      window.localStorage.setItem(
+        ambiente.storageKey,
+        JSON.stringify({
+          versao: 1,
+          tags: [{ id: 'tag-1', nome: 'Produto', cor: 'indigo' }],
+          objetivos: [
+            {
+              id: 'obj-1',
+              titulo: 'Objetivo Mobile',
+              paiId: null,
+              prioridade: 'media',
+              cor: 'indigo',
+              tagIds: ['tag-1'],
+              nomeUnidade: 'Tarefa',
+              primeiraUnidade: 1,
+              ultimaUnidade: 1,
+              tarefasPorUnidade: 1,
+              prazo: '2026-12-30',
+              diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+              status: 'ativo',
+              criadoEm: '2026-12-01T09:00:00.000Z',
+            },
+          ],
+          tarefas: [],
+          mapa: { posicoes: {} },
+        }),
+      );
+
+      render(<App />);
+
+      const main = screen.getByRole('main');
+      expect(
+        within(main).getByRole('button', { name: /^Tags$/i }),
+      ).toBeTruthy();
+
+      // Abre painel interno (Resumo) -> botão flutuante Tags sai de cena
+      await user.click(within(main).getByRole('button', { name: /Resumo/i }));
+      expect(within(main).queryByRole('button', { name: /^Tags$/i })).toBeNull();
+
+      await user.keyboard('{Escape}');
+      expect(
+        within(main).getByRole('button', { name: /^Tags$/i }),
+      ).toBeTruthy();
+
+      // Abre painel externo (Como usar) -> botão flutuante Tags também sai de cena
+      const header = screen.getByRole('banner');
+      await user.click(within(header).getByRole('button', { name: /Como usar/i }));
+      expect(within(main).queryByRole('button', { name: /^Tags$/i })).toBeNull();
+    } finally {
+      window.matchMedia = matchMediaOriginal;
+    }
+  });
 });

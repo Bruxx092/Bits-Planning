@@ -374,7 +374,7 @@ export function FormularioObjetivo({
       <form
         onSubmit={aoEnviar}
         noValidate
-        className="flex flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-4 sm:p-5"
+        className="flex min-h-full flex-col gap-5 p-4 sm:p-5"
       >
         <div className="flex flex-col gap-1.5">
           <label
