@@ -202,7 +202,9 @@ export function PainelSelecaoLote({
 
   const refBotaoExcluir = useRef<HTMLButtonElement>(null);
   const refCancelarExclusao = useRef<HTMLButtonElement>(null);
+  const refAvisoStatus = useRef<HTMLParagraphElement>(null);
   const refDevolverFocoExcluir = useRef(false);
+  const refFocarAvisoExclusao = useRef(false);
 
   const cancelarConfirmacaoExclusao = useCallback(() => {
     refDevolverFocoExcluir.current = true;
@@ -218,6 +220,13 @@ export function PainelSelecaoLote({
       refBotaoExcluir.current?.focus();
     }
   }, [confirmandoExclusao]);
+
+  useEffect(() => {
+    if (refFocarAvisoExclusao.current && aviso !== null) {
+      refFocarAvisoExclusao.current = false;
+      refAvisoStatus.current?.focus();
+    }
+  }, [aviso]);
 
   const aoPressionarEscape = useCallback(() => {
     if (confirmandoExclusao) {
@@ -386,6 +395,7 @@ export function PainelSelecaoLote({
     const objetivoIds = objetivosSelecionados.map((objetivo) => objetivo.id);
     const tarefaIds = tarefasSelecionadas.map((tarefa) => tarefa.id);
     const avisoExclusao = formatarAvisoExclusaoConcluida(impactoExclusao);
+    refFocarAvisoExclusao.current = true;
     aoExcluirItens(objetivoIds, tarefaIds);
     setAviso(avisoExclusao);
   }
@@ -472,8 +482,10 @@ export function PainelSelecaoLote({
 
         {aviso && (
           <p
+            ref={refAvisoStatus}
             role="status"
-            className="rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 py-2.5 text-sm text-text-2"
+            tabIndex={-1}
+            className="rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 py-2.5 text-sm text-text-2 focus:outline-none"
           >
             {aviso}
           </p>

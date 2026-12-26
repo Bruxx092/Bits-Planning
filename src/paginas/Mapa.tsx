@@ -1985,7 +1985,9 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
             aoDesconectarTarefas={desconectarTarefasDoObjetivo}
             aoConcluirTarefas={concluirTarefas}
             aoExcluirItens={aoExcluirItensLote}
-            aoFechar={ehMobileSm ? ocultarPainelLote : fecharPainelLote}
+            aoFechar={
+              ehMobileSm && !mapaVazio ? ocultarPainelLote : fecharPainelLote
+            }
           />
         )}
 

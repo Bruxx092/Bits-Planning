@@ -5375,6 +5375,12 @@ describe('Exclusão em lote de objetivos e tarefas no Mapa (#87)', () => {
       within(painel).getByRole('button', { name: /Confirmar exclusão/i }),
     );
 
+    // Foco permanece contido no painel (aviso de status) em vez de cair no document.body
+    expect(document.activeElement).toBe(within(painel).getByRole('status'));
+    expect(within(painel).getByRole('status').textContent).toContain(
+      '2 objetivos e 2 tarefas excluídos.',
+    );
+
     expect(screen.queryByRole('button', { name: /Meta Principal/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /Objetivo A/i })).toBeNull();
     expect(screen.queryByText('Tarefa A1')).toBeNull();
@@ -5695,6 +5701,14 @@ describe('Exclusão em lote de objetivos e tarefas no Mapa (#87)', () => {
         screen.queryByRole('button', { name: /Tarefa Mobile/i }),
       ).toBeNull();
 
+      // Ao fechar o painel no mobile com o Mapa vazio, encerra o modo de seleção sem deixar barra flutuante órfã
+      await user.click(
+        within(painel).getByRole('button', { name: /Fechar seleção em lote/i }),
+      );
+      expect(
+        screen.queryByRole('region', { name: /Seleção múltipla/i }),
+      ).toBeNull();
+
       await user.keyboard('{Control>}z{/Control}');
       expect(
         screen.getByRole('button', { name: /Meta Mobile/i }),
@@ -5705,5 +5719,98 @@ describe('Exclusão em lote de objetivos e tarefas no Mapa (#87)', () => {
     } finally {
       window.matchMedia = matchMediaOriginal;
     }
+  });
+
+  it('contabiliza e remove tarefas ocultas de objetivo recolhido ao excluir em lote e limpa recolhidos', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-rec',
+            titulo: 'Objetivo Recolhido',
+            paiId: null,
+            prioridade: 'media',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-30',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 't-oculta-1',
+            objetivoId: 'obj-rec',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Oculta 1',
+            dataPlanejada: '2026-12-10',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-oculta-2',
+            objetivoId: 'obj-rec',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Oculta 2',
+            dataPlanejada: '2026-12-11',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {}, recolhidos: ['obj-rec'] },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    await user.click(
+      screen.getByRole('button', { name: /Selecionar vários/i }),
+    );
+    const painel = screen.getByRole('complementary', {
+      name: /Seleção em lote/i,
+    });
+
+    await user.click(
+      within(
+        within(painel).getByRole('group', { name: /^Objetivos$/i }),
+      ).getByRole('checkbox', { name: /Objetivo Recolhido/i }),
+    );
+
+    await user.click(
+      within(painel).getByRole('button', { name: /Excluir selecionados/i }),
+    );
+    expect(painel.textContent).toContain(
+      'Excluir 1 objetivo selecionado e 2 tarefas vinculadas? Você poderá desfazer com Ctrl+Z nesta sessão.',
+    );
+
+    await user.click(
+      within(painel).getByRole('button', { name: /Confirmar exclusão/i }),
+    );
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(salvo.objetivos).toHaveLength(0);
+    expect(salvo.tarefas).toHaveLength(0);
+    expect(salvo.mapa.recolhidos).toBeUndefined();
+
+    await user.keyboard('{Control>}z{/Control}');
+    const salvoAposUndo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(salvoAposUndo.objetivos.map((o: { id: string }) => o.id)).toEqual([
+      'obj-rec',
+    ]);
+    expect(salvoAposUndo.tarefas).toHaveLength(2);
+    expect(salvoAposUndo.mapa.recolhidos).toEqual(['obj-rec']);
   });
 });

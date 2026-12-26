@@ -655,21 +655,39 @@ describe('providerReducer (feedback de transições)', () => {
       },
     });
 
-    // Conclui t1 e t2 -> gera celebrações para obj-1 e meta-1
+    // Conclui t1 (50% -> marcos para obj-1 e meta-1) e depois t2 (100% -> celebrações)
     atual = providerReducer(atual, {
       kind: 'APP',
       hoje: '2026-12-02',
-      eventoId: 'ev-concluir',
+      eventoId: 'ev-concluir-t1',
       acao: {
-        type: 'CONCLUIR_TAREFAS',
+        type: 'CONCLUIR_TAREFA',
         payload: {
-          tarefaIds: ['t1', 't2'],
+          tarefaId: 't1',
+          concluidaEm: '2026-12-02T13:00:00.000Z',
+          hoje: '2026-12-02',
+          criarIdConquista: () => `conq-${++seq}`,
+        },
+      },
+    });
+    atual = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      eventoId: 'ev-concluir-t2',
+      acao: {
+        type: 'CONCLUIR_TAREFA',
+        payload: {
+          tarefaId: 't2',
           concluidaEm: '2026-12-02T14:00:00.000Z',
           hoje: '2026-12-02',
           criarIdConquista: () => `conq-${++seq}`,
         },
       },
     });
+    expect(atual.feedback.marcos.map((m) => m.objetivoId)).toEqual([
+      'obj-1',
+      'meta-1',
+    ]);
     expect(atual.feedback.celebracoes.map((c) => c.objetivoId)).toEqual([
       'obj-1',
       'meta-1',
@@ -677,6 +695,18 @@ describe('providerReducer (feedback de transições)', () => {
 
     const estadoAntesExclusao = atual.estado;
     const historicoAntes = atual.historicoPassado.length;
+
+    // Ação no-op não empilha histórico
+    expect(
+      providerReducer(atual, {
+        kind: 'APP',
+        hoje: '2026-12-02',
+        acao: {
+          type: 'EXCLUIR_ITENS_EM_LOTE',
+          payload: { objetivoIds: ['nao-existe'], tarefaIds: [] },
+        },
+      }),
+    ).toBe(atual);
 
     // Exclui obj-1 e t-solta juntos em um único lote
     const aposExcluir = providerReducer(atual, {
@@ -691,7 +721,10 @@ describe('providerReducer (feedback de transições)', () => {
     expect(aposExcluir.historicoPassado).toHaveLength(historicoAntes + 1);
     expect(aposExcluir.estado.objetivos.map((o) => o.id)).toEqual(['meta-1']);
     expect(aposExcluir.estado.tarefas).toHaveLength(0);
-    // Celebração de obj-1 removida; meta-1 permanece
+    // Marco e celebração de obj-1 removidos; meta-1 permanece
+    expect(aposExcluir.feedback.marcos.map((m) => m.objetivoId)).toEqual([
+      'meta-1',
+    ]);
     expect(aposExcluir.feedback.celebracoes.map((c) => c.objetivoId)).toEqual([
       'meta-1',
     ]);
