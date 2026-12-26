@@ -324,3 +324,66 @@ export function contarTarefasRestantesGlobal(
 
   return total;
 }
+
+export interface ImpactoExclusaoLote {
+  readonly objetivoIdsRemovidos: ReadonlySet<string>;
+  readonly tarefaIdsVinculadas: ReadonlySet<string>;
+  readonly tarefaIdsAdicionais: ReadonlySet<string>;
+  readonly tarefaIdsRemovidas: ReadonlySet<string>;
+  readonly filhosSoltosIds: ReadonlySet<string>;
+}
+
+export function calcularImpactoExclusao(
+  objetivos: readonly Pick<Objetivo, 'id' | 'paiId'>[],
+  tarefas: readonly Pick<Tarefa, 'id' | 'objetivoId'>[],
+  objetivoIds: readonly string[],
+  tarefaIds: readonly string[],
+): ImpactoExclusaoLote {
+  const alvosObjetivo = new Set(objetivoIds);
+  const objetivoIdsRemovidos = new Set<string>();
+
+  for (const objetivo of objetivos) {
+    if (alvosObjetivo.has(objetivo.id)) {
+      objetivoIdsRemovidos.add(objetivo.id);
+    }
+  }
+
+  const filhosSoltosIds = new Set<string>();
+  if (objetivoIdsRemovidos.size > 0) {
+    for (const objetivo of objetivos) {
+      if (
+        !objetivoIdsRemovidos.has(objetivo.id) &&
+        objetivo.paiId !== null &&
+        objetivoIdsRemovidos.has(objetivo.paiId)
+      ) {
+        filhosSoltosIds.add(objetivo.id);
+      }
+    }
+  }
+
+  const alvosTarefa = new Set(tarefaIds);
+  const tarefaIdsVinculadas = new Set<string>();
+  const tarefaIdsAdicionais = new Set<string>();
+  const tarefaIdsRemovidas = new Set<string>();
+
+  for (const tarefa of tarefas) {
+    if (
+      tarefa.objetivoId !== null &&
+      objetivoIdsRemovidos.has(tarefa.objetivoId)
+    ) {
+      tarefaIdsVinculadas.add(tarefa.id);
+      tarefaIdsRemovidas.add(tarefa.id);
+    } else if (alvosTarefa.has(tarefa.id)) {
+      tarefaIdsAdicionais.add(tarefa.id);
+      tarefaIdsRemovidas.add(tarefa.id);
+    }
+  }
+
+  return {
+    objetivoIdsRemovidos,
+    tarefaIdsVinculadas,
+    tarefaIdsAdicionais,
+    tarefaIdsRemovidas,
+    filhosSoltosIds,
+  };
+}

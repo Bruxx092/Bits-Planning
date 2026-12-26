@@ -142,6 +142,17 @@ export function descreverAcaoParaHistorico(acao: AcaoApp): string | null {
       return acao.payload.tarefaIds.length > 1
         ? 'excluir tarefas'
         : 'excluir tarefa';
+    case 'EXCLUIR_ITENS_EM_LOTE': {
+      const qtdObjetivos = new Set(acao.payload.objetivoIds).size;
+      const qtdTarefas = new Set(acao.payload.tarefaIds).size;
+      if (qtdObjetivos > 0 && qtdTarefas > 0) {
+        return 'excluir itens selecionados';
+      }
+      if (qtdObjetivos > 0) {
+        return qtdObjetivos > 1 ? 'excluir objetivos' : 'excluir objetivo';
+      }
+      return qtdTarefas > 1 ? 'excluir tarefas' : 'excluir tarefa';
+    }
     case 'ATUALIZAR_LIMITE_DIARIO_TAREFAS':
       return 'alterar capacidade diária';
     case 'ATUALIZAR_ANIMACOES':
@@ -289,6 +300,15 @@ export function calcularFeedbackTransicao(
     const idRemovido = acao.payload.objetivoId;
     marcos = marcos.filter((item) => item.objetivoId !== idRemovido);
     celebracoes = celebracoes.filter((item) => item.objetivoId !== idRemovido);
+  } else if (
+    acao.type === 'EXCLUIR_ITENS_EM_LOTE' &&
+    acao.payload.objetivoIds.length > 0
+  ) {
+    const idsRemovidos = new Set(acao.payload.objetivoIds);
+    marcos = marcos.filter((item) => !idsRemovidos.has(item.objetivoId));
+    celebracoes = celebracoes.filter(
+      (item) => !idsRemovidos.has(item.objetivoId),
+    );
   }
 
   return {
