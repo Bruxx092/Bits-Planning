@@ -3139,3 +3139,356 @@ describe('estadoReducer — Sistema de tags (#71)', () => {
     expect(estado.tarefas[0]?.tagIds).toEqual(['tag-2']);
   });
 });
+
+describe('estadoReducer — EXCLUIR_ITENS_EM_LOTE (#87)', () => {
+  it('exclui objetivos e tarefas em uma única transição atômica preservando todas as invariantes', () => {
+    const base = criarEstadoInicial();
+    const inicial: EstadoApp = {
+      ...base,
+      objetivos: [
+        {
+          id: 'meta-1',
+          titulo: 'Meta Principal',
+          paiId: null,
+          bloqueadoPorIds: [],
+          prioridade: 'alta',
+          cor: 'indigo',
+          tagIds: [],
+          recompensa: null,
+          link: null,
+          iconeDataUrl: null,
+          nomeUnidade: null,
+          primeiraUnidade: null,
+          ultimaUnidade: null,
+          tarefasPorUnidade: 1,
+          prazo: '2026-12-30',
+          diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+          status: 'ativo',
+          criadoEm: '2026-12-01T10:00:00.000Z',
+        },
+        {
+          id: 'obj-apagar',
+          titulo: 'Objetivo Apagar',
+          paiId: 'meta-1',
+          bloqueadoPorIds: [],
+          prioridade: 'media',
+          cor: null,
+          tagIds: [],
+          recompensa: null,
+          link: null,
+          iconeDataUrl: null,
+          nomeUnidade: 'Tarefa',
+          primeiraUnidade: 1,
+          ultimaUnidade: 2,
+          tarefasPorUnidade: 1,
+          prazo: '2026-12-20',
+          diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+          status: 'ativo',
+          criadoEm: '2026-12-01T10:01:00.000Z',
+        },
+        {
+          id: 'obj-filho-mantido',
+          titulo: 'Filho Mantido',
+          paiId: 'meta-1',
+          bloqueadoPorIds: ['obj-apagar'],
+          prioridade: 'media',
+          cor: null,
+          tagIds: [],
+          recompensa: null,
+          link: null,
+          iconeDataUrl: null,
+          nomeUnidade: 'Tarefa',
+          primeiraUnidade: 1,
+          ultimaUnidade: 2,
+          tarefasPorUnidade: 1,
+          prazo: '2026-12-25',
+          diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+          status: 'ativo',
+          criadoEm: '2026-12-01T10:02:00.000Z',
+        },
+      ],
+      tarefas: [
+        {
+          id: 't-do-apagar-1',
+          objetivoId: 'obj-apagar',
+          bloqueadaPorIds: [],
+          unidade: 1,
+          parte: 1,
+          titulo: 'Tarefa 1 de Apagar',
+          dataPlanejada: '2026-12-10',
+          prioridade: 'media',
+          tagIds: [],
+          link: null,
+          iconeDataUrl: null,
+          status: 'pendente',
+          concluidaEm: null,
+        },
+        {
+          id: 't-do-apagar-2',
+          objetivoId: 'obj-apagar',
+          bloqueadaPorIds: ['t-do-apagar-1'],
+          unidade: 2,
+          parte: 1,
+          titulo: 'Tarefa 2 de Apagar',
+          dataPlanejada: '2026-12-11',
+          prioridade: 'media',
+          tagIds: [],
+          link: null,
+          iconeDataUrl: null,
+          status: 'pendente',
+          concluidaEm: null,
+        },
+        {
+          id: 't-mantida-feita',
+          objetivoId: 'obj-filho-mantido',
+          bloqueadaPorIds: ['t-do-apagar-1'],
+          unidade: 1,
+          parte: 1,
+          titulo: 'Feita Mantida',
+          dataPlanejada: '2026-12-10',
+          prioridade: 'media',
+          tagIds: [],
+          link: null,
+          iconeDataUrl: null,
+          status: 'feita',
+          concluidaEm: '2026-12-10T12:00:00.000Z',
+        },
+        {
+          id: 't-mantida-pendente',
+          objetivoId: 'obj-filho-mantido',
+          bloqueadaPorIds: ['t-solta'],
+          unidade: 2,
+          parte: 1,
+          titulo: 'Pendente Selecionada',
+          dataPlanejada: '2026-12-12',
+          prioridade: 'media',
+          tagIds: [],
+          link: null,
+          iconeDataUrl: null,
+          status: 'pendente',
+          concluidaEm: null,
+        },
+        {
+          id: 't-solta',
+          objetivoId: null,
+          bloqueadaPorIds: [],
+          unidade: null,
+          parte: null,
+          titulo: 'Tarefa Solta',
+          dataPlanejada: null,
+          prioridade: 'media',
+          tagIds: [],
+          link: null,
+          iconeDataUrl: null,
+          status: 'pendente',
+          concluidaEm: null,
+        },
+      ],
+      conquistas: [
+        {
+          id: 'conq-meta',
+          tipo: 'marco',
+          objetivoId: 'meta-1',
+          marco: 25,
+          em: '2026-12-10',
+          reflexao: null,
+        },
+        {
+          id: 'conq-mantido',
+          tipo: 'marco',
+          objetivoId: 'obj-filho-mantido',
+          marco: 50,
+          em: '2026-12-10',
+          reflexao: null,
+        },
+      ],
+      focosSemanais: {
+        '2026-12-07': { objetivoId: 'meta-1', texto: 'Manter texto' },
+        '2026-12-14': { objetivoId: 'obj-apagar', texto: null },
+        '2026-12-21': { objetivoId: 'obj-filho-mantido', texto: 'Foco vivo' },
+      },
+      mapa: {
+        posicoes: {
+          'obj:meta-1': { x: 0, y: 0 },
+          'obj:obj-apagar': { x: 200, y: 0 },
+          'obj:obj-filho-mantido': { x: 200, y: 200 },
+          'tar:t-do-apagar-1': { x: 400, y: 0 },
+          'tar:t-do-apagar-2': { x: 600, y: 0 },
+          'tar:t-mantida-feita': { x: 400, y: 200 },
+          'tar:t-mantida-pendente': { x: 600, y: 200 },
+          'tar:t-solta': { x: 0, y: 400 },
+        },
+        direcoes: {
+          'meta-1': 'abaixo',
+          'obj-apagar': 'esquerda',
+          'obj-filho-mantido': 'grade',
+        },
+        recolhidos: ['meta-1', 'obj-apagar', 'obj-filho-mantido'],
+      },
+    };
+
+    // Seleciona meta-1, obj-apagar, uma tarefa já vinculada a obj-apagar (sobreposição),
+    // a única tarefa pendente de obj-filho-mantido e a tarefa solta
+    const proximo = estadoReducer(inicial, {
+      type: 'EXCLUIR_ITENS_EM_LOTE',
+      payload: {
+        objetivoIds: ['meta-1', 'obj-apagar'],
+        tarefaIds: ['t-do-apagar-1', 't-mantida-pendente', 't-solta'],
+      },
+    });
+
+    // Sobra apenas obj-filho-mantido, solto (paiId: null), sem bloqueios órfãos e concluído (só restou t-mantida-feita)
+    expect(proximo.objetivos).toHaveLength(1);
+    expect(proximo.objetivos[0]).toMatchObject({
+      id: 'obj-filho-mantido',
+      paiId: null,
+      bloqueadoPorIds: [],
+      status: 'concluido',
+    });
+
+    // Sobra apenas t-mantida-feita sem bloqueio órfão
+    expect(proximo.tarefas.map((t) => t.id)).toEqual(['t-mantida-feita']);
+    expect(proximo.tarefas[0]?.bloqueadaPorIds).toEqual([]);
+
+    // Posições, direções e recolhidos limpos
+    expect(Object.keys(proximo.mapa.posicoes).sort()).toEqual([
+      'obj:obj-filho-mantido',
+      'tar:t-mantida-feita',
+    ]);
+    expect(proximo.mapa.direcoes).toEqual({ 'obj-filho-mantido': 'grade' });
+    expect(proximo.mapa.recolhidos).toEqual(['obj-filho-mantido']);
+
+    // Focos semanais e conquistas limpos
+    expect(proximo.focosSemanais).toEqual({
+      '2026-12-07': { objetivoId: null, texto: 'Manter texto' },
+      '2026-12-21': { objetivoId: 'obj-filho-mantido', texto: 'Foco vivo' },
+    });
+    expect(proximo.conquistas.map((c) => c.id)).toEqual(['conq-mantido']);
+  });
+
+  it('retorna a mesma referência de estado quando não há nenhum item válido para excluir', () => {
+    const base = criarEstadoInicial();
+    expect(
+      estadoReducer(base, {
+        type: 'EXCLUIR_ITENS_EM_LOTE',
+        payload: { objetivoIds: [], tarefaIds: [] },
+      }),
+    ).toBe(base);
+    expect(
+      estadoReducer(base, {
+        type: 'EXCLUIR_ITENS_EM_LOTE',
+        payload: { objetivoIds: ['nao-existe'], tarefaIds: ['tampouco'] },
+      }),
+    ).toBe(base);
+  });
+
+  it('atualiza meta pai restante para concluída quando objetivo filho pendente é excluído em lote', () => {
+    const base = criarEstadoInicial();
+    const inicial: EstadoApp = {
+      ...base,
+      objetivos: [
+        {
+          id: 'meta-1',
+          titulo: 'Meta',
+          paiId: null,
+          bloqueadoPorIds: [],
+          prioridade: 'media',
+          cor: null,
+          tagIds: [],
+          recompensa: null,
+          link: null,
+          iconeDataUrl: null,
+          nomeUnidade: null,
+          primeiraUnidade: null,
+          ultimaUnidade: null,
+          tarefasPorUnidade: 1,
+          prazo: '2026-12-30',
+          diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+          status: 'ativo',
+          criadoEm: '2026-12-01T10:00:00.000Z',
+        },
+        {
+          id: 'filho-feito',
+          titulo: 'Filho Feito',
+          paiId: 'meta-1',
+          bloqueadoPorIds: [],
+          prioridade: 'media',
+          cor: null,
+          tagIds: [],
+          recompensa: null,
+          link: null,
+          iconeDataUrl: null,
+          nomeUnidade: 'Tarefa',
+          primeiraUnidade: 1,
+          ultimaUnidade: 1,
+          tarefasPorUnidade: 1,
+          prazo: '2026-12-20',
+          diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+          status: 'concluido',
+          criadoEm: '2026-12-01T10:01:00.000Z',
+        },
+        {
+          id: 'filho-pendente',
+          titulo: 'Filho Pendente',
+          paiId: 'meta-1',
+          bloqueadoPorIds: [],
+          prioridade: 'media',
+          cor: null,
+          tagIds: [],
+          recompensa: null,
+          link: null,
+          iconeDataUrl: null,
+          nomeUnidade: 'Tarefa',
+          primeiraUnidade: 1,
+          ultimaUnidade: 1,
+          tarefasPorUnidade: 1,
+          prazo: '2026-12-20',
+          diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+          status: 'ativo',
+          criadoEm: '2026-12-01T10:02:00.000Z',
+        },
+      ],
+      tarefas: [
+        {
+          id: 't-feita',
+          objetivoId: 'filho-feito',
+          bloqueadaPorIds: [],
+          unidade: 1,
+          parte: 1,
+          titulo: 'Feita',
+          dataPlanejada: '2026-12-10',
+          prioridade: 'media',
+          tagIds: [],
+          link: null,
+          iconeDataUrl: null,
+          status: 'feita',
+          concluidaEm: '2026-12-10T10:00:00.000Z',
+        },
+        {
+          id: 't-pend',
+          objetivoId: 'filho-pendente',
+          bloqueadaPorIds: [],
+          unidade: 1,
+          parte: 1,
+          titulo: 'Pendente',
+          dataPlanejada: '2026-12-11',
+          prioridade: 'media',
+          tagIds: [],
+          link: null,
+          iconeDataUrl: null,
+          status: 'pendente',
+          concluidaEm: null,
+        },
+      ],
+    };
+
+    const proximo = estadoReducer(inicial, {
+      type: 'EXCLUIR_ITENS_EM_LOTE',
+      payload: { objetivoIds: ['filho-pendente'], tarefaIds: [] },
+    });
+
+    expect(proximo.objetivos.find((o) => o.id === 'meta-1')?.status).toBe(
+      'concluido',
+    );
+  });
+});

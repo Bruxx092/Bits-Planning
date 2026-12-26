@@ -175,6 +175,10 @@ export interface ValorAppContext {
   readonly concluirTarefa: (tarefaId: string) => void;
   readonly concluirTarefas: (tarefaIds: readonly string[]) => void;
   readonly excluirTarefas: (tarefaIds: readonly string[]) => void;
+  readonly excluirItensEmLote: (
+    objetivoIds: readonly string[],
+    tarefaIds: readonly string[],
+  ) => void;
   readonly reabrirTarefa: (tarefaId: string) => void;
   readonly criarTarefaLivre: (entrada?: EntradaCriarTarefaLivre) => string;
   readonly criarTarefaNoObjetivo: (

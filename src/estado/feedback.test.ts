@@ -642,4 +642,100 @@ describe('providerReducer (feedback de transições)', () => {
     expect(aposRefazer.estado.tags).toHaveLength(0);
     expect(aposRefazer.avisoHistorico?.mensagem).toBe('Refeito: excluir tag.');
   });
+
+  it('registra EXCLUIR_ITENS_EM_LOTE em um único passo no histórico, limpa celebrações/marcos e restaura tudo em um Ctrl+Z (#87)', () => {
+    let seq = 0;
+    const base = criarEstadoComMetaEFilho();
+    let atual = providerReducer(base, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      acao: {
+        type: 'CRIAR_TAREFA_LIVRE',
+        payload: { idTarefa: 't-solta', titulo: 'Tarefa solta' },
+      },
+    });
+
+    // Conclui t1 e t2 -> gera celebrações para obj-1 e meta-1
+    atual = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      eventoId: 'ev-concluir',
+      acao: {
+        type: 'CONCLUIR_TAREFAS',
+        payload: {
+          tarefaIds: ['t1', 't2'],
+          concluidaEm: '2026-12-02T14:00:00.000Z',
+          hoje: '2026-12-02',
+          criarIdConquista: () => `conq-${++seq}`,
+        },
+      },
+    });
+    expect(atual.feedback.celebracoes.map((c) => c.objetivoId)).toEqual([
+      'obj-1',
+      'meta-1',
+    ]);
+
+    const estadoAntesExclusao = atual.estado;
+    const historicoAntes = atual.historicoPassado.length;
+
+    // Exclui obj-1 e t-solta juntos em um único lote
+    const aposExcluir = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      acao: {
+        type: 'EXCLUIR_ITENS_EM_LOTE',
+        payload: { objetivoIds: ['obj-1'], tarefaIds: ['t-solta'] },
+      },
+    });
+
+    expect(aposExcluir.historicoPassado).toHaveLength(historicoAntes + 1);
+    expect(aposExcluir.estado.objetivos.map((o) => o.id)).toEqual(['meta-1']);
+    expect(aposExcluir.estado.tarefas).toHaveLength(0);
+    // Celebração de obj-1 removida; meta-1 permanece
+    expect(aposExcluir.feedback.celebracoes.map((c) => c.objetivoId)).toEqual([
+      'meta-1',
+    ]);
+
+    // Um único DESFAZER restaura obj-1, t1, t2 e t-solta
+    const aposDesfazer = providerReducer(aposExcluir, {
+      kind: 'DESFAZER',
+      eventoId: 'ev-undo-lote',
+    });
+    expect(aposDesfazer.estado).toBe(estadoAntesExclusao);
+    expect(aposDesfazer.estadoReal).toBe(estadoAntesExclusao);
+    expect(aposDesfazer.avisoHistorico?.mensagem).toBe(
+      'Desfeito: excluir itens selecionados.',
+    );
+
+    // REFAZER reaplica toda a exclusão em lote
+    const aposRefazer = providerReducer(aposDesfazer, {
+      kind: 'REFAZER',
+      eventoId: 'ev-redo-lote',
+    });
+    expect(aposRefazer.estado.objetivos.map((o) => o.id)).toEqual(['meta-1']);
+    expect(aposRefazer.estado.tarefas).toHaveLength(0);
+    expect(aposRefazer.avisoHistorico?.mensagem).toBe(
+      'Refeito: excluir itens selecionados.',
+    );
+  });
+
+  it('usa descrição no plural ao excluir múltiplos objetivos em lote no histórico (#87)', () => {
+    const atual = criarEstadoComMetaEFilho();
+    const aposExcluir = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      acao: {
+        type: 'EXCLUIR_ITENS_EM_LOTE',
+        payload: { objetivoIds: ['meta-1', 'obj-1'], tarefaIds: [] },
+      },
+    });
+    expect(aposExcluir.estado.objetivos).toHaveLength(0);
+    expect(aposExcluir.estado.tarefas).toHaveLength(0);
+
+    const aposDesfazer = providerReducer(aposExcluir, { kind: 'DESFAZER' });
+    expect(aposDesfazer.estado).toBe(atual.estado);
+    expect(aposDesfazer.avisoHistorico?.mensagem).toBe(
+      'Desfeito: excluir objetivos.',
+    );
+  });
 });
