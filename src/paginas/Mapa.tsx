@@ -78,7 +78,10 @@ import { PainelSelecaoLote } from '../componentes/PainelSelecaoLote';
 import { PainelTarefa } from '../componentes/PainelTarefa';
 import { resolverModoAnimacao } from '../dominio/conquistas';
 import { formatarDataLocal } from '../dominio/datas';
-import { contribuicaoDaTarefa } from '../dominio/hierarquia';
+import {
+  calcularImpactoExclusao,
+  contribuicaoDaTarefa,
+} from '../dominio/hierarquia';
 import {
   calcularVisibilidadeMapa,
   chaveNoObjetivo,
@@ -135,6 +138,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     concluirTarefa,
     concluirTarefas,
     excluirTarefas,
+    excluirItensEmLote,
     reabrirTarefa,
     criarTarefaLivre,
     criarTarefaNoObjetivo,
@@ -1356,15 +1360,24 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     [ehMobileMd, excluirTarefas],
   );
 
-  const aoExcluirTarefasLote = useCallback(
-    (tarefaIds: readonly string[]) => {
-      excluirTarefas(tarefaIds);
+  const aoExcluirItensLote = useCallback(
+    (objetivoIds: readonly string[], tarefaIds: readonly string[]) => {
+      const impacto = calcularImpactoExclusao(
+        estado.objetivos,
+        estado.tarefas,
+        objetivoIds,
+        tarefaIds,
+      );
+      excluirItensEmLote(objetivoIds, tarefaIds);
       dispatchUi({
         type: 'REMOVER_CHAVES_SELECIONADAS',
-        chaves: tarefaIds.map(chaveNoTarefa),
+        chaves: [
+          ...Array.from(impacto.objetivoIdsRemovidos, chaveNoObjetivo),
+          ...Array.from(impacto.tarefaIdsRemovidas, chaveNoTarefa),
+        ],
       });
     },
-    [excluirTarefas],
+    [estado.objetivos, estado.tarefas, excluirItensEmLote],
   );
 
   const objetivoDaTarefa = useMemo(
@@ -1971,7 +1984,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
             aoConectarTarefas={conectarTarefasAoObjetivo}
             aoDesconectarTarefas={desconectarTarefasDoObjetivo}
             aoConcluirTarefas={concluirTarefas}
-            aoExcluirTarefas={aoExcluirTarefasLote}
+            aoExcluirItens={aoExcluirItensLote}
             aoFechar={ehMobileSm ? ocultarPainelLote : fecharPainelLote}
           />
         )}
