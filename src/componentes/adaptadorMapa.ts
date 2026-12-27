@@ -22,6 +22,7 @@ import {
   LARGURA_TAREFA_MAPA,
   organizarPorDia,
 } from '../dominio/mapa';
+import { obterConteudoMapaAtivo } from '../dominio/mapas';
 import {
   urgenciaAgregadaObjetivo,
   type NivelUrgencia,
@@ -522,41 +523,40 @@ export function construirElementosMapa({
   aoAdicionarTarefaNoObjetivo,
   aoAlternarRecolhimentoObjetivo,
 }: EntradaElementosMapa): ElementosMapa {
+  const { objetivos, tarefas, mapa } = obterConteudoMapaAtivo(estado);
   const posicoesFallback = organizarPorDia({
-    objetivos: estado.objetivos,
-    tarefas: estado.tarefas,
-    direcoes: estado.mapa.direcoes,
+    objetivos,
+    tarefas,
+    direcoes: mapa.direcoes,
   });
   const posicoesEfetivas: Record<string, PosicaoMapa> = {
-    ...estado.mapa.posicoes,
+    ...mapa.posicoes,
     ...posicoesArrasto,
   };
   const ultimaTarefaPorObjetivo = encontrarUltimaTarefaPorObjetivo(
-    estado.objetivos,
-    estado.tarefas,
+    objetivos,
+    tarefas,
     posicoesEfetivas,
   );
   const tituloObjetivoPorId = new Map<string, string>(
-    estado.objetivos.map((objetivo) => [objetivo.id, objetivo.titulo]),
+    objetivos.map((objetivo) => [objetivo.id, objetivo.titulo]),
   );
-  const coresEfetivasPorObjetivo = mapearCoresEfetivasObjetivos(
-    estado.objetivos,
-  );
+  const coresEfetivasPorObjetivo = mapearCoresEfetivasObjetivos(objetivos);
   const tagsPorId = new Map<string, Tag>(
     estado.tags.map((tag) => [tag.id, tag]),
   );
   const correspondenciaFiltro = calcularCorrespondenciaMapaPorTags({
-    objetivos: estado.objetivos,
-    tarefas: estado.tarefas,
+    objetivos,
+    tarefas,
     filtroTagIds,
   });
   const nosEsmaecidos = new Set<string>();
 
   const capacidadeDiaria = estado.configuracoes.limiteDiarioTarefas;
 
-  const idsObjetivos = new Set(estado.objetivos.map((objetivo) => objetivo.id));
+  const idsObjetivos = new Set(objetivos.map((objetivo) => objetivo.id));
   const quantidadeFilhosPorPai = new Map<string, number>();
-  for (const objetivo of estado.objetivos) {
+  for (const objetivo of objetivos) {
     if (objetivo.paiId !== null && idsObjetivos.has(objetivo.paiId)) {
       quantidadeFilhosPorPai.set(
         objetivo.paiId,
@@ -565,15 +565,15 @@ export function construirElementosMapa({
     }
   }
 
-  const recolhidosSet = new Set(estado.mapa.recolhidos ?? []);
+  const recolhidosSet = new Set(mapa.recolhidos ?? []);
   const {
     objetivosOcultos,
     tarefasOcultas,
     contagemSubarvorePorObjetivo,
   } = calcularVisibilidadeMapa({
-    objetivos: estado.objetivos,
-    tarefas: estado.tarefas,
-    recolhidos: estado.mapa.recolhidos,
+    objetivos,
+    tarefas,
+    recolhidos: mapa.recolhidos,
   });
 
   const nodes: NoMapa[] = [];
@@ -581,22 +581,22 @@ export function construirElementosMapa({
   const chavesObjetivosRenderizados = new Set<string>();
   const chavesTarefasRenderizadas = new Set<string>();
   const objetivosPorId = new Map(
-    estado.objetivos.map((objetivo) => [objetivo.id, objetivo]),
+    objetivos.map((objetivo) => [objetivo.id, objetivo]),
   );
   const tarefasPorId = new Map(
-    estado.tarefas.map((tarefa) => [tarefa.id, tarefa]),
+    tarefas.map((tarefa) => [tarefa.id, tarefa]),
   );
 
   function resolverPosicaoChave(chave: string, fallback: PosicaoMapa): PosicaoMapa {
     return (
       posicoesArrasto[chave] ??
-      estado.mapa.posicoes[chave] ??
+      mapa.posicoes[chave] ??
       posicoesFallback[chave] ??
       fallback
     );
   }
 
-  for (const objetivo of estado.objetivos) {
+  for (const objetivo of objetivos) {
     const chave = chaveNoObjetivo(objetivo.id);
     const transicao = transicoesRecolhimento?.get(chave);
     const estaOculto = objetivosOcultos.has(objetivo.id);
@@ -613,15 +613,11 @@ export function construirElementosMapa({
 
     chavesObjetivosRenderizados.add(objetivo.id);
 
-    const temPendentesDiretas = estado.tarefas.some(
+    const temPendentesDiretas = tarefas.some(
       (tarefa) =>
         tarefa.objetivoId === objetivo.id && tarefa.status === 'pendente',
     );
-    const progresso = progressoAgregado(
-      objetivo.id,
-      estado.objetivos,
-      estado.tarefas,
-    );
+    const progresso = progressoAgregado(objetivo.id, objetivos, tarefas);
     const tarefasRestantes = Math.max(0, progresso.total - progresso.feitos);
     const ritmo = ritmoNecessario({
       tarefasRestantes,
@@ -679,15 +675,15 @@ export function construirElementosMapa({
         quantidadeFilhos: quantidadeFilhosPorPai.get(objetivo.id) ?? 0,
         urgencia: urgenciaAgregadaObjetivo({
           objetivo,
-          objetivos: estado.objetivos,
-          tarefas: estado.tarefas,
+          objetivos,
+          tarefas,
           hoje,
           capacidadeDiaria,
         }),
         bloqueadores:
           objetivo.status === 'concluido'
             ? []
-            : obterBloqueadoresObjetivo(objetivo.id, estado.objetivos),
+            : obterBloqueadoresObjetivo(objetivo.id, objetivos),
         temPendentes: temPendentesDiretas,
         temTarefasDiretas: ultimaTarefaPorObjetivo.has(objetivo.id),
         recolhido,
@@ -708,7 +704,7 @@ export function construirElementosMapa({
     });
   }
 
-  for (const objetivo of estado.objetivos) {
+  for (const objetivo of objetivos) {
     if (
       !chavesObjetivosRenderizados.has(objetivo.id) ||
       objetivo.paiId === null ||
@@ -762,7 +758,7 @@ export function construirElementosMapa({
     });
   }
 
-  for (const tarefa of estado.tarefas) {
+  for (const tarefa of tarefas) {
     const chave = chaveNoTarefa(tarefa.id);
     const transicao = transicoesRecolhimento?.get(chave);
     const estaOculta = tarefasOcultas.has(tarefa.id);
@@ -829,11 +825,7 @@ export function construirElementosMapa({
         bloqueadores:
           tarefa.status === 'feita'
             ? []
-            : obterBloqueadoresTarefa(
-                tarefa.id,
-                estado.objetivos,
-                estado.tarefas,
-              ),
+            : obterBloqueadoresTarefa(tarefa.id, objetivos, tarefas),
         selecionada,
         modoSelecaoMultipla,
         ehUltimaDoObjetivo,
@@ -887,7 +879,7 @@ export function construirElementosMapa({
   }
 
   // Arestas tracejadas de dependência entre objetivos
-  for (const objetivo of estado.objetivos) {
+  for (const objetivo of objetivos) {
     if (!chavesObjetivosRenderizados.has(objetivo.id)) {
       continue;
     }
@@ -946,7 +938,7 @@ export function construirElementosMapa({
   }
 
   // Arestas tracejadas de dependência entre tarefas
-  for (const tarefa of estado.tarefas) {
+  for (const tarefa of tarefas) {
     if (!chavesTarefasRenderizadas.has(tarefa.id)) {
       continue;
     }
