@@ -16,6 +16,16 @@ import {
 } from '../dominio/links';
 import { ehDirecaoLayoutMapa } from '../dominio/mapa';
 import {
+  criarMapaPadrao,
+  ID_MAPA_PADRAO,
+  normalizarDescricaoMapa,
+  normalizarTituloMapa,
+  sanitizarIconeMapa,
+  TAMANHO_MAXIMO_DESCRICAO_MAPA,
+  TAMANHO_MAXIMO_TITULO_MAPA,
+  TIMESTAMP_MAPA_PADRAO,
+} from '../dominio/mapas';
+import {
   ehNivelPrioridade,
   migrarImportanciaLegada,
   normalizarPrioridade,
@@ -24,10 +34,12 @@ import { inicioDaSemana } from '../dominio/semana';
 import { sanitizarCatalogoTags, sanitizarTagIds } from '../dominio/tags';
 import type {
   Conquista,
+  ConteudoMapa,
   DataLocal,
   DirecaoLayoutMapa,
   EstadoApp,
   FocoSemanal,
+  MapaPlanejamento,
   MarcoConquista,
   Objetivo,
   PosicaoMapa,
@@ -38,6 +50,8 @@ import type {
 
 type StorageLeitura = Pick<Storage, 'getItem'>;
 type StorageEscrita = Pick<Storage, 'setItem'>;
+
+const TITULO_MAPA_FALLBACK = 'Mapa sem título';
 
 export function detectarAnimacoesPadrao(): PreferenciaAnimacoes {
   try {
@@ -61,12 +75,9 @@ export function criarEstadoInicial(
 ): EstadoApp {
   return {
     versao: 1,
-    objetivos: [],
-    tarefas: [],
+    mapas: [criarMapaPadrao()],
+    mapaAtivoId: ID_MAPA_PADRAO,
     tags: [],
-    mapa: { posicoes: {} },
-    conquistas: [],
-    focosSemanais: {},
     configuracoes: {
       limiteDiarioTarefas,
       animacoes,
@@ -242,52 +253,20 @@ function sanitizarFocosSemanais(
   return focos;
 }
 
-export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
-  if (typeof bruto !== 'object' || bruto === null) {
-    return fallback;
-  }
-
-  const dados = bruto as Record<string, unknown>;
-  if (
-    dados.versao !== 1 ||
-    !Array.isArray(dados.objetivos) ||
-    !Array.isArray(dados.tarefas)
-  ) {
-    return fallback;
-  }
-
+function sanitizarConteudoMapa(
+  dados: Record<string, unknown>,
+  idsTagsValidos: ReadonlySet<string>,
+): ConteudoMapa {
   const mapaBruto =
     typeof dados.mapa === 'object' && dados.mapa !== null
       ? (dados.mapa as Record<string, unknown>)
       : {};
 
-  const configBruta =
-    typeof dados.configuracoes === 'object' && dados.configuracoes !== null
-      ? (dados.configuracoes as Record<string, unknown>)
-      : {};
-
-  const limiteSalvo = configBruta.limiteDiarioTarefas;
-  const limiteDiarioTarefas =
-    typeof limiteSalvo === 'number' &&
-    Number.isSafeInteger(limiteSalvo) &&
-    limiteSalvo >= 1
-      ? limiteSalvo
-      : fallback.configuracoes.limiteDiarioTarefas;
-
-  const animacoes = normalizarPreferenciaAnimacoes(
-    configBruta.animacoes,
-    fallback.configuracoes.animacoes,
-  );
-  const tema = normalizarPreferenciaTema(
-    configBruta.tema,
-    fallback.configuracoes.tema,
-  );
-
-  const tagsNormalizadas = sanitizarCatalogoTags(dados.tags);
-  const idsTagsValidos = new Set(tagsNormalizadas.map((tag) => tag.id));
+  const objetivosBrutos = Array.isArray(dados.objetivos) ? dados.objetivos : [];
+  const tarefasBrutas = Array.isArray(dados.tarefas) ? dados.tarefas : [];
 
   const bloqueadoresBrutosPorObjetivo = new Map<string, string[]>();
-  const objetivosBase: Objetivo[] = dados.objetivos
+  const objetivosBase: Objetivo[] = objetivosBrutos
     .filter(
       (item): item is Record<string, unknown> =>
         typeof item === 'object' && item !== null,
@@ -322,7 +301,7 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
     });
 
   const bloqueadoresBrutosPorTarefa = new Map<string, string[]>();
-  const tarefasBase: Tarefa[] = dados.tarefas
+  const tarefasBase: Tarefa[] = tarefasBrutas
     .filter(
       (item): item is Record<string, unknown> =>
         typeof item === 'object' && item !== null,
@@ -407,10 +386,8 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
   );
 
   return {
-    versao: 1,
     objetivos: objetivosNormalizados,
     tarefas: tarefasNormalizadas,
-    tags: tagsNormalizadas,
     mapa: {
       posicoes: sanitizarPosicoes(mapaBruto.posicoes),
       ...(direcoesSanitizadas ? { direcoes: direcoesSanitizadas } : {}),
@@ -421,11 +398,165 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
       dados.focosSemanais,
       idsObjetivosValidos,
     ),
-    configuracoes: {
-      limiteDiarioTarefas,
-      animacoes,
-      tema,
-    },
+  };
+}
+
+function derivarTimestampLegado(objetivos: readonly Objetivo[]): string {
+  let menor: string | null = null;
+  for (const objetivo of objetivos) {
+    if (typeof objetivo.criadoEm === 'string') {
+      const limpo = objetivo.criadoEm.trim();
+      if (limpo.length > 0 && (menor === null || limpo < menor)) {
+        menor = limpo;
+      }
+    }
+  }
+  return menor ?? TIMESTAMP_MAPA_PADRAO;
+}
+
+function sanitizarTituloMapaPersistido(bruto: unknown): string {
+  if (typeof bruto !== 'string') {
+    return TITULO_MAPA_FALLBACK;
+  }
+  const limpo = normalizarTituloMapa(bruto);
+  if (limpo.length === 0) {
+    return TITULO_MAPA_FALLBACK;
+  }
+  return limpo.slice(0, TAMANHO_MAXIMO_TITULO_MAPA);
+}
+
+function sanitizarDescricaoMapaPersistida(bruto: unknown): string | null {
+  const limpa = normalizarDescricaoMapa(typeof bruto === 'string' ? bruto : null);
+  if (limpa === null) {
+    return null;
+  }
+  return limpa.slice(0, TAMANHO_MAXIMO_DESCRICAO_MAPA);
+}
+
+function sanitizarListaMapas(
+  bruto: readonly unknown[],
+  idsTagsValidos: ReadonlySet<string>,
+): MapaPlanejamento[] {
+  const idsVistos = new Set<string>();
+  const mapas: MapaPlanejamento[] = [];
+
+  for (const item of bruto) {
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) {
+      continue;
+    }
+
+    const registro = item as Record<string, unknown>;
+    const id = sanitizarTextoOpcional(registro.id);
+    if (id === null || idsVistos.has(id)) {
+      continue;
+    }
+
+    idsVistos.add(id);
+    const conteudo = sanitizarConteudoMapa(registro, idsTagsValidos);
+    const criadoEm =
+      sanitizarTextoOpcional(registro.criadoEm) ??
+      derivarTimestampLegado(conteudo.objetivos);
+    const atualizadoEm =
+      sanitizarTextoOpcional(registro.atualizadoEm) ?? criadoEm;
+
+    mapas.push({
+      id,
+      titulo: sanitizarTituloMapaPersistido(registro.titulo),
+      descricao: sanitizarDescricaoMapaPersistida(registro.descricao),
+      cor: sanitizarCorCategoria(registro.cor),
+      icone: sanitizarIconeMapa(registro.icone),
+      criadoEm,
+      atualizadoEm,
+      ...conteudo,
+    });
+  }
+
+  return mapas;
+}
+
+export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
+  if (typeof bruto !== 'object' || bruto === null) {
+    return fallback;
+  }
+
+  const dados = bruto as Record<string, unknown>;
+  if (dados.versao !== 1) {
+    return fallback;
+  }
+
+  const configBruta =
+    typeof dados.configuracoes === 'object' && dados.configuracoes !== null
+      ? (dados.configuracoes as Record<string, unknown>)
+      : {};
+
+  const limiteSalvo = configBruta.limiteDiarioTarefas;
+  const limiteDiarioTarefas =
+    typeof limiteSalvo === 'number' &&
+    Number.isSafeInteger(limiteSalvo) &&
+    limiteSalvo >= 1
+      ? limiteSalvo
+      : fallback.configuracoes.limiteDiarioTarefas;
+
+  const animacoes = normalizarPreferenciaAnimacoes(
+    configBruta.animacoes,
+    fallback.configuracoes.animacoes,
+  );
+  const tema = normalizarPreferenciaTema(
+    configBruta.tema,
+    fallback.configuracoes.tema,
+  );
+
+  const tagsNormalizadas = sanitizarCatalogoTags(dados.tags);
+  const idsTagsValidos = new Set(tagsNormalizadas.map((tag) => tag.id));
+  const configuracoes = {
+    limiteDiarioTarefas,
+    animacoes,
+    tema,
+  };
+
+  if (Array.isArray(dados.mapas)) {
+    const mapasNormalizados = sanitizarListaMapas(dados.mapas, idsTagsValidos);
+    if (dados.mapas.length > 0 && mapasNormalizados.length === 0) {
+      return fallback;
+    }
+
+    const ativoBruto = sanitizarTextoOpcional(dados.mapaAtivoId);
+    const mapaAtivoId =
+      mapasNormalizados.length === 0
+        ? null
+        : ativoBruto !== null &&
+            mapasNormalizados.some((mapa) => mapa.id === ativoBruto)
+          ? ativoBruto
+          : mapasNormalizados[0].id;
+
+    return {
+      versao: 1,
+      mapas: mapasNormalizados,
+      mapaAtivoId,
+      tags: tagsNormalizadas,
+      configuracoes,
+    };
+  }
+
+  if (!Array.isArray(dados.objetivos) || !Array.isArray(dados.tarefas)) {
+    return fallback;
+  }
+
+  const conteudoLegado = sanitizarConteudoMapa(dados, idsTagsValidos);
+  const criadoEmLegado = derivarTimestampLegado(conteudoLegado.objetivos);
+  const mapaMigrado = criarMapaPadrao({
+    id: ID_MAPA_PADRAO,
+    criadoEm: criadoEmLegado,
+    atualizadoEm: criadoEmLegado,
+    ...conteudoLegado,
+  });
+
+  return {
+    versao: 1,
+    mapas: [mapaMigrado],
+    mapaAtivoId: ID_MAPA_PADRAO,
+    tags: tagsNormalizadas,
+    configuracoes,
   };
 }
 
