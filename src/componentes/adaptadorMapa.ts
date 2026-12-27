@@ -588,11 +588,9 @@ export function construirElementosMapa({
     );
   }
 
-  function resolverDimensaoChave(
+  function obterMedidaValida(
     chave: string,
-    padraoLargura: number,
-    padraoAltura: number,
-  ): DimensaoNoMapa {
+  ): { width: number; height: number } | undefined {
     const medida = dimensoesNos?.[chave];
     if (
       medida &&
@@ -601,7 +599,19 @@ export function construirElementosMapa({
       Number.isFinite(medida.altura) &&
       medida.altura > 0
     ) {
-      return medida;
+      return { width: medida.largura, height: medida.altura };
+    }
+    return undefined;
+  }
+
+  function resolverDimensaoChave(
+    chave: string,
+    padraoLargura: number,
+    padraoAltura: number,
+  ): DimensaoNoMapa {
+    const medida = obterMedidaValida(chave);
+    if (medida) {
+      return { largura: medida.width, altura: medida.height };
     }
     return { largura: padraoLargura, altura: padraoAltura };
   }
@@ -681,12 +691,15 @@ export function construirElementosMapa({
       tarefasSubarvore: 0,
     };
 
+    const medidaObj = obterMedidaValida(chave);
+
     nodes.push({
       id: chave,
       type: 'objetivo',
       position,
       selected: selecionado,
       ...(saindo ? { draggable: false, selectable: false, focusable: false } : {}),
+      ...(medidaObj ? { measured: medidaObj } : {}),
       initialWidth: LARGURA_OBJETIVO_MAPA,
       initialHeight: ALTURA_OBJETIVO_MAPA,
       data: {
@@ -837,12 +850,15 @@ export function construirElementosMapa({
         ? (tituloObjetivoPorId.get(tarefa.objetivoId) ?? null)
         : null;
 
+    const medidaTar = obterMedidaValida(chave);
+
     nodes.push({
       id: chave,
       type: 'tarefa',
       position,
       selected: selecionada,
       ...(saindo ? { draggable: false, selectable: false, focusable: false } : {}),
+      ...(medidaTar ? { measured: medidaTar } : {}),
       initialWidth: LARGURA_TAREFA_MAPA,
       initialHeight: ALTURA_TAREFA_MAPA,
       data: {

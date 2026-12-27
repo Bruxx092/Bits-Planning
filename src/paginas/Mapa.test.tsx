@@ -5468,6 +5468,60 @@ describe('Roteamento visual de arestas no Mapa (#86)', () => {
         expect(path.getAttribute('data-modo-rota')).toBe('trilho');
       }
 
+      // Trocar direção para Acima e depois Direita mantém todas as arestas renderizadas (não perde handleBounds)
+      fireEvent.click(screen.getByRole('button', { name: /Ler livro/i }));
+      const painelAcima = screen.getByRole('complementary', {
+        name: /Detalhes do objetivo/i,
+      });
+      await user.click(within(painelAcima).getByRole('radio', { name: /Acima/i }));
+      await user.click(
+        within(painelAcima).getByRole('button', { name: /Organizar tarefas/i }),
+      );
+      await user.keyboard('{Escape}');
+
+      await waitFor(() => {
+        expect(
+          document.querySelectorAll(
+            'path.react-flow__edge-path[data-tipo-relacao="hierarquia"]',
+          ),
+        ).toHaveLength(4);
+        expect(
+          document.querySelectorAll(
+            'path.react-flow__edge-path[data-tipo-relacao="dependencia"]',
+          ),
+        ).toHaveLength(2);
+      });
+
+      // Recolher e expandir novamente restaura todas as arestas sem desaparecer
+      const botaoRecolher = screen.getByRole('button', {
+        name: /Recolher/i,
+      });
+      await user.click(botaoRecolher);
+      await waitFor(() => {
+        expect(
+          document.querySelectorAll(
+            'path.react-flow__edge-path[data-tipo-relacao="hierarquia"]',
+          ),
+        ).toHaveLength(0);
+      });
+
+      const botaoExpandir = screen.getByRole('button', {
+        name: /Mostrar 4/i,
+      });
+      await user.click(botaoExpandir);
+      await waitFor(() => {
+        expect(
+          document.querySelectorAll(
+            'path.react-flow__edge-path[data-tipo-relacao="hierarquia"]',
+          ),
+        ).toHaveLength(4);
+        expect(
+          document.querySelectorAll(
+            'path.react-flow__edge-path[data-tipo-relacao="dependencia"]',
+          ),
+        ).toHaveLength(2);
+      });
+
       // Selecionar uma aresta de dependência pelo canvas continua exibindo "Desligar ligação" e removendo o bloqueio
       const arestaDepEl = document.querySelector(
         '.react-flow__edge[data-id="dep:tar:c1->tar:c3"]',

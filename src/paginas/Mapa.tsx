@@ -761,17 +761,15 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
             Number.isFinite(altura) &&
             altura > 0
           ) {
-            const larguraArred = Math.round(largura);
-            const alturaArred = Math.round(altura);
             const anterior = proximo[mudanca.id];
             if (
               !anterior ||
-              anterior.largura !== larguraArred ||
-              anterior.altura !== alturaArred
+              anterior.largura !== largura ||
+              anterior.altura !== altura
             ) {
               proximo[mudanca.id] = {
-                largura: larguraArred,
-                altura: alturaArred,
+                largura,
+                altura,
               };
               mudou = true;
             }

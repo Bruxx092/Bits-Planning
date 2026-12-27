@@ -1279,5 +1279,28 @@ describe('roteamento visual de arestas no adaptador do Mapa (#86)', () => {
     } else {
       throw new Error('Esperado barramento-horizontal na grade 2x2');
     }
+
+    // Preserva `measured` nos nós controlados para evitar que @xyflow/react v13 descarte handleBounds e suma com as arestas
+    const { nodes: nosMedidos } = construirElementosMapa({
+      estado,
+      hoje: '2026-12-01',
+      posicoesArrasto: {},
+      dimensoesNos: {
+        'obj:obj-grade': { largura: 260, altura: 292 },
+        'tar:g-3': { largura: 196, altura: 118 },
+      },
+      nosSelecionados: new Set(),
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+    expect(
+      nosMedidos.find((n) => n.id === 'obj:obj-grade')?.measured,
+    ).toEqual({ width: 260, height: 292 });
+    expect(nosMedidos.find((n) => n.id === 'tar:g-3')?.measured).toEqual({
+      width: 196,
+      height: 118,
+    });
+    expect(nosMedidos.find((n) => n.id === 'tar:g-1')?.measured).toBeUndefined();
   });
 });

@@ -974,4 +974,41 @@ describe('roteamentoArestasMapa (#86)', () => {
       verificarRotaValidaELivre(aresta, rotas.get(aresta.id)!, caixas);
     }
   });
+
+  it('usa corredor Z horizontal para a esquerda em encadeamento multi-coluna na direção esquerda', () => {
+    const objetivos = [criarObjetivo('o1')];
+    const tarefas = [
+      criarTarefa('t1', 'o1', '2026-12-01'),
+      criarTarefa('t2', 'o1', '2026-12-01', ['t1']),
+      criarTarefa('t3', 'o1', '2026-12-02', ['t2']),
+      criarTarefa('t4', 'o1', '2026-12-02', ['t3']),
+    ];
+    const posicoes = organizarPorDia({
+      objetivos,
+      tarefas,
+      direcoes: { o1: 'esquerda' },
+    });
+    const caixas = criarCaixas(posicoes);
+    const arestas: ArestaParaRoteamento[] = [
+      ...tarefas.map((t) => ({
+        id: `aresta:obj:o1->tar:${t.id}`,
+        tipo: 'hierarquia' as const,
+        source: 'obj:o1',
+        target: chaveNoTarefa(t.id),
+        tipoDestino: 'tarefa' as const,
+      })),
+      { id: 'dep:t1->t2', tipo: 'dependencia', source: 'tar:t1', target: 'tar:t2' },
+      { id: 'dep:t2->t3', tipo: 'dependencia', source: 'tar:t2', target: 'tar:t3' },
+      { id: 'dep:t3->t4', tipo: 'dependencia', source: 'tar:t3', target: 'tar:t4' },
+    ];
+
+    const rotas = rotearArestasMapa(arestas, caixas);
+    const rotaQuebra = rotas.get('dep:t2->t3');
+    expect(rotaQuebra).toBeDefined();
+    expect(rotaQuebra?.ladoOrigem).toBe('esquerda');
+    expect(rotaQuebra?.ladoDestino).toBe('direita');
+    for (const aresta of arestas) {
+      verificarRotaValidaELivre(aresta, rotas.get(aresta.id)!, caixas);
+    }
+  });
 });

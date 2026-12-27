@@ -1822,7 +1822,7 @@ function tentarCorredorZDependencia(
     }
   }
 
-  // Quebra de coluna horizontal (ex.: fim da coluna 0 -> início da coluna 1)
+  // Quebra de coluna horizontal para a direita (ex.: fim da coluna 0 -> início da coluna 1)
   if (destino.x >= origem.x + origem.largura + 8) {
     const inicioY = Math.min(
       origem.y + origem.altura / 2,
@@ -1866,6 +1866,59 @@ function tentarCorredorZDependencia(
         faixa: {
           eixo: 'vertical',
           lado: 'direita',
+          coordenada,
+          inicio: inicioY,
+          fim: fimY,
+        },
+        comprimento: comprimentoPolilinha(teste.pontos),
+      };
+    }
+  }
+
+  // Quebra de coluna horizontal para a esquerda (ex.: direção esquerda multi-coluna)
+  if (origem.x >= destino.x + destino.largura + 8) {
+    const inicioY = Math.min(
+      origem.y + origem.altura / 2,
+      destino.y + destino.altura / 2,
+    );
+    const fimY = Math.max(
+      origem.y + origem.altura / 2,
+      destino.y + destino.altura / 2,
+    );
+    const meioX = (destino.x + destino.largura + origem.x) / 2;
+    const coordenada = ajustarCoordenadaSemConflitoDeFaixa(
+      meioX,
+      -1,
+      'vertical',
+      'esquerda',
+      inicioY,
+      fimY,
+      faixasUsadas,
+    );
+    const plano: PlanoTrilhoAresta = {
+      formato: 'arco-externo',
+      eixo: 'vertical',
+      coordenadaTrilho: coordenada,
+    };
+    const teste = testarPlano(
+      origem,
+      destino,
+      'esquerda',
+      'direita',
+      plano,
+      obstaculos,
+    );
+    if (teste.livre) {
+      return {
+        rota: {
+          ladoOrigem: 'esquerda',
+          ladoDestino: 'direita',
+          modo: 'trilho',
+          planoTrilho: plano,
+        },
+        faixa: {
+          eixo: 'vertical',
+          lado: 'esquerda',
           coordenada,
           inicio: inicioY,
           fim: fimY,
