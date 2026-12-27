@@ -2,6 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, LayoutGrid, Link2, Lock, Trash2, Unlink } from 'lucide-react';
 import { tarefaEstaBloqueada } from '../dominio/dependencias';
 import {
+  calcularImpactoExclusao,
+  type ImpactoExclusaoLote,
+} from '../dominio/hierarquia';
+import {
   chaveNoObjetivo,
   chaveNoTarefa,
   DIRECAO_LAYOUT_PADRAO,
@@ -44,8 +48,81 @@ interface PainelSelecaoLoteProps {
     tarefaIds: readonly string[],
   ) => ResultadoConexaoTarefa;
   readonly aoConcluirTarefas: (tarefaIds: readonly string[]) => void;
-  readonly aoExcluirTarefas: (tarefaIds: readonly string[]) => void;
+  readonly aoExcluirItens: (
+    objetivoIds: readonly string[],
+    tarefaIds: readonly string[],
+  ) => void;
   readonly aoFechar: () => void;
+}
+
+function formatarMensagemConfirmacaoExclusao(
+  impacto: ImpactoExclusaoLote,
+): string {
+  const qtdObj = impacto.objetivoIdsRemovidos.size;
+  const qtdVinc = impacto.tarefaIdsVinculadas.size;
+  const qtdAdic = impacto.tarefaIdsAdicionais.size;
+  const qtdTotalTar = impacto.tarefaIdsRemovidas.size;
+  const qtdFilhos = impacto.filhosSoltosIds.size;
+
+  let cabecalho: string;
+  if (qtdObj === 0) {
+    cabecalho =
+      qtdAdic === 1
+        ? 'Excluir 1 tarefa selecionada?'
+        : `Excluir ${qtdAdic} tarefas selecionadas?`;
+  } else if (qtdVinc === 0 && qtdAdic === 0) {
+    cabecalho =
+      qtdObj === 1
+        ? 'Excluir 1 objetivo selecionado?'
+        : `Excluir ${qtdObj} objetivos selecionados?`;
+  } else if (qtdVinc > 0 && qtdAdic === 0) {
+    const objTexto =
+      qtdObj === 1
+        ? '1 objetivo selecionado'
+        : `${qtdObj} objetivos selecionados`;
+    const vincTexto =
+      qtdVinc === 1 ? '1 tarefa vinculada' : `${qtdVinc} tarefas vinculadas`;
+    cabecalho = `Excluir ${objTexto} e ${vincTexto}?`;
+  } else if (qtdVinc === 0 && qtdAdic > 0) {
+    const objTexto = qtdObj === 1 ? '1 objetivo' : `${qtdObj} objetivos`;
+    const adicTexto =
+      qtdAdic === 1
+        ? '1 tarefa selecionada'
+        : `${qtdAdic} tarefas selecionadas`;
+    cabecalho = `Excluir ${objTexto} e ${adicTexto}?`;
+  } else {
+    const objTexto = qtdObj === 1 ? '1 objetivo' : `${qtdObj} objetivos`;
+    const vincTexto =
+      qtdVinc === 1 ? '1 tarefa vinculada' : `${qtdVinc} tarefas vinculadas`;
+    const adicTexto =
+      qtdAdic === 1 ? '1 tarefa adicional' : `${qtdAdic} tarefas adicionais`;
+    cabecalho = `Excluir ${objTexto}, ${vincTexto} e ${adicTexto} (${qtdTotalTar} tarefas no total)?`;
+  }
+
+  const notaFilhos =
+    qtdFilhos === 0
+      ? ''
+      : qtdFilhos === 1
+        ? ' 1 objetivo filho ficará sem meta principal.'
+        : ` ${qtdFilhos} objetivos filhos ficarão sem meta principal.`;
+
+  return `${cabecalho}${notaFilhos} Você poderá desfazer com Ctrl+Z nesta sessão.`;
+}
+
+function formatarAvisoExclusaoConcluida(impacto: ImpactoExclusaoLote): string {
+  const qtdObj = impacto.objetivoIdsRemovidos.size;
+  const qtdTotalTar = impacto.tarefaIdsRemovidas.size;
+
+  if (qtdObj === 0) {
+    return `${qtdTotalTar} ${qtdTotalTar === 1 ? 'tarefa excluída' : 'tarefas excluídas'}.`;
+  }
+  if (qtdTotalTar === 0) {
+    return `${qtdObj} ${qtdObj === 1 ? 'objetivo excluído' : 'objetivos excluídos'}.`;
+  }
+
+  const objTexto = qtdObj === 1 ? '1 objetivo' : `${qtdObj} objetivos`;
+  const tarTexto = qtdTotalTar === 1 ? '1 tarefa' : `${qtdTotalTar} tarefas`;
+  return `${objTexto} e ${tarTexto} excluídos.`;
 }
 
 function resumirSelecao(
@@ -89,7 +166,7 @@ export function PainelSelecaoLote({
   aoConectarTarefas,
   aoDesconectarTarefas,
   aoConcluirTarefas,
-  aoExcluirTarefas,
+  aoExcluirItens,
   aoFechar,
 }: PainelSelecaoLoteProps) {
   const [objetivoDestinoId, setObjetivoDestinoId] = useState(
@@ -101,12 +178,20 @@ export function PainelSelecaoLote({
   const [aviso, setAviso] = useState<string | null>(null);
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
   const [revisaoAnterior, setRevisaoAnterior] = useState(revisaoHistorico);
+  const [selecaoAnterior, setSelecaoAnterior] = useState(nosSelecionados);
 
   if (revisaoHistorico !== revisaoAnterior) {
     setRevisaoAnterior(revisaoHistorico);
     setErro(null);
     setAviso(null);
     setConfirmandoExclusao(false);
+  }
+
+  if (nosSelecionados !== selecaoAnterior) {
+    setSelecaoAnterior(nosSelecionados);
+    if (confirmandoExclusao) {
+      setConfirmandoExclusao(false);
+    }
   }
 
   const objetivoDestinoValido = objetivos.some(
@@ -117,25 +202,39 @@ export function PainelSelecaoLote({
 
   const refBotaoExcluir = useRef<HTMLButtonElement>(null);
   const refCancelarExclusao = useRef<HTMLButtonElement>(null);
-  const refEstavaConfirmando = useRef(false);
+  const refAvisoStatus = useRef<HTMLParagraphElement>(null);
+  const refDevolverFocoExcluir = useRef(false);
+  const refFocarAvisoExclusao = useRef(false);
+
+  const cancelarConfirmacaoExclusao = useCallback(() => {
+    refDevolverFocoExcluir.current = true;
+    setConfirmandoExclusao(false);
+  }, []);
 
   useEffect(() => {
     if (confirmandoExclusao) {
-      refEstavaConfirmando.current = true;
+      refDevolverFocoExcluir.current = false;
       refCancelarExclusao.current?.focus();
-    } else if (refEstavaConfirmando.current) {
-      refEstavaConfirmando.current = false;
+    } else if (refDevolverFocoExcluir.current) {
+      refDevolverFocoExcluir.current = false;
       refBotaoExcluir.current?.focus();
     }
   }, [confirmandoExclusao]);
 
+  useEffect(() => {
+    if (refFocarAvisoExclusao.current && aviso !== null) {
+      refFocarAvisoExclusao.current = false;
+      refAvisoStatus.current?.focus();
+    }
+  }, [aviso]);
+
   const aoPressionarEscape = useCallback(() => {
     if (confirmandoExclusao) {
-      setConfirmandoExclusao(false);
+      cancelarConfirmacaoExclusao();
       return true;
     }
     return false;
-  }, [confirmandoExclusao]);
+  }, [confirmandoExclusao, cancelarConfirmacaoExclusao]);
 
   const tarefasSelecionadas = useMemo(
     () =>
@@ -152,6 +251,21 @@ export function PainelSelecaoLote({
       ),
     [objetivos, nosSelecionados],
   );
+
+  const impactoExclusao = useMemo(
+    () =>
+      calcularImpactoExclusao(
+        objetivos,
+        tarefas,
+        objetivosSelecionados.map((objetivo) => objetivo.id),
+        tarefasSelecionadas.map((tarefa) => tarefa.id),
+      ),
+    [objetivos, tarefas, objetivosSelecionados, tarefasSelecionadas],
+  );
+
+  const temItensSelecionados =
+    impactoExclusao.objetivoIdsRemovidos.size > 0 ||
+    impactoExclusao.tarefaIdsRemovidas.size > 0;
 
   const tarefasPendentesSelecionadas = useMemo(
     () => tarefasSelecionadas.filter((tarefa) => tarefa.status === 'pendente'),
@@ -212,6 +326,7 @@ export function PainelSelecaoLote({
   function aoVincularLote() {
     setErro(null);
     setAviso(null);
+    setConfirmandoExclusao(false);
     if (tarefasSelecionadas.length === 0 || objetivoDestinoValido.length === 0) {
       return;
     }
@@ -233,6 +348,7 @@ export function PainelSelecaoLote({
   function aoDesligarLote() {
     setErro(null);
     setAviso(null);
+    setConfirmandoExclusao(false);
     if (tarefasSelecionadas.length === 0) {
       return;
     }
@@ -272,15 +388,16 @@ export function PainelSelecaoLote({
   function aoConfirmarExclusaoLote() {
     setErro(null);
     setConfirmandoExclusao(false);
-    if (tarefasSelecionadas.length === 0) {
+    if (!temItensSelecionados) {
       return;
     }
 
-    const ids = tarefasSelecionadas.map((tarefa) => tarefa.id);
-    aoExcluirTarefas(ids);
-    setAviso(
-      `${ids.length} ${ids.length === 1 ? 'tarefa excluída' : 'tarefas excluídas'}.`,
-    );
+    const objetivoIds = objetivosSelecionados.map((objetivo) => objetivo.id);
+    const tarefaIds = tarefasSelecionadas.map((tarefa) => tarefa.id);
+    const avisoExclusao = formatarAvisoExclusaoConcluida(impactoExclusao);
+    refFocarAvisoExclusao.current = true;
+    aoExcluirItens(objetivoIds, tarefaIds);
+    setAviso(avisoExclusao);
   }
 
   function aoOrganizarLote() {
@@ -344,6 +461,7 @@ export function PainelSelecaoLote({
               onClick={() => {
                 setErro(null);
                 setAviso(null);
+                setConfirmandoExclusao(false);
                 aoLimparSelecao();
               }}
               className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center rounded-pill px-3 text-xs font-medium text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
@@ -364,8 +482,10 @@ export function PainelSelecaoLote({
 
         {aviso && (
           <p
+            ref={refAvisoStatus}
             role="status"
-            className="rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 py-2.5 text-sm text-text-2"
+            tabIndex={-1}
+            className="rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 py-2.5 text-sm text-text-2 focus:outline-none"
           >
             {aviso}
           </p>
@@ -482,59 +602,62 @@ export function PainelSelecaoLote({
               <Check size={16} strokeWidth={1.5} aria-hidden="true" />
               Concluir selecionadas
             </button>
-
-            <div className="border-t-[length:var(--hairline)] border-border pt-3">
-              {confirmandoExclusao ? (
-                <div className="flex flex-col gap-3 rounded-card border border-late-border bg-late-bg p-3.5">
-                  <p className="text-xs font-medium text-late-text">
-                    {tarefasSelecionadas.length === 1
-                      ? 'Excluir 1 tarefa selecionada? Você poderá desfazer com Ctrl+Z nesta sessão.'
-                      : `Excluir ${tarefasSelecionadas.length} tarefas selecionadas? Você poderá desfazer com Ctrl+Z nesta sessão.`}
-                  </p>
-                  <div className="flex flex-wrap items-center justify-end gap-2">
-                    <button
-                      ref={refCancelarExclusao}
-                      type="button"
-                      onClick={() => setConfirmandoExclusao(false)}
-                      className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
-                    >
-                      Cancelar exclusão
-                    </button>
-                    <button
-                      type="button"
-                      onClick={aoConfirmarExclusaoLote}
-                      className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-pill border border-late-border bg-surface px-4 text-sm font-medium text-late-text transition-colors hover:bg-late-bg"
-                    >
-                      <Trash2 size={15} strokeWidth={1.5} aria-hidden="true" />
-                      Confirmar exclusão
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <button
-                  ref={refBotaoExcluir}
-                  type="button"
-                  onClick={() => {
-                    setErro(null);
-                    setAviso(null);
-                    setConfirmandoExclusao(true);
-                  }}
-                  className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border border-late-border bg-surface px-4 text-sm font-medium text-late-text transition-colors hover:bg-late-bg"
-                >
-                  <Trash2 size={15} strokeWidth={1.5} aria-hidden="true" />
-                  Excluir selecionadas
-                </button>
-              )}
-            </div>
           </section>
         )}
 
         {tarefasSelecionadas.length === 0 && objetivosSelecionados.length > 0 && (
           <p className="rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 py-2.5 text-sm text-text-2">
             Use Organizar seleção no Mapa acima ou arraste o grupo para
-            reposicionar os objetivos juntos. Vínculo, conclusão e exclusão em
+            reposicionar os objetivos juntos. Prioridade, vínculo e conclusão em
             lote se aplicam às tarefas selecionadas.
           </p>
+        )}
+
+        {temItensSelecionados && (
+          <section
+            aria-label="Excluir seleção em lote"
+            className="border-t-[length:var(--hairline)] border-border pt-4"
+          >
+            {confirmandoExclusao ? (
+              <div className="flex flex-col gap-3 rounded-card border border-late-border bg-late-bg p-3.5">
+                <p className="text-xs font-medium text-late-text">
+                  {formatarMensagemConfirmacaoExclusao(impactoExclusao)}
+                </p>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    ref={refCancelarExclusao}
+                    type="button"
+                    onClick={cancelarConfirmacaoExclusao}
+                    className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
+                  >
+                    Cancelar exclusão
+                  </button>
+                  <button
+                    type="button"
+                    onClick={aoConfirmarExclusaoLote}
+                    className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-pill border border-late-border bg-surface px-4 text-sm font-medium text-late-text transition-colors hover:bg-late-bg"
+                  >
+                    <Trash2 size={15} strokeWidth={1.5} aria-hidden="true" />
+                    Confirmar exclusão
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                ref={refBotaoExcluir}
+                type="button"
+                onClick={() => {
+                  setErro(null);
+                  setAviso(null);
+                  setConfirmandoExclusao(true);
+                }}
+                className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-pill border border-late-border bg-surface px-4 text-sm font-medium text-late-text transition-colors hover:bg-late-bg"
+              >
+                <Trash2 size={15} strokeWidth={1.5} aria-hidden="true" />
+                Excluir selecionados
+              </button>
+            )}
+          </section>
         )}
 
         <section aria-label="Itens do Mapa" className="flex flex-col gap-3">

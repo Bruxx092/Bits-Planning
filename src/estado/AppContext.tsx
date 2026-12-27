@@ -508,6 +508,22 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     [dispatch],
   );
 
+  const excluirItensEmLote = useCallback(
+    (objetivoIds: readonly string[], tarefaIds: readonly string[]) => {
+      if (objetivoIds.length === 0 && tarefaIds.length === 0) {
+        return;
+      }
+      dispatch({
+        type: 'EXCLUIR_ITENS_EM_LOTE',
+        payload: {
+          objetivoIds,
+          tarefaIds,
+        },
+      });
+    },
+    [dispatch],
+  );
+
   const reabrirTarefa = useCallback(
     (tarefaId: string) => {
       dispatch({
@@ -1210,6 +1226,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       concluirTarefa,
       concluirTarefas,
       excluirTarefas,
+      excluirItensEmLote,
       reabrirTarefa,
       criarTarefaLivre,
       criarTarefaNoObjetivo,
@@ -1285,6 +1302,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       concluirTarefa,
       concluirTarefas,
       excluirTarefas,
+      excluirItensEmLote,
       reabrirTarefa,
       criarTarefaLivre,
       criarTarefaNoObjetivo,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  calcularImpactoExclusao,
   coletarIdsSubarvore,
   contarTarefasRestantesGlobal,
   contribuicaoDaTarefa,
@@ -374,5 +375,64 @@ describe('listarHierarquiaObjetivos e contarTarefasRestantesGlobal', () => {
     ];
 
     expect(contarTarefasRestantesGlobal(objetivos, tarefas)).toBe(4);
+  });
+});
+
+describe('calcularImpactoExclusao (#87)', () => {
+  it('calcula objetivos, tarefas vinculadas, tarefas adicionais e filhos soltos sem contar duas vezes', () => {
+    const meta = criarObjetivo('meta-1', 'Meta');
+    const objA = criarObjetivo('obj-a', 'Objetivo A', { paiId: 'meta-1' });
+    const objB = criarObjetivo('obj-b', 'Objetivo B', { paiId: 'meta-1' });
+    const objetivos = [meta, objA, objB];
+
+    const tarefas: Tarefa[] = [
+      ...criarTarefas('obj-a', 2, 0), // obj-a-t-1, obj-a-t-2
+      ...criarTarefas('obj-b', 2, 0), // obj-b-t-1, obj-b-t-2
+      {
+        id: 'solta-1',
+        objetivoId: null,
+        bloqueadaPorIds: [],
+        unidade: null,
+        parte: null,
+        titulo: 'Solta 1',
+        dataPlanejada: null,
+        prioridade: 'media',
+        tagIds: [],
+        link: null,
+        iconeDataUrl: null,
+        status: 'pendente',
+        concluidaEm: null,
+      },
+    ];
+
+    // Seleciona meta-1, obj-a, uma tarefa que já é de obj-a (obj-a-t-1), uma tarefa de obj-b e a solta
+    // Inclui também duplicatas e IDs inexistentes para garantir dedup e segurança
+    const impacto = calcularImpactoExclusao(
+      objetivos,
+      tarefas,
+      ['meta-1', 'obj-a', 'obj-a', 'inexistente'],
+      ['obj-a-t-1', 'obj-b-t-1', 'solta-1', 'solta-1', 'nao-existe'],
+    );
+
+    expect([...impacto.objetivoIdsRemovidos].sort()).toEqual([
+      'meta-1',
+      'obj-a',
+    ]);
+    expect([...impacto.tarefaIdsVinculadas].sort()).toEqual([
+      'obj-a-t-1',
+      'obj-a-t-2',
+    ]);
+    expect([...impacto.tarefaIdsAdicionais].sort()).toEqual([
+      'obj-b-t-1',
+      'solta-1',
+    ]);
+    expect([...impacto.tarefaIdsRemovidas].sort()).toEqual([
+      'obj-a-t-1',
+      'obj-a-t-2',
+      'obj-b-t-1',
+      'solta-1',
+    ]);
+    // Apenas obj-b fica solto; obj-a já será removido
+    expect([...impacto.filhosSoltosIds]).toEqual(['obj-b']);
   });
 });
