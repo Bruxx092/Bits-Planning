@@ -1023,6 +1023,7 @@ export function construirElementosMapa({
       tipo: item.tipo,
       source: item.source,
       target: item.target,
+      tipoDestino: item.tipoDestino,
     }),
   );
   const rotasPorId = rotearArestasMapa(arestasParaRoteamento, caixasPorId);

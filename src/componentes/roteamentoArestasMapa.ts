@@ -18,6 +18,7 @@ export interface ArestaParaRoteamento {
   readonly tipo: 'hierarquia' | 'dependencia';
   readonly source: string;
   readonly target: string;
+  readonly tipoDestino?: 'objetivo' | 'tarefa';
 }
 
 export type PlanoTrilhoAresta =
@@ -59,7 +60,7 @@ export interface RotaArestaMapa {
 const FOLGA_TRILHO = 24;
 const FOLGA_DEPENDENCIA = 26;
 const PASSO_FAIXA_DEPENDENCIA = 12;
-const MARGEM_COLISAO = 6;
+const MARGEM_COLISAO = 4;
 const MARGEM_MINIMA_ENTRADA = 14;
 const RAIO_CANTO_PADRAO = 12;
 const LIMIAR_QUADRANTE = 20;
@@ -78,7 +79,7 @@ function arredondar2(valor: number): number {
   return Math.round(valor * 100) / 100;
 }
 
-export function pontoDoLadoCaixa(
+function pontoDoLadoCaixa(
   caixa: CaixaNoMapa,
   lado: LadoHandleMapa,
 ): PontoMapa {
@@ -107,20 +108,93 @@ function ladoOposto(lado: LadoHandleMapa): LadoHandleMapa {
   }
 }
 
-function escolherQuadranteHierarquia(
+function escolherQuadranteHierarquiaIndividual(
   pai: CaixaNoMapa,
   filho: CaixaNoMapa,
 ): LadoHandleMapa {
-  if (filho.y >= pai.y + pai.altura - LIMIAR_QUADRANTE) {
-    return 'baixo';
+  const estritamenteAbaixo = filho.y >= pai.y + pai.altura - LIMIAR_QUADRANTE;
+  const estritamenteAcima = filho.y + filho.altura <= pai.y + LIMIAR_QUADRANTE;
+  const estritamenteADireita = filho.x >= pai.x + pai.largura - LIMIAR_QUADRANTE;
+  const estritamenteAEsquerda =
+    filho.x + filho.largura <= pai.x + LIMIAR_QUADRANTE;
+
+  const eixoVertical = estritamenteAbaixo || estritamenteAcima;
+  const eixoHorizontal = estritamenteADireita || estritamenteAEsquerda;
+
+  if (eixoVertical && !eixoHorizontal) {
+    return estritamenteAbaixo ? 'baixo' : 'topo';
   }
-  if (filho.y + filho.altura <= pai.y + LIMIAR_QUADRANTE) {
-    return 'topo';
+  if (eixoHorizontal && !eixoVertical) {
+    return estritamenteADireita ? 'direita' : 'esquerda';
   }
-  if (filho.x + filho.largura <= pai.x + LIMIAR_QUADRANTE) {
-    return 'esquerda';
+  if (eixoVertical && eixoHorizontal) {
+    const vaoHorizontal = estritamenteADireita
+      ? filho.x - (pai.x + pai.largura)
+      : pai.x - (filho.x + filho.largura);
+    const vaoVertical = estritamenteAbaixo
+      ? filho.y - (pai.y + pai.altura)
+      : pai.y - (filho.y + filho.altura);
+    if (vaoVertical > vaoHorizontal) {
+      return estritamenteAbaixo ? 'baixo' : 'topo';
+    }
+    return estritamenteADireita ? 'direita' : 'esquerda';
   }
+
   return 'direita';
+}
+
+function classificarQuadrantesGrupoHierarquia(
+  pai: CaixaNoMapa,
+  itens: readonly ItemGrupoHierarquia[],
+): Record<LadoHandleMapa, ItemGrupoHierarquia[]> {
+  const porQuadrante: Record<LadoHandleMapa, ItemGrupoHierarquia[]> = {
+    direita: [],
+    esquerda: [],
+    baixo: [],
+    topo: [],
+  };
+
+  if (itens.length === 0) {
+    return porQuadrante;
+  }
+
+  const todosADireita = itens.every(
+    (item) => item.caixa.x >= pai.x + pai.largura - LIMIAR_QUADRANTE,
+  );
+  const todosAEsquerda = itens.every(
+    (item) => item.caixa.x + item.caixa.largura <= pai.x + LIMIAR_QUADRANTE,
+  );
+  const todosAbaixo = itens.every(
+    (item) => item.caixa.y >= pai.y + pai.altura - LIMIAR_QUADRANTE,
+  );
+  const todosAcima = itens.every(
+    (item) => item.caixa.y + item.caixa.altura <= pai.y + LIMIAR_QUADRANTE,
+  );
+
+  // Separação unificada de grupo: evita fragmentar layouts horizontais (grade 4x4, 4+ tarefas/dia, Meta -> 3+ filhos)
+  // ou verticais largos (abaixo/acima multi-coluna) em múltiplos quadrantes.
+  if (todosADireita && !todosAbaixo && !todosAcima) {
+    porQuadrante.direita.push(...itens);
+    return porQuadrante;
+  }
+  if (todosAEsquerda && !todosAbaixo && !todosAcima) {
+    porQuadrante.esquerda.push(...itens);
+    return porQuadrante;
+  }
+  if (todosAbaixo && !todosADireita && !todosAEsquerda) {
+    porQuadrante.baixo.push(...itens);
+    return porQuadrante;
+  }
+  if (todosAcima && !todosADireita && !todosAEsquerda) {
+    porQuadrante.topo.push(...itens);
+    return porQuadrante;
+  }
+
+  for (const item of itens) {
+    const quadrante = escolherQuadranteHierarquiaIndividual(pai, item.caixa);
+    porQuadrante[quadrante].push(item);
+  }
+  return porQuadrante;
 }
 
 function escolherLadosDiretosDependencia(
@@ -202,7 +276,7 @@ function segmentoInterceptaCaixa(
   return tMin <= tMax;
 }
 
-export function polilinhaInterceptaCaixa(
+function polilinhaInterceptaCaixa(
   pontos: readonly PontoMapa[],
   caixa: CaixaNoMapa,
   margem = MARGEM_COLISAO,
@@ -347,12 +421,35 @@ function ajustarSaidaNoEixo(
   lado: LadoHandleMapa | undefined,
   positivo: LadoHandleMapa,
   negativo: LadoHandleMapa,
+  margemMinima = MARGEM_MINIMA_ENTRADA,
 ): number {
   if (lado === positivo) {
-    return Math.max(coordenada, referencia + MARGEM_MINIMA_ENTRADA);
+    return Math.max(coordenada, referencia + margemMinima);
   }
   if (lado === negativo) {
-    return Math.min(coordenada, referencia - MARGEM_MINIMA_ENTRADA);
+    return Math.min(coordenada, referencia - margemMinima);
+  }
+  return coordenada;
+}
+
+function ajustarSaidaConservadora(
+  coordenada: number,
+  referencia: number,
+  lado: LadoHandleMapa | undefined,
+  positivo: LadoHandleMapa,
+  negativo: LadoHandleMapa,
+): number {
+  // Se o plano já aponta para o lado de saída (ex.: vão estreito com card de Objetivo alto),
+  // preserva a coordenada no vão sem empurrá-la contra o card vizinho.
+  if (lado === positivo) {
+    return coordenada > referencia + 2
+      ? coordenada
+      : Math.max(coordenada, referencia + MARGEM_MINIMA_ENTRADA);
+  }
+  if (lado === negativo) {
+    return coordenada < referencia - 2
+      ? coordenada
+      : Math.min(coordenada, referencia - MARGEM_MINIMA_ENTRADA);
   }
   return coordenada;
 }
@@ -368,7 +465,7 @@ export function calcularPontosTrilho(
 
   switch (plano.formato) {
     case 'barramento-horizontal': {
-      const trunkX = ajustarSaidaNoEixo(
+      const trunkX = ajustarSaidaConservadora(
         plano.trunkX,
         origem.x,
         ladoOrigem,
@@ -392,7 +489,7 @@ export function calcularPontosTrilho(
       break;
     }
     case 'barramento-vertical': {
-      const trunkY = ajustarSaidaNoEixo(
+      const trunkY = ajustarSaidaConservadora(
         plano.trunkY,
         origem.y,
         ladoOrigem,
@@ -416,7 +513,7 @@ export function calcularPontosTrilho(
       break;
     }
     case 'desvio-horizontal': {
-      const trunkX = ajustarSaidaNoEixo(
+      const trunkX = ajustarSaidaConservadora(
         plano.trunkX,
         origem.x,
         ladoOrigem,
@@ -441,14 +538,37 @@ export function calcularPontosTrilho(
       break;
     }
     case 'desvio-vertical': {
-      const trunkY = ajustarSaidaNoEixo(
+      const ladosOpostosVerticais =
+        (ladoOrigem === 'baixo' &&
+          ladoDestino === 'topo' &&
+          destino.y > origem.y) ||
+        (ladoOrigem === 'topo' &&
+          ladoDestino === 'baixo' &&
+          origem.y > destino.y);
+
+      if (ladosOpostosVerticais && plano.trunkY === plano.railY) {
+        const espaco = Math.abs(destino.y - origem.y);
+        const margem = Math.min(MARGEM_MINIMA_ENTRADA, espaco / 2);
+        const minY = Math.min(origem.y, destino.y) + margem;
+        const maxY = Math.max(origem.y, destino.y) - margem;
+        const yMeio = Math.max(minY, Math.min(maxY, plano.trunkY));
+        brutos = [
+          origem,
+          { x: origem.x, y: yMeio },
+          { x: destino.x, y: yMeio },
+          destino,
+        ];
+        break;
+      }
+
+      const trunkY = ajustarSaidaConservadora(
         plano.trunkY,
         origem.y,
         ladoOrigem,
         'baixo',
         'topo',
       );
-      const railY = ajustarSaidaNoEixo(
+      const railY = ajustarSaidaConservadora(
         plano.railY,
         destino.y,
         ladoDestino,
@@ -480,6 +600,19 @@ export function calcularPontosTrilho(
             origem.y - MARGEM_MINIMA_ENTRADA,
             destino.y - MARGEM_MINIMA_ENTRADA,
           );
+        } else if (
+          (ladoOrigem === 'baixo' &&
+            ladoDestino === 'topo' &&
+            destino.y > origem.y) ||
+          (ladoOrigem === 'topo' &&
+            ladoDestino === 'baixo' &&
+            origem.y > destino.y)
+        ) {
+          const espaco = Math.abs(destino.y - origem.y);
+          const margem = Math.min(MARGEM_MINIMA_ENTRADA, espaco / 2);
+          const minY = Math.min(origem.y, destino.y) + margem;
+          const maxY = Math.max(origem.y, destino.y) - margem;
+          railY = Math.max(minY, Math.min(maxY, railY));
         }
         brutos = [
           origem,
@@ -501,6 +634,19 @@ export function calcularPontosTrilho(
             origem.x - MARGEM_MINIMA_ENTRADA,
             destino.x - MARGEM_MINIMA_ENTRADA,
           );
+        } else if (
+          (ladoOrigem === 'direita' &&
+            ladoDestino === 'esquerda' &&
+            destino.x > origem.x) ||
+          (ladoOrigem === 'esquerda' &&
+            ladoDestino === 'direita' &&
+            origem.x > destino.x)
+        ) {
+          const espaco = Math.abs(destino.x - origem.x);
+          const margem = Math.min(MARGEM_MINIMA_ENTRADA, espaco / 2);
+          const minX = Math.min(origem.x, destino.x) + margem;
+          const maxX = Math.max(origem.x, destino.x) - margem;
+          railX = Math.max(minX, Math.min(maxX, railX));
         }
         brutos = [
           origem,
@@ -588,6 +734,77 @@ function coletarObstaculos(
   );
 }
 
+function temReversao180(pontos: readonly PontoMapa[]): boolean {
+  for (let i = 1; i < pontos.length - 1; i += 1) {
+    const v1x = pontos[i].x - pontos[i - 1].x;
+    const v1y = pontos[i].y - pontos[i - 1].y;
+    const v2x = pontos[i + 1].x - pontos[i].x;
+    const v2y = pontos[i + 1].y - pontos[i].y;
+    const c1 = Math.hypot(v1x, v1y);
+    const c2 = Math.hypot(v2x, v2y);
+    if (c1 < 0.5 || c2 < 0.5) {
+      continue;
+    }
+    const cosseno = (v1x * v2x + v1y * v2y) / (c1 * c2);
+    if (cosseno < -0.99) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function pontoEstritamenteDentroDaCaixa(
+  ponto: PontoMapa,
+  caixa: CaixaNoMapa,
+): boolean {
+  return (
+    ponto.x > caixa.x + 0.5 &&
+    ponto.x < caixa.x + caixa.largura - 0.5 &&
+    ponto.y > caixa.y + 0.5 &&
+    ponto.y < caixa.y + caixa.altura - 0.5
+  );
+}
+
+function polilinhaAtravessaExtremidades(
+  pontos: readonly PontoMapa[],
+  origemCaixa: CaixaNoMapa,
+  destinoCaixa: CaixaNoMapa,
+): boolean {
+  if (pontos.length < 2) {
+    return false;
+  }
+
+  // Verifica se o primeiro segmento entra para dentro da origem ou o último sai de dentro do destino
+  const meioInicio: PontoMapa = {
+    x: (pontos[0].x + pontos[1].x) / 2,
+    y: (pontos[0].y + pontos[1].y) / 2,
+  };
+  if (pontoEstritamenteDentroDaCaixa(meioInicio, origemCaixa)) {
+    return true;
+  }
+
+  const ultimoIdx = pontos.length - 1;
+  const meioFim: PontoMapa = {
+    x: (pontos[ultimoIdx - 1].x + pontos[ultimoIdx].x) / 2,
+    y: (pontos[ultimoIdx - 1].y + pontos[ultimoIdx].y) / 2,
+  };
+  if (pontoEstritamenteDentroDaCaixa(meioFim, destinoCaixa)) {
+    return true;
+  }
+
+  // Segmentos intermediários não podem cortar o interior da origem nem do destino
+  for (let i = 1; i < pontos.length - 2; i += 1) {
+    if (
+      segmentoInterceptaCaixa(pontos[i], pontos[i + 1], origemCaixa, -0.5) ||
+      segmentoInterceptaCaixa(pontos[i], pontos[i + 1], destinoCaixa, -0.5)
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 function testarPlano(
   origemCaixa: CaixaNoMapa,
   destinoCaixa: CaixaNoMapa,
@@ -603,6 +820,12 @@ function testarPlano(
     ladoOrigem,
     ladoDestino,
   );
+  if (
+    temReversao180(pontos) ||
+    polilinhaAtravessaExtremidades(pontos, origemCaixa, destinoCaixa)
+  ) {
+    return { livre: false, primeiroObstaculo: null, pontos };
+  }
   const primeiroObstaculo = encontrarPrimeiroObstaculo(
     pontos,
     obstaculos,
@@ -747,7 +970,7 @@ function calcularTrunkXHorizontal(
       }
     }
     const vao = limiteFrente - bordaPai;
-    return vao >= 20 ? Math.round(bordaPai + vao / 2) : Math.round(bordaPai + 18);
+    return vao > 0 ? Math.round(bordaPai + vao / 2) : Math.round(bordaPai + 18);
   }
 
   const bordaPai = pai.x;
@@ -767,7 +990,7 @@ function calcularTrunkXHorizontal(
     }
   }
   const vao = bordaPai - limiteFrente;
-  return vao >= 20 ? Math.round(bordaPai - vao / 2) : Math.round(bordaPai - 18);
+  return vao > 0 ? Math.round(bordaPai - vao / 2) : Math.round(bordaPai - 18);
 }
 
 interface ItemGrupoHierarquia {
@@ -975,7 +1198,7 @@ function calcularTrunkYVertical(
       }
     }
     const vao = limiteFrente - bordaPai;
-    return vao >= 20 ? Math.round(bordaPai + vao / 2) : Math.round(bordaPai + 18);
+    return vao > 0 ? Math.round(bordaPai + vao / 2) : Math.round(bordaPai + 18);
   }
 
   const bordaPai = pai.y;
@@ -995,7 +1218,7 @@ function calcularTrunkYVertical(
     }
   }
   const vao = bordaPai - limiteFrente;
-  return vao >= 20 ? Math.round(bordaPai - vao / 2) : Math.round(bordaPai - 18);
+  return vao > 0 ? Math.round(bordaPai - vao / 2) : Math.round(bordaPai - 18);
 }
 
 function tentarBarramentoVerticalComAjuste(
@@ -1093,6 +1316,64 @@ function tentarDesvioVerticalComAjuste(
   return null;
 }
 
+function tentarSaidaLateralParaVertical(
+  origemCaixa: CaixaNoMapa,
+  destinoCaixa: CaixaNoMapa,
+  railXEsquerda: number,
+  railXDireita: number,
+  obstaculos: readonly CaixaNoMapa[],
+): RotaArestaMapa | null {
+  const planoEsq: PlanoTrilhoAresta = {
+    formato: 'arco-externo',
+    eixo: 'vertical',
+    coordenadaTrilho: Math.round(Math.min(railXEsquerda, origemCaixa.x - FOLGA_TRILHO)),
+  };
+  if (
+    testarPlano(
+      origemCaixa,
+      destinoCaixa,
+      'esquerda',
+      'esquerda',
+      planoEsq,
+      obstaculos,
+    ).livre
+  ) {
+    return {
+      ladoOrigem: 'esquerda',
+      ladoDestino: 'esquerda',
+      modo: 'trilho',
+      planoTrilho: planoEsq,
+    };
+  }
+
+  const planoDir: PlanoTrilhoAresta = {
+    formato: 'arco-externo',
+    eixo: 'vertical',
+    coordenadaTrilho: Math.round(
+      Math.max(railXDireita, origemCaixa.x + origemCaixa.largura + FOLGA_TRILHO),
+    ),
+  };
+  if (
+    testarPlano(
+      origemCaixa,
+      destinoCaixa,
+      'direita',
+      'direita',
+      planoDir,
+      obstaculos,
+    ).livre
+  ) {
+    return {
+      ladoOrigem: 'direita',
+      ladoDestino: 'direita',
+      modo: 'trilho',
+      planoTrilho: planoDir,
+    };
+  }
+
+  return null;
+}
+
 function rotearQuadranteVertical(
   pai: CaixaNoMapa,
   grupo: readonly ItemGrupoHierarquia[],
@@ -1134,6 +1415,13 @@ function rotearQuadranteVertical(
           direcao,
           'direita',
           trunkY,
+          railDireita,
+          obstaculos,
+        ) ??
+        tentarSaidaLateralParaVertical(
+          pai,
+          item.caixa,
+          railEsquerda,
           railDireita,
           obstaculos,
         ) ?? {
@@ -1258,6 +1546,24 @@ function rotearQuadranteVertical(
           direcao,
           'esquerda',
           trunkY,
+          item.caixa.x - FOLGA_TRILHO,
+          obstaculos,
+        ) ??
+        tentarBarramentoVerticalComAjuste(
+          pai,
+          item.caixa,
+          direcao,
+          'direita',
+          trunkY,
+          item.caixa.x + item.caixa.largura + FOLGA_TRILHO,
+          obstaculos,
+        ) ??
+        tentarBarramentoVerticalComAjuste(
+          pai,
+          item.caixa,
+          direcao,
+          'esquerda',
+          trunkY,
           outerLeftX,
           obstaculos,
         ) ??
@@ -1270,6 +1576,13 @@ function rotearQuadranteVertical(
           outerLeftX,
           railExternoY,
           'esquerda',
+          obstaculos,
+        ) ??
+        tentarSaidaLateralParaVertical(
+          pai,
+          item.caixa,
+          outerLeftX,
+          outerRightX,
           obstaculos,
         ) ?? {
           ladoOrigem: direcao,
@@ -1388,6 +1701,178 @@ function tentarArcoExternoDependencia(
       break;
     }
     coordenada = proxima;
+  }
+
+  return null;
+}
+
+function tentarCorredorZDependencia(
+  origem: CaixaNoMapa,
+  destino: CaixaNoMapa,
+  obstaculos: readonly CaixaNoMapa[],
+  faixasUsadas: readonly FaixaDependenciaUsada[],
+): { readonly rota: RotaArestaMapa; readonly faixa: FaixaDependenciaUsada; readonly comprimento: number } | null {
+  // Quebra de linha para baixo (ex.: fim da fileira 0 -> início da fileira 1 em grade/abaixo)
+  if (destino.y >= origem.y + origem.altura + 8) {
+    const inicioX = Math.min(
+      origem.x + origem.largura / 2,
+      destino.x + destino.largura / 2,
+    );
+    const fimX = Math.max(
+      origem.x + origem.largura / 2,
+      destino.x + destino.largura / 2,
+    );
+    const espacoVertical = destino.y - (origem.y + origem.altura);
+    const meioY =
+      espacoVertical >= 30
+        ? (origem.y + origem.altura + destino.y) / 2 + 6
+        : (origem.y + origem.altura + destino.y) / 2;
+    const coordenada = ajustarCoordenadaSemConflitoDeFaixa(
+      meioY,
+      1,
+      'horizontal',
+      'baixo',
+      inicioX,
+      fimX,
+      faixasUsadas,
+    );
+    const plano: PlanoTrilhoAresta = {
+      formato: 'arco-externo',
+      eixo: 'horizontal',
+      coordenadaTrilho: coordenada,
+    };
+    const teste = testarPlano(
+      origem,
+      destino,
+      'baixo',
+      'topo',
+      plano,
+      obstaculos,
+    );
+    if (teste.livre) {
+      return {
+        rota: {
+          ladoOrigem: 'baixo',
+          ladoDestino: 'topo',
+          modo: 'trilho',
+          planoTrilho: plano,
+        },
+        faixa: {
+          eixo: 'horizontal',
+          lado: 'baixo',
+          coordenada,
+          inicio: inicioX,
+          fim: fimX,
+        },
+        comprimento: comprimentoPolilinha(teste.pontos),
+      };
+    }
+  }
+
+  // Quebra de linha para cima (ex.: acima multi-linha)
+  if (origem.y >= destino.y + destino.altura + 8) {
+    const inicioX = Math.min(
+      origem.x + origem.largura / 2,
+      destino.x + destino.largura / 2,
+    );
+    const fimX = Math.max(
+      origem.x + origem.largura / 2,
+      destino.x + destino.largura / 2,
+    );
+    const meioY = (destino.y + destino.altura + origem.y) / 2;
+    const coordenada = ajustarCoordenadaSemConflitoDeFaixa(
+      meioY,
+      -1,
+      'horizontal',
+      'topo',
+      inicioX,
+      fimX,
+      faixasUsadas,
+    );
+    const plano: PlanoTrilhoAresta = {
+      formato: 'arco-externo',
+      eixo: 'horizontal',
+      coordenadaTrilho: coordenada,
+    };
+    const teste = testarPlano(
+      origem,
+      destino,
+      'topo',
+      'baixo',
+      plano,
+      obstaculos,
+    );
+    if (teste.livre) {
+      return {
+        rota: {
+          ladoOrigem: 'topo',
+          ladoDestino: 'baixo',
+          modo: 'trilho',
+          planoTrilho: plano,
+        },
+        faixa: {
+          eixo: 'horizontal',
+          lado: 'topo',
+          coordenada,
+          inicio: inicioX,
+          fim: fimX,
+        },
+        comprimento: comprimentoPolilinha(teste.pontos),
+      };
+    }
+  }
+
+  // Quebra de coluna horizontal (ex.: fim da coluna 0 -> início da coluna 1)
+  if (destino.x >= origem.x + origem.largura + 8) {
+    const inicioY = Math.min(
+      origem.y + origem.altura / 2,
+      destino.y + destino.altura / 2,
+    );
+    const fimY = Math.max(
+      origem.y + origem.altura / 2,
+      destino.y + destino.altura / 2,
+    );
+    const meioX = (origem.x + origem.largura + destino.x) / 2;
+    const coordenada = ajustarCoordenadaSemConflitoDeFaixa(
+      meioX,
+      1,
+      'vertical',
+      'direita',
+      inicioY,
+      fimY,
+      faixasUsadas,
+    );
+    const plano: PlanoTrilhoAresta = {
+      formato: 'arco-externo',
+      eixo: 'vertical',
+      coordenadaTrilho: coordenada,
+    };
+    const teste = testarPlano(
+      origem,
+      destino,
+      'direita',
+      'esquerda',
+      plano,
+      obstaculos,
+    );
+    if (teste.livre) {
+      return {
+        rota: {
+          ladoOrigem: 'direita',
+          ladoDestino: 'esquerda',
+          modo: 'trilho',
+          planoTrilho: plano,
+        },
+        faixa: {
+          eixo: 'vertical',
+          lado: 'direita',
+          coordenada,
+          inicio: inicioY,
+          fim: fimY,
+        },
+        comprimento: comprimentoPolilinha(teste.pontos),
+      };
+    }
   }
 
   return null;
@@ -1513,6 +1998,15 @@ function rotearDependencias(
           : preferido;
     }
 
+    if (!escolhido) {
+      escolhido = tentarCorredorZDependencia(
+        origem,
+        destino,
+        obstaculos,
+        faixasUsadas,
+      );
+    }
+
     if (escolhido) {
       faixasUsadas.push(escolhido.faixa);
       resultado.set(aresta.id, escolhido.rota);
@@ -1542,8 +2036,9 @@ export function rotearArestasMapa(
       continue;
     }
 
-    const prefixoAlvo = aresta.target.startsWith('obj:') ? 'obj' : 'tar';
-    const chaveGrupo = `${aresta.source}|${prefixoAlvo}`;
+    const grupoDestino =
+      aresta.tipoDestino ?? (aresta.target.startsWith('obj:') ? 'objetivo' : 'tarefa');
+    const chaveGrupo = `${aresta.source}|${grupoDestino}`;
     const lista = hierarquiaPorGrupo.get(chaveGrupo) ?? [];
     lista.push(aresta);
     hierarquiaPorGrupo.set(chaveGrupo, lista);
@@ -1563,13 +2058,7 @@ export function rotearArestasMapa(
       continue;
     }
 
-    const porQuadrante: Record<LadoHandleMapa, ItemGrupoHierarquia[]> = {
-      direita: [],
-      esquerda: [],
-      baixo: [],
-      topo: [],
-    };
-
+    const itensValidos: ItemGrupoHierarquia[] = [];
     for (const aresta of grupoArestas) {
       const caixa = caixasPorId.get(aresta.target);
       if (!caixa) {
@@ -1580,9 +2069,13 @@ export function rotearArestasMapa(
         });
         continue;
       }
-      const quadrante = escolherQuadranteHierarquia(pai, caixa);
-      porQuadrante[quadrante].push({ aresta, caixa });
+      itensValidos.push({ aresta, caixa });
     }
+
+    const porQuadrante = classificarQuadrantesGrupoHierarquia(
+      pai,
+      itensValidos,
+    );
 
     for (const quadrante of ['direita', 'esquerda', 'baixo', 'topo'] as const) {
       const itens = porQuadrante[quadrante];

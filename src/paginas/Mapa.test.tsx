@@ -5496,6 +5496,8 @@ describe('Roteamento visual de arestas no Mapa (#86)', () => {
           'offsetWidth',
           offsetWidthDesc,
         );
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, 'offsetWidth');
       }
       if (offsetHeightDesc) {
         Object.defineProperty(
@@ -5503,6 +5505,8 @@ describe('Roteamento visual de arestas no Mapa (#86)', () => {
           'offsetHeight',
           offsetHeightDesc,
         );
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, 'offsetHeight');
       }
       Element.prototype.getBoundingClientRect = getBcrOriginal;
     }

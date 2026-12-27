@@ -608,6 +608,27 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     ],
   );
 
+  const chavesAtivasEstado = useMemo(() => {
+    const chaves = new Set<string>();
+    for (const objetivo of estado.objetivos) {
+      chaves.add(chaveNoObjetivo(objetivo.id));
+    }
+    for (const tarefa of estado.tarefas) {
+      chaves.add(chaveNoTarefa(tarefa.id));
+    }
+    return chaves;
+  }, [estado.objetivos, estado.tarefas]);
+
+  const dimensoesNosAtivos = useMemo(() => {
+    const filtradas: Record<string, DimensaoNoMapa> = {};
+    for (const [chave, dimensao] of Object.entries(dimensoesNos)) {
+      if (chavesAtivasEstado.has(chave)) {
+        filtradas[chave] = dimensao;
+      }
+    }
+    return filtradas;
+  }, [dimensoesNos, chavesAtivasEstado]);
+
   const { nodes, edges } = useMemo(
     () =>
       construirElementosMapa({
@@ -615,7 +636,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
         hoje,
         alocacao: alocacaoDia,
         posicoesArrasto,
-        dimensoesNos,
+        dimensoesNos: dimensoesNosAtivos,
         nosSelecionados,
         modoSelecaoMultipla,
         arestaSelecionadaId,
@@ -635,7 +656,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
       hoje,
       alocacaoDia,
       posicoesArrasto,
-      dimensoesNos,
+      dimensoesNosAtivos,
       nosSelecionados,
       modoSelecaoMultipla,
       arestaSelecionadaId,
@@ -716,10 +737,18 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     }
 
     const alteracoesDimensao = changes.getByType('dimensions');
-    if (alteracoesDimensao.length > 0) {
+    const alteracoesRemocao = changes.getByType('remove');
+    if (alteracoesDimensao.length > 0 || alteracoesRemocao.length > 0) {
       setDimensoesNos((atual) => {
         let mudou = false;
         const proximo = { ...atual };
+
+        for (const remocao of alteracoesRemocao) {
+          if (remocao.id in proximo) {
+            delete proximo[remocao.id];
+            mudou = true;
+          }
+        }
 
         for (const mudanca of alteracoesDimensao) {
           const largura = mudanca.dimensions?.width;
