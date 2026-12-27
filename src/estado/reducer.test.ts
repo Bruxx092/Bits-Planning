@@ -1,13 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import { criarEstadoInicial } from '../dados/armazenamento';
-import type { EstadoApp } from '../dominio/tipos';
+import {
+  criarMapaPadrao,
+  ID_MAPA_PADRAO,
+  obterConteudoMapaAtivo,
+  obterMapaPorId,
+} from '../dominio/mapas';
+import type { ConteudoMapa, EstadoApp } from '../dominio/tipos';
 import { estadoReducer } from './reducer';
+
+const ativo = obterConteudoMapaAtivo;
+
+function criarEstadoComConteudo(conteudo: Partial<ConteudoMapa>): EstadoApp {
+  const base = criarEstadoInicial();
+  return {
+    ...base,
+    mapas: [
+      criarMapaPadrao({
+        ...base.mapas[0],
+        ...conteudo,
+      }),
+    ],
+    mapaAtivoId: ID_MAPA_PADRAO,
+  };
+}
 
 function criarEstadoComTarefaConcluida(
   statusObjetivo: 'ativo' | 'pausado' | 'concluido' = 'concluido',
 ): EstadoApp {
-  return {
-    versao: 1,
+  return criarEstadoComConteudo({
     objetivos: [
       {
         id: 'obj-1',
@@ -47,21 +68,13 @@ function criarEstadoComTarefaConcluida(
         concluidaEm: '2026-11-28T14:00:00.000Z',
       },
     ],
-    tags: [],
     mapa: {
       posicoes: {
         'obj:obj-1': { x: 0, y: 0 },
         'tar:tar-1': { x: 320, y: 0 },
       },
     },
-    conquistas: [],
-    focosSemanais: {},
-    configuracoes: {
-      limiteDiarioTarefas: 6,
-      animacoes: 'normal',
-      tema: 'sistema',
-    },
-  };
+  });
 }
 
 describe('estadoReducer — REABRIR_TAREFA', () => {
@@ -73,12 +86,12 @@ describe('estadoReducer — REABRIR_TAREFA', () => {
       payload: { tarefaId: 'tar-1' },
     });
 
-    expect(proximo.tarefas[0]).toMatchObject({
+    expect(ativo(proximo).tarefas[0]).toMatchObject({
       id: 'tar-1',
       status: 'pendente',
       concluidaEm: null,
     });
-    expect(proximo.objetivos[0].status).toBe('ativo');
+    expect(ativo(proximo).objetivos[0].status).toBe('ativo');
   });
 
   it('mantém objetivo pausado ao reabrir uma tarefa concluída dele', () => {
@@ -89,8 +102,8 @@ describe('estadoReducer — REABRIR_TAREFA', () => {
       payload: { tarefaId: 'tar-1' },
     });
 
-    expect(proximo.tarefas[0].status).toBe('pendente');
-    expect(proximo.objetivos[0].status).toBe('pausado');
+    expect(ativo(proximo).tarefas[0].status).toBe('pendente');
+    expect(ativo(proximo).objetivos[0].status).toBe('pausado');
   });
 });
 
@@ -110,7 +123,7 @@ describe('estadoReducer — CRIAR_OBJETIVO (T04)', () => {
       },
     });
 
-    expect(proximo.objetivos[0]).toEqual({
+    expect(ativo(proximo).objetivos[0]).toEqual({
       id: 'obj-qtd',
       titulo: 'Estudar TypeScript',
       paiId: null,
@@ -130,8 +143,8 @@ describe('estadoReducer — CRIAR_OBJETIVO (T04)', () => {
       status: 'ativo',
       criadoEm: '2026-11-28T10:00:00.000Z',
     });
-    expect('totalTarefas' in proximo.objetivos[0]).toBe(false);
-    expect(proximo.tarefas.map((t) => t.titulo)).toEqual([
+    expect('totalTarefas' in ativo(proximo).objetivos[0]).toBe(false);
+    expect(ativo(proximo).tarefas.map((t) => t.titulo)).toEqual([
       'Tarefa 1',
       'Tarefa 2',
       'Tarefa 3',
@@ -159,16 +172,16 @@ describe('estadoReducer — CRIAR_OBJETIVO (T04)', () => {
       },
     });
 
-    expect(proximo.objetivos[0]).toMatchObject({
+    expect(ativo(proximo).objetivos[0]).toMatchObject({
       nomeUnidade: 'Capítulo',
       primeiraUnidade: 4,
       ultimaUnidade: 27,
       tarefasPorUnidade: 2,
     });
-    expect(proximo.tarefas).toHaveLength(48);
-    expect(proximo.tarefas[0].titulo).toBe('Capítulo 4 (parte 1/2)');
-    expect(proximo.tarefas[1].titulo).toBe('Capítulo 4 (parte 2/2)');
-    expect(proximo.tarefas[47].titulo).toBe('Capítulo 27 (parte 2/2)');
+    expect(ativo(proximo).tarefas).toHaveLength(48);
+    expect(ativo(proximo).tarefas[0].titulo).toBe('Capítulo 4 (parte 1/2)');
+    expect(ativo(proximo).tarefas[1].titulo).toBe('Capítulo 4 (parte 2/2)');
+    expect(ativo(proximo).tarefas[47].titulo).toBe('Capítulo 27 (parte 2/2)');
   });
 
   it('cria objetivo no modo livre sem tarefas iniciais e posiciona o nó no Mapa', () => {
@@ -184,7 +197,7 @@ describe('estadoReducer — CRIAR_OBJETIVO (T04)', () => {
       },
     });
 
-    expect(proximo.objetivos[0]).toMatchObject({
+    expect(ativo(proximo).objetivos[0]).toMatchObject({
       id: 'obj-livre',
       titulo: 'Carreira 2027',
       nomeUnidade: null,
@@ -193,8 +206,8 @@ describe('estadoReducer — CRIAR_OBJETIVO (T04)', () => {
       tarefasPorUnidade: 1,
       status: 'ativo',
     });
-    expect(proximo.tarefas).toEqual([]);
-    expect(proximo.mapa.posicoes['obj:obj-livre']).toEqual({ x: 0, y: 0 });
+    expect(ativo(proximo).tarefas).toEqual([]);
+    expect(ativo(proximo).mapa.posicoes['obj:obj-livre']).toEqual({ x: 0, y: 0 });
   });
 });
 
@@ -215,8 +228,8 @@ describe('estadoReducer — diasAtivos em CRIAR_OBJETIVO (T03)', () => {
       },
     });
 
-    expect(proximo.objetivos[0].diasAtivos).toEqual([2, 4]);
-    expect(proximo.tarefas.map((t) => t.dataPlanejada)).toEqual([
+    expect(ativo(proximo).objetivos[0].diasAtivos).toEqual([2, 4]);
+    expect(ativo(proximo).tarefas.map((t) => t.dataPlanejada)).toEqual([
       '2026-11-24',
       '2026-11-24',
       '2026-11-24',
@@ -247,7 +260,7 @@ describe('estadoReducer — gerenciar objetivos (T08)', () => {
         criarIdTarefa: () => `tar-${++seq}`,
       },
     });
-    const datasOriginais = inicial.tarefas.map((t) => t.dataPlanejada);
+    const datasOriginais = ativo(inicial).tarefas.map((t) => t.dataPlanejada);
 
     const editado = estadoReducer(inicial, {
       type: 'EDITAR_OBJETIVO',
@@ -259,13 +272,13 @@ describe('estadoReducer — gerenciar objetivos (T08)', () => {
       },
     });
 
-    expect(editado.objetivos[0]).toMatchObject({
+    expect(ativo(editado).objetivos[0]).toMatchObject({
       id: 'obj-1',
       titulo: 'Arquitetura React',
       prazo: '2026-12-10',
       diasAtivos: [1, 3, 5],
     });
-    expect(editado.tarefas.map((t) => t.dataPlanejada)).toEqual(datasOriginais);
+    expect(ativo(editado).tarefas.map((t) => t.dataPlanejada)).toEqual(datasOriginais);
   });
 
   it('pausa, retoma e conclui um objetivo concluindo suas tarefas pendentes e preservando concluidaEm das já feitas', () => {
@@ -296,13 +309,13 @@ describe('estadoReducer — gerenciar objetivos (T08)', () => {
       type: 'PAUSAR_OBJETIVO',
       payload: { objetivoId: 'obj-1' },
     });
-    expect(pausado.objetivos[0].status).toBe('pausado');
+    expect(ativo(pausado).objetivos[0].status).toBe('pausado');
 
     const retomado = estadoReducer(pausado, {
       type: 'RETOMAR_OBJETIVO',
       payload: { objetivoId: 'obj-1' },
     });
-    expect(retomado.objetivos[0].status).toBe('ativo');
+    expect(ativo(retomado).objetivos[0].status).toBe('ativo');
 
     const concluidaEmCascata = '2026-11-29T15:30:00.000Z';
     const concluido = estadoReducer(retomado, {
@@ -315,21 +328,21 @@ describe('estadoReducer — gerenciar objetivos (T08)', () => {
       },
     });
 
-    expect(concluido.objetivos[0].status).toBe('concluido');
-    expect(concluido.tarefas.map((t) => t.status)).toEqual([
+    expect(ativo(concluido).objetivos[0].status).toBe('concluido');
+    expect(ativo(concluido).tarefas.map((t) => t.status)).toEqual([
       'feita',
       'feita',
       'feita',
       'feita',
     ]);
-    expect(concluido.tarefas[0].concluidaEm).toBe('2026-11-28T11:00:00.000Z');
-    expect(concluido.tarefas.slice(1).map((t) => t.concluidaEm)).toEqual([
+    expect(ativo(concluido).tarefas[0].concluidaEm).toBe('2026-11-28T11:00:00.000Z');
+    expect(ativo(concluido).tarefas.slice(1).map((t) => t.concluidaEm)).toEqual([
       concluidaEmCascata,
       concluidaEmCascata,
       concluidaEmCascata,
     ]);
     expect(
-      concluido.conquistas.some(
+      ativo(concluido).conquistas.some(
         (c) => c.objetivoId === 'obj-1' && c.tipo === 'objetivo' && c.marco === 100,
       ),
     ).toBe(true);
@@ -351,8 +364,8 @@ describe('estadoReducer — gerenciar objetivos (T08)', () => {
       type: 'RETOMAR_OBJETIVO',
       payload: { objetivoId: 'obj-1' },
     });
-    expect(retomadoAposConcluir.objetivos[0].status).toBe('ativo');
-    expect(retomadoAposConcluir.tarefas.every((t) => t.status === 'feita')).toBe(
+    expect(ativo(retomadoAposConcluir).objetivos[0].status).toBe('ativo');
+    expect(ativo(retomadoAposConcluir).tarefas.every((t) => t.status === 'feita')).toBe(
       true,
     );
   });
@@ -450,7 +463,7 @@ describe('estadoReducer — gerenciar objetivos (T08)', () => {
     });
 
     const statusPorId = Object.fromEntries(
-      final.objetivos.map((o) => [o.id, o.status]),
+      ativo(final).objetivos.map((o) => [o.id, o.status]),
     );
     expect(statusPorId).toEqual({
       'meta-1': 'concluido',
@@ -460,7 +473,7 @@ describe('estadoReducer — gerenciar objetivos (T08)', () => {
       'neto-de-pausado': 'ativo',
     });
 
-    const tarefasPorId = new Map(final.tarefas.map((t) => [t.id, t]));
+    const tarefasPorId = new Map(ativo(final).tarefas.map((t) => [t.id, t]));
     expect(tarefasPorId.get('ativo-1')?.status).toBe('feita');
     expect(tarefasPorId.get('ativo-1')?.concluidaEm).toBe(
       '2026-12-01T12:00:00.000Z',
@@ -533,10 +546,10 @@ describe('estadoReducer — gerenciar objetivos (T08)', () => {
       },
     });
     expect(
-      estado.objetivos.find((o) => o.id === 'filho-1')?.status,
+      ativo(estado).objetivos.find((o) => o.id === 'filho-1')?.status,
     ).toBe('concluido');
     expect(
-      estado.objetivos.find((o) => o.id === 'meta-1')?.status,
+      ativo(estado).objetivos.find((o) => o.id === 'meta-1')?.status,
     ).toBe('ativo');
 
     // Fecha filho-2 -> completa 100% da meta-1
@@ -550,13 +563,13 @@ describe('estadoReducer — gerenciar objetivos (T08)', () => {
       },
     });
     expect(
-      estado.objetivos.find((o) => o.id === 'filho-2')?.status,
+      ativo(estado).objetivos.find((o) => o.id === 'filho-2')?.status,
     ).toBe('concluido');
     expect(
-      estado.objetivos.find((o) => o.id === 'meta-1')?.status,
+      ativo(estado).objetivos.find((o) => o.id === 'meta-1')?.status,
     ).toBe('concluido');
 
-    const conquistas100 = estado.conquistas.filter((c) => c.marco === 100);
+    const conquistas100 = ativo(estado).conquistas.filter((c) => c.marco === 100);
     expect(conquistas100.map((c) => c.objetivoId)).toEqual([
       'filho-1',
       'filho-2',
@@ -564,7 +577,7 @@ describe('estadoReducer — gerenciar objetivos (T08)', () => {
     ]);
 
     // Retomar e concluir novamente NÃO duplica conquistas
-    const totalConquistasAntes = estado.conquistas.length;
+    const totalConquistasAntes = ativo(estado).conquistas.length;
     const retomado = estadoReducer(estado, {
       type: 'RETOMAR_OBJETIVO',
       payload: { objetivoId: 'meta-1' },
@@ -578,7 +591,7 @@ describe('estadoReducer — gerenciar objetivos (T08)', () => {
         criarIdConquista,
       },
     });
-    expect(reconcluido.conquistas).toHaveLength(totalConquistasAntes);
+    expect(ativo(reconcluido).conquistas).toHaveLength(totalConquistasAntes);
   });
 
   it('marca o objetivo como concluído automaticamente quando todas as tarefas (>= 1) são concluídas', () => {
@@ -600,13 +613,13 @@ describe('estadoReducer — gerenciar objetivos (T08)', () => {
       type: 'CONCLUIR_TAREFA',
       payload: { tarefaId: 'tar-1', concluidaEm: '2026-11-28T12:00:00.000Z' },
     });
-    expect(aposPrimeira.objetivos[0].status).toBe('ativo');
+    expect(ativo(aposPrimeira).objetivos[0].status).toBe('ativo');
 
     const aposSegunda = estadoReducer(aposPrimeira, {
       type: 'CONCLUIR_TAREFA',
       payload: { tarefaId: 'tar-2', concluidaEm: '2026-11-28T13:00:00.000Z' },
     });
-    expect(aposSegunda.objetivos[0].status).toBe('concluido');
+    expect(ativo(aposSegunda).objetivos[0].status).toBe('concluido');
   });
 
   it('exclui objetivo removendo suas tarefas vinculadas e suas chaves obj:/tar: de mapa.posicoes sem afetar outros objetivos', () => {
@@ -641,9 +654,9 @@ describe('estadoReducer — gerenciar objetivos (T08)', () => {
       payload: { objetivoId: 'obj-1' },
     });
 
-    expect(aposExclusao.objetivos.map((o) => o.id)).toEqual(['obj-2']);
-    expect(aposExclusao.tarefas.map((t) => t.id)).toEqual(['tar-3']);
-    expect(Object.keys(aposExclusao.mapa.posicoes).sort()).toEqual([
+    expect(ativo(aposExclusao).objetivos.map((o) => o.id)).toEqual(['obj-2']);
+    expect(ativo(aposExclusao).tarefas.map((t) => t.id)).toEqual(['tar-3']);
+    expect(Object.keys(ativo(aposExclusao).mapa.posicoes).sort()).toEqual([
       'obj:obj-2',
       'tar:tar-3',
     ]);
@@ -652,8 +665,7 @@ describe('estadoReducer — gerenciar objetivos (T08)', () => {
 
 describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', () => {
   it('DISTRIBUIR_OBJETIVO redistribui pendentes (incluindo sem data) mantendo feitas intactas e atualizando posições das tarefas do objetivo', () => {
-    const inicial: EstadoApp = {
-      versao: 1,
+    const inicial: EstadoApp = criarEstadoComConteudo({
       objetivos: [
         {
           id: 'obj-1',
@@ -723,7 +735,6 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           concluidaEm: null,
         },
       ],
-      tags: [],
       mapa: {
         posicoes: {
           'obj:obj-1': { x: 100, y: 50 },
@@ -732,21 +743,14 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           'tar:tar-3': { x: 860, y: 50 },
         },
       },
-      conquistas: [],
-      focosSemanais: {},
-      configuracoes: {
-        limiteDiarioTarefas: 6,
-        animacoes: 'normal',
-        tema: 'sistema',
-      },
-    };
+    });
 
     const proximo = estadoReducer(inicial, {
       type: 'DISTRIBUIR_OBJETIVO',
       payload: { objetivoId: 'obj-1', hoje: '2026-11-30' },
     });
 
-    expect(proximo.tarefas.map((t) => [t.id, t.dataPlanejada, t.status])).toEqual(
+    expect(ativo(proximo).tarefas.map((t) => [t.id, t.dataPlanejada, t.status])).toEqual(
       [
         ['tar-1', '2026-11-28', 'feita'],
         ['tar-2', '2026-11-30', 'pendente'],
@@ -754,23 +758,24 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
       ],
     );
     // Posição manual do objetivo preservada
-    expect(proximo.mapa.posicoes['obj:obj-1']).toEqual({ x: 100, y: 50 });
+    expect(ativo(proximo).mapa.posicoes['obj:obj-1']).toEqual({ x: 100, y: 50 });
   });
 
   it('DISTRIBUIR_OBJETIVO preserva estado inalterado quando o prazo do objetivo já passou', () => {
     const inicial = criarEstadoComTarefaConcluida('ativo');
-    const comVencida: EstadoApp = {
-      ...inicial,
-      objetivos: [{ ...inicial.objetivos[0], prazo: '2026-11-25' }],
+    const conteudoInicial = ativo(inicial);
+    const comVencida: EstadoApp = criarEstadoComConteudo({
+      ...conteudoInicial,
+      objetivos: [{ ...conteudoInicial.objetivos[0], prazo: '2026-11-25' }],
       tarefas: [
         {
-          ...inicial.tarefas[0],
+          ...conteudoInicial.tarefas[0],
           status: 'pendente',
           concluidaEm: null,
           dataPlanejada: '2026-11-24',
         },
       ],
-    };
+    });
 
     const proximo = estadoReducer(comVencida, {
       type: 'DISTRIBUIR_OBJETIVO',
@@ -781,8 +786,7 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
   });
 
   it('REPLANEJAR_ATRASADAS replaneja objetivos válidos sem alterar objetivos vencidos', () => {
-    const inicial: EstadoApp = {
-      versao: 1,
+    const inicial: EstadoApp = criarEstadoComConteudo({
       objetivos: [
         {
           id: 'obj-valido',
@@ -872,23 +876,14 @@ describe('estadoReducer — DISTRIBUIR_OBJETIVO e REPLANEJAR_ATRASADAS (T06)', (
           concluidaEm: null,
         },
       ],
-      tags: [],
-      mapa: { posicoes: {} },
-      conquistas: [],
-      focosSemanais: {},
-      configuracoes: {
-        limiteDiarioTarefas: 6,
-        animacoes: 'normal',
-        tema: 'sistema',
-      },
-    };
+    });
 
     const proximo = estadoReducer(inicial, {
       type: 'REPLANEJAR_ATRASADAS',
       payload: { hoje: '2026-11-30' },
     });
 
-    expect(proximo.tarefas.map((t) => [t.id, t.dataPlanejada])).toEqual([
+    expect(ativo(proximo).tarefas.map((t) => [t.id, t.dataPlanejada])).toEqual([
       ['tar-1', '2026-11-30'],
       ['tar-2', '2026-12-01'],
       ['tar-vencida', '2026-11-27'],
@@ -919,7 +914,7 @@ describe('estadoReducer — tarefas livres e conexões (T26)', () => {
       },
     });
 
-    expect(comPosicao.tarefas).toEqual([
+    expect(ativo(comPosicao).tarefas).toEqual([
       {
         id: 'tar-livre-1',
         objetivoId: null,
@@ -936,11 +931,11 @@ describe('estadoReducer — tarefas livres e conexões (T26)', () => {
         concluidaEm: null,
       },
     ]);
-    expect(comPosicao.mapa.posicoes['tar:tar-livre-1']).toEqual({
+    expect(ativo(comPosicao).mapa.posicoes['tar:tar-livre-1']).toEqual({
       x: 413,
       y: 184,
     });
-    expect(comPosicao.mapa.posicoes['obj:obj-1']).toEqual({ x: 0, y: 0 });
+    expect(ativo(comPosicao).mapa.posicoes['obj:obj-1']).toEqual({ x: 0, y: 0 });
 
     const semPosicao = estadoReducer(comPosicao, {
       type: 'CRIAR_TAREFA_LIVRE',
@@ -950,12 +945,12 @@ describe('estadoReducer — tarefas livres e conexões (T26)', () => {
       },
     });
 
-    expect(semPosicao.tarefas[1]?.titulo).toBe('Nova tarefa');
-    expect(semPosicao.mapa.posicoes['tar:tar-livre-2']).toEqual({
+    expect(ativo(semPosicao).tarefas[1]?.titulo).toBe('Nova tarefa');
+    expect(ativo(semPosicao).mapa.posicoes['tar:tar-livre-2']).toEqual({
       x: 320,
       y: 448,
     });
-    expect(semPosicao.mapa.posicoes['tar:tar-livre-1']).toEqual({
+    expect(ativo(semPosicao).mapa.posicoes['tar:tar-livre-1']).toEqual({
       x: 413,
       y: 184,
     });
@@ -971,7 +966,7 @@ describe('estadoReducer — tarefas livres e conexões (T26)', () => {
       type: 'EDITAR_TITULO_TAREFA',
       payload: { tarefaId: 'tar-1', titulo: '  Revisar arquitetura  ' },
     });
-    expect(editada.tarefas[0]?.titulo).toBe('Revisar arquitetura');
+    expect(ativo(editada).tarefas[0]?.titulo).toBe('Revisar arquitetura');
 
     const vazia = estadoReducer(editada, {
       type: 'EDITAR_TITULO_TAREFA',
@@ -992,11 +987,11 @@ describe('estadoReducer — tarefas livres e conexões (T26)', () => {
       payload: { tarefaId: 'tar-solta', objetivoId: 'obj-1' },
     });
 
-    expect(conectada.tarefas.find((t) => t.id === 'tar-solta')).toMatchObject({
+    expect(ativo(conectada).tarefas.find((t) => t.id === 'tar-solta')).toMatchObject({
       objetivoId: 'obj-1',
       dataPlanejada: null,
     });
-    expect(conectada.objetivos[0]?.status).toBe('ativo');
+    expect(ativo(conectada).objetivos[0]?.status).toBe('ativo');
 
     const distribuida = estadoReducer(conectada, {
       type: 'DISTRIBUIR_OBJETIVO',
@@ -1004,9 +999,9 @@ describe('estadoReducer — tarefas livres e conexões (T26)', () => {
     });
 
     expect(
-      distribuida.tarefas.find((t) => t.id === 'tar-solta')?.dataPlanejada,
+      ativo(distribuida).tarefas.find((t) => t.id === 'tar-solta')?.dataPlanejada,
     ).toBe('2026-11-30');
-    expect(distribuida.tarefas.find((t) => t.id === 'tar-1')).toMatchObject({
+    expect(ativo(distribuida).tarefas.find((t) => t.id === 'tar-1')).toMatchObject({
       status: 'feita',
       dataPlanejada: '2026-11-28',
     });
@@ -1014,10 +1009,10 @@ describe('estadoReducer — tarefas livres e conexões (T26)', () => {
 
   it('DESCONECTAR_TAREFA devolve tarefa pendente para solta e mantém tarefa feita intacta', () => {
     const inicial = criarEstadoComTarefaConcluida('ativo');
-    const comPendente: EstadoApp = {
-      ...inicial,
+    const comPendente: EstadoApp = criarEstadoComConteudo({
+      ...ativo(inicial),
       tarefas: [
-        ...inicial.tarefas,
+        ...ativo(inicial).tarefas,
         {
           id: 'tar-2',
           objetivoId: 'obj-1',
@@ -1034,14 +1029,14 @@ describe('estadoReducer — tarefas livres e conexões (T26)', () => {
           concluidaEm: null,
         },
       ],
-    };
+    });
 
     const aposDesconectarPendente = estadoReducer(comPendente, {
       type: 'DESCONECTAR_TAREFA',
       payload: { tarefaId: 'tar-2' },
     });
     expect(
-      aposDesconectarPendente.tarefas.find((t) => t.id === 'tar-2'),
+      ativo(aposDesconectarPendente).tarefas.find((t) => t.id === 'tar-2'),
     ).toMatchObject({
       objetivoId: null,
       dataPlanejada: null,
@@ -1052,7 +1047,7 @@ describe('estadoReducer — tarefas livres e conexões (T26)', () => {
       payload: { tarefaId: 'tar-1' },
     });
     expect(aposTentarFeita).toBe(aposDesconectarPendente);
-    expect(aposTentarFeita.tarefas.find((t) => t.id === 'tar-1')).toMatchObject(
+    expect(ativo(aposTentarFeita).tarefas.find((t) => t.id === 'tar-1')).toMatchObject(
       {
         objetivoId: 'obj-1',
         status: 'feita',
@@ -1075,7 +1070,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
       },
     });
 
-    expect(proximo.mapa.posicoes).toEqual({
+    expect(ativo(proximo).mapa.posicoes).toEqual({
       'obj:obj-1': { x: 120, y: 80 },
       'tar:tar-1': { x: 440, y: 110 },
     });
@@ -1083,19 +1078,19 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
 
   it('CONECTAR_TAREFAS vincula múltiplas tarefas, reabre objetivo concluído e recusa atomicamente se alguma concluída trocar de objetivo', () => {
     const base = criarEstadoComTarefaConcluida('concluido');
-    const comExtras: EstadoApp = {
-      ...base,
+    const comExtras: EstadoApp = criarEstadoComConteudo({
+      ...ativo(base),
       objetivos: [
-        ...base.objetivos,
+        ...ativo(base).objetivos,
         {
-          ...base.objetivos[0],
+          ...ativo(base).objetivos[0],
           id: 'obj-2',
           titulo: 'Objetivo 2',
           status: 'ativo',
         },
       ],
       tarefas: [
-        ...base.tarefas,
+        ...ativo(base).tarefas,
         {
           id: 'tar-solta',
           objetivoId: null,
@@ -1127,7 +1122,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           concluidaEm: null,
         },
       ],
-    };
+    });
 
     const conectadas = estadoReducer(comExtras, {
       type: 'CONECTAR_TAREFAS',
@@ -1137,18 +1132,18 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
       },
     });
 
-    expect(conectadas.tarefas.find((t) => t.id === 'tar-solta')).toMatchObject({
+    expect(ativo(conectadas).tarefas.find((t) => t.id === 'tar-solta')).toMatchObject({
       objetivoId: 'obj-1',
       dataPlanejada: null,
     });
     expect(
-      conectadas.tarefas.find((t) => t.id === 'tar-de-obj2'),
+      ativo(conectadas).tarefas.find((t) => t.id === 'tar-de-obj2'),
     ).toMatchObject({
       objetivoId: 'obj-1',
       dataPlanejada: null,
     });
     expect(
-      conectadas.objetivos.find((o) => o.id === 'obj-1')?.status,
+      ativo(conectadas).objetivos.find((o) => o.id === 'obj-1')?.status,
     ).toBe('ativo');
 
     // Recusa atômica ao tentar mover tar-1 (feita em obj-1) junto com tar-solta para obj-2
@@ -1164,10 +1159,10 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
 
   it('DESCONECTAR_TAREFAS desliga várias tarefas pendentes e recusa atomicamente se alguma estiver feita', () => {
     const base = criarEstadoComTarefaConcluida('ativo');
-    const inicial: EstadoApp = {
-      ...base,
+    const inicial: EstadoApp = criarEstadoComConteudo({
+      ...ativo(base),
       tarefas: [
-        ...base.tarefas,
+        ...ativo(base).tarefas,
         {
           id: 'tar-p1',
           objetivoId: 'obj-1',
@@ -1199,17 +1194,17 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
           concluidaEm: null,
         },
       ],
-    };
+    });
 
     const desligadas = estadoReducer(inicial, {
       type: 'DESCONECTAR_TAREFAS',
       payload: { tarefaIds: ['tar-p1', 'tar-p2'] },
     });
-    expect(desligadas.tarefas.find((t) => t.id === 'tar-p1')).toMatchObject({
+    expect(ativo(desligadas).tarefas.find((t) => t.id === 'tar-p1')).toMatchObject({
       objetivoId: null,
       dataPlanejada: null,
     });
-    expect(desligadas.tarefas.find((t) => t.id === 'tar-p2')).toMatchObject({
+    expect(ativo(desligadas).tarefas.find((t) => t.id === 'tar-p2')).toMatchObject({
       objetivoId: null,
       dataPlanejada: null,
     });
@@ -1261,7 +1256,7 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
     });
 
     expect(
-      proximo.tarefas.map((t) => [t.id, t.status, t.concluidaEm !== null]),
+      ativo(proximo).tarefas.map((t) => [t.id, t.status, t.concluidaEm !== null]),
     ).toEqual([
       ['tar-1', 'feita', true],
       ['tar-2', 'feita', true],
@@ -1269,20 +1264,20 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
       ['tar-4', 'pendente', false],
       ['tar-solta', 'feita', true],
     ]);
-    expect(proximo.objetivos.find((o) => o.id === 'obj-1')?.status).toBe(
+    expect(ativo(proximo).objetivos.find((o) => o.id === 'obj-1')?.status).toBe(
       'concluido',
     );
-    expect(proximo.objetivos.find((o) => o.id === 'obj-2')?.status).toBe(
+    expect(ativo(proximo).objetivos.find((o) => o.id === 'obj-2')?.status).toBe(
       'ativo',
     );
   });
 
   it('EXCLUIR_TAREFAS remove tarefas e suas posições no mapa e atualiza objetivo para concluído se restarem só feitas', () => {
     const base = criarEstadoComTarefaConcluida('ativo');
-    const inicial: EstadoApp = {
-      ...base,
+    const inicial: EstadoApp = criarEstadoComConteudo({
+      ...ativo(base),
       tarefas: [
-        ...base.tarefas,
+        ...ativo(base).tarefas,
         {
           id: 'tar-pendente',
           objetivoId: 'obj-1',
@@ -1316,24 +1311,24 @@ describe('estadoReducer — ações em lote no Mapa (#29)', () => {
       ],
       mapa: {
         posicoes: {
-          ...base.mapa.posicoes,
+          ...ativo(base).mapa.posicoes,
           'tar:tar-pendente': { x: 540, y: 0 },
           'tar:tar-solta': { x: 320, y: 150 },
         },
       },
-    };
+    });
 
     const proximo = estadoReducer(inicial, {
       type: 'EXCLUIR_TAREFAS',
       payload: { tarefaIds: ['tar-pendente', 'tar-solta'] },
     });
 
-    expect(proximo.tarefas.map((t) => t.id)).toEqual(['tar-1']);
-    expect(Object.keys(proximo.mapa.posicoes).sort()).toEqual([
+    expect(ativo(proximo).tarefas.map((t) => t.id)).toEqual(['tar-1']);
+    expect(Object.keys(ativo(proximo).mapa.posicoes).sort()).toEqual([
       'obj:obj-1',
       'tar:tar-1',
     ]);
-    expect(proximo.objetivos[0]?.status).toBe('concluido');
+    expect(ativo(proximo).objetivos[0]?.status).toBe('concluido');
   });
 });
 
@@ -1350,7 +1345,7 @@ describe('estadoReducer — prioridade unificada e capacidade diária (#10, #46)
         criadoEm: '2026-12-01T10:00:00.000Z',
       },
     });
-    expect(comPadrao.objetivos[0]?.prioridade).toBe('media');
+    expect(ativo(comPadrao).objetivos[0]?.prioridade).toBe('media');
 
     const comAlta = estadoReducer(comPadrao, {
       type: 'CRIAR_OBJETIVO',
@@ -1364,7 +1359,7 @@ describe('estadoReducer — prioridade unificada e capacidade diária (#10, #46)
         criadoEm: '2026-12-01T10:05:00.000Z',
       },
     });
-    expect(comAlta.objetivos[1]?.prioridade).toBe('alta');
+    expect(ativo(comAlta).objetivos[1]?.prioridade).toBe('alta');
   });
 
   it('EDITAR_OBJETIVO atualiza a prioridade do objetivo sem alterar tarefas', () => {
@@ -1392,8 +1387,8 @@ describe('estadoReducer — prioridade unificada e capacidade diária (#10, #46)
       },
     });
 
-    expect(editado.objetivos[0]?.prioridade).toBe('alta');
-    expect(editado.tarefas).toEqual(inicial.tarefas);
+    expect(ativo(editado).objetivos[0]?.prioridade).toBe('alta');
+    expect(ativo(editado).tarefas).toEqual(ativo(inicial).tarefas);
   });
 
   it('cria tarefas com prioridade padrão media e atualiza individualmente ou em lote via DEFINIR_PRIORIDADE_TAREFA(S) (#46)', () => {
@@ -1419,17 +1414,17 @@ describe('estadoReducer — prioridade unificada e capacidade diária (#10, #46)
       payload: { idTarefa: 'tar-extra', objetivoId: 'obj-1', titulo: 'Extra' },
     });
 
-    expect(estado.tarefas.every((t) => t.prioridade === 'media')).toBe(true);
+    expect(ativo(estado).tarefas.every((t) => t.prioridade === 'media')).toBe(true);
 
     const aposIndividual = estadoReducer(estado, {
       type: 'DEFINIR_PRIORIDADE_TAREFA',
       payload: { tarefaId: 'tar-1', prioridade: 'alta' },
     });
     expect(
-      aposIndividual.tarefas.find((t) => t.id === 'tar-1')?.prioridade,
+      ativo(aposIndividual).tarefas.find((t) => t.id === 'tar-1')?.prioridade,
     ).toBe('alta');
     expect(
-      aposIndividual.tarefas.find((t) => t.id === 'tar-2')?.prioridade,
+      ativo(aposIndividual).tarefas.find((t) => t.id === 'tar-2')?.prioridade,
     ).toBe('media');
 
     // Repetir mesmo valor retorna mesma referência
@@ -1444,13 +1439,13 @@ describe('estadoReducer — prioridade unificada e capacidade diária (#10, #46)
       type: 'DEFINIR_PRIORIDADE_TAREFAS',
       payload: { tarefaIds: ['tar-2', 'tar-livre'], prioridade: 'baixa' },
     });
-    expect(aposLote.tarefas.find((t) => t.id === 'tar-2')?.prioridade).toBe(
+    expect(ativo(aposLote).tarefas.find((t) => t.id === 'tar-2')?.prioridade).toBe(
       'baixa',
     );
-    expect(aposLote.tarefas.find((t) => t.id === 'tar-livre')?.prioridade).toBe(
+    expect(ativo(aposLote).tarefas.find((t) => t.id === 'tar-livre')?.prioridade).toBe(
       'baixa',
     );
-    expect(aposLote.tarefas.find((t) => t.id === 'tar-1')?.prioridade).toBe(
+    expect(ativo(aposLote).tarefas.find((t) => t.id === 'tar-1')?.prioridade).toBe(
       'alta',
     );
   });
@@ -1500,7 +1495,7 @@ describe('estadoReducer — hierarquia de metas (#11)', () => {
         criadoEm: '2026-12-01T10:00:00.000Z',
       },
     });
-    expect(comMeta.objetivos[0]?.paiId).toBeNull();
+    expect(ativo(comMeta).objetivos[0]?.paiId).toBeNull();
 
     const comFilho = estadoReducer(comMeta, {
       type: 'CRIAR_OBJETIVO',
@@ -1514,7 +1509,7 @@ describe('estadoReducer — hierarquia de metas (#11)', () => {
         criadoEm: '2026-12-01T10:05:00.000Z',
       },
     });
-    expect(comFilho.objetivos[1]?.paiId).toBe('carreira');
+    expect(ativo(comFilho).objetivos[1]?.paiId).toBe('carreira');
 
     const comPaiInexistente = estadoReducer(comFilho, {
       type: 'CRIAR_OBJETIVO',
@@ -1528,7 +1523,7 @@ describe('estadoReducer — hierarquia de metas (#11)', () => {
         criadoEm: '2026-12-01T10:10:00.000Z',
       },
     });
-    expect(comPaiInexistente.objetivos[2]?.paiId).toBeNull();
+    expect(ativo(comPaiInexistente).objetivos[2]?.paiId).toBeNull();
   });
 
   it('DEFINIR_PAI_OBJETIVO e EDITAR_OBJETIVO atualizam paiId valido e bloqueiam ciclos e auto-referencia', () => {
@@ -1559,7 +1554,7 @@ describe('estadoReducer — hierarquia de metas (#11)', () => {
       type: 'DEFINIR_PAI_OBJETIVO',
       payload: { objetivoId: 'A', paiId: 'carreira' },
     });
-    expect(ligado.objetivos.find((o) => o.id === 'A')?.paiId).toBe('carreira');
+    expect(ativo(ligado).objetivos.find((o) => o.id === 'A')?.paiId).toBe('carreira');
 
     // Recusa ciclo: Carreira sob A
     expect(
@@ -1596,7 +1591,7 @@ describe('estadoReducer — hierarquia de metas (#11)', () => {
       type: 'DEFINIR_PAI_OBJETIVO',
       payload: { objetivoId: 'A', paiId: null },
     });
-    expect(desligado.objetivos.find((o) => o.id === 'A')?.paiId).toBeNull();
+    expect(ativo(desligado).objetivos.find((o) => o.id === 'A')?.paiId).toBeNull();
   });
 
   it('EXCLUIR_OBJETIVO solta os objetivos filhos (paiId volta para null)', () => {
@@ -1629,8 +1624,8 @@ describe('estadoReducer — hierarquia de metas (#11)', () => {
       payload: { objetivoId: 'carreira' },
     });
 
-    expect(aposExcluir.objetivos.map((o) => o.id)).toEqual(['A']);
-    expect(aposExcluir.objetivos[0]?.paiId).toBeNull();
+    expect(ativo(aposExcluir).objetivos.map((o) => o.id)).toEqual(['A']);
+    expect(ativo(aposExcluir).objetivos[0]?.paiId).toBeNull();
   });
 });
 
@@ -1649,7 +1644,7 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
       },
     });
 
-    expect(criado.objetivos[0]?.recompensa).toBe(
+    expect(ativo(criado).objetivos[0]?.recompensa).toBe(
       'Jantar no restaurante favorito',
     );
 
@@ -1663,7 +1658,7 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
         diasAtivos: [0, 1, 2, 3, 4, 5, 6],
       },
     });
-    expect(editado.objetivos[0]?.recompensa).toBe('Comprar fone novo');
+    expect(ativo(editado).objetivos[0]?.recompensa).toBe('Comprar fone novo');
 
     const semAnimacao = estadoReducer(editado, {
       type: 'ATUALIZAR_ANIMACOES',
@@ -1715,7 +1710,7 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
       },
     });
     expect(
-      estado.conquistas.map((c) => ({
+      ativo(estado).conquistas.map((c) => ({
         objetivoId: c.objetivoId,
         tipo: c.tipo,
         marco: c.marco,
@@ -1737,13 +1732,13 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
     });
 
     expect(
-      estado.objetivos.find((o) => o.id === 'obj-filho')?.status,
+      ativo(estado).objetivos.find((o) => o.id === 'obj-filho')?.status,
     ).toBe('concluido');
     expect(
-      estado.objetivos.find((o) => o.id === 'meta-carreira')?.status,
+      ativo(estado).objetivos.find((o) => o.id === 'meta-carreira')?.status,
     ).toBe('concluido');
 
-    const conquistas100 = estado.conquistas.filter((c) => c.marco === 100);
+    const conquistas100 = ativo(estado).conquistas.filter((c) => c.marco === 100);
     expect(conquistas100.map((c) => c.objetivoId)).toEqual([
       'obj-filho',
       'meta-carreira',
@@ -1761,17 +1756,17 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
       },
     });
     expect(
-      estado.conquistas.find((c) => c.id === conquistaMeta?.id)?.reflexao,
+      ativo(estado).conquistas.find((c) => c.id === conquistaMeta?.id)?.reflexao,
     ).toBe('Constância diária funcionou muito bem.');
 
     // Reabrir tarefa reabre filho e meta, mas reconcluir NÃO duplica conquistas
-    const totalConquistasAntes = estado.conquistas.length;
+    const totalConquistasAntes = ativo(estado).conquistas.length;
     estado = estadoReducer(estado, {
       type: 'REABRIR_TAREFA',
       payload: { tarefaId: 'tar-4' },
     });
     expect(
-      estado.objetivos.find((o) => o.id === 'meta-carreira')?.status,
+      ativo(estado).objetivos.find((o) => o.id === 'meta-carreira')?.status,
     ).toBe('ativo');
 
     estado = estadoReducer(estado, {
@@ -1783,7 +1778,7 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
         criarIdConquista: () => `conq-${++seqConq}`,
       },
     });
-    expect(estado.conquistas).toHaveLength(totalConquistasAntes);
+    expect(ativo(estado).conquistas).toHaveLength(totalConquistasAntes);
   });
 
   it('propaga reabertura ao conectar tarefa pendente em filho concluído e conclusão ao excluir última tarefa pendente', () => {
@@ -1824,7 +1819,7 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
         hoje: '2026-12-01',
       },
     });
-    expect(estado.objetivos.find((o) => o.id === 'meta-1')?.status).toBe(
+    expect(ativo(estado).objetivos.find((o) => o.id === 'meta-1')?.status).toBe(
       'concluido',
     );
 
@@ -1837,10 +1832,10 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
       type: 'CONECTAR_TAREFA',
       payload: { tarefaId: 'tar-extra', objetivoId: 'filho-1' },
     });
-    expect(estado.objetivos.find((o) => o.id === 'filho-1')?.status).toBe(
+    expect(ativo(estado).objetivos.find((o) => o.id === 'filho-1')?.status).toBe(
       'ativo',
     );
-    expect(estado.objetivos.find((o) => o.id === 'meta-1')?.status).toBe(
+    expect(ativo(estado).objetivos.find((o) => o.id === 'meta-1')?.status).toBe(
       'ativo',
     );
 
@@ -1849,10 +1844,10 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
       type: 'EXCLUIR_TAREFAS',
       payload: { tarefaIds: ['tar-extra'] },
     });
-    expect(estado.objetivos.find((o) => o.id === 'filho-1')?.status).toBe(
+    expect(ativo(estado).objetivos.find((o) => o.id === 'filho-1')?.status).toBe(
       'concluido',
     );
-    expect(estado.objetivos.find((o) => o.id === 'meta-1')?.status).toBe(
+    expect(ativo(estado).objetivos.find((o) => o.id === 'meta-1')?.status).toBe(
       'concluido',
     );
   });
@@ -1892,14 +1887,14 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
       },
     });
 
-    expect(estado.objetivos.find((o) => o.id === 'obj-1')?.status).toBe(
+    expect(ativo(estado).objetivos.find((o) => o.id === 'obj-1')?.status).toBe(
       'concluido',
     );
-    expect(estado.objetivos.find((o) => o.id === 'meta-1')?.status).toBe(
+    expect(ativo(estado).objetivos.find((o) => o.id === 'meta-1')?.status).toBe(
       'concluido',
     );
 
-    const posTar1 = estado.mapa.posicoes['tar:tar-1'];
+    const posTar1 = ativo(estado).mapa.posicoes['tar:tar-1'];
     expect(posTar1).toBeDefined();
 
     estado = estadoReducer(estado, {
@@ -1911,7 +1906,7 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
       },
     });
 
-    const nova = estado.tarefas.find((t) => t.id === 'tar-2');
+    const nova = ativo(estado).tarefas.find((t) => t.id === 'tar-2');
     expect(nova).toMatchObject({
       id: 'tar-2',
       objetivoId: 'obj-1',
@@ -1919,12 +1914,12 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
       dataPlanejada: null,
       status: 'pendente',
     });
-    expect(estado.mapa.posicoes['tar:tar-2']).toEqual({
+    expect(ativo(estado).mapa.posicoes['tar:tar-2']).toEqual({
       x: (posTar1?.x ?? 0) + 244,
       y: posTar1?.y ?? 0,
     });
-    expect(estado.objetivos.find((o) => o.id === 'obj-1')?.status).toBe('ativo');
-    expect(estado.objetivos.find((o) => o.id === 'meta-1')?.status).toBe(
+    expect(ativo(estado).objetivos.find((o) => o.id === 'obj-1')?.status).toBe('ativo');
+    expect(ativo(estado).objetivos.find((o) => o.id === 'meta-1')?.status).toBe(
       'ativo',
     );
 
@@ -1997,14 +1992,14 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
       },
     });
 
-    expect(estado.mapa.direcoes).toEqual({ 'obj-a': 'abaixo' });
-    expect(estado.mapa.posicoes['obj:obj-a']).toEqual({ x: 150, y: 80 });
-    expect(estado.mapa.posicoes['tar:tar-1']).toEqual({ x: 182, y: 416 });
-    expect(estado.mapa.posicoes['tar:tar-2']).toEqual({ x: 182, y: 528 });
+    expect(ativo(estado).mapa.direcoes).toEqual({ 'obj-a': 'abaixo' });
+    expect(ativo(estado).mapa.posicoes['obj:obj-a']).toEqual({ x: 150, y: 80 });
+    expect(ativo(estado).mapa.posicoes['tar:tar-1']).toEqual({ x: 182, y: 416 });
+    expect(ativo(estado).mapa.posicoes['tar:tar-2']).toEqual({ x: 182, y: 528 });
     // Outros nós permanecem intactos
-    expect(estado.mapa.posicoes['obj:obj-b']).toEqual({ x: 600, y: 400 });
-    expect(estado.mapa.posicoes['tar:tar-3']).toEqual({ x: 920, y: 420 });
-    expect(estado.mapa.posicoes['tar:solta-1']).toEqual({ x: 900, y: 700 });
+    expect(ativo(estado).mapa.posicoes['obj:obj-b']).toEqual({ x: 600, y: 400 });
+    expect(ativo(estado).mapa.posicoes['tar:tar-3']).toEqual({ x: 920, y: 420 });
+    expect(ativo(estado).mapa.posicoes['tar:solta-1']).toEqual({ x: 900, y: 700 });
 
     // MOVER_NO preserva mapa.direcoes
     estado = estadoReducer(estado, {
@@ -2014,7 +2009,7 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
         posicao: { x: 200, y: 100 },
       },
     });
-    expect(estado.mapa.direcoes).toEqual({ 'obj-a': 'abaixo' });
+    expect(ativo(estado).mapa.direcoes).toEqual({ 'obj-a': 'abaixo' });
 
     // DISTRIBUIR_OBJETIVO mantém a direção salva do objetivo
     estado = estadoReducer(estado, {
@@ -2024,24 +2019,24 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
         hoje: '2026-12-01',
       },
     });
-    expect(estado.mapa.direcoes).toEqual({ 'obj-a': 'abaixo' });
-    expect(estado.mapa.posicoes['tar:tar-1']).toEqual({ x: 232, y: 436 });
-    expect(estado.mapa.posicoes['tar:tar-2']).toEqual({ x: 232, y: 548 });
+    expect(ativo(estado).mapa.direcoes).toEqual({ 'obj-a': 'abaixo' });
+    expect(ativo(estado).mapa.posicoes['tar:tar-1']).toEqual({ x: 232, y: 436 });
+    expect(ativo(estado).mapa.posicoes['tar:tar-2']).toEqual({ x: 232, y: 548 });
 
     // ORGANIZAR_POR_DIA respeita mapa.direcoes
     estado = estadoReducer(estado, { type: 'ORGANIZAR_POR_DIA' });
-    expect(estado.mapa.direcoes).toEqual({ 'obj-a': 'abaixo' });
-    expect(estado.mapa.posicoes['obj:obj-a']).toEqual({ x: 0, y: 0 });
-    expect(estado.mapa.posicoes['tar:tar-1']).toEqual({ x: 32, y: 336 });
-    expect(estado.mapa.posicoes['tar:tar-2']).toEqual({ x: 32, y: 448 });
-    expect(estado.mapa.posicoes['obj:obj-b']).toEqual({ x: 0, y: 636 });
+    expect(ativo(estado).mapa.direcoes).toEqual({ 'obj-a': 'abaixo' });
+    expect(ativo(estado).mapa.posicoes['obj:obj-a']).toEqual({ x: 0, y: 0 });
+    expect(ativo(estado).mapa.posicoes['tar:tar-1']).toEqual({ x: 32, y: 336 });
+    expect(ativo(estado).mapa.posicoes['tar:tar-2']).toEqual({ x: 32, y: 448 });
+    expect(ativo(estado).mapa.posicoes['obj:obj-b']).toEqual({ x: 0, y: 636 });
 
     // EXCLUIR_OBJETIVO limpa a entrada de direcoes do objetivo removido
     estado = estadoReducer(estado, {
       type: 'EXCLUIR_OBJETIVO',
       payload: { objetivoId: 'obj-a' },
     });
-    expect(estado.mapa.direcoes).toBeUndefined();
+    expect(ativo(estado).mapa.direcoes).toBeUndefined();
   });
 
   it('ORGANIZAR_SELECAO organiza apenas os nós selecionados na direção escolhida e atualiza direção dos objetivos selecionados (#33)', () => {
@@ -2079,7 +2074,7 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
     });
 
     // Organiza só as duas tarefas soltas selecionadas em coluna abaixo sem tocar em obj-a
-    const posTar1Antes = estado.mapa.posicoes['tar:tar-1'];
+    const posTar1Antes = ativo(estado).mapa.posicoes['tar:tar-1'];
     estado = estadoReducer(estado, {
       type: 'ORGANIZAR_SELECAO',
       payload: {
@@ -2087,9 +2082,9 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
         direcao: 'abaixo',
       },
     });
-    expect(estado.mapa.posicoes['tar:solta-1']).toEqual({ x: 300, y: 544 });
-    expect(estado.mapa.posicoes['tar:solta-2']).toEqual({ x: 300, y: 656 });
-    expect(estado.mapa.posicoes['tar:tar-1']).toEqual(posTar1Antes);
+    expect(ativo(estado).mapa.posicoes['tar:solta-1']).toEqual({ x: 300, y: 544 });
+    expect(ativo(estado).mapa.posicoes['tar:solta-2']).toEqual({ x: 300, y: 656 });
+    expect(ativo(estado).mapa.posicoes['tar:tar-1']).toEqual(posTar1Antes);
 
     // Organiza obj-a selecionado em grade e salva a direção dele
     estado = estadoReducer(estado, {
@@ -2099,9 +2094,9 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
         direcao: 'grade',
       },
     });
-    expect(estado.mapa.direcoes).toEqual({ 'obj-a': 'grade' });
-    expect(estado.mapa.posicoes['tar:tar-1']).toEqual({ x: 320, y: 94 });
-    expect(estado.mapa.posicoes['tar:tar-2']).toEqual({ x: 564, y: 94 });
+    expect(ativo(estado).mapa.direcoes).toEqual({ 'obj-a': 'grade' });
+    expect(ativo(estado).mapa.posicoes['tar:tar-1']).toEqual({ x: 320, y: 94 });
+    expect(ativo(estado).mapa.posicoes['tar:tar-2']).toEqual({ x: 564, y: 94 });
 
     // Selecionar 2 objetivos independentes organiza os objetivos entre si sem sobrescrever direcoes internas de cada um
     estado = estadoReducer(estado, {
@@ -2122,12 +2117,12 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
         direcao: 'direita',
       },
     });
-    expect(estado.mapa.direcoes).toEqual({ 'obj-a': 'grade' });
-    expect(estado.mapa.posicoes['obj:obj-a'].y).toBe(
-      estado.mapa.posicoes['obj:obj-b'].y,
+    expect(ativo(estado).mapa.direcoes).toEqual({ 'obj-a': 'grade' });
+    expect(ativo(estado).mapa.posicoes['obj:obj-a'].y).toBe(
+      ativo(estado).mapa.posicoes['obj:obj-b'].y,
     );
-    expect(estado.mapa.posicoes['obj:obj-b'].x).toBeGreaterThan(
-      estado.mapa.posicoes['obj:obj-a'].x,
+    expect(ativo(estado).mapa.posicoes['obj:obj-b'].x).toBeGreaterThan(
+      ativo(estado).mapa.posicoes['obj:obj-a'].x,
     );
   });
 
@@ -2158,37 +2153,37 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
       },
     });
 
-    const tarefasAntes = estado.tarefas;
-    const posicoesAntes = estado.mapa.posicoes;
+    const tarefasAntes = ativo(estado).tarefas;
+    const posicoesAntes = ativo(estado).mapa.posicoes;
 
     // Recolhe obj-1 sem alterar tarefas nem posições
     estado = estadoReducer(estado, {
       type: 'ALTERNAR_RECOLHIMENTO_OBJETIVO',
       payload: { objetivoId: 'obj-1' },
     });
-    expect(estado.mapa.recolhidos).toEqual(['obj-1']);
-    expect(estado.tarefas).toBe(tarefasAntes);
-    expect(estado.mapa.posicoes).toEqual(posicoesAntes);
+    expect(ativo(estado).mapa.recolhidos).toEqual(['obj-1']);
+    expect(ativo(estado).tarefas).toBe(tarefasAntes);
+    expect(ativo(estado).mapa.posicoes).toEqual(posicoesAntes);
 
     // Recolhe meta-1 e preserva ambos após MOVER_NO
     estado = estadoReducer(estado, {
       type: 'ALTERNAR_RECOLHIMENTO_OBJETIVO',
       payload: { objetivoId: 'meta-1' },
     });
-    expect(estado.mapa.recolhidos).toEqual(['obj-1', 'meta-1']);
+    expect(ativo(estado).mapa.recolhidos).toEqual(['obj-1', 'meta-1']);
 
     estado = estadoReducer(estado, {
       type: 'MOVER_NO',
       payload: { chaveNo: 'obj:meta-1', posicao: { x: 40, y: 80 } },
     });
-    expect(estado.mapa.recolhidos).toEqual(['obj-1', 'meta-1']);
+    expect(ativo(estado).mapa.recolhidos).toEqual(['obj-1', 'meta-1']);
 
     // EXPANDIR_OBJETIVOS expande apenas os IDs pedidos
     estado = estadoReducer(estado, {
       type: 'EXPANDIR_OBJETIVOS',
       payload: { objetivoIds: ['meta-1'] },
     });
-    expect(estado.mapa.recolhidos).toEqual(['obj-1']);
+    expect(ativo(estado).mapa.recolhidos).toEqual(['obj-1']);
 
     // CRIAR_TAREFA_NO_OBJETIVO expande automaticamente o objetivo alvo para revelar a nova tarefa
     estado = estadoReducer(estado, {
@@ -2199,20 +2194,20 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
         titulo: 'Nova tarefa',
       },
     });
-    expect(estado.mapa.recolhidos).toBeUndefined();
+    expect(ativo(estado).mapa.recolhidos).toBeUndefined();
 
     // Recolhe de novo e exclui objetivo: limpa mapa.recolhidos
     estado = estadoReducer(estado, {
       type: 'ALTERNAR_RECOLHIMENTO_OBJETIVO',
       payload: { objetivoId: 'obj-1' },
     });
-    expect(estado.mapa.recolhidos).toEqual(['obj-1']);
+    expect(ativo(estado).mapa.recolhidos).toEqual(['obj-1']);
 
     estado = estadoReducer(estado, {
       type: 'EXCLUIR_OBJETIVO',
       payload: { objetivoId: 'obj-1' },
     });
-    expect(estado.mapa.recolhidos).toBeUndefined();
+    expect(ativo(estado).mapa.recolhidos).toBeUndefined();
 
     // Alternar objetivo inexistente não muta o estado
     const semMudanca = estadoReducer(estado, {
@@ -2244,11 +2239,11 @@ describe('estadoReducer — links e ícone personalizado (#37)', () => {
       },
     });
 
-    expect(criado.objetivos[0]).toMatchObject({
+    expect(ativo(criado).objetivos[0]).toMatchObject({
       link: 'https://react.dev/learn',
       iconeDataUrl: pngValido,
     });
-    expect(criado.tarefas[0]?.link).toBeNull();
+    expect(ativo(criado).tarefas[0]?.link).toBeNull();
 
     const editado = estadoReducer(criado, {
       type: 'EDITAR_OBJETIVO',
@@ -2262,7 +2257,7 @@ describe('estadoReducer — links e ícone personalizado (#37)', () => {
       },
     });
 
-    expect(editado.objetivos[0]).toMatchObject({
+    expect(ativo(editado).objetivos[0]).toMatchObject({
       link: 'https://beta.react.dev/',
       iconeDataUrl: null,
     });
@@ -2277,7 +2272,7 @@ describe('estadoReducer — links e ícone personalizado (#37)', () => {
         diasAtivos: [0, 1, 2, 3, 4, 5, 6],
       },
     });
-    expect(preservado.objetivos[0]).toMatchObject({
+    expect(ativo(preservado).objetivos[0]).toMatchObject({
       link: 'https://react.dev/learn',
       iconeDataUrl: pngValido,
     });
@@ -2296,7 +2291,7 @@ describe('estadoReducer — links e ícone personalizado (#37)', () => {
         criadoEm: '2026-12-01T10:00:00.000Z',
       },
     });
-    expect(sanitizado.objetivos[0]).toMatchObject({
+    expect(ativo(sanitizado).objetivos[0]).toMatchObject({
       link: null,
       iconeDataUrl: null,
     });
@@ -2307,7 +2302,7 @@ describe('estadoReducer — links e ícone personalizado (#37)', () => {
       type: 'CRIAR_TAREFA_LIVRE',
       payload: { idTarefa: 'tar-1', titulo: 'Ler documentação' },
     });
-    expect(comTarefa.tarefas[0]?.link).toBeNull();
+    expect(ativo(comTarefa).tarefas[0]?.link).toBeNull();
 
     const comLink = estadoReducer(comTarefa, {
       type: 'DEFINIR_LINK_TAREFA',
@@ -2316,7 +2311,7 @@ describe('estadoReducer — links e ícone personalizado (#37)', () => {
         link: '  https://vitest.dev/guide/  ',
       },
     });
-    expect(comLink.tarefas[0]?.link).toBe('https://vitest.dev/guide/');
+    expect(ativo(comLink).tarefas[0]?.link).toBe('https://vitest.dev/guide/');
 
     const recusado = estadoReducer(comLink, {
       type: 'DEFINIR_LINK_TAREFA',
@@ -2334,7 +2329,7 @@ describe('estadoReducer — links e ícone personalizado (#37)', () => {
         link: '   ',
       },
     });
-    expect(limpo.tarefas[0]?.link).toBeNull();
+    expect(ativo(limpo).tarefas[0]?.link).toBeNull();
   });
 
   it('DEFINIR_DATA_PLANEJADA_TAREFA atualiza data válida, permite limpar para null e ignora datas inválidas', () => {
@@ -2342,13 +2337,13 @@ describe('estadoReducer — links e ícone personalizado (#37)', () => {
       type: 'CRIAR_TAREFA_LIVRE',
       payload: { idTarefa: 'tar-1', titulo: 'Revisar PR' },
     });
-    expect(comTarefa.tarefas[0]?.dataPlanejada).toBeNull();
+    expect(ativo(comTarefa).tarefas[0]?.dataPlanejada).toBeNull();
 
     const agendada = estadoReducer(comTarefa, {
       type: 'DEFINIR_DATA_PLANEJADA_TAREFA',
       payload: { tarefaId: 'tar-1', dataPlanejada: '2026-12-10' },
     });
-    expect(agendada.tarefas[0]?.dataPlanejada).toBe('2026-12-10');
+    expect(ativo(agendada).tarefas[0]?.dataPlanejada).toBe('2026-12-10');
 
     const recusada = estadoReducer(agendada, {
       type: 'DEFINIR_DATA_PLANEJADA_TAREFA',
@@ -2360,7 +2355,7 @@ describe('estadoReducer — links e ícone personalizado (#37)', () => {
       type: 'DEFINIR_DATA_PLANEJADA_TAREFA',
       payload: { tarefaId: 'tar-1', dataPlanejada: null },
     });
-    expect(limpa.tarefas[0]?.dataPlanejada).toBeNull();
+    expect(ativo(limpa).tarefas[0]?.dataPlanejada).toBeNull();
   });
 
   it('DEFINIR_ICONE_TAREFA define imagem raster válida, rejeita SVG/inválida e permite remover', () => {
@@ -2368,13 +2363,13 @@ describe('estadoReducer — links e ícone personalizado (#37)', () => {
       type: 'CRIAR_TAREFA_LIVRE',
       payload: { idTarefa: 'tar-1', titulo: 'Assistir aula' },
     });
-    expect(comTarefa.tarefas[0]?.iconeDataUrl).toBeNull();
+    expect(ativo(comTarefa).tarefas[0]?.iconeDataUrl).toBeNull();
 
     const comIcone = estadoReducer(comTarefa, {
       type: 'DEFINIR_ICONE_TAREFA',
       payload: { tarefaId: 'tar-1', iconeDataUrl: pngValido },
     });
-    expect(comIcone.tarefas[0]?.iconeDataUrl).toBe(pngValido);
+    expect(ativo(comIcone).tarefas[0]?.iconeDataUrl).toBe(pngValido);
 
     const recusado = estadoReducer(comIcone, {
       type: 'DEFINIR_ICONE_TAREFA',
@@ -2389,13 +2384,13 @@ describe('estadoReducer — links e ícone personalizado (#37)', () => {
       type: 'DEFINIR_ICONE_TAREFA',
       payload: { tarefaId: 'tar-1', iconeDataUrl: null },
     });
-    expect(removido.tarefas[0]?.iconeDataUrl).toBeNull();
+    expect(ativo(removido).tarefas[0]?.iconeDataUrl).toBeNull();
 
     const semIcone = estadoReducer(removido, {
       type: 'DEFINIR_ICONE_TAREFA',
       payload: { tarefaId: 'tar-1', iconeDataUrl: 'nenhum' },
     });
-    expect(semIcone.tarefas[0]?.iconeDataUrl).toBe('nenhum');
+    expect(ativo(semIcone).tarefas[0]?.iconeDataUrl).toBe('nenhum');
   });
 });
 
@@ -2420,8 +2415,8 @@ describe('estadoReducer — Verificador de limite diário de tarefas (#55)', () 
         criarIdTarefa: () => `tar-${++seq}`,
       },
     });
-    expect(estado.objetivos).toHaveLength(1);
-    expect(estado.tarefas[0]?.dataPlanejada).toBe('2026-12-08');
+    expect(ativo(estado).objetivos).toHaveLength(1);
+    expect(ativo(estado).tarefas[0]?.dataPlanejada).toBe('2026-12-08');
 
     // Recusa CRIAR_OBJETIVO que colocaria tarefa em 2026-12-08 (excederia limite 1)
     const criacaoBloqueada = estadoReducer(estado, {
@@ -2455,7 +2450,7 @@ describe('estadoReducer — Verificador de limite diário de tarefas (#55)', () 
       payload: { tarefaId: 'tar-livre', dataPlanejada: '2026-12-09' },
     });
     expect(
-      agendamentoPermitido.tarefas.find((t) => t.id === 'tar-livre')
+      ativo(agendamentoPermitido).tarefas.find((t) => t.id === 'tar-livre')
         ?.dataPlanejada,
     ).toBe('2026-12-09');
 
@@ -2488,8 +2483,15 @@ describe('estadoReducer — Verificador de limite diário de tarefas (#55)', () 
     // REPLANEJAR_ATRASADAS respeita limiteDiarioTarefas (obj-a atrasado em 2026-12-08, hoje=2026-12-09 já ocupado por tar-livre)
     const comObjAAtrasado: typeof comObjB = {
       ...agendamentoPermitido,
-      objetivos: agendamentoPermitido.objetivos.map((o) =>
-        o.id === 'obj-a' ? { ...o, prazo: '2026-12-09' } : o,
+      mapas: agendamentoPermitido.mapas.map((mapa) =>
+        mapa.id === agendamentoPermitido.mapaAtivoId
+          ? {
+              ...mapa,
+              objetivos: mapa.objetivos.map((o) =>
+                o.id === 'obj-a' ? { ...o, prazo: '2026-12-09' } : o,
+              ),
+            }
+          : mapa,
       ),
     };
     const replanejamentoBloqueado = estadoReducer(comObjAAtrasado, {
@@ -2523,7 +2525,7 @@ describe('estadoReducer — Foco da semana (#56)', () => {
         texto: '  Finalizar quadro semanal  ',
       },
     });
-    expect(estado.focosSemanais).toEqual({
+    expect(ativo(estado).focosSemanais).toEqual({
       '2026-12-07': {
         objetivoId: 'obj-1',
         texto: 'Finalizar quadro semanal',
@@ -2539,7 +2541,7 @@ describe('estadoReducer — Foco da semana (#56)', () => {
         texto: null,
       },
     });
-    expect(estado.focosSemanais['2026-12-14']).toEqual({
+    expect(ativo(estado).focosSemanais['2026-12-14']).toEqual({
       objetivoId: 'obj-1',
       texto: null,
     });
@@ -2549,7 +2551,7 @@ describe('estadoReducer — Foco da semana (#56)', () => {
       type: 'EXCLUIR_OBJETIVO',
       payload: { objetivoId: 'obj-1' },
     });
-    expect(aposExcluir.focosSemanais).toEqual({
+    expect(ativo(aposExcluir).focosSemanais).toEqual({
       '2026-12-07': {
         objetivoId: null,
         texto: 'Finalizar quadro semanal',
@@ -2561,7 +2563,7 @@ describe('estadoReducer — Foco da semana (#56)', () => {
       type: 'LIMPAR_FOCO_SEMANAL',
       payload: { inicioSemana: '2026-12-10' },
     });
-    expect(aposLimpar.focosSemanais).toEqual({});
+    expect(ativo(aposLimpar).focosSemanais).toEqual({});
   });
 });
 
@@ -2591,7 +2593,7 @@ describe('estadoReducer — Bloqueios e encadeamento (#57)', () => {
       payload: { tarefaId: 't-3', preRequisitoId: 't-2' },
     });
     expect(
-      estado.tarefas.find((t) => t.id === 't-2')?.bloqueadaPorIds,
+      ativo(estado).tarefas.find((t) => t.id === 't-2')?.bloqueadaPorIds,
     ).toEqual(['t-1']);
 
     // Ciclo indireto t-1 <- t-3 é recusado
@@ -2621,8 +2623,8 @@ describe('estadoReducer — Bloqueios e encadeamento (#57)', () => {
         hoje: '2026-12-07',
       },
     });
-    expect(estado.tarefas.find((t) => t.id === 't-1')?.status).toBe('feita');
-    expect(estado.tarefas.find((t) => t.id === 't-2')?.status).toBe('pendente');
+    expect(ativo(estado).tarefas.find((t) => t.id === 't-1')?.status).toBe('feita');
+    expect(ativo(estado).tarefas.find((t) => t.id === 't-2')?.status).toBe('pendente');
 
     // Agora t-2 destravou automaticamente e pode ser concluída
     estado = estadoReducer(estado, {
@@ -2633,7 +2635,7 @@ describe('estadoReducer — Bloqueios e encadeamento (#57)', () => {
         hoje: '2026-12-07',
       },
     });
-    expect(estado.tarefas.find((t) => t.id === 't-2')?.status).toBe('feita');
+    expect(ativo(estado).tarefas.find((t) => t.id === 't-2')?.status).toBe('feita');
 
     // Remover bloqueio manualmente funciona
     estado = estadoReducer(estado, {
@@ -2641,7 +2643,7 @@ describe('estadoReducer — Bloqueios e encadeamento (#57)', () => {
       payload: { tarefaId: 't-3', preRequisitoId: 't-2' },
     });
     expect(
-      estado.tarefas.find((t) => t.id === 't-3')?.bloqueadaPorIds,
+      ativo(estado).tarefas.find((t) => t.id === 't-3')?.bloqueadaPorIds,
     ).toEqual([]);
   });
 
@@ -2690,7 +2692,7 @@ describe('estadoReducer — Bloqueios e encadeamento (#57)', () => {
       payload: { objetivoId: 'meta-b', preRequisitoId: 'obj-a' },
     });
     expect(
-      estado.objetivos.find((o) => o.id === 'meta-b')?.bloqueadoPorIds,
+      ativo(estado).objetivos.find((o) => o.id === 'meta-b')?.bloqueadoPorIds,
     ).toEqual(['obj-a']);
 
     // Recusa concluir tarefa de filho-b e recusa concluir filho-b e meta-b
@@ -2724,7 +2726,7 @@ describe('estadoReducer — Bloqueios e encadeamento (#57)', () => {
         hoje: '2026-12-07',
       },
     });
-    expect(estado.objetivos.find((o) => o.id === 'obj-a')?.status).toBe(
+    expect(ativo(estado).objetivos.find((o) => o.id === 'obj-a')?.status).toBe(
       'concluido',
     );
 
@@ -2736,8 +2738,8 @@ describe('estadoReducer — Bloqueios e encadeamento (#57)', () => {
         hoje: '2026-12-07',
       },
     });
-    expect(estado.tarefas.find((t) => t.id === 't-2')?.status).toBe('feita');
-    expect(estado.objetivos.find((o) => o.id === 'filho-b')?.status).toBe(
+    expect(ativo(estado).tarefas.find((t) => t.id === 't-2')?.status).toBe('feita');
+    expect(ativo(estado).objetivos.find((o) => o.id === 'filho-b')?.status).toBe(
       'concluido',
     );
   });
@@ -2774,13 +2776,13 @@ describe('estadoReducer — Bloqueios e encadeamento (#57)', () => {
       type: 'ENCADEAR_TAREFAS_OBJETIVO',
       payload: { objetivoId: 'obj-1' },
     });
-    expect(estado.tarefas.find((t) => t.id === 't-1')?.bloqueadaPorIds).toEqual(
+    expect(ativo(estado).tarefas.find((t) => t.id === 't-1')?.bloqueadaPorIds).toEqual(
       [],
     );
-    expect(estado.tarefas.find((t) => t.id === 't-2')?.bloqueadaPorIds).toEqual(
+    expect(ativo(estado).tarefas.find((t) => t.id === 't-2')?.bloqueadaPorIds).toEqual(
       ['t-1'],
     );
-    expect(estado.tarefas.find((t) => t.id === 't-3')?.bloqueadaPorIds).toEqual(
+    expect(ativo(estado).tarefas.find((t) => t.id === 't-3')?.bloqueadaPorIds).toEqual(
       ['t-2'],
     );
 
@@ -2793,11 +2795,11 @@ describe('estadoReducer — Bloqueios e encadeamento (#57)', () => {
         hoje: '2026-12-07',
       },
     });
-    expect(aposCascata.objetivos.find((o) => o.id === 'obj-1')?.status).toBe(
+    expect(ativo(aposCascata).objetivos.find((o) => o.id === 'obj-1')?.status).toBe(
       'concluido',
     );
     expect(
-      aposCascata.tarefas
+      ativo(aposCascata).tarefas
         .filter((t) => t.objetivoId === 'obj-1')
         .every((t) => t.status === 'feita'),
     ).toBe(true);
@@ -2808,10 +2810,10 @@ describe('estadoReducer — Bloqueios e encadeamento (#57)', () => {
       payload: { objetivoId: 'obj-1' },
     });
     expect(
-      aposLimpar.tarefas.find((t) => t.id === 't-2')?.bloqueadaPorIds,
+      ativo(aposLimpar).tarefas.find((t) => t.id === 't-2')?.bloqueadaPorIds,
     ).toEqual([]);
     expect(
-      aposLimpar.tarefas.find((t) => t.id === 't-3')?.bloqueadaPorIds,
+      ativo(aposLimpar).tarefas.find((t) => t.id === 't-3')?.bloqueadaPorIds,
     ).toEqual([]);
 
     // Excluir tarefa limpa referências órfãs nas dependentes
@@ -2820,7 +2822,7 @@ describe('estadoReducer — Bloqueios e encadeamento (#57)', () => {
       payload: { tarefaIds: ['t-1'] },
     });
     expect(
-      aposExcluirT1.tarefas.find((t) => t.id === 't-2')?.bloqueadaPorIds,
+      ativo(aposExcluirT1).tarefas.find((t) => t.id === 't-2')?.bloqueadaPorIds,
     ).toEqual([]);
 
     // Excluir objetivo limpa bloqueadoPorIds em outros objetivos e bloqueadaPorIds nas tarefas restantes
@@ -2837,10 +2839,10 @@ describe('estadoReducer — Bloqueios e encadeamento (#57)', () => {
       payload: { objetivoId: 'obj-1' },
     });
     expect(
-      aposExcluirObj1.objetivos.find((o) => o.id === 'obj-2')?.bloqueadoPorIds,
+      ativo(aposExcluirObj1).objetivos.find((o) => o.id === 'obj-2')?.bloqueadoPorIds,
     ).toEqual([]);
     expect(
-      aposExcluirObj1.tarefas.find((t) => t.id === 't-4')?.bloqueadaPorIds,
+      ativo(aposExcluirObj1).tarefas.find((t) => t.id === 't-4')?.bloqueadaPorIds,
     ).toEqual([]);
   });
 
@@ -2882,7 +2884,7 @@ describe('estadoReducer — Bloqueios e encadeamento (#57)', () => {
     );
 
     // EDITAR_OBJETIVO sem alterações retorna a mesma referência
-    const objAtual = organizado.objetivos[0];
+    const objAtual = ativo(organizado).objetivos[0];
     expect(
       estadoReducer(organizado, {
         type: 'EDITAR_OBJETIVO',
@@ -2958,7 +2960,7 @@ describe('estadoReducer — cor de categoria em objetivos (#72)', () => {
         criadoEm: '2026-12-10T10:00:00.000Z',
       },
     });
-    expect(comCor.objetivos[0].cor).toBe('indigo');
+    expect(ativo(comCor).objetivos[0].cor).toBe('indigo');
 
     const semCor = estadoReducer(comCor, {
       type: 'CRIAR_OBJETIVO',
@@ -2972,7 +2974,7 @@ describe('estadoReducer — cor de categoria em objetivos (#72)', () => {
         criadoEm: '2026-12-10T10:00:00.000Z',
       },
     });
-    expect(semCor.objetivos[1].cor).toBeNull();
+    expect(ativo(semCor).objetivos[1].cor).toBeNull();
   });
 
   it('permite alterar e limpar cor em EDITAR_OBJETIVO preservando identidade quando nada muda', () => {
@@ -3012,7 +3014,7 @@ describe('estadoReducer — cor de categoria em objetivos (#72)', () => {
         diasAtivos: [0, 1, 2, 3, 4, 5, 6],
       },
     });
-    expect(trocouCor.objetivos[0].cor).toBe('coral');
+    expect(ativo(trocouCor).objetivos[0].cor).toBe('coral');
 
     const voltouNeutro = estadoReducer(trocouCor, {
       type: 'EDITAR_OBJETIVO',
@@ -3024,7 +3026,7 @@ describe('estadoReducer — cor de categoria em objetivos (#72)', () => {
         diasAtivos: [0, 1, 2, 3, 4, 5, 6],
       },
     });
-    expect(voltouNeutro.objetivos[0].cor).toBeNull();
+    expect(ativo(voltouNeutro).objetivos[0].cor).toBeNull();
   });
 
   it('atualiza preferencia de tema em ATUALIZAR_TEMA preservando referência quando igual (#72)', () => {
@@ -3087,7 +3089,7 @@ describe('estadoReducer — Sistema de tags (#71)', () => {
         criadoEm: '2026-12-21T10:00:00.000Z',
       },
     });
-    expect(estado.objetivos[0]?.tagIds).toEqual(['tag-1']);
+    expect(ativo(estado).objetivos[0]?.tagIds).toEqual(['tag-1']);
 
     estado = estadoReducer(estado, {
       type: 'CRIAR_TAREFA_LIVRE',
@@ -3097,7 +3099,7 @@ describe('estadoReducer — Sistema de tags (#71)', () => {
       type: 'DEFINIR_TAGS_TAREFA',
       payload: { tarefaId: 'tar-1', tagIds: ['tag-1', 'tag-2', 'inexistente'] },
     });
-    expect(estado.tarefas[0]?.tagIds).toEqual(['tag-1', 'tag-2']);
+    expect(ativo(estado).tarefas[0]?.tagIds).toEqual(['tag-1', 'tag-2']);
 
     // Atualizar tag reflete nome e cor, bloqueando colisão com outra tag
     const conflito = estadoReducer(estado, {
@@ -3127,7 +3129,7 @@ describe('estadoReducer — Sistema de tags (#71)', () => {
         diasAtivos: [0, 1, 2, 3, 4, 5, 6],
       },
     });
-    expect(estado.objetivos[0]?.tagIds).toEqual(['tag-1', 'tag-2']);
+    expect(ativo(estado).objetivos[0]?.tagIds).toEqual(['tag-1', 'tag-2']);
 
     // Excluir tag limpa de objetivos e tarefas
     estado = estadoReducer(estado, {
@@ -3135,7 +3137,533 @@ describe('estadoReducer — Sistema de tags (#71)', () => {
       payload: { tagId: 'tag-1' },
     });
     expect(estado.tags.map((t) => t.id)).toEqual(['tag-2']);
-    expect(estado.objetivos[0]?.tagIds).toEqual(['tag-2']);
-    expect(estado.tarefas[0]?.tagIds).toEqual(['tag-2']);
+    expect(ativo(estado).objetivos[0]?.tagIds).toEqual(['tag-2']);
+    expect(ativo(estado).tarefas[0]?.tagIds).toEqual(['tag-2']);
+  });
+});
+
+describe('estadoReducer — múltiplos mapas (#90)', () => {
+  it('isola objetivos, tarefas, layout (posicoes, direcoes, recolhidos) e focos entre mapas e limpa tags globalmente em todos os mapas', () => {
+    let estado = criarEstadoInicial();
+
+    // Cria tag global e objetivo no Mapa principal
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_TAG',
+      payload: { idTag: 'tag-global', nome: 'Urgente', cor: 'coral' },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-principal',
+        titulo: 'Objetivo no principal',
+        tagIds: ['tag-global'],
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-10',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+        criarIdTarefa: () => 'tar-principal',
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'MOVER_NO',
+      payload: { chaveNo: 'obj:obj-principal', posicao: { x: 150, y: 200 } },
+    });
+    estado = estadoReducer(estado, {
+      type: 'ORGANIZAR_OBJETIVO',
+      payload: { objetivoId: 'obj-principal', direcao: 'abaixo' },
+    });
+    estado = estadoReducer(estado, {
+      type: 'ALTERNAR_RECOLHIMENTO_OBJETIVO',
+      payload: { objetivoId: 'obj-principal' },
+    });
+    estado = estadoReducer(estado, {
+      type: 'DEFINIR_FOCO_SEMANAL',
+      payload: {
+        inicioSemana: '2026-12-07',
+        objetivoId: 'obj-principal',
+        texto: 'Foco do mapa principal',
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CONCLUIR_TAREFA',
+      payload: {
+        tarefaId: 'tar-principal',
+        concluidaEm: '2026-12-01T10:30:00.000Z',
+        hoje: '2026-12-01',
+        criarIdConquista: () => 'conq-principal',
+      },
+    });
+
+    // Cria segundo mapa (Estudos) já ativando-o
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_MAPA',
+      payload: {
+        idMapa: 'mapa-estudos',
+        titulo: 'Estudos',
+        descricao: 'Livros e cursos',
+        cor: 'esmeralda',
+        criadoEm: '2026-12-01T11:00:00.000Z',
+      },
+    });
+    expect(estado.mapaAtivoId).toBe('mapa-estudos');
+    expect(ativo(estado).objetivos).toEqual([]);
+    expect(ativo(estado).tarefas).toEqual([]);
+    expect(ativo(estado).mapa).toEqual({ posicoes: {} });
+    expect(ativo(estado).conquistas).toEqual([]);
+    expect(ativo(estado).focosSemanais).toEqual({});
+
+    // Cria objetivo no mapa Estudos usando a mesma tag global e foco próprio
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-estudos',
+        titulo: 'Ler livro',
+        tagIds: ['tag-global'],
+        plano: { modo: 'livre' },
+        prazo: '2026-12-20',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T11:05:00.000Z',
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'DEFINIR_FOCO_SEMANAL',
+      payload: {
+        inicioSemana: '2026-12-07',
+        objetivoId: 'obj-estudos',
+        texto: 'Foco de estudos',
+      },
+    });
+
+    // Mapa principal preservou 100% do seu conteúdo, layout, conquistas e focos independentes
+    const principal = obterMapaPorId(estado.mapas, ID_MAPA_PADRAO)!;
+    const estudos = obterMapaPorId(estado.mapas, 'mapa-estudos')!;
+    expect(principal.objetivos.map((o) => o.id)).toEqual(['obj-principal']);
+    expect(principal.mapa.posicoes['obj:obj-principal']).toEqual({
+      x: 150,
+      y: 200,
+    });
+    expect(principal.mapa.direcoes).toEqual({ 'obj-principal': 'abaixo' });
+    expect(principal.mapa.recolhidos).toEqual(['obj-principal']);
+    expect(principal.conquistas.map((c) => c.id)).toContain('conq-principal');
+    expect(principal.focosSemanais['2026-12-07']).toEqual({
+      objetivoId: 'obj-principal',
+      texto: 'Foco do mapa principal',
+    });
+    expect(estudos.objetivos.map((o) => o.id)).toEqual(['obj-estudos']);
+    expect(estudos.mapa.recolhidos).toBeUndefined();
+    expect(estudos.conquistas).toEqual([]);
+    expect(estudos.focosSemanais['2026-12-07']).toEqual({
+      objetivoId: 'obj-estudos',
+      texto: 'Foco de estudos',
+    });
+
+    // Excluir tag global limpa referências em TODOS os mapas (inclusive no inativo!)
+    estado = estadoReducer(estado, {
+      type: 'EXCLUIR_TAG',
+      payload: { tagId: 'tag-global' },
+    });
+    expect(estado.tags).toEqual([]);
+    expect(
+      obterMapaPorId(estado.mapas, ID_MAPA_PADRAO)?.objetivos[0]?.tagIds,
+    ).toEqual([]);
+    expect(
+      obterMapaPorId(estado.mapas, 'mapa-estudos')?.objetivos[0]?.tagIds,
+    ).toEqual([]);
+
+    // Renomear e selecionar de volta
+    estado = estadoReducer(estado, {
+      type: 'ATUALIZAR_MAPA',
+      payload: {
+        mapaId: 'mapa-estudos',
+        titulo: 'Estudos 2026',
+        cor: 'indigo',
+        atualizadoEm: '2026-12-02T10:00:00.000Z',
+      },
+    });
+    expect(obterMapaPorId(estado.mapas, 'mapa-estudos')).toMatchObject({
+      titulo: 'Estudos 2026',
+      cor: 'indigo',
+    });
+
+    estado = estadoReducer(estado, {
+      type: 'SELECIONAR_MAPA',
+      payload: { mapaId: ID_MAPA_PADRAO },
+    });
+    expect(estado.mapaAtivoId).toBe(ID_MAPA_PADRAO);
+    expect(ativo(estado).objetivos.map((o) => o.id)).toEqual(['obj-principal']);
+
+    // Excluir todos os mapas não quebra o reducer: ações de conteúdo viram no-op seguro
+    estado = estadoReducer(estado, {
+      type: 'EXCLUIR_MAPA',
+      payload: { mapaId: 'mapa-estudos' },
+    });
+    estado = estadoReducer(estado, {
+      type: 'EXCLUIR_MAPA',
+      payload: { mapaId: ID_MAPA_PADRAO },
+    });
+    expect(estado.mapas).toEqual([]);
+    expect(estado.mapaAtivoId).toBeNull();
+
+    const aposNoOp = estadoReducer(estado, {
+      type: 'CRIAR_TAREFA_LIVRE',
+      payload: { idTarefa: 't-fantasma', titulo: 'Sem mapa' },
+    });
+    expect(aposNoOp).toBe(estado);
+  });
+});
+
+describe('estadoReducer — EXCLUIR_ITENS_EM_LOTE (#87)', () => {
+  it('exclui objetivos e tarefas em uma única transição atômica preservando todas as invariantes', () => {
+    const inicial = criarEstadoComConteudo({
+      objetivos: [
+        {
+          id: 'meta-1',
+          titulo: 'Meta Principal',
+          paiId: null,
+          bloqueadoPorIds: [],
+          prioridade: 'alta',
+          cor: 'indigo',
+          tagIds: [],
+          recompensa: null,
+          link: null,
+          iconeDataUrl: null,
+          nomeUnidade: null,
+          primeiraUnidade: null,
+          ultimaUnidade: null,
+          tarefasPorUnidade: 1,
+          prazo: '2026-12-30',
+          diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+          status: 'ativo',
+          criadoEm: '2026-12-01T10:00:00.000Z',
+        },
+        {
+          id: 'obj-apagar',
+          titulo: 'Objetivo Apagar',
+          paiId: 'meta-1',
+          bloqueadoPorIds: [],
+          prioridade: 'media',
+          cor: null,
+          tagIds: [],
+          recompensa: null,
+          link: null,
+          iconeDataUrl: null,
+          nomeUnidade: 'Tarefa',
+          primeiraUnidade: 1,
+          ultimaUnidade: 2,
+          tarefasPorUnidade: 1,
+          prazo: '2026-12-20',
+          diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+          status: 'ativo',
+          criadoEm: '2026-12-01T10:01:00.000Z',
+        },
+        {
+          id: 'obj-filho-mantido',
+          titulo: 'Filho Mantido',
+          paiId: 'meta-1',
+          bloqueadoPorIds: ['obj-apagar'],
+          prioridade: 'media',
+          cor: null,
+          tagIds: [],
+          recompensa: null,
+          link: null,
+          iconeDataUrl: null,
+          nomeUnidade: 'Tarefa',
+          primeiraUnidade: 1,
+          ultimaUnidade: 2,
+          tarefasPorUnidade: 1,
+          prazo: '2026-12-25',
+          diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+          status: 'ativo',
+          criadoEm: '2026-12-01T10:02:00.000Z',
+        },
+      ],
+      tarefas: [
+        {
+          id: 't-do-apagar-1',
+          objetivoId: 'obj-apagar',
+          bloqueadaPorIds: [],
+          unidade: 1,
+          parte: 1,
+          titulo: 'Tarefa 1 de Apagar',
+          dataPlanejada: '2026-12-10',
+          prioridade: 'media',
+          tagIds: [],
+          link: null,
+          iconeDataUrl: null,
+          status: 'pendente',
+          concluidaEm: null,
+        },
+        {
+          id: 't-do-apagar-2',
+          objetivoId: 'obj-apagar',
+          bloqueadaPorIds: ['t-do-apagar-1'],
+          unidade: 2,
+          parte: 1,
+          titulo: 'Tarefa 2 de Apagar',
+          dataPlanejada: '2026-12-11',
+          prioridade: 'media',
+          tagIds: [],
+          link: null,
+          iconeDataUrl: null,
+          status: 'pendente',
+          concluidaEm: null,
+        },
+        {
+          id: 't-mantida-feita',
+          objetivoId: 'obj-filho-mantido',
+          bloqueadaPorIds: ['t-do-apagar-1'],
+          unidade: 1,
+          parte: 1,
+          titulo: 'Feita Mantida',
+          dataPlanejada: '2026-12-10',
+          prioridade: 'media',
+          tagIds: [],
+          link: null,
+          iconeDataUrl: null,
+          status: 'feita',
+          concluidaEm: '2026-12-10T12:00:00.000Z',
+        },
+        {
+          id: 't-mantida-pendente',
+          objetivoId: 'obj-filho-mantido',
+          bloqueadaPorIds: ['t-solta'],
+          unidade: 2,
+          parte: 1,
+          titulo: 'Pendente Selecionada',
+          dataPlanejada: '2026-12-12',
+          prioridade: 'media',
+          tagIds: [],
+          link: null,
+          iconeDataUrl: null,
+          status: 'pendente',
+          concluidaEm: null,
+        },
+        {
+          id: 't-solta',
+          objetivoId: null,
+          bloqueadaPorIds: [],
+          unidade: null,
+          parte: null,
+          titulo: 'Tarefa Solta',
+          dataPlanejada: null,
+          prioridade: 'media',
+          tagIds: [],
+          link: null,
+          iconeDataUrl: null,
+          status: 'pendente',
+          concluidaEm: null,
+        },
+      ],
+      conquistas: [
+        {
+          id: 'conq-meta',
+          tipo: 'marco',
+          objetivoId: 'meta-1',
+          marco: 25,
+          em: '2026-12-10',
+          reflexao: null,
+        },
+        {
+          id: 'conq-mantido',
+          tipo: 'marco',
+          objetivoId: 'obj-filho-mantido',
+          marco: 50,
+          em: '2026-12-10',
+          reflexao: null,
+        },
+      ],
+      focosSemanais: {
+        '2026-12-07': { objetivoId: 'meta-1', texto: 'Manter texto' },
+        '2026-12-14': { objetivoId: 'obj-apagar', texto: null },
+        '2026-12-21': { objetivoId: 'obj-filho-mantido', texto: 'Foco vivo' },
+      },
+      mapa: {
+        posicoes: {
+          'obj:meta-1': { x: 0, y: 0 },
+          'obj:obj-apagar': { x: 200, y: 0 },
+          'obj:obj-filho-mantido': { x: 200, y: 200 },
+          'tar:t-do-apagar-1': { x: 400, y: 0 },
+          'tar:t-do-apagar-2': { x: 600, y: 0 },
+          'tar:t-mantida-feita': { x: 400, y: 200 },
+          'tar:t-mantida-pendente': { x: 600, y: 200 },
+          'tar:t-solta': { x: 0, y: 400 },
+        },
+        direcoes: {
+          'meta-1': 'abaixo',
+          'obj-apagar': 'esquerda',
+          'obj-filho-mantido': 'grade',
+        },
+        recolhidos: ['meta-1', 'obj-apagar', 'obj-filho-mantido'],
+      },
+    });
+
+    // Seleciona meta-1, obj-apagar, uma tarefa já vinculada a obj-apagar (sobreposição),
+    // a única tarefa pendente de obj-filho-mantido e a tarefa solta
+    const proximo = estadoReducer(inicial, {
+      type: 'EXCLUIR_ITENS_EM_LOTE',
+      payload: {
+        objetivoIds: ['meta-1', 'obj-apagar'],
+        tarefaIds: ['t-do-apagar-1', 't-mantida-pendente', 't-solta'],
+      },
+    });
+
+    // Sobra apenas obj-filho-mantido, solto (paiId: null), sem bloqueios órfãos e concluído (só restou t-mantida-feita)
+    const conteudoProximo = ativo(proximo);
+    expect(conteudoProximo.objetivos).toHaveLength(1);
+    expect(conteudoProximo.objetivos[0]).toMatchObject({
+      id: 'obj-filho-mantido',
+      paiId: null,
+      bloqueadoPorIds: [],
+      status: 'concluido',
+    });
+
+    // Sobra apenas t-mantida-feita sem bloqueio órfão
+    expect(conteudoProximo.tarefas.map((t) => t.id)).toEqual([
+      't-mantida-feita',
+    ]);
+    expect(conteudoProximo.tarefas[0]?.bloqueadaPorIds).toEqual([]);
+
+    // Posições, direções e recolhidos limpos
+    expect(Object.keys(conteudoProximo.mapa.posicoes).sort()).toEqual([
+      'obj:obj-filho-mantido',
+      'tar:t-mantida-feita',
+    ]);
+    expect(conteudoProximo.mapa.direcoes).toEqual({
+      'obj-filho-mantido': 'grade',
+    });
+    expect(conteudoProximo.mapa.recolhidos).toEqual(['obj-filho-mantido']);
+
+    // Focos semanais e conquistas limpos
+    expect(conteudoProximo.focosSemanais).toEqual({
+      '2026-12-07': { objetivoId: null, texto: 'Manter texto' },
+      '2026-12-21': { objetivoId: 'obj-filho-mantido', texto: 'Foco vivo' },
+    });
+    expect(conteudoProximo.conquistas.map((c) => c.id)).toEqual([
+      'conq-mantido',
+    ]);
+  });
+
+  it('retorna a mesma referência de estado quando não há nenhum item válido para excluir', () => {
+    const base = criarEstadoInicial();
+    expect(
+      estadoReducer(base, {
+        type: 'EXCLUIR_ITENS_EM_LOTE',
+        payload: { objetivoIds: [], tarefaIds: [] },
+      }),
+    ).toBe(base);
+    expect(
+      estadoReducer(base, {
+        type: 'EXCLUIR_ITENS_EM_LOTE',
+        payload: { objetivoIds: ['nao-existe'], tarefaIds: ['tampouco'] },
+      }),
+    ).toBe(base);
+  });
+
+  it('atualiza meta pai restante para concluída quando objetivo filho pendente é excluído em lote', () => {
+    const inicial = criarEstadoComConteudo({
+      objetivos: [
+        {
+          id: 'meta-1',
+          titulo: 'Meta',
+          paiId: null,
+          bloqueadoPorIds: [],
+          prioridade: 'media',
+          cor: null,
+          tagIds: [],
+          recompensa: null,
+          link: null,
+          iconeDataUrl: null,
+          nomeUnidade: null,
+          primeiraUnidade: null,
+          ultimaUnidade: null,
+          tarefasPorUnidade: 1,
+          prazo: '2026-12-30',
+          diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+          status: 'ativo',
+          criadoEm: '2026-12-01T10:00:00.000Z',
+        },
+        {
+          id: 'filho-feito',
+          titulo: 'Filho Feito',
+          paiId: 'meta-1',
+          bloqueadoPorIds: [],
+          prioridade: 'media',
+          cor: null,
+          tagIds: [],
+          recompensa: null,
+          link: null,
+          iconeDataUrl: null,
+          nomeUnidade: 'Tarefa',
+          primeiraUnidade: 1,
+          ultimaUnidade: 1,
+          tarefasPorUnidade: 1,
+          prazo: '2026-12-20',
+          diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+          status: 'concluido',
+          criadoEm: '2026-12-01T10:01:00.000Z',
+        },
+        {
+          id: 'filho-pendente',
+          titulo: 'Filho Pendente',
+          paiId: 'meta-1',
+          bloqueadoPorIds: [],
+          prioridade: 'media',
+          cor: null,
+          tagIds: [],
+          recompensa: null,
+          link: null,
+          iconeDataUrl: null,
+          nomeUnidade: 'Tarefa',
+          primeiraUnidade: 1,
+          ultimaUnidade: 1,
+          tarefasPorUnidade: 1,
+          prazo: '2026-12-20',
+          diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+          status: 'ativo',
+          criadoEm: '2026-12-01T10:02:00.000Z',
+        },
+      ],
+      tarefas: [
+        {
+          id: 't-feita',
+          objetivoId: 'filho-feito',
+          bloqueadaPorIds: [],
+          unidade: 1,
+          parte: 1,
+          titulo: 'Feita',
+          dataPlanejada: '2026-12-10',
+          prioridade: 'media',
+          tagIds: [],
+          link: null,
+          iconeDataUrl: null,
+          status: 'feita',
+          concluidaEm: '2026-12-10T10:00:00.000Z',
+        },
+        {
+          id: 't-pend',
+          objetivoId: 'filho-pendente',
+          bloqueadaPorIds: [],
+          unidade: 1,
+          parte: 1,
+          titulo: 'Pendente',
+          dataPlanejada: '2026-12-11',
+          prioridade: 'media',
+          tagIds: [],
+          link: null,
+          iconeDataUrl: null,
+          status: 'pendente',
+          concluidaEm: null,
+        },
+      ],
+    });
+
+    const proximo = estadoReducer(inicial, {
+      type: 'EXCLUIR_ITENS_EM_LOTE',
+      payload: { objetivoIds: ['filho-pendente'], tarefaIds: [] },
+    });
+
+    expect(ativo(proximo).objetivos.find((o) => o.id === 'meta-1')?.status).toBe(
+      'concluido',
+    );
   });
 });

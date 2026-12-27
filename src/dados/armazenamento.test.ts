@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ambiente } from '../config/ambiente';
+import {
+  criarMapaPadrao,
+  criarMapaPlanejamento,
+  ID_MAPA_PADRAO,
+  obterConteudoMapaAtivo,
+  TITULO_MAPA_PADRAO,
+} from '../dominio/mapas';
 import type { EstadoApp } from '../dominio/tipos';
 import {
   carregarEstado,
@@ -12,17 +19,14 @@ describe('armazenamento (localStorage)', () => {
     window.localStorage.clear();
   });
 
-  it('retorna estado inicial seguro com versao 1 quando não há dados salvos', () => {
+  it('retorna estado inicial seguro com versao 1 e Mapa principal quando não há dados salvos', () => {
     const estado = carregarEstado();
 
     expect(estado).toEqual({
       versao: 1,
-      objetivos: [],
-      tarefas: [],
+      mapas: [criarMapaPadrao()],
+      mapaAtivoId: ID_MAPA_PADRAO,
       tags: [],
-      mapa: { posicoes: {} },
-      conquistas: [],
-      focosSemanais: {},
       configuracoes: {
         limiteDiarioTarefas: ambiente.limiteDiarioTarefasPadrao,
         animacoes: 'normal',
@@ -31,16 +35,17 @@ describe('armazenamento (localStorage)', () => {
     });
   });
 
-  it('salva e recarrega estado com versao 1 usando ambiente.storageKey', () => {
-    const estadoSalvo: EstadoApp = {
-      ...criarEstadoInicial(),
+  it('salva e recarrega estado com versao 1 e múltiplos mapas usando ambiente.storageKey', () => {
+    const base = criarEstadoInicial();
+    const mapaPrincipal = {
+      ...base.mapas[0],
       objetivos: [
         {
           id: 'obj-1',
           titulo: 'Aprender TypeScript',
           paiId: null,
           bloqueadoPorIds: [],
-          prioridade: 'alta',
+          prioridade: 'alta' as const,
           cor: null,
           tagIds: [],
           recompensa: 'Sair para jantar',
@@ -51,8 +56,8 @@ describe('armazenamento (localStorage)', () => {
           ultimaUnidade: 2,
           tarefasPorUnidade: 1,
           prazo: '2026-11-30',
-          diasAtivos: [0, 1, 2, 3, 4, 5, 6],
-          status: 'ativo',
+          diasAtivos: [0, 1, 2, 3, 4, 5, 6] as const,
+          status: 'ativo' as const,
           criadoEm: '2026-11-24T12:00:00.000Z',
         },
       ],
@@ -64,13 +69,26 @@ describe('armazenamento (localStorage)', () => {
       conquistas: [
         {
           id: 'conq-1',
-          tipo: 'marco',
+          tipo: 'marco' as const,
           objetivoId: 'obj-1',
-          marco: 50,
+          marco: 50 as const,
           em: '2026-11-28',
           reflexao: null,
         },
       ],
+    };
+    const mapaEstudos = criarMapaPlanejamento({
+      id: 'mapa-estudos',
+      titulo: 'Estudos',
+      descricao: 'Leituras e cursos',
+      cor: 'esmeralda',
+      criadoEm: '2026-11-25T10:00:00.000Z',
+      atualizadoEm: '2026-11-26T10:00:00.000Z',
+    });
+    const estadoSalvo: EstadoApp = {
+      ...base,
+      mapas: [mapaPrincipal, mapaEstudos],
+      mapaAtivoId: 'mapa-estudos',
     };
 
     const salvou = salvarEstado(estadoSalvo);
@@ -249,7 +267,8 @@ describe('armazenamento (localStorage)', () => {
     );
 
     const estado = carregarEstado();
-    expect(estado.objetivos.map((o) => o.prioridade)).toEqual([
+    const conteudo = obterConteudoMapaAtivo(estado);
+    expect(conteudo.objetivos.map((o) => o.prioridade)).toEqual([
       'baixa',
       'baixa',
       'media',
@@ -258,9 +277,9 @@ describe('armazenamento (localStorage)', () => {
       'media',
       'media',
     ]);
-    expect('importancia' in (estado.objetivos[0] as object)).toBe(false);
-    expect(estado.objetivos[5]?.paiId).toBeNull();
-    expect(estado.tarefas.map((t) => t.prioridade)).toEqual([
+    expect('importancia' in (conteudo.objetivos[0] as object)).toBe(false);
+    expect(conteudo.objetivos[5]?.paiId).toBeNull();
+    expect(conteudo.tarefas.map((t) => t.prioridade)).toEqual([
       'media',
       'media',
       'alta',
@@ -323,9 +342,10 @@ describe('armazenamento (localStorage)', () => {
     );
 
     const estado = carregarEstado();
-    expect(estado.objetivos.find((o) => o.id === 'meta')?.paiId).toBeNull();
-    expect(estado.objetivos.find((o) => o.id === 'filho')?.paiId).toBe('meta');
-    expect(estado.objetivos.find((o) => o.id === 'auto')?.paiId).toBeNull();
+    const conteudo = obterConteudoMapaAtivo(estado);
+    expect(conteudo.objetivos.find((o) => o.id === 'meta')?.paiId).toBeNull();
+    expect(conteudo.objetivos.find((o) => o.id === 'filho')?.paiId).toBe('meta');
+    expect(conteudo.objetivos.find((o) => o.id === 'auto')?.paiId).toBeNull();
   });
 
   it('migra dados legados sem recompensa, conquistas ou animacoes e sanitiza registros inválidos', () => {
@@ -382,9 +402,10 @@ describe('armazenamento (localStorage)', () => {
     );
 
     const estado = carregarEstado();
-    expect(estado.objetivos[0]?.recompensa).toBeNull();
-    expect(estado.objetivos[1]?.recompensa).toBe('Café especial');
-    expect(estado.conquistas).toEqual([
+    const conteudo = obterConteudoMapaAtivo(estado);
+    expect(conteudo.objetivos[0]?.recompensa).toBeNull();
+    expect(conteudo.objetivos[1]?.recompensa).toBe('Café especial');
+    expect(conteudo.conquistas).toEqual([
       {
         id: 'c-valida',
         tipo: 'objetivo',
@@ -439,7 +460,7 @@ describe('armazenamento (localStorage)', () => {
     );
 
     const carregado = carregarEstado();
-    expect(carregado.mapa).toEqual({
+    expect(obterConteudoMapaAtivo(carregado).mapa).toEqual({
       posicoes: { 'obj:a': { x: 10, y: 20 } },
       direcoes: {
         a: 'abaixo',
@@ -479,7 +500,7 @@ describe('armazenamento (localStorage)', () => {
     );
 
     const carregado = carregarEstado();
-    expect(carregado.mapa).toEqual({
+    expect(obterConteudoMapaAtivo(carregado).mapa).toEqual({
       posicoes: { 'obj:obj-1': { x: 0, y: 0 } },
       recolhidos: ['obj-1'],
     });
@@ -588,35 +609,36 @@ describe('armazenamento (localStorage)', () => {
     );
 
     const carregado = carregarEstado();
+    const conteudo = obterConteudoMapaAtivo(carregado);
     expect(carregado.versao).toBe(1);
-    expect(carregado.objetivos.find((o) => o.id === 'obj-antigo')).toMatchObject(
+    expect(conteudo.objetivos.find((o) => o.id === 'obj-antigo')).toMatchObject(
       {
         link: null,
         iconeDataUrl: null,
       },
     );
-    expect(carregado.objetivos.find((o) => o.id === 'obj-valido')).toMatchObject(
+    expect(conteudo.objetivos.find((o) => o.id === 'obj-valido')).toMatchObject(
       {
         link: 'https://react.dev/learn',
         iconeDataUrl: pngValido,
       },
     );
     expect(
-      carregado.objetivos.find((o) => o.id === 'obj-inseguro'),
+      conteudo.objetivos.find((o) => o.id === 'obj-inseguro'),
     ).toMatchObject({
       link: null,
       iconeDataUrl: null,
     });
-    expect(carregado.tarefas.find((t) => t.id === 'tar-antiga')).toMatchObject({
+    expect(conteudo.tarefas.find((t) => t.id === 'tar-antiga')).toMatchObject({
       link: null,
       iconeDataUrl: null,
     });
-    expect(carregado.tarefas.find((t) => t.id === 'tar-valida')).toMatchObject({
+    expect(conteudo.tarefas.find((t) => t.id === 'tar-valida')).toMatchObject({
       link: 'https://github.com/org/repo',
       iconeDataUrl: pngValido,
     });
     expect(
-      carregado.tarefas.find((t) => t.id === 'tar-insegura'),
+      conteudo.tarefas.find((t) => t.id === 'tar-insegura'),
     ).toMatchObject({
       link: null,
       iconeDataUrl: null,
@@ -649,7 +671,7 @@ describe('armazenamento (localStorage)', () => {
       }),
     );
 
-    expect(carregarEstado().focosSemanais).toEqual({});
+    expect(obterConteudoMapaAtivo(carregarEstado()).focosSemanais).toEqual({});
 
     window.localStorage.setItem(
       ambiente.storageKey,
@@ -694,7 +716,7 @@ describe('armazenamento (localStorage)', () => {
       }),
     );
 
-    expect(carregarEstado().focosSemanais).toEqual({
+    expect(obterConteudoMapaAtivo(carregarEstado()).focosSemanais).toEqual({
       '2026-12-07': {
         objetivoId: 'obj-1',
         texto: 'Entregar quadro semanal',
@@ -798,7 +820,7 @@ describe('armazenamento (localStorage)', () => {
       }),
     );
 
-    const carregado = carregarEstado();
+    const carregado = obterConteudoMapaAtivo(carregarEstado());
     expect(carregado.objetivos.find((o) => o.id === 'obj-a')?.bloqueadoPorIds).toEqual(
       [],
     );
@@ -885,7 +907,7 @@ describe('armazenamento (localStorage)', () => {
       }),
     );
 
-    const semCiclos = carregarEstado();
+    const semCiclos = obterConteudoMapaAtivo(carregarEstado());
     expect(
       semCiclos.objetivos.find((o) => o.id === 'obj-x')?.bloqueadoPorIds,
     ).toEqual(['obj-y']);
@@ -956,7 +978,7 @@ describe('armazenamento (localStorage)', () => {
       }),
     );
 
-    const carregado = carregarEstado();
+    const carregado = obterConteudoMapaAtivo(carregarEstado());
     expect(
       carregado.objetivos.find((o) => o.id === 'obj-antigo')?.cor,
     ).toBeNull();
@@ -1046,9 +1068,10 @@ describe('armazenamento (localStorage)', () => {
     );
 
     const migradoLegado = carregarEstado();
+    const conteudoLegado = obterConteudoMapaAtivo(migradoLegado);
     expect(migradoLegado.tags).toEqual([]);
-    expect(migradoLegado.objetivos[0]?.tagIds).toEqual([]);
-    expect(migradoLegado.tarefas[0]?.tagIds).toEqual([]);
+    expect(conteudoLegado.objetivos[0]?.tagIds).toEqual([]);
+    expect(conteudoLegado.tarefas[0]?.tagIds).toEqual([]);
 
     window.localStorage.setItem(
       ambiente.storageKey,
@@ -1097,11 +1120,180 @@ describe('armazenamento (localStorage)', () => {
     );
 
     const carregado = carregarEstado();
+    const conteudoCarregado = obterConteudoMapaAtivo(carregado);
     expect(carregado.tags).toEqual([
       { id: 'tag-1', nome: 'Produto', cor: 'indigo' },
       { id: 'tag-2', nome: 'Estudo', cor: null },
     ]);
-    expect(carregado.objetivos[0]?.tagIds).toEqual(['tag-1', 'tag-2']);
-    expect(carregado.tarefas[0]?.tagIds).toEqual(['tag-2']);
+    expect(conteudoCarregado.objetivos[0]?.tagIds).toEqual(['tag-1', 'tag-2']);
+    expect(conteudoCarregado.tarefas[0]?.tagIds).toEqual(['tag-2']);
+  });
+
+  it('migra estado legado de mapa único para Mapa principal preservando 100% dos dados sem perda (#90)', () => {
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        tags: [{ id: 't-prod', nome: 'Produto', cor: 'indigo' }],
+        objetivos: [
+          {
+            id: 'meta-1',
+            titulo: 'Lançar v2',
+            paiId: null,
+            bloqueadoPorIds: [],
+            prioridade: 'alta',
+            cor: 'indigo',
+            tagIds: ['t-prod'],
+            recompensa: 'Viagem',
+            link: 'https://example.com',
+            iconeDataUrl: null,
+            nomeUnidade: 'Etapa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-30',
+            diasAtivos: [1, 2, 3, 4, 5],
+            status: 'ativo',
+            criadoEm: '2026-11-10T09:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 'tar-1',
+            objetivoId: 'meta-1',
+            bloqueadaPorIds: [],
+            unidade: 1,
+            parte: 1,
+            titulo: 'Etapa 1',
+            dataPlanejada: '2026-12-09',
+            prioridade: 'alta',
+            tagIds: ['t-prod'],
+            link: null,
+            iconeDataUrl: null,
+            status: 'feita',
+            concluidaEm: '2026-12-08T12:00:00.000Z',
+          },
+        ],
+        mapa: {
+          posicoes: { 'obj:meta-1': { x: 40, y: 80 } },
+          direcoes: { 'meta-1': 'abaixo' },
+          recolhidos: ['meta-1'],
+        },
+        conquistas: [
+          {
+            id: 'c-1',
+            tipo: 'marco',
+            objetivoId: 'meta-1',
+            marco: 50,
+            em: '2026-12-08',
+            reflexao: 'Bom avanço',
+          },
+        ],
+        focosSemanais: {
+          '2026-12-07': { objetivoId: 'meta-1', texto: 'Fechar primeira etapa' },
+        },
+        configuracoes: {
+          limiteDiarioTarefas: 4,
+          animacoes: 'reduzida',
+          tema: 'escuro',
+        },
+      }),
+    );
+
+    const migrado = carregarEstado();
+    expect(migrado.versao).toBe(1);
+    expect(migrado.mapaAtivoId).toBe(ID_MAPA_PADRAO);
+    expect(migrado.mapas).toHaveLength(1);
+    expect(migrado.tags).toEqual([
+      { id: 't-prod', nome: 'Produto', cor: 'indigo' },
+    ]);
+    expect(migrado.configuracoes).toEqual({
+      limiteDiarioTarefas: 4,
+      animacoes: 'reduzida',
+      tema: 'escuro',
+    });
+
+    const [mapaPrincipal] = migrado.mapas;
+    expect(mapaPrincipal.id).toBe(ID_MAPA_PADRAO);
+    expect(mapaPrincipal.titulo).toBe(TITULO_MAPA_PADRAO);
+    expect(mapaPrincipal.criadoEm).toBe('2026-11-10T09:00:00.000Z');
+    expect(mapaPrincipal.objetivos).toHaveLength(1);
+    expect(mapaPrincipal.tarefas).toHaveLength(1);
+    expect(mapaPrincipal.mapa).toEqual({
+      posicoes: { 'obj:meta-1': { x: 40, y: 80 } },
+      direcoes: { 'meta-1': 'abaixo' },
+      recolhidos: ['meta-1'],
+    });
+    expect(mapaPrincipal.conquistas).toHaveLength(1);
+    expect(mapaPrincipal.focosSemanais).toEqual({
+      '2026-12-07': { objetivoId: 'meta-1', texto: 'Fechar primeira etapa' },
+    });
+  });
+
+  it('sanitiza lista de múltiplos mapas, mapaAtivoId órfão e preserva coleção explicitamente vazia (#90)', () => {
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        mapaAtivoId: 'inexistente',
+        tags: [{ id: 'tag-1', nome: 'Foco', cor: 'ciano' }],
+        mapas: [
+          {
+            id: 'm-1',
+            titulo: '   ',
+            descricao: '  Descrição limpa  ',
+            cor: 'coral',
+            icone: 'trabalho',
+            objetivos: [],
+            tarefas: [],
+            mapa: { posicoes: {} },
+          },
+          {
+            id: 'm-1',
+            titulo: 'Duplicado ignorado',
+            objetivos: [],
+            tarefas: [],
+          },
+          {
+            id: 'm-2',
+            titulo: '  Estudos  ',
+            cor: '#123456',
+            icone: 'emoji-invalido',
+            objetivos: [],
+            tarefas: [],
+          },
+          { id: '', titulo: 'Sem id' },
+        ],
+        configuracoes: { limiteDiarioTarefas: 6, animacoes: 'normal', tema: 'claro' },
+      }),
+    );
+
+    const carregado = carregarEstado();
+    expect(carregado.mapas.map((m) => m.id)).toEqual(['m-1', 'm-2']);
+    expect(carregado.mapas[0]?.titulo).toBe('Mapa sem título');
+    expect(carregado.mapas[0]?.descricao).toBe('Descrição limpa');
+    expect(carregado.mapas[0]?.cor).toBe('coral');
+    expect(carregado.mapas[0]?.icone).toBe('trabalho');
+    expect(carregado.mapas[1]?.titulo).toBe('Estudos');
+    expect(carregado.mapas[1]?.cor).toBeNull();
+    expect(carregado.mapas[1]?.icone).toBeNull();
+    expect(carregado.mapaAtivoId).toBe('m-1');
+
+    // Lista explicitamente vazia (usuário excluiu todos os mapas) é preservada
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        mapas: [],
+        mapaAtivoId: null,
+        tags: [],
+        configuracoes: { limiteDiarioTarefas: 5, animacoes: 'normal', tema: 'sistema' },
+      }),
+    );
+
+    const vazio = carregarEstado();
+    expect(vazio.mapas).toEqual([]);
+    expect(vazio.mapaAtivoId).toBeNull();
+    expect(vazio.configuracoes.limiteDiarioTarefas).toBe(5);
   });
 });

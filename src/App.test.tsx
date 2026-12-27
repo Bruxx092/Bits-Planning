@@ -16,14 +16,16 @@ function temAlvoMinimo44px(elemento: HTMLElement): boolean {
 describe('App', () => {
   beforeEach(() => {
     window.localStorage.clear();
-    window.location.hash = '#/';
+    window.location.hash = '#/mapa/mapa-principal';
   });
-  it('renderiza a rota inicial do Mapa com HashRouter', () => {
+  it('renderiza a rota inicial do Menu Inicial em / e o Mapa em /mapa/:id com HashRouter', () => {
+    window.location.hash = '#/';
     render(<App />);
 
     expect(
       screen.getByRole('heading', { name: /Bits Planning/i }),
     ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Seus mapas/i })).toBeTruthy();
     expect(screen.getByRole('main')).toBeTruthy();
   });
 
@@ -253,7 +255,7 @@ describe('App', () => {
       );
 
       // Sair do exemplo restaura exatamente o estado real anterior
-      await user.click(within(nav).getByRole('link', { name: /Mapa/i }));
+      await user.click(within(nav).getByRole('link', { name: /^Mapa$/i }));
       await user.click(
         within(screen.getByRole('region', { name: /Modo exemplo/i })).getByRole(
           'button',
@@ -352,7 +354,8 @@ describe('App', () => {
     expect(botaoDesfazer.disabled).toBe(false);
     expect(botaoRefazer.disabled).toBe(true);
     expect(
-      JSON.parse(window.localStorage.getItem(ambiente.storageKey)!).tarefas,
+      JSON.parse(window.localStorage.getItem(ambiente.storageKey)!).mapas[0]
+        .tarefas,
     ).toHaveLength(1);
 
     // Ctrl+Z desfaz criação, atualiza localStorage e anuncia em aria-live=polite
@@ -362,7 +365,8 @@ describe('App', () => {
     expect(botaoDesfazer.disabled).toBe(true);
     expect(botaoRefazer.disabled).toBe(false);
     expect(
-      JSON.parse(window.localStorage.getItem(ambiente.storageKey)!).tarefas,
+      JSON.parse(window.localStorage.getItem(ambiente.storageKey)!).mapas[0]
+        .tarefas,
     ).toHaveLength(0);
 
     const status = screen.getByRole('status');
@@ -378,7 +382,8 @@ describe('App', () => {
     expect(botaoDesfazer.disabled).toBe(false);
     expect(botaoRefazer.disabled).toBe(true);
     expect(
-      JSON.parse(window.localStorage.getItem(ambiente.storageKey)!).tarefas,
+      JSON.parse(window.localStorage.getItem(ambiente.storageKey)!).mapas[0]
+        .tarefas,
     ).toHaveLength(1);
     expect(screen.getByRole('status').textContent).toBe(
       'Refeito: criar tarefa.',
@@ -425,7 +430,8 @@ describe('App', () => {
       screen.getByRole('complementary', { name: /Detalhes da tarefa/i }),
     ).toBeTruthy();
     expect(
-      JSON.parse(window.localStorage.getItem(ambiente.storageKey)!).tarefas,
+      JSON.parse(window.localStorage.getItem(ambiente.storageKey)!).mapas[0]
+        .tarefas,
     ).toHaveLength(1);
   });
 
@@ -620,8 +626,8 @@ describe('App', () => {
       }),
     ).toBeTruthy();
     expect(
-      JSON.parse(window.localStorage.getItem(ambiente.storageKey)!).tarefas[0]
-        .status,
+      JSON.parse(window.localStorage.getItem(ambiente.storageKey)!).mapas[0]
+        .tarefas[0].status,
     ).toBe('pendente');
 
     // 3) Semana: move tarefa para outro dia, desfaz com botão, define foco da semana e refaz com Ctrl+Y
@@ -637,16 +643,16 @@ describe('App', () => {
     );
     await user.selectOptions(seletorMover, outroDiaSemana);
     expect(
-      JSON.parse(window.localStorage.getItem(ambiente.storageKey)!).tarefas[0]
-        .dataPlanejada,
+      JSON.parse(window.localStorage.getItem(ambiente.storageKey)!).mapas[0]
+        .tarefas[0].dataPlanejada,
     ).toBe(outroDiaSemana);
 
     await user.click(
       within(header).getByRole('button', { name: /^Desfazer$/i }),
     );
     expect(
-      JSON.parse(window.localStorage.getItem(ambiente.storageKey)!).tarefas[0]
-        .dataPlanejada,
+      JSON.parse(window.localStorage.getItem(ambiente.storageKey)!).mapas[0]
+        .tarefas[0].dataPlanejada,
     ).toBe(hoje);
 
     await user.click(screen.getByRole('button', { name: /^Manual$/i }));
@@ -836,5 +842,141 @@ describe('App', () => {
     await user.click(within(nav).getByRole('link', { name: /Semana/i }));
     const feedbackSemana = screen.getByLabelText(/Feedback de progresso/i);
     expect(feedbackSemana.getAttribute('data-posicao-mobile')).toBe('topo-painel');
+  });
+
+  it('abre deep-link /mapa/:id?objetivo=<filho> em mapa não ativo expandindo ancestrais recolhidos e sincroniza URL no Ctrl+Z entre mapas (#90)', async () => {
+    const user = userEvent.setup();
+    const hoje = formatarDataLocal(new Date());
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        mapaAtivoId: 'mapa-a',
+        tags: [],
+        configuracoes: {
+          limiteDiarioTarefas: 6,
+          animacoes: 'normal',
+          tema: 'sistema',
+        },
+        mapas: [
+          {
+            id: 'mapa-a',
+            titulo: 'Mapa A',
+            descricao: null,
+            cor: 'indigo',
+            criadoEm: `${hoje}T09:00:00.000Z`,
+            atualizadoEm: `${hoje}T09:00:00.000Z`,
+            objetivos: [],
+            tarefas: [],
+            mapa: { posicoes: {} },
+            conquistas: [],
+            focosSemanais: {},
+          },
+          {
+            id: 'mapa-b',
+            titulo: 'Mapa B',
+            descricao: null,
+            cor: 'esmeralda',
+            criadoEm: `${hoje}T09:05:00.000Z`,
+            atualizadoEm: `${hoje}T09:05:00.000Z`,
+            objetivos: [
+              {
+                id: 'meta-b',
+                titulo: 'Meta B',
+                paiId: null,
+                bloqueadoPorIds: [],
+                prioridade: 'alta',
+                cor: null,
+                tagIds: [],
+                recompensa: null,
+                link: null,
+                iconeDataUrl: null,
+                nomeUnidade: null,
+                primeiraUnidade: null,
+                ultimaUnidade: null,
+                tarefasPorUnidade: 1,
+                prazo: hoje,
+                diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+                status: 'ativo',
+                criadoEm: `${hoje}T09:05:00.000Z`,
+              },
+              {
+                id: 'filho-b',
+                titulo: 'Filho B Recolhido',
+                paiId: 'meta-b',
+                bloqueadoPorIds: [],
+                prioridade: 'media',
+                cor: null,
+                tagIds: [],
+                recompensa: null,
+                link: null,
+                iconeDataUrl: null,
+                nomeUnidade: null,
+                primeiraUnidade: null,
+                ultimaUnidade: null,
+                tarefasPorUnidade: 1,
+                prazo: hoje,
+                diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+                status: 'ativo',
+                criadoEm: `${hoje}T09:06:00.000Z`,
+              },
+            ],
+            tarefas: [],
+            mapa: { posicoes: {}, recolhidos: ['meta-b'] },
+            conquistas: [],
+            focosSemanais: {},
+          },
+        ],
+      }),
+    );
+
+    // 1. Deep-link direto para um objetivo em mapa-b enquanto mapa-a era o ativo
+    window.location.hash = '#/mapa/mapa-b?objetivo=filho-b';
+    render(<App />);
+
+    const painel = await screen.findByRole('complementary', {
+      name: /Detalhes do objetivo/i,
+    });
+    expect(
+      (
+        within(painel).getByLabelText(
+          /Título do objetivo/i,
+        ) as HTMLInputElement
+      ).value,
+    ).toBe('Filho B Recolhido');
+    // Expansão automática e sincronização de mapa não poluem o histórico
+    const header = screen.getByRole('banner');
+    expect(
+      (
+        within(header).getByRole('button', {
+          name: /^Desfazer$/i,
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    await user.keyboard('{Escape}');
+
+    // 2. Cria uma tarefa em mapa-b, alterna para mapa-a e aperta Ctrl+Z -> URL volta para mapa-b exibindo o estado desfeito
+    await user.click(screen.getByRole('button', { name: /^Nova tarefa$/i }));
+    await user.keyboard('{Escape}');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: /Mapa ativo: Mapa B\. Alternar mapa/i,
+      }),
+    );
+    await user.click(
+      within(screen.getByRole('region', { name: /Alternar mapa/i })).getByRole(
+        'button',
+        { name: /Mapa A/i },
+      ),
+    );
+    expect(window.location.hash).toBe('#/mapa/mapa-a');
+
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    expect(window.location.hash).toBe('#/mapa/mapa-b');
+    expect(screen.getByRole('status').textContent).toBe(
+      'Desfeito: criar tarefa.',
+    );
   });
 });

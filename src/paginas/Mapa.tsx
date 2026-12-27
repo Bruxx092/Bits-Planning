@@ -28,7 +28,6 @@ import {
   CheckSquare,
   LayoutGrid,
   ListOrdered,
-  Map as IconeMapa,
   Maximize2,
   Plus,
   Target,
@@ -65,6 +64,7 @@ import {
   FormularioObjetivo,
   type DadosFormularioObjetivo,
 } from '../componentes/FormularioObjetivo';
+import { IconeMapaVisual } from '../componentes/IconeMapaVisual';
 import {
   mensagemFalhaConexaoTarefa,
   mensagemFalhaHierarquiaObjetivo,
@@ -81,7 +81,10 @@ import { PainelSelecaoLote } from '../componentes/PainelSelecaoLote';
 import { PainelTarefa } from '../componentes/PainelTarefa';
 import { resolverModoAnimacao } from '../dominio/conquistas';
 import { formatarDataLocal } from '../dominio/datas';
-import { contribuicaoDaTarefa } from '../dominio/hierarquia';
+import {
+  calcularImpactoExclusao,
+  contribuicaoDaTarefa,
+} from '../dominio/hierarquia';
 import {
   calcularVisibilidadeMapa,
   chaveNoObjetivo,
@@ -130,6 +133,8 @@ interface MapaProps {
 function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps) {
   const {
     estado,
+    mapaAtivo,
+    conteudoMapaAtivo,
     revisaoHistorico,
     feedback,
     criarObjetivo,
@@ -142,6 +147,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     concluirTarefa,
     concluirTarefas,
     excluirTarefas,
+    excluirItensEmLote,
     reabrirTarefa,
     criarTarefaLivre,
     criarTarefaNoObjetivo,
@@ -199,7 +205,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     const objetivoDaUrl = searchParams.get('objetivo');
     const objetivoValido =
       objetivoDaUrl &&
-      estado.objetivos.some((objetivo) => objetivo.id === objetivoDaUrl)
+      conteudoMapaAtivo.objetivos.some((objetivo) => objetivo.id === objetivoDaUrl)
         ? objetivoDaUrl
         : null;
     return criarEstadoUiMapa(objetivoValido);
@@ -217,13 +223,13 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
 
   const expandirObjetivoEAncestraisRecolhidos = useCallback(
     (objetivoId: string, incluirProprio: boolean) => {
-      const recolhidos = estado.mapa.recolhidos;
+      const recolhidos = conteudoMapaAtivo.mapa.recolhidos;
       if (!recolhidos || recolhidos.length === 0) {
         return;
       }
 
       const recolhidosSet = new Set(recolhidos);
-      const porId = new Map(estado.objetivos.map((item) => [item.id, item]));
+      const porId = new Map(conteudoMapaAtivo.objetivos.map((item) => [item.id, item]));
       const paraExpandir: string[] = [];
       const visitados = new Set<string>();
       let atualId: string | null = incluirProprio
@@ -242,7 +248,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
         expandirObjetivosNoMapa(paraExpandir);
       }
     },
-    [estado.mapa.recolhidos, estado.objetivos, expandirObjetivosNoMapa],
+    [conteudoMapaAtivo.mapa.recolhidos, conteudoMapaAtivo.objetivos, expandirObjetivosNoMapa],
   );
 
   const expandirAncestraisRecolhidos = useCallback(
@@ -404,11 +410,11 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
       const limiteAtraso = tipo === 'entrando' ? 160 : 120;
       const posicoesReferencia = {
         ...organizarPorDia({
-          objetivos: estado.objetivos,
-          tarefas: estado.tarefas,
-          direcoes: estado.mapa.direcoes,
+          objetivos: conteudoMapaAtivo.objetivos,
+          tarefas: conteudoMapaAtivo.tarefas,
+          direcoes: conteudoMapaAtivo.mapa.direcoes,
         }),
-        ...estado.mapa.posicoes,
+        ...conteudoMapaAtivo.mapa.posicoes,
       };
       const chavesOrdenadas = ordenarChavesPorDistanciaDaOrigem(
         chaves,
@@ -430,10 +436,10 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
       });
     },
     [
-      estado.mapa.direcoes,
-      estado.mapa.posicoes,
-      estado.objetivos,
-      estado.tarefas,
+      conteudoMapaAtivo.mapa.direcoes,
+      conteudoMapaAtivo.mapa.posicoes,
+      conteudoMapaAtivo.objetivos,
+      conteudoMapaAtivo.tarefas,
       modoAnimacao,
     ],
   );
@@ -477,7 +483,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
         return;
       }
 
-      const objetivo = estado.objetivos.find((item) => item.id === objetivoId);
+      const objetivo = conteudoMapaAtivo.objetivos.find((item) => item.id === objetivoId);
       dispatchUi({
         type: 'FOCAR_OBJETIVO',
         objetivoId,
@@ -489,7 +495,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
         ),
       });
     },
-    [distribuirObjetivo, estado.objetivos],
+    [distribuirObjetivo, conteudoMapaAtivo.objetivos],
   );
 
   const aoDistribuirNoPainel = useCallback(
@@ -514,18 +520,18 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
 
   const aoAlternarRecolhimento = useCallback(
     (objetivoId: string) => {
-      const recolhidosAtuais = estado.mapa.recolhidos ?? [];
+      const recolhidosAtuais = conteudoMapaAtivo.mapa.recolhidos ?? [];
       const jaRecolhido = recolhidosAtuais.includes(objetivoId);
       const visibilidadeAntes = calcularVisibilidadeMapa({
-        objetivos: estado.objetivos,
-        tarefas: estado.tarefas,
+        objetivos: conteudoMapaAtivo.objetivos,
+        tarefas: conteudoMapaAtivo.tarefas,
         recolhidos: recolhidosAtuais,
       });
 
       if (!jaRecolhido) {
         const visibilidadeDepois = calcularVisibilidadeMapa({
-          objetivos: estado.objetivos,
-          tarefas: estado.tarefas,
+          objetivos: conteudoMapaAtivo.objetivos,
+          tarefas: conteudoMapaAtivo.tarefas,
           recolhidos: [...recolhidosAtuais, objetivoId],
         });
         const chavesRecemOcultas = [
@@ -561,8 +567,8 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
         }
       } else {
         const visibilidadeDepois = calcularVisibilidadeMapa({
-          objetivos: estado.objetivos,
-          tarefas: estado.tarefas,
+          objetivos: conteudoMapaAtivo.objetivos,
+          tarefas: conteudoMapaAtivo.tarefas,
           recolhidos: recolhidosAtuais.filter((id) => id !== objetivoId),
         });
         const chavesRecemVisiveis = [
@@ -586,23 +592,23 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
       agendarTransicoesRecolhimento,
       alternarRecolhimentoObjetivo,
       arestaSelecionadaId,
-      estado.mapa.recolhidos,
-      estado.objetivos,
-      estado.tarefas,
+      conteudoMapaAtivo.mapa.recolhidos,
+      conteudoMapaAtivo.objetivos,
+      conteudoMapaAtivo.tarefas,
     ],
   );
 
   const alocacaoDia = useMemo(
     () =>
       alocarTarefasDoDia({
-        objetivos: estado.objetivos,
-        tarefas: estado.tarefas,
+        objetivos: conteudoMapaAtivo.objetivos,
+        tarefas: conteudoMapaAtivo.tarefas,
         hoje,
         capacidadeDiaria: estado.configuracoes.limiteDiarioTarefas,
       }),
     [
-      estado.objetivos,
-      estado.tarefas,
+      conteudoMapaAtivo.objetivos,
+      conteudoMapaAtivo.tarefas,
       hoje,
       estado.configuracoes.limiteDiarioTarefas,
     ],
@@ -610,14 +616,14 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
 
   const chavesAtivasEstado = useMemo(() => {
     const chaves = new Set<string>();
-    for (const objetivo of estado.objetivos) {
+    for (const objetivo of conteudoMapaAtivo.objetivos) {
       chaves.add(chaveNoObjetivo(objetivo.id));
     }
-    for (const tarefa of estado.tarefas) {
+    for (const tarefa of conteudoMapaAtivo.tarefas) {
       chaves.add(chaveNoTarefa(tarefa.id));
     }
     return chaves;
-  }, [estado.objetivos, estado.tarefas]);
+  }, [conteudoMapaAtivo.objetivos, conteudoMapaAtivo.tarefas]);
 
   const dimensoesNosAtivos = useMemo(() => {
     const filtradas: Record<string, DimensaoNoMapa> = {};
@@ -1096,7 +1102,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
 
   const focarTarefaNoMapa = useCallback(
     (tarefaId: string) => {
-      const alvo = estado.tarefas.find((item) => item.id === tarefaId);
+      const alvo = conteudoMapaAtivo.tarefas.find((item) => item.id === tarefaId);
       if (!alvo) {
         return;
       }
@@ -1118,7 +1124,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
       });
     },
     [
-      estado.tarefas,
+      conteudoMapaAtivo.tarefas,
       expandirObjetivoEAncestraisRecolhidos,
       fitView,
       duracaoTransicaoMapa,
@@ -1253,9 +1259,9 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
   const tarefaSelecionada = useMemo(
     () =>
       tarefaSelecionadaId
-        ? (estado.tarefas.find((t) => t.id === tarefaSelecionadaId) ?? null)
+        ? (conteudoMapaAtivo.tarefas.find((t) => t.id === tarefaSelecionadaId) ?? null)
         : null,
-    [estado.tarefas, tarefaSelecionadaId],
+    [conteudoMapaAtivo.tarefas, tarefaSelecionadaId],
   );
 
   const painelLateralAberto =
@@ -1433,25 +1439,34 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     [ehMobileMd, excluirTarefas],
   );
 
-  const aoExcluirTarefasLote = useCallback(
-    (tarefaIds: readonly string[]) => {
-      excluirTarefas(tarefaIds);
+  const aoExcluirItensLote = useCallback(
+    (objetivoIds: readonly string[], tarefaIds: readonly string[]) => {
+      const impacto = calcularImpactoExclusao(
+        conteudoMapaAtivo.objetivos,
+        conteudoMapaAtivo.tarefas,
+        objetivoIds,
+        tarefaIds,
+      );
+      excluirItensEmLote(objetivoIds, tarefaIds);
       dispatchUi({
         type: 'REMOVER_CHAVES_SELECIONADAS',
-        chaves: tarefaIds.map(chaveNoTarefa),
+        chaves: [
+          ...Array.from(impacto.objetivoIdsRemovidos, chaveNoObjetivo),
+          ...Array.from(impacto.tarefaIdsRemovidas, chaveNoTarefa),
+        ],
       });
     },
-    [excluirTarefas],
+    [conteudoMapaAtivo.objetivos, conteudoMapaAtivo.tarefas, excluirItensEmLote],
   );
 
   const objetivoDaTarefa = useMemo(
     () =>
       tarefaSelecionada?.objetivoId
-        ? (estado.objetivos.find(
+        ? (conteudoMapaAtivo.objetivos.find(
             (o) => o.id === tarefaSelecionada.objetivoId,
           ) ?? null)
         : null,
-    [estado.objetivos, tarefaSelecionada],
+    [conteudoMapaAtivo.objetivos, tarefaSelecionada],
   );
 
   const contribuicoesTarefaSelecionada = useMemo(
@@ -1459,14 +1474,14 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
       tarefaSelecionada
         ? contribuicaoDaTarefa(
             tarefaSelecionada.id,
-            estado.objetivos,
-            estado.tarefas,
+            conteudoMapaAtivo.objetivos,
+            conteudoMapaAtivo.tarefas,
           )
         : [],
-    [estado.objetivos, estado.tarefas, tarefaSelecionada],
+    [conteudoMapaAtivo.objetivos, conteudoMapaAtivo.tarefas, tarefaSelecionada],
   );
 
-  const mapaVazio = estado.objetivos.length === 0 && estado.tarefas.length === 0;
+  const mapaVazio = conteudoMapaAtivo.objetivos.length === 0 && conteudoMapaAtivo.tarefas.length === 0;
   const mostrarFiltroTags = !mapaVazio && estado.tags.length > 0;
   const totalCorrespondentesFiltro = useMemo(() => {
     if (filtroTagIds.length === 0) {
@@ -1765,10 +1780,10 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
                 className="mx-auto inline-flex h-10 w-10 items-center justify-center rounded-pill bg-fill-subtle text-text-2"
                 aria-hidden="true"
               >
-                <IconeMapa size={18} strokeWidth={1.5} />
+                <IconeMapaVisual icone={mapaAtivo?.icone ?? null} size={18} />
               </span>
               <h2 className="mt-3 text-base font-semibold tracking-[-0.015em] text-text">
-                Mapa
+                {mapaAtivo?.titulo ?? 'Mapa'}
               </h2>
               <p className="mt-1.5 text-sm text-text-2">
                 Nenhum objetivo ainda. Crie o primeiro no Mapa.
@@ -1799,7 +1814,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
 
         {formularioAberto && (
           <FormularioObjetivo
-            objetivos={estado.objetivos}
+            objetivos={conteudoMapaAtivo.objetivos}
             tags={estado.tags}
             aoCriarTag={criarTag}
             aoAtualizarTag={atualizarTag}
@@ -1813,15 +1828,15 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
           <PainelObjetivo
             key={dadosObjetivoSelecionado.objetivo.id}
             objetivo={dadosObjetivoSelecionado.objetivo}
-            objetivos={estado.objetivos}
-            tarefas={estado.tarefas}
+            objetivos={conteudoMapaAtivo.objetivos}
+            tarefas={conteudoMapaAtivo.tarefas}
             tags={estado.tags}
             progresso={dadosObjetivoSelecionado.progresso}
             ritmo={dadosObjetivoSelecionado.ritmo}
             temPendentesProprias={dadosObjetivoSelecionado.temPendentes}
             temTarefasDiretas={dadosObjetivoSelecionado.temTarefasDiretas}
             direcaoLayout={
-              estado.mapa.direcoes?.[dadosObjetivoSelecionado.objetivo.id] ??
+              conteudoMapaAtivo.mapa.direcoes?.[dadosObjetivoSelecionado.objetivo.id] ??
               DIRECAO_LAYOUT_PADRAO
             }
             quantidadeFilhos={dadosObjetivoSelecionado.quantidadeFilhos}
@@ -1862,8 +1877,8 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
             key={tarefaSelecionada.id}
             tarefa={tarefaSelecionada}
             objetivo={objetivoDaTarefa}
-            objetivos={estado.objetivos}
-            tarefas={estado.tarefas}
+            objetivos={conteudoMapaAtivo.objetivos}
+            tarefas={conteudoMapaAtivo.tarefas}
             tags={estado.tags}
             limiteDiario={estado.configuracoes.limiteDiarioTarefas}
             contribuicoes={contribuicoesTarefaSelecionada}
@@ -1892,9 +1907,9 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
         {resumoAberto && (
           <PainelResumo
             alocacao={alocacaoDia}
-            objetivos={estado.objetivos}
-            tarefas={estado.tarefas}
-            conquistas={estado.conquistas}
+            objetivos={conteudoMapaAtivo.objetivos}
+            tarefas={conteudoMapaAtivo.tarefas}
+            conquistas={conteudoMapaAtivo.conquistas}
             modoAnimacao={modoAnimacao}
             aoSelecionarObjetivo={selecionarObjetivoDoResumo}
             aoFechar={fecharResumo}
@@ -2036,8 +2051,8 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
 
         {mostrarPainelLote && (
           <PainelSelecaoLote
-            objetivos={estado.objetivos}
-            tarefas={estado.tarefas}
+            objetivos={conteudoMapaAtivo.objetivos}
+            tarefas={conteudoMapaAtivo.tarefas}
             nosSelecionados={nosSelecionadosEfetivos}
             chavesVisiveis={chavesNosVisiveis}
             focarAoAbrir={modoSelecaoMultipla}
@@ -2049,8 +2064,10 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
             aoConectarTarefas={conectarTarefasAoObjetivo}
             aoDesconectarTarefas={desconectarTarefasDoObjetivo}
             aoConcluirTarefas={concluirTarefas}
-            aoExcluirTarefas={aoExcluirTarefasLote}
-            aoFechar={ehMobileSm ? ocultarPainelLote : fecharPainelLote}
+            aoExcluirItens={aoExcluirItensLote}
+            aoFechar={
+              ehMobileSm && !mapaVazio ? ocultarPainelLote : fecharPainelLote
+            }
           />
         )}
 

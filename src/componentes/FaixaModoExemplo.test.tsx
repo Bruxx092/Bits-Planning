@@ -27,7 +27,7 @@ function renderizarNaRota(rota: string) {
 describe('FaixaModoExemplo (#62)', () => {
   it('exibe a caixa de dicas aberta por padrão adaptada para cada tela e permite ocultar/mostrar', async () => {
     const user = userEvent.setup();
-    renderizarNaRota('/');
+    renderizarNaRota('/mapa/exemplo-mapa-principal');
 
     const regiao = screen.getByRole('region', { name: /Modo exemplo/i });
     expect(regiao.textContent).toMatch(/No Mapa, experimente:/i);
@@ -49,7 +49,14 @@ describe('FaixaModoExemplo (#62)', () => {
     expect(regiao.textContent).toMatch(/No Mapa, experimente:/i);
   });
 
-  it('mostra lembretes específicos nas rotas Semana, Hoje e Ajustes', () => {
+  it('mostra lembretes específicos nas rotas Menu Inicial, Semana, Hoje e Ajustes', () => {
+    const { unmount: unmountInicio } = render(
+      <MemoryRouter initialEntries={['/']}>
+        <FaixaModoExemplo aoResetar={vi.fn()} aoSair={vi.fn()} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/No Menu Inicial, experimente:/i)).toBeTruthy();
+    unmountInicio();
     const { unmount: unmountSemana } = render(
       <MemoryRouter initialEntries={['/semana']}>
         <FaixaModoExemplo aoResetar={vi.fn()} aoSair={vi.fn()} />
@@ -92,7 +99,7 @@ describe('FaixaModoExemplo (#62)', () => {
     }));
 
     try {
-      renderizarNaRota('/');
+      renderizarNaRota('/mapa/exemplo-mapa-principal');
 
       const regiao = screen.getByRole('region', { name: /Modo exemplo/i });
       expect(regiao.textContent).not.toMatch(/No Mapa, experimente:/i);

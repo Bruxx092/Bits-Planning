@@ -15,10 +15,12 @@ import type { FocoSemanalResolvido } from '../dominio/semana';
 import type { DataLocal, Objetivo, Tarefa } from '../dominio/tipos';
 import { AvatarObjetivo } from './AvatarObjetivo';
 import { obterEstiloCorCategoria } from './estiloCorCategoria';
+import { rotaMapaOuInicio } from './rotasMapa';
 import { SeloPrioridade } from './SeloPrioridade';
 
 interface FocoSemanaCardProps {
   readonly foco: FocoSemanalResolvido;
+  readonly mapaId?: string | null;
   readonly objetivos: readonly Objetivo[];
   readonly tarefas: readonly Tarefa[];
   readonly revisaoHistorico?: number;
@@ -42,6 +44,7 @@ function rotuloOpcaoObjetivo(objetivo: Objetivo): string {
 
 export function FocoSemanaCard({
   foco,
+  mapaId = null,
   objetivos,
   tarefas,
   revisaoHistorico = 0,
@@ -377,7 +380,7 @@ export function FocoSemanaCard({
 
           {foco.objetivo && (
             <Link
-              to={`/?objetivo=${encodeURIComponent(foco.objetivo.id)}`}
+              to={rotaMapaOuInicio(mapaId, foco.objetivo.id)}
               className="inline-flex min-h-[44px] w-fit shrink-0 items-center gap-1 rounded-pill border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-xs font-medium text-text transition-colors hover:bg-fill-subtle"
             >
               <span>Ver no Mapa</span>
@@ -431,7 +434,7 @@ export function FocoSemanaCard({
           </div>
 
           <Link
-            to={`/?objetivo=${encodeURIComponent(foco.objetivo.id)}`}
+            to={rotaMapaOuInicio(mapaId, foco.objetivo.id)}
             className="inline-flex min-h-[44px] w-fit shrink-0 items-center gap-1 rounded-pill border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-xs font-medium text-text transition-colors hover:bg-fill-subtle"
           >
             <span>Ver no Mapa</span>
@@ -446,7 +449,7 @@ export function FocoSemanaCard({
             tarefas no Mapa.
           </p>
           <Link
-            to="/"
+            to={rotaMapaOuInicio(mapaId)}
             className="inline-flex min-h-[44px] w-fit shrink-0 items-center gap-1 rounded-pill border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-xs font-medium text-text transition-colors hover:bg-fill-subtle"
           >
             <span>Ir para o Mapa</span>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { criarEstadoInicial } from '../dados/armazenamento';
 import { criarEstadoExemplo } from '../dominio/exemplo';
+import { obterConteudoMapaAtivo } from '../dominio/mapas';
 import {
   criarEstadoProvider,
   FEEDBACK_VAZIO,
@@ -13,78 +14,83 @@ function criarEstadoComMetaEFilho(): EstadoProvider {
   const base = criarEstadoInicial();
   return criarEstadoProvider({
     ...base,
-    objetivos: [
+    mapas: [
       {
-        id: 'meta-1',
-        titulo: 'Carreira',
-        paiId: null,
-        bloqueadoPorIds: [],
-        prioridade: 'alta',
-        cor: null,
-        tagIds: [],
-        recompensa: 'Jantar especial',
-        link: null,
-        iconeDataUrl: null,
-        nomeUnidade: null,
-        primeiraUnidade: null,
-        ultimaUnidade: null,
-        tarefasPorUnidade: 1,
-        prazo: '2026-12-20',
-        diasAtivos: [0, 1, 2, 3, 4, 5, 6],
-        status: 'ativo',
-        criadoEm: '2026-12-01T10:00:00.000Z',
-      },
-      {
-        id: 'obj-1',
-        titulo: 'Livro',
-        paiId: 'meta-1',
-        bloqueadoPorIds: [],
-        prioridade: 'alta',
-        cor: null,
-        tagIds: [],
-        recompensa: 'Café especial',
-        link: null,
-        iconeDataUrl: null,
-        nomeUnidade: 'Capítulo',
-        primeiraUnidade: 1,
-        ultimaUnidade: 2,
-        tarefasPorUnidade: 1,
-        prazo: '2026-12-10',
-        diasAtivos: [0, 1, 2, 3, 4, 5, 6],
-        status: 'ativo',
-        criadoEm: '2026-12-01T10:00:00.000Z',
-      },
-    ],
-    tarefas: [
-      {
-        id: 't1',
-        objetivoId: 'obj-1',
-        bloqueadaPorIds: [],
-        unidade: 1,
-        parte: 1,
-        titulo: 'Capítulo 1',
-        dataPlanejada: '2026-12-02',
-        prioridade: 'media',
-        tagIds: [],
-        link: null,
-        iconeDataUrl: null,
-        status: 'pendente',
-        concluidaEm: null,
-      },
-      {
-        id: 't2',
-        objetivoId: 'obj-1',
-        bloqueadaPorIds: [],
-        unidade: 2,
-        parte: 1,
-        titulo: 'Capítulo 2',
-        dataPlanejada: '2026-12-02',
-        prioridade: 'media',
-        tagIds: [],
-        link: null,
-        iconeDataUrl: null,
-        status: 'pendente',
-        concluidaEm: null,
+        ...base.mapas[0],
+        objetivos: [
+          {
+            id: 'meta-1',
+            titulo: 'Carreira',
+            paiId: null,
+            bloqueadoPorIds: [],
+            prioridade: 'alta',
+            cor: null,
+            tagIds: [],
+            recompensa: 'Jantar especial',
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-20',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+          {
+            id: 'obj-1',
+            titulo: 'Livro',
+            paiId: 'meta-1',
+            bloqueadoPorIds: [],
+            prioridade: 'alta',
+            cor: null,
+            tagIds: [],
+            recompensa: 'Café especial',
+            link: null,
+            iconeDataUrl: null,
+            nomeUnidade: 'Capítulo',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-10',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 't1',
+            objetivoId: 'obj-1',
+            bloqueadaPorIds: [],
+            unidade: 1,
+            parte: 1,
+            titulo: 'Capítulo 1',
+            dataPlanejada: '2026-12-02',
+            prioridade: 'media',
+            tagIds: [],
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't2',
+            objetivoId: 'obj-1',
+            bloqueadaPorIds: [],
+            unidade: 2,
+            parte: 1,
+            titulo: 'Capítulo 2',
+            dataPlanejada: '2026-12-02',
+            prioridade: 'media',
+            tagIds: [],
+            link: null,
+            iconeDataUrl: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
       },
     ],
   });
@@ -254,7 +260,7 @@ describe('providerReducer (feedback de transições)', () => {
     });
 
     expect(atual.feedback.celebracoes).toHaveLength(0);
-    expect(atual.estado.conquistas).toHaveLength(2);
+    expect(obterConteudoMapaAtivo(atual.estado).conquistas).toHaveLength(2);
   });
 
   it('isola edições no modo exemplo sem alterar estadoReal, permite resetar e restaura o estado real ao sair (#62)', () => {
@@ -274,7 +280,7 @@ describe('providerReducer (feedback de transições)', () => {
     expect(atual.feedback).toEqual(FEEDBACK_VAZIO);
 
     // Concluir tarefa e excluir objetivo dentro do modo exemplo não altera estadoReal
-    const tarefaExemploHoje = atual.estado.tarefas.find(
+    const tarefaExemploHoje = obterConteudoMapaAtivo(atual.estado).tarefas.find(
       (t) => t.status === 'pendente' && t.dataPlanejada === '2026-12-08',
     )!;
     atual = providerReducer(atual, {
@@ -293,7 +299,9 @@ describe('providerReducer (feedback de transições)', () => {
     expect(atual.estadoReal).toBe(estadoRealOriginal);
     expect(atual.feedback.avisoTarefa).not.toBeNull();
     expect(
-      atual.estado.tarefas.find((t) => t.id === tarefaExemploHoje.id)?.status,
+      obterConteudoMapaAtivo(atual.estado).tarefas.find(
+        (t) => t.id === tarefaExemploHoje.id,
+      )?.status,
     ).toBe('feita');
 
     atual = providerReducer(atual, {
@@ -301,11 +309,15 @@ describe('providerReducer (feedback de transições)', () => {
       hoje: '2026-12-08',
       acao: {
         type: 'EXCLUIR_OBJETIVO',
-        payload: { objetivoId: atual.estado.objetivos[0].id },
+        payload: {
+          objetivoId: obterConteudoMapaAtivo(atual.estado).objetivos[0].id,
+        },
       },
     });
     expect(atual.estadoReal).toBe(estadoRealOriginal);
-    expect(atual.estado.objetivos.length).toBeLessThan(exemplo.objetivos.length);
+    expect(obterConteudoMapaAtivo(atual.estado).objetivos.length).toBeLessThan(
+      obterConteudoMapaAtivo(exemplo).objetivos.length,
+    );
 
     // Resetar exemplo recria o cenário inicial mantendo estadoReal intacto
     const exemploResetado = criarEstadoExemplo('2026-12-08');
@@ -371,7 +383,9 @@ describe('providerReducer (feedback de transições)', () => {
       },
     });
     expect(aposExcluir.historicoPassado).toHaveLength(2);
-    expect(aposExcluir.estado.objetivos.map((o) => o.id)).toEqual(['meta-1']);
+    expect(
+      obterConteudoMapaAtivo(aposExcluir.estado).objetivos.map((o) => o.id),
+    ).toEqual(['meta-1']);
 
     // 3) Desfaz exclusão: restaura obj-1, limpa feedback obsoleto e cria avisoHistorico
     const aposDesfazer1 = providerReducer(aposExcluir, {
@@ -475,7 +489,9 @@ describe('providerReducer (feedback de transições)', () => {
       hoje: '2026-12-02',
       acao: { type: 'EXPANDIR_OBJETIVOS', payload: { objetivoIds: ['obj-1'] } },
     });
-    expect(aposExpandir.estado.mapa.recolhidos ?? []).not.toContain('obj-1');
+    expect(
+      obterConteudoMapaAtivo(aposExpandir.estado).mapa.recolhidos ?? [],
+    ).not.toContain('obj-1');
     expect(aposExpandir.historicoPassado).toHaveLength(1);
     expect(aposExpandir.historicoFuturo).toHaveLength(1);
 
@@ -509,7 +525,9 @@ describe('providerReducer (feedback de transições)', () => {
     }
 
     expect(atual.historicoPassado).toHaveLength(LIMITE_HISTORICO);
-    expect(atual.estado.mapa.posicoes['obj:obj-1']).toEqual({
+    expect(
+      obterConteudoMapaAtivo(atual.estado).mapa.posicoes['obj:obj-1'],
+    ).toEqual({
       x: totalAcoes * 10,
       y: 0,
     });
@@ -520,7 +538,9 @@ describe('providerReducer (feedback de transições)', () => {
     }
     expect(atual.historicoPassado).toHaveLength(0);
     expect(atual.historicoFuturo).toHaveLength(LIMITE_HISTORICO);
-    expect(atual.estado.mapa.posicoes['obj:obj-1']).toEqual({ x: 50, y: 0 });
+    expect(
+      obterConteudoMapaAtivo(atual.estado).mapa.posicoes['obj:obj-1'],
+    ).toEqual({ x: 50, y: 0 });
   });
 
   it('limpa o histórico ao entrar, resetar e sair do Modo Exemplo e nunca vaza estado entre sessões (#69)', () => {
@@ -552,7 +572,7 @@ describe('providerReducer (feedback de transições)', () => {
     expect(providerReducer(atual, { kind: 'DESFAZER' })).toBe(atual);
 
     // Alteração dentro do Modo Exemplo pode ser desfeita e refeita sem afetar estadoReal
-    const idObjExemplo = atual.estado.objetivos[0].id;
+    const idObjExemplo = obterConteudoMapaAtivo(atual.estado).objetivos[0].id;
     const aposExcluirExemplo = providerReducer(atual, {
       kind: 'APP',
       hoje: '2026-12-08',
@@ -584,7 +604,9 @@ describe('providerReducer (feedback de transições)', () => {
       hoje: '2026-12-08',
       acao: {
         type: 'EXCLUIR_OBJETIVO',
-        payload: { objetivoId: atual.estado.objetivos[0].id },
+        payload: {
+          objetivoId: obterConteudoMapaAtivo(atual.estado).objetivos[0].id,
+        },
       },
     });
     expect(atual.historicoPassado).toHaveLength(1);
@@ -627,19 +649,226 @@ describe('providerReducer (feedback de transições)', () => {
       },
     });
     expect(atual.estado.tags).toHaveLength(0);
-    expect(atual.estado.tarefas.find((t) => t.id === 't1')?.tagIds).toEqual([]);
+    expect(
+      obterConteudoMapaAtivo(atual.estado).tarefas.find((t) => t.id === 't1')
+        ?.tagIds,
+    ).toEqual([]);
 
     // Desfaz exclusão -> restaura tag e vínculo na tarefa
     const aposDesfazer = providerReducer(atual, { kind: 'DESFAZER' });
     expect(aposDesfazer.estado.tags).toHaveLength(1);
-    expect(aposDesfazer.estado.tarefas.find((t) => t.id === 't1')?.tagIds).toEqual([
-      'tag-1',
-    ]);
+    expect(
+      obterConteudoMapaAtivo(aposDesfazer.estado).tarefas.find(
+        (t) => t.id === 't1',
+      )?.tagIds,
+    ).toEqual(['tag-1']);
     expect(aposDesfazer.avisoHistorico?.mensagem).toBe('Desfeito: excluir tag.');
 
     // Refaz exclusão
     const aposRefazer = providerReducer(aposDesfazer, { kind: 'REFAZER' });
     expect(aposRefazer.estado.tags).toHaveLength(0);
     expect(aposRefazer.avisoHistorico?.mensagem).toBe('Refeito: excluir tag.');
+  });
+
+  it('registra criação, edição e exclusão de mapas no histórico sem poluir a pilha ao trocar de mapa (#90)', () => {
+    let atual = criarEstadoComMetaEFilho();
+
+    // Cria novo mapa -> entra no histórico
+    atual = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      acao: {
+        type: 'CRIAR_MAPA',
+        payload: {
+          idMapa: 'mapa-estudos',
+          titulo: 'Estudos',
+          cor: 'esmeralda',
+          criadoEm: '2026-12-02T10:00:00.000Z',
+        },
+      },
+    });
+    expect(atual.estado.mapas).toHaveLength(2);
+    expect(atual.estado.mapaAtivoId).toBe('mapa-estudos');
+    expect(atual.historicoPassado).toHaveLength(1);
+
+    // Renomeia o mapa -> entra no histórico
+    atual = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      acao: {
+        type: 'ATUALIZAR_MAPA',
+        payload: {
+          mapaId: 'mapa-estudos',
+          titulo: 'Estudos 2026',
+          cor: 'ciano',
+          atualizadoEm: '2026-12-02T11:00:00.000Z',
+        },
+      },
+    });
+    expect(atual.historicoPassado).toHaveLength(2);
+
+    // Trocar de mapa NÃO entra no histórico
+    const mapaPrincipalId = atual.estado.mapas[0].id;
+    atual = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      acao: {
+        type: 'SELECIONAR_MAPA',
+        payload: { mapaId: mapaPrincipalId },
+      },
+    });
+    expect(atual.estado.mapaAtivoId).toBe(mapaPrincipalId);
+    expect(atual.historicoPassado).toHaveLength(2);
+
+    // Exclui mapa -> entra no histórico e pode ser desfeito
+    atual = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      acao: {
+        type: 'EXCLUIR_MAPA',
+        payload: { mapaId: 'mapa-estudos' },
+      },
+    });
+    expect(atual.estado.mapas).toHaveLength(1);
+    expect(atual.historicoPassado).toHaveLength(3);
+
+    const aposDesfazer = providerReducer(atual, { kind: 'DESFAZER' });
+    expect(aposDesfazer.estado.mapas).toHaveLength(2);
+    expect(aposDesfazer.avisoHistorico?.mensagem).toBe('Desfeito: excluir mapa.');
+  });
+
+  it('registra EXCLUIR_ITENS_EM_LOTE em um único passo no histórico, limpa celebrações/marcos e restaura tudo em um Ctrl+Z (#87)', () => {
+    let seq = 0;
+    const base = criarEstadoComMetaEFilho();
+    let atual = providerReducer(base, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      acao: {
+        type: 'CRIAR_TAREFA_LIVRE',
+        payload: { idTarefa: 't-solta', titulo: 'Tarefa solta' },
+      },
+    });
+
+    // Conclui t1 (50% -> marcos para obj-1 e meta-1) e depois t2 (100% -> celebrações)
+    atual = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      eventoId: 'ev-concluir-t1',
+      acao: {
+        type: 'CONCLUIR_TAREFA',
+        payload: {
+          tarefaId: 't1',
+          concluidaEm: '2026-12-02T13:00:00.000Z',
+          hoje: '2026-12-02',
+          criarIdConquista: () => `conq-${++seq}`,
+        },
+      },
+    });
+    atual = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      eventoId: 'ev-concluir-t2',
+      acao: {
+        type: 'CONCLUIR_TAREFA',
+        payload: {
+          tarefaId: 't2',
+          concluidaEm: '2026-12-02T14:00:00.000Z',
+          hoje: '2026-12-02',
+          criarIdConquista: () => `conq-${++seq}`,
+        },
+      },
+    });
+    expect(atual.feedback.marcos.map((m) => m.objetivoId)).toEqual([
+      'obj-1',
+      'meta-1',
+    ]);
+    expect(atual.feedback.celebracoes.map((c) => c.objetivoId)).toEqual([
+      'obj-1',
+      'meta-1',
+    ]);
+
+    const estadoAntesExclusao = atual.estado;
+    const historicoAntes = atual.historicoPassado.length;
+
+    // Ação no-op não empilha histórico
+    expect(
+      providerReducer(atual, {
+        kind: 'APP',
+        hoje: '2026-12-02',
+        acao: {
+          type: 'EXCLUIR_ITENS_EM_LOTE',
+          payload: { objetivoIds: ['nao-existe'], tarefaIds: [] },
+        },
+      }),
+    ).toBe(atual);
+
+    // Exclui obj-1 e t-solta juntos em um único lote
+    const aposExcluir = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      acao: {
+        type: 'EXCLUIR_ITENS_EM_LOTE',
+        payload: { objetivoIds: ['obj-1'], tarefaIds: ['t-solta'] },
+      },
+    });
+
+    expect(aposExcluir.historicoPassado).toHaveLength(historicoAntes + 1);
+    expect(
+      obterConteudoMapaAtivo(aposExcluir.estado).objetivos.map((o) => o.id),
+    ).toEqual(['meta-1']);
+    expect(obterConteudoMapaAtivo(aposExcluir.estado).tarefas).toHaveLength(0);
+    // Marco e celebração de obj-1 removidos; meta-1 permanece
+    expect(aposExcluir.feedback.marcos.map((m) => m.objetivoId)).toEqual([
+      'meta-1',
+    ]);
+    expect(aposExcluir.feedback.celebracoes.map((c) => c.objetivoId)).toEqual([
+      'meta-1',
+    ]);
+
+    // Um único DESFAZER restaura obj-1, t1, t2 e t-solta
+    const aposDesfazer = providerReducer(aposExcluir, {
+      kind: 'DESFAZER',
+      eventoId: 'ev-undo-lote',
+    });
+    expect(aposDesfazer.estado).toBe(estadoAntesExclusao);
+    expect(aposDesfazer.estadoReal).toBe(estadoAntesExclusao);
+    expect(aposDesfazer.avisoHistorico?.mensagem).toBe(
+      'Desfeito: excluir itens selecionados.',
+    );
+
+    // REFAZER reaplica toda a exclusão em lote
+    const aposRefazer = providerReducer(aposDesfazer, {
+      kind: 'REFAZER',
+      eventoId: 'ev-redo-lote',
+    });
+    expect(
+      obterConteudoMapaAtivo(aposRefazer.estado).objetivos.map((o) => o.id),
+    ).toEqual(['meta-1']);
+    expect(obterConteudoMapaAtivo(aposRefazer.estado).tarefas).toHaveLength(0);
+    expect(aposRefazer.avisoHistorico?.mensagem).toBe(
+      'Refeito: excluir itens selecionados.',
+    );
+  });
+
+  it('usa descrição no plural ao excluir múltiplos objetivos em lote no histórico (#87)', () => {
+    const atual = criarEstadoComMetaEFilho();
+    const aposExcluir = providerReducer(atual, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      acao: {
+        type: 'EXCLUIR_ITENS_EM_LOTE',
+        payload: { objetivoIds: ['meta-1', 'obj-1'], tarefaIds: [] },
+      },
+    });
+    expect(obterConteudoMapaAtivo(aposExcluir.estado).objetivos).toHaveLength(
+      0,
+    );
+    expect(obterConteudoMapaAtivo(aposExcluir.estado).tarefas).toHaveLength(0);
+
+    const aposDesfazer = providerReducer(aposExcluir, { kind: 'DESFAZER' });
+    expect(aposDesfazer.estado).toBe(atual.estado);
+    expect(aposDesfazer.avisoHistorico?.mensagem).toBe(
+      'Desfeito: excluir objetivos.',
+    );
   });
 });

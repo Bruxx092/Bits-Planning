@@ -20,7 +20,7 @@ import {
 import { BotaoFecharPainel, PainelLateral } from './PainelLateral';
 import { usePrefereMovimentoReduzido } from './usePrefereMovimentoReduzido';
 
-export type RotaGuiaComoUsar = '/' | '/semana' | '/hoje' | '/ajustes';
+export type RotaGuiaComoUsar = '/' | '/mapa' | '/semana' | '/hoje' | '/ajustes';
 
 interface PassoRoteiro {
   readonly id: PassoDemonstracaoComoUsar;
@@ -39,7 +39,7 @@ const PASSOS_ROTEIRO: readonly PassoRoteiro[] = [
     titulo: 'Mapa e hierarquia',
     descricao:
       'Monte sua estrutura de Meta → Objetivo → Tarefa no canvas, acompanhe o progresso automático e use Organizar tarefas ou recolha ramos quando quiser.',
-    rota: '/',
+    rota: '/mapa',
     rotuloAtalho: 'Abrir Mapa',
     Icone: IconeMapa,
   },
@@ -49,7 +49,7 @@ const PASSOS_ROTEIRO: readonly PassoRoteiro[] = [
     titulo: 'Bloqueios e encadeamento',
     descricao:
       'Conecte um item ao próximo pelo ponto de ligação ou pelo painel lateral para marcar pré-requisitos. Ao concluir o primeiro, o bloqueio sai automaticamente.',
-    rota: '/',
+    rota: '/mapa',
     rotuloAtalho: 'Conectar no Mapa',
     Icone: Link2,
   },
@@ -59,7 +59,7 @@ const PASSOS_ROTEIRO: readonly PassoRoteiro[] = [
     titulo: 'Tags e filtros',
     descricao:
       'Crie tags com cor em objetivos e tarefas para organizar frentes transversais. Ao filtrar no Mapa, na Semana ou em Hoje, tarefas herdam as tags do objetivo pai.',
-    rota: '/',
+    rota: '/mapa',
     rotuloAtalho: 'Filtrar no Mapa',
     Icone: IconeTag,
   },

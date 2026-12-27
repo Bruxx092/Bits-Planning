@@ -2,6 +2,7 @@ import { normalizarPreferenciaAnimacoes } from './conquistas';
 import { normalizarPreferenciaTema } from './cores';
 import { adicionarDiasLocal, TODOS_OS_DIAS } from './datas';
 import { organizarPorDia } from './mapa';
+import { criarMapaPlanejamento } from './mapas';
 import type {
   Configuracoes,
   Conquista,
@@ -11,6 +12,8 @@ import type {
   Tag,
   Tarefa,
 } from './tipos';
+
+export const ID_MAPA_EXEMPLO = 'exemplo-mapa-principal';
 
 const LIMITE_DIARIO_PADRAO_EXEMPLO = 6;
 
@@ -314,16 +317,29 @@ export function criarEstadoExemplo(
     },
   ];
 
-  return {
-    versao: 1,
+  const mapaExemplo = criarMapaPlanejamento({
+    id: ID_MAPA_EXEMPLO,
+    titulo: 'Projeto pessoal (exemplo)',
+    descricao:
+      'Cenário de demonstração com meta, objetivos, tarefas, bloqueios e tags.',
+    cor: 'indigo',
+    icone: 'foguete',
+    criadoEm: criadoEmBase,
+    atualizadoEm: criadoEmBase,
     objetivos,
     tarefas,
-    tags,
     mapa: {
       posicoes: organizarPorDia({ objetivos, tarefas }),
     },
     conquistas,
     focosSemanais: {},
+  });
+
+  return {
+    versao: 1,
+    mapas: [mapaExemplo],
+    mapaAtivoId: ID_MAPA_EXEMPLO,
+    tags,
     configuracoes: {
       limiteDiarioTarefas: normalizarLimiteDiario(
         configuracoes?.limiteDiarioTarefas,

@@ -47,7 +47,7 @@ function verificarEstruturaRolavelPainel(painel: HTMLElement) {
 describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
   beforeEach(() => {
     window.localStorage.clear();
-    window.location.hash = '#/';
+    window.location.hash = '#/mapa/mapa-principal';
   });
 
   it('expõe controles de zoom do Mapa com rótulos acessíveis em português e alvos de 44px', () => {
@@ -572,5 +572,64 @@ describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
     ).toBeNull();
     expect(window.location.hash).toBe('#/hoje');
     expect(document.activeElement).toBe(gatilhoComoUsar);
+  });
+
+  it('garante acessibilidade por teclado, labels, alvos >= 44px e estrutura rolável no Menu Inicial e no seletor de mapas (#90)', async () => {
+    const user = userEvent.setup();
+    window.location.hash = '#/';
+    const { container } = render(<App />);
+
+    expect(screen.getByRole('heading', { name: /Seus mapas/i })).toBeTruthy();
+
+    // Abre o painel Novo mapa e valida estrutura rolável e labels de todos os campos
+    const botaoNovoMapa = screen.getByRole('button', { name: /Novo mapa/i });
+    expect(temAlvoMinimo44px(botaoNovoMapa)).toBe(true);
+    await user.click(botaoNovoMapa);
+
+    const painelNovoMapa = screen.getByRole('complementary', {
+      name: /Novo mapa/i,
+    });
+    verificarEstruturaRolavelPainel(painelNovoMapa);
+
+    const campos = painelNovoMapa.querySelectorAll<
+      HTMLInputElement | HTMLTextAreaElement
+    >('input:not([type="hidden"]), textarea');
+    for (const campo of campos) {
+      const temLabelFor =
+        Boolean(campo.id) &&
+        document.querySelector(`label[for="${CSS.escape(campo.id)}"]`) !== null;
+      const temLabelPai = campo.closest('label') !== null;
+      expect(temLabelFor || temLabelPai).toBe(true);
+    }
+
+    await user.keyboard('{Escape}');
+    expect(
+      screen.queryByRole('complementary', { name: /Novo mapa/i }),
+    ).toBeNull();
+    expect(document.activeElement).toBe(botaoNovoMapa);
+
+    // Abre o mapa principal e valida alvo >= 44px e Escape no seletor rápido de mapas
+    await user.click(
+      screen.getByRole('button', { name: /Abrir mapa Mapa principal/i }),
+    );
+    const seletorMapa = screen.getByRole('button', {
+      name: /Mapa ativo: Mapa principal\. Alternar mapa/i,
+    });
+    expect(temAlvoMinimo44px(seletorMapa)).toBe(true);
+    await user.click(seletorMapa);
+    const popover = screen.getByRole('region', { name: /Alternar mapa/i });
+    for (const botao of within(popover).getAllByRole('button')) {
+      expect(temAlvoMinimo44px(botao)).toBe(true);
+    }
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('region', { name: /Alternar mapa/i })).toBeNull();
+    expect(document.activeElement).toBe(seletorMapa);
+
+    // Verifica que nenhum botão na tela ficou sem nome acessível
+    for (const botao of container.querySelectorAll<HTMLButtonElement>('button')) {
+      const texto = botao.textContent?.trim() ?? '';
+      const aria = botao.getAttribute('aria-label')?.trim() ?? '';
+      expect(texto.length > 0 || aria.length > 0).toBe(true);
+    }
   });
 });

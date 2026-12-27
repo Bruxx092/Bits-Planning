@@ -30,7 +30,7 @@ describe('Navegação e tela Hoje (T07)', () => {
     const nav = screen.getByRole('navigation', {
       name: /Navegação principal/i,
     });
-    expect(within(nav).getByRole('link', { name: /Mapa/i })).toBeTruthy();
+    expect(within(nav).getByRole('link', { name: /^Mapa$/i })).toBeTruthy();
     expect(within(nav).getByRole('link', { name: /Hoje/i })).toBeTruthy();
     expect(within(nav).getByRole('link', { name: /Ajustes/i })).toBeTruthy();
 
@@ -175,7 +175,7 @@ describe('Navegação e tela Hoje (T07)', () => {
     const nav = screen.getByRole('navigation', {
       name: /Navegação principal/i,
     });
-    await user.click(within(nav).getByRole('link', { name: /Mapa/i }));
+    await user.click(within(nav).getByRole('link', { name: /^Mapa$/i }));
 
     expect(screen.getByText('25%')).toBeTruthy();
     expect(screen.getByText('1/4 tarefas')).toBeTruthy();
@@ -345,7 +345,7 @@ describe('Replanejar atrasos na tela Hoje (T06)', () => {
 
     const salvo = JSON.parse(
       window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    ).mapas[0];
     expect(
       salvo.tarefas.map(
         (t: { id: string; dataPlanejada: string; status: string }) => [
@@ -470,7 +470,7 @@ describe('Replanejar atrasos na tela Hoje (T06)', () => {
     // Confirma que a tarefa vencida não foi despejada em hoje
     const salvo = JSON.parse(
       window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    ).mapas[0];
     const tarefaVencidaSalva = salvo.tarefas.find(
       (t: { id: string }) => t.id === 'tar-vencida-1',
     );
@@ -602,7 +602,7 @@ describe('Prioridade, próxima melhor tarefa e sobrecarga em Hoje (#10)', () => 
     // dataPlanejada não foi alterada automaticamente
     const salvo = JSON.parse(
       window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    ).mapas[0];
     expect(
       salvo.tarefas.find((t: { id: string }) => t.id === 'a-1')?.dataPlanejada,
     ).toBe(hoje);
@@ -1030,7 +1030,7 @@ describe('Hierarquia e contribuição em Hoje (#11)', () => {
 
     const salvo = JSON.parse(
       window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    ).mapas[0];
     expect(salvo.tarefas.map((t: { id: string }) => t.id)).toEqual([
       'tar-feita',
     ]);
@@ -1140,7 +1140,7 @@ describe('Hierarquia e contribuição em Hoje (#11)', () => {
 
     const salvo = JSON.parse(
       window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    ).mapas[0];
     expect(
       salvo.tarefas.find((t: { id: string }) => t.id === 't-3')?.prioridade,
     ).toBe('alta');
@@ -1248,7 +1248,7 @@ describe('Hierarquia e contribuição em Hoje (#11)', () => {
 
     const salvo = JSON.parse(
       window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    ).mapas[0];
     expect(
       salvo.tarefas.find((t: { id: string }) => t.id === 't-hoje')?.link,
     ).toBe('https://vite.dev/plugins/');

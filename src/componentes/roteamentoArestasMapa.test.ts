@@ -864,7 +864,8 @@ describe('roteamentoArestasMapa (#86)', () => {
   });
 
   it('roteia todo o estado do Modo Exemplo em todas as 5 direções sem nenhuma colisão ou hairpin', () => {
-    const exemplo = criarEstadoExemplo('2026-12-08');
+    const exemplo = criarEstadoExemplo('2026-12-08').mapas[0];
+    expect(exemplo).toBeDefined();
 
     for (const direcao of [
       'direita',
