@@ -16,6 +16,14 @@ interface DicaTela {
 }
 
 function obterDicaParaRota(pathname: string): DicaTela {
+  if (pathname === '/') {
+    return {
+      titulo: 'No Menu Inicial, experimente:',
+      texto:
+        'criar um mapa de teste com cor, renomear, abrir o mapa de exemplo e alternar entre mapas pelo seletor no topo. Nada aqui altera seus mapas reais.',
+    };
+  }
+
   if (pathname.startsWith('/semana')) {
     return {
       titulo: 'Na Semana, experimente:',

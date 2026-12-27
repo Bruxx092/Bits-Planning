@@ -253,9 +253,9 @@ describe('PainelComoUsar (#62 e #67)', () => {
       readonly nome: RegExp;
       readonly rota: RotaGuiaComoUsar;
     }> = [
-      { nome: /Abrir Mapa/i, rota: '/' },
-      { nome: /Conectar no Mapa/i, rota: '/' },
-      { nome: /Filtrar no Mapa/i, rota: '/' },
+      { nome: /Abrir Mapa/i, rota: '/mapa' },
+      { nome: /Conectar no Mapa/i, rota: '/mapa' },
+      { nome: /Filtrar no Mapa/i, rota: '/mapa' },
       { nome: /Abrir Semana/i, rota: '/semana' },
       { nome: /Abrir Hoje/i, rota: '/hoje' },
       { nome: /Abrir Ajustes/i, rota: '/ajustes' },

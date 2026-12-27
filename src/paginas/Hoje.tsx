@@ -21,6 +21,7 @@ import { formatarFraseContribuicao } from '../componentes/formatadoresHierarquia
 import { mensagemFalhaReplanejamento } from '../componentes/mensagensReplanejamento';
 import { PainelTarefa } from '../componentes/PainelTarefa';
 import { ListaTagsCompacta } from '../componentes/PilhaTag';
+import { rotaMapaOuInicio } from '../componentes/rotasMapa';
 import { formatarTextoBloqueadores } from '../componentes/formatadoresDependencias';
 import { SeloBloqueio } from '../componentes/SeloBloqueio';
 import { SeloObjetivo } from '../componentes/SeloObjetivo';
@@ -52,6 +53,8 @@ interface HojeProps {
 export function Hoje({ painelExternoAberto = false }: HojeProps = {}) {
   const {
     estado,
+    mapaAtivo,
+    conteudoMapaAtivo,
     revisaoHistorico,
     feedback,
     concluirTarefa,
@@ -94,7 +97,7 @@ export function Hoje({ painelExternoAberto = false }: HojeProps = {}) {
     setAvisoReplanejamento(null);
     if (
       tarefaSelecionadaId !== null &&
-      !estado.tarefas.some((tarefa) => tarefa.id === tarefaSelecionadaId)
+      !conteudoMapaAtivo.tarefas.some((tarefa) => tarefa.id === tarefaSelecionadaId)
     ) {
       setTarefaSelecionadaId(null);
     }
@@ -103,13 +106,13 @@ export function Hoje({ painelExternoAberto = false }: HojeProps = {}) {
   const hoje = formatarDataLocal(new Date());
 
   const objetivosPorId = useMemo(
-    () => new Map(estado.objetivos.map((objetivo) => [objetivo.id, objetivo])),
-    [estado.objetivos],
+    () => new Map(conteudoMapaAtivo.objetivos.map((objetivo) => [objetivo.id, objetivo])),
+    [conteudoMapaAtivo.objetivos],
   );
 
   const coresEfetivasPorObjetivo = useMemo(
-    () => mapearCoresEfetivasObjetivos(estado.objetivos),
-    [estado.objetivos],
+    () => mapearCoresEfetivasObjetivos(conteudoMapaAtivo.objetivos),
+    [conteudoMapaAtivo.objetivos],
   );
 
   const tagsPorId = useMemo(
@@ -144,51 +147,51 @@ export function Hoje({ painelExternoAberto = false }: HojeProps = {}) {
   const alocacaoDia = useMemo(
     () =>
       alocarTarefasDoDia({
-        objetivos: estado.objetivos,
-        tarefas: estado.tarefas,
+        objetivos: conteudoMapaAtivo.objetivos,
+        tarefas: conteudoMapaAtivo.tarefas,
         hoje,
         capacidadeDiaria: estado.configuracoes.limiteDiarioTarefas,
       }),
     [
-      estado.objetivos,
-      estado.tarefas,
+      conteudoMapaAtivo.objetivos,
+      conteudoMapaAtivo.tarefas,
       hoje,
       estado.configuracoes.limiteDiarioTarefas,
     ],
   );
 
   const tarefasDeHojeTotais = useMemo(() => {
-    const brutas = listarTarefasDeHoje(estado.objetivos, estado.tarefas, hoje);
+    const brutas = listarTarefasDeHoje(conteudoMapaAtivo.objetivos, conteudoMapaAtivo.tarefas, hoje);
     return ordenarTarefasDeHojePorPrioridade(brutas, alocacaoDia);
-  }, [estado.objetivos, estado.tarefas, hoje, alocacaoDia]);
+  }, [conteudoMapaAtivo.objetivos, conteudoMapaAtivo.tarefas, hoje, alocacaoDia]);
 
   const tarefasDeHoje = useMemo(
-    () => filtrarTarefasPorTags(tarefasDeHojeTotais, estado.objetivos, filtroTagIds),
-    [tarefasDeHojeTotais, estado.objetivos, filtroTagIds],
+    () => filtrarTarefasPorTags(tarefasDeHojeTotais, conteudoMapaAtivo.objetivos, filtroTagIds),
+    [tarefasDeHojeTotais, conteudoMapaAtivo.objetivos, filtroTagIds],
   );
 
   const proximaMelhor = useMemo(
     () =>
       escolherProximaMelhorTarefa(tarefasDeHoje, alocacaoDia, {
-        objetivos: estado.objetivos,
-        tarefas: estado.tarefas,
+        objetivos: conteudoMapaAtivo.objetivos,
+        tarefas: conteudoMapaAtivo.tarefas,
       }),
-    [tarefasDeHoje, alocacaoDia, estado.objetivos, estado.tarefas],
+    [tarefasDeHoje, alocacaoDia, conteudoMapaAtivo.objetivos, conteudoMapaAtivo.tarefas],
   );
 
   const tarefasAtrasadasTotais = useMemo(
-    () => listarTarefasAtrasadas(estado.objetivos, estado.tarefas, hoje),
-    [estado.objetivos, estado.tarefas, hoje],
+    () => listarTarefasAtrasadas(conteudoMapaAtivo.objetivos, conteudoMapaAtivo.tarefas, hoje),
+    [conteudoMapaAtivo.objetivos, conteudoMapaAtivo.tarefas, hoje],
   );
 
   const tarefasAtrasadas = useMemo(
     () =>
       filtrarTarefasPorTags(
         tarefasAtrasadasTotais,
-        estado.objetivos,
+        conteudoMapaAtivo.objetivos,
         filtroTagIds,
       ),
-    [tarefasAtrasadasTotais, estado.objetivos, filtroTagIds],
+    [tarefasAtrasadasTotais, conteudoMapaAtivo.objetivos, filtroTagIds],
   );
 
   const progresso = useMemo(
@@ -228,10 +231,10 @@ export function Hoje({ painelExternoAberto = false }: HojeProps = {}) {
   const tarefaSelecionada = useMemo(
     () =>
       tarefaSelecionadaId
-        ? (estado.tarefas.find((tarefa) => tarefa.id === tarefaSelecionadaId) ??
+        ? (conteudoMapaAtivo.tarefas.find((tarefa) => tarefa.id === tarefaSelecionadaId) ??
           null)
         : null,
-    [estado.tarefas, tarefaSelecionadaId],
+    [conteudoMapaAtivo.tarefas, tarefaSelecionadaId],
   );
 
   const objetivoDaTarefa = useMemo(
@@ -247,11 +250,11 @@ export function Hoje({ painelExternoAberto = false }: HojeProps = {}) {
       tarefaSelecionada
         ? contribuicaoDaTarefa(
             tarefaSelecionada.id,
-            estado.objetivos,
-            estado.tarefas,
+            conteudoMapaAtivo.objetivos,
+            conteudoMapaAtivo.tarefas,
           )
         : [],
-    [estado.objetivos, estado.tarefas, tarefaSelecionada],
+    [conteudoMapaAtivo.objetivos, conteudoMapaAtivo.tarefas, tarefaSelecionada],
   );
 
   return (
@@ -329,7 +332,7 @@ export function Hoje({ painelExternoAberto = false }: HojeProps = {}) {
                     {item.adiadas === 1 ? 'tarefa adiada' : 'tarefas adiadas'}
                   </span>
                   <Link
-                    to={`/?objetivo=${encodeURIComponent(item.objetivoId)}`}
+                    to={rotaMapaOuInicio(mapaAtivo?.id, item.objetivoId)}
                     className="inline-flex min-h-[44px] w-fit items-center gap-1 text-xs font-medium text-late-text underline-offset-2 hover:underline"
                   >
                     <span>Ajustar no Mapa</span>
@@ -505,7 +508,7 @@ export function Hoje({ painelExternoAberto = false }: HojeProps = {}) {
                   )}
                 </p>
                 <Link
-                  to={`/?objetivo=${encodeURIComponent(falha.objetivoId)}`}
+                  to={rotaMapaOuInicio(mapaAtivo?.id, falha.objetivoId)}
                   aria-label={`Atualizar prazo de ${falha.objetivoTitulo}`}
                   className="inline-flex min-h-[44px] w-fit shrink-0 items-center gap-1.5 rounded-pill border border-late-border bg-surface px-3.5 text-xs font-medium text-late-text transition-colors hover:bg-fill-subtle"
                 >
@@ -560,15 +563,15 @@ export function Hoje({ painelExternoAberto = false }: HojeProps = {}) {
                 const fraseContribuicao = formatarFraseContribuicao(
                   contribuicaoDaTarefa(
                     tarefa.id,
-                    estado.objetivos,
-                    estado.tarefas,
+                    conteudoMapaAtivo.objetivos,
+                    conteudoMapaAtivo.tarefas,
                   ),
                 );
                 const selecionada = tarefa.id === tarefaSelecionadaId;
                 const bloqueadores = obterBloqueadoresTarefa(
                   tarefa.id,
-                  estado.objetivos,
-                  estado.tarefas,
+                  conteudoMapaAtivo.objetivos,
+                  conteudoMapaAtivo.tarefas,
                 );
                 const bloqueada = bloqueadores.length > 0;
                 const textoBloqueio = bloqueada
@@ -748,7 +751,7 @@ export function Hoje({ painelExternoAberto = false }: HojeProps = {}) {
                 aqui.
               </p>
               <Link
-                to="/"
+                to={rotaMapaOuInicio(mapaAtivo?.id)}
                 className="mt-5 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-pill bg-btn-primary-bg px-5 text-sm font-medium text-btn-primary-text transition-opacity hover:opacity-90"
               >
                 <IconeMapa size={16} strokeWidth={1.5} aria-hidden="true" />
@@ -770,16 +773,16 @@ export function Hoje({ painelExternoAberto = false }: HojeProps = {}) {
               const fraseContribuicao = formatarFraseContribuicao(
                 contribuicaoDaTarefa(
                   tarefa.id,
-                  estado.objetivos,
-                  estado.tarefas,
+                  conteudoMapaAtivo.objetivos,
+                  conteudoMapaAtivo.tarefas,
                 ),
               );
               const selecionada = tarefa.id === tarefaSelecionadaId;
               const bloqueadores = !feita
                 ? obterBloqueadoresTarefa(
                     tarefa.id,
-                    estado.objetivos,
-                    estado.tarefas,
+                    conteudoMapaAtivo.objetivos,
+                    conteudoMapaAtivo.tarefas,
                   )
                 : [];
               const bloqueada = bloqueadores.length > 0;
@@ -952,8 +955,8 @@ export function Hoje({ painelExternoAberto = false }: HojeProps = {}) {
           key={tarefaSelecionada.id}
           tarefa={tarefaSelecionada}
           objetivo={objetivoDaTarefa}
-          objetivos={estado.objetivos}
-          tarefas={estado.tarefas}
+          objetivos={conteudoMapaAtivo.objetivos}
+          tarefas={conteudoMapaAtivo.tarefas}
           tags={estado.tags}
           limiteDiario={estado.configuracoes.limiteDiarioTarefas}
           contribuicoes={contribuicoesTarefaSelecionada}

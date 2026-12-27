@@ -51,6 +51,8 @@ interface SemanaProps {
 export function Semana({ painelExternoAberto = false }: SemanaProps = {}) {
   const {
     estado,
+    mapaAtivo,
+    conteudoMapaAtivo,
     revisaoHistorico,
     feedback,
     concluirTarefa,
@@ -102,20 +104,20 @@ export function Semana({ painelExternoAberto = false }: SemanaProps = {}) {
     setAlertaMovimento(null);
     if (
       tarefaSelecionadaId !== null &&
-      !estado.tarefas.some((tarefa) => tarefa.id === tarefaSelecionadaId)
+      !conteudoMapaAtivo.tarefas.some((tarefa) => tarefa.id === tarefaSelecionadaId)
     ) {
       setTarefaSelecionadaId(null);
     }
   }
 
   const objetivosPorId = useMemo(
-    () => new Map(estado.objetivos.map((objetivo) => [objetivo.id, objetivo])),
-    [estado.objetivos],
+    () => new Map(conteudoMapaAtivo.objetivos.map((objetivo) => [objetivo.id, objetivo])),
+    [conteudoMapaAtivo.objetivos],
   );
 
   const coresEfetivasPorObjetivo = useMemo(
-    () => mapearCoresEfetivasObjetivos(estado.objetivos),
-    [estado.objetivos],
+    () => mapearCoresEfetivasObjetivos(conteudoMapaAtivo.objetivos),
+    [conteudoMapaAtivo.objetivos],
   );
 
   const tagsPorId = useMemo(
@@ -150,15 +152,15 @@ export function Semana({ painelExternoAberto = false }: SemanaProps = {}) {
   const quadro = useMemo(
     () =>
       montarQuadroSemanal({
-        objetivos: estado.objetivos,
-        tarefas: estado.tarefas,
+        objetivos: conteudoMapaAtivo.objetivos,
+        tarefas: conteudoMapaAtivo.tarefas,
         dataReferencia: inicioSemanaExibida,
         hoje,
         limiteDiario: estado.configuracoes.limiteDiarioTarefas,
       }),
     [
-      estado.objetivos,
-      estado.tarefas,
+      conteudoMapaAtivo.objetivos,
+      conteudoMapaAtivo.tarefas,
       inicioSemanaExibida,
       hoje,
       estado.configuracoes.limiteDiarioTarefas,
@@ -168,17 +170,17 @@ export function Semana({ painelExternoAberto = false }: SemanaProps = {}) {
   const focoSemana = useMemo(
     () =>
       resolverFocoSemanal({
-        objetivos: estado.objetivos,
-        tarefas: estado.tarefas,
-        focosSemanais: estado.focosSemanais,
+        objetivos: conteudoMapaAtivo.objetivos,
+        tarefas: conteudoMapaAtivo.tarefas,
+        focosSemanais: conteudoMapaAtivo.focosSemanais,
         dataReferencia: inicioSemanaExibida,
         hoje,
         capacidadeDiaria: estado.configuracoes.limiteDiarioTarefas,
       }),
     [
-      estado.objetivos,
-      estado.tarefas,
-      estado.focosSemanais,
+      conteudoMapaAtivo.objetivos,
+      conteudoMapaAtivo.tarefas,
+      conteudoMapaAtivo.focosSemanais,
       inicioSemanaExibida,
       hoje,
       estado.configuracoes.limiteDiarioTarefas,
@@ -188,10 +190,10 @@ export function Semana({ painelExternoAberto = false }: SemanaProps = {}) {
   const tarefaSelecionada = useMemo(
     () =>
       tarefaSelecionadaId
-        ? (estado.tarefas.find((tarefa) => tarefa.id === tarefaSelecionadaId) ??
+        ? (conteudoMapaAtivo.tarefas.find((tarefa) => tarefa.id === tarefaSelecionadaId) ??
           null)
         : null,
-    [estado.tarefas, tarefaSelecionadaId],
+    [conteudoMapaAtivo.tarefas, tarefaSelecionadaId],
   );
 
   const objetivoDaTarefaSelecionada = useMemo(
@@ -207,11 +209,11 @@ export function Semana({ painelExternoAberto = false }: SemanaProps = {}) {
       tarefaSelecionada
         ? contribuicaoDaTarefa(
             tarefaSelecionada.id,
-            estado.objetivos,
-            estado.tarefas,
+            conteudoMapaAtivo.objetivos,
+            conteudoMapaAtivo.tarefas,
           )
         : [],
-    [estado.objetivos, estado.tarefas, tarefaSelecionada],
+    [conteudoMapaAtivo.objetivos, conteudoMapaAtivo.tarefas, tarefaSelecionada],
   );
 
   const estaNaSemanaAtual = quadro.inicioSemana === semanaAtual;
@@ -221,7 +223,7 @@ export function Semana({ painelExternoAberto = false }: SemanaProps = {}) {
       quadro.colunas.map((coluna) => {
         const tarefasVisiveis = filtrarTarefasPorTags(
           coluna.tarefas,
-          estado.objetivos,
+          conteudoMapaAtivo.objetivos,
           filtroTagIds,
         );
         const feitasNoDia = coluna.tarefas.filter(
@@ -231,7 +233,7 @@ export function Semana({ painelExternoAberto = false }: SemanaProps = {}) {
           coluna.tarefas.length > 0 && feitasNoDia === coluna.tarefas.length;
         return { coluna, tarefasVisiveis, feitasNoDia, diaConcluido };
       }),
-    [quadro.colunas, estado.objetivos, filtroTagIds],
+    [quadro.colunas, conteudoMapaAtivo.objetivos, filtroTagIds],
   );
 
   const totalTarefasVisiveisSemana = useMemo(
@@ -398,8 +400,9 @@ export function Semana({ painelExternoAberto = false }: SemanaProps = {}) {
           <FocoSemanaCard
             key={quadro.inicioSemana}
             foco={focoSemana}
-            objetivos={estado.objetivos}
-            tarefas={estado.tarefas}
+            mapaId={mapaAtivo?.id ?? null}
+            objetivos={conteudoMapaAtivo.objetivos}
+            tarefas={conteudoMapaAtivo.tarefas}
             revisaoHistorico={revisaoHistorico}
             aoSalvar={definirFocoSemanal}
             aoLimpar={limparFocoSemanal}
@@ -512,7 +515,7 @@ export function Semana({ painelExternoAberto = false }: SemanaProps = {}) {
 
                 const alvoDeArraste = colunaAlvoDrag === coluna.data;
                 const tarefaArrastada = tarefaArrastadaId
-                  ? estado.tarefas.find((item) => item.id === tarefaArrastadaId)
+                  ? conteudoMapaAtivo.tarefas.find((item) => item.id === tarefaArrastadaId)
                   : undefined;
                 const bloqueadoAoSoltar =
                   alvoDeArraste &&
@@ -625,8 +628,8 @@ export function Semana({ painelExternoAberto = false }: SemanaProps = {}) {
                             const bloqueadores = !feita
                               ? obterBloqueadoresTarefa(
                                   tarefa.id,
-                                  estado.objetivos,
-                                  estado.tarefas,
+                                  conteudoMapaAtivo.objetivos,
+                                  conteudoMapaAtivo.tarefas,
                                 )
                               : [];
                             const bloqueada = bloqueadores.length > 0;
@@ -917,8 +920,8 @@ export function Semana({ painelExternoAberto = false }: SemanaProps = {}) {
           key={tarefaSelecionada.id}
           tarefa={tarefaSelecionada}
           objetivo={objetivoDaTarefaSelecionada}
-          objetivos={estado.objetivos}
-          tarefas={estado.tarefas}
+          objetivos={conteudoMapaAtivo.objetivos}
+          tarefas={conteudoMapaAtivo.tarefas}
           tags={estado.tags}
           limiteDiario={estado.configuracoes.limiteDiarioTarefas}
           contribuicoes={contribuicoesTarefaSelecionada}

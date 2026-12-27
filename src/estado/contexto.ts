@@ -3,16 +3,23 @@ import type { ResumoConquista } from '../dominio/conquistas';
 import type { ViolacaoLimiteDiario } from '../dominio/limiteDiario';
 import type { MotivoFalhaConexaoTarefa } from '../dominio/mapa';
 import type {
+  MotivoDescricaoMapaInvalida,
+  MotivoTituloMapaInvalido,
+} from '../dominio/mapas';
+import type {
   FalhaReplanejamento,
   MotivoFalhaReplanejamento,
 } from '../dominio/tarefas';
 import type { MotivoNomeTagInvalido } from '../dominio/tags';
 import type {
+  ConteudoMapa,
   CorCategoria,
   DataLocal,
   DiaDaSemana,
   DirecaoLayoutMapa,
   EstadoApp,
+  IconeMapa,
+  MapaPlanejamento,
   NivelPrioridade,
   PosicaoMapa,
   PreferenciaAnimacoes,
@@ -81,6 +88,35 @@ export type ResultadoAtualizarTag =
       readonly motivo: MotivoNomeTagInvalido | 'DUPLICADA' | 'NAO_ENCONTRADA';
     };
 
+export interface EntradaCriarMapa {
+  readonly titulo: string;
+  readonly descricao?: string | null;
+  readonly cor?: CorCategoria | null;
+  readonly icone?: IconeMapa | null;
+  readonly ativar?: boolean;
+}
+
+export interface EntradaAtualizarMapa {
+  readonly mapaId: string;
+  readonly titulo: string;
+  readonly descricao?: string | null;
+  readonly cor?: CorCategoria | null;
+  readonly icone?: IconeMapa | null;
+}
+
+export type MotivoErroMapa =
+  | MotivoTituloMapaInvalido
+  | MotivoDescricaoMapaInvalida
+  | 'NAO_ENCONTRADO';
+
+export type ResultadoCriarMapa =
+  | { readonly ok: true; readonly mapaId: string }
+  | { readonly ok: false; readonly motivo: MotivoTituloMapaInvalido | MotivoDescricaoMapaInvalida };
+
+export type ResultadoAtualizarMapa =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly motivo: MotivoErroMapa };
+
 export interface EntradaCriarObjetivo {
   readonly titulo: string;
   readonly paiId?: string | null;
@@ -147,6 +183,8 @@ export interface FeedbackHistorico {
 
 export interface ValorAppContext {
   readonly estado: EstadoApp;
+  readonly mapaAtivo: MapaPlanejamento | null;
+  readonly conteudoMapaAtivo: ConteudoMapa;
   readonly modoExemplo: boolean;
   readonly versaoSessao: number;
   readonly revisaoHistorico: number;
@@ -162,6 +200,10 @@ export interface ValorAppContext {
   readonly desfazer: () => void;
   readonly refazer: () => void;
   readonly dispensarAvisoHistorico: () => void;
+  readonly criarMapa: (entrada: EntradaCriarMapa) => ResultadoCriarMapa;
+  readonly atualizarMapa: (entrada: EntradaAtualizarMapa) => ResultadoAtualizarMapa;
+  readonly excluirMapa: (mapaId: string) => void;
+  readonly selecionarMapa: (mapaId: string) => void;
   readonly criarObjetivo: (entrada: EntradaCriarObjetivo) => ResultadoCriarObjetivo;
   readonly editarObjetivo: (entrada: EntradaEditarObjetivo) => void;
   readonly definirPaiObjetivo: (

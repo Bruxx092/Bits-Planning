@@ -3,6 +3,7 @@ import {
   resumoDaConquistaDoObjetivo,
 } from '../dominio/conquistas';
 import { progressoAgregado } from '../dominio/hierarquia';
+import { obterConteudoMapaAtivo } from '../dominio/mapas';
 import { progressoDoObjetivo } from '../dominio/progresso';
 import { listarTarefasDeHoje } from '../dominio/tarefas';
 import type { DataLocal, EstadoApp } from '../dominio/tipos';
@@ -73,7 +74,14 @@ export type AcaoProvider =
 export function descreverAcaoParaHistorico(acao: AcaoApp): string | null {
   switch (acao.type) {
     case 'EXPANDIR_OBJETIVOS':
+    case 'SELECIONAR_MAPA':
       return null;
+    case 'CRIAR_MAPA':
+      return 'criar mapa';
+    case 'ATUALIZAR_MAPA':
+      return 'editar mapa';
+    case 'EXCLUIR_MAPA':
+      return 'excluir mapa';
     case 'CRIAR_OBJETIVO':
       return 'criar objetivo';
     case 'EDITAR_OBJETIVO':
@@ -205,19 +213,29 @@ export function calcularFeedbackTransicao(
   hojeReferencia: DataLocal,
   eventoId: string,
 ): FeedbackAtivo {
-  const novasConquistas = proximoEstado.conquistas.slice(
-    anterior.estado.conquistas.length,
+  if (
+    anterior.estado.mapaAtivoId !== proximoEstado.mapaAtivoId ||
+    acao.type === 'EXCLUIR_MAPA'
+  ) {
+    return FEEDBACK_VAZIO;
+  }
+
+  const conteudoAnterior = obterConteudoMapaAtivo(anterior.estado);
+  const conteudoProximo = obterConteudoMapaAtivo(proximoEstado);
+
+  const novasConquistas = conteudoProximo.conquistas.slice(
+    conteudoAnterior.conquistas.length,
   );
 
   let avisoTarefa = anterior.feedback.avisoTarefa;
   if (acao.type === 'CONCLUIR_TAREFA' || acao.type === 'CONCLUIR_TAREFAS') {
-    const feitasAntes = contarTarefasConcluidas(anterior.estado.tarefas);
-    const feitasDepois = contarTarefasConcluidas(proximoEstado.tarefas);
+    const feitasAntes = contarTarefasConcluidas(conteudoAnterior.tarefas);
+    const feitasDepois = contarTarefasConcluidas(conteudoProximo.tarefas);
     const quantidadeConcluida = Math.max(1, feitasDepois - feitasAntes);
     const hoje = acao.payload.hoje ?? hojeReferencia;
     const tarefasDeHoje = listarTarefasDeHoje(
-      proximoEstado.objetivos,
-      proximoEstado.tarefas,
+      conteudoProximo.objetivos,
+      conteudoProximo.tarefas,
       hoje,
     );
     const progressoHoje = progressoDoObjetivo(tarefasDeHoje);
@@ -236,7 +254,7 @@ export function calcularFeedbackTransicao(
 
   if (novasConquistas.length > 0) {
     const objetivosPorId = new Map(
-      proximoEstado.objetivos.map((objetivo) => [objetivo.id, objetivo]),
+      conteudoProximo.objetivos.map((objetivo) => [objetivo.id, objetivo]),
     );
     const proximosMarcos = [...marcos];
     const proximasCelebracoes = [...celebracoes];
@@ -250,8 +268,8 @@ export function calcularFeedbackTransicao(
       if (conquista.tipo === 'marco' && conquista.marco !== 100) {
         const progresso = progressoAgregado(
           objetivo.id,
-          proximoEstado.objetivos,
-          proximoEstado.tarefas,
+          conteudoProximo.objetivos,
+          conteudoProximo.tarefas,
         );
         const indiceExistente = proximosMarcos.findIndex(
           (item) => item.objetivoId === objetivo.id,
@@ -273,7 +291,7 @@ export function calcularFeedbackTransicao(
           (item) => item.conquistaId === conquista.id,
         );
         if (!jaNaFila) {
-          const ehMeta = proximoEstado.objetivos.some(
+          const ehMeta = conteudoProximo.objetivos.some(
             (item) => item.paiId === objetivo.id,
           );
           proximasCelebracoes.push({
@@ -284,8 +302,8 @@ export function calcularFeedbackTransicao(
             recompensa: objetivo.recompensa,
             resumo: resumoDaConquistaDoObjetivo(
               objetivo.id,
-              proximoEstado.objetivos,
-              proximoEstado.tarefas,
+              conteudoProximo.objetivos,
+              conteudoProximo.tarefas,
             ),
           });
         }

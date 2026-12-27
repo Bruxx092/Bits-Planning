@@ -8,10 +8,11 @@ import {
   tarefaEstaBloqueada,
   temEncadeamentoInternoNoObjetivo,
 } from './dependencias';
-import { criarEstadoExemplo } from './exemplo';
+import { criarEstadoExemplo, ID_MAPA_EXEMPLO } from './exemplo';
 import { progressoAgregado } from './hierarquia';
 import { validarLink } from './links';
 import { chaveNoObjetivo, chaveNoTarefa, organizarPorDia } from './mapa';
+import { obterConteudoMapaAtivo } from './mapas';
 import {
   alocarTarefasDoDia,
   escolherProximaMelhorTarefa,
@@ -25,24 +26,28 @@ describe('criarEstadoExemplo (#62)', () => {
     const estado = criarEstadoExemplo(hoje);
 
     expect(estado.versao).toBe(1);
+    expect(estado.mapas).toHaveLength(1);
+    expect(estado.mapaAtivoId).toBe(ID_MAPA_EXEMPLO);
     expect('nodes' in estado).toBe(false);
     expect('edges' in estado).toBe(false);
     expect(criarEstadoExemplo(hoje)).toEqual(estado);
 
-    // 1 Meta pai + 2 Objetivos filhos + 1 Objetivo independente = 4 objetivos
-    expect(estado.objetivos).toHaveLength(4);
+    const conteudo = obterConteudoMapaAtivo(estado);
 
-    const raizes = estado.objetivos.filter((obj) => obj.paiId === null);
+    // 1 Meta pai + 2 Objetivos filhos + 1 Objetivo independente = 4 objetivos
+    expect(conteudo.objetivos).toHaveLength(4);
+
+    const raizes = conteudo.objetivos.filter((obj) => obj.paiId === null);
     expect(raizes).toHaveLength(2);
 
     const metaPai = raizes.find((obj) =>
-      estado.objetivos.some((filho) => filho.paiId === obj.id),
+      conteudo.objetivos.some((filho) => filho.paiId === obj.id),
     );
     expect(metaPai).toBeDefined();
     expect(metaPai?.prioridade).toBe('alta');
     expect(metaPai?.recompensa).toBeTruthy();
 
-    const filhosDaMeta = estado.objetivos.filter(
+    const filhosDaMeta = conteudo.objetivos.filter(
       (obj) => obj.paiId === metaPai?.id,
     );
     expect(filhosDaMeta).toHaveLength(2);
@@ -55,26 +60,26 @@ describe('criarEstadoExemplo (#62)', () => {
     expect(objetivoA?.link).toMatch(/^https:\/\//);
     expect(validarLink(objetivoA?.link).ok).toBe(true);
 
-    const tarefasA = estado.tarefas.filter(
+    const tarefasA = conteudo.tarefas.filter(
       (tarefa) => tarefa.objetivoId === objetivoA?.id,
     );
     expect(tarefasA).toHaveLength(3);
     expect(
-      temEncadeamentoInternoNoObjetivo(objetivoA!.id, estado.tarefas),
+      temEncadeamentoInternoNoObjetivo(objetivoA!.id, conteudo.tarefas),
     ).toBe(true);
 
     const [t1, t2, t3] = tarefasA;
     expect(t1.dataPlanejada).toBe(hoje);
     expect(t1.bloqueadaPorIds).toEqual([]);
-    expect(tarefaEstaBloqueada(t1.id, estado.objetivos, estado.tarefas)).toBe(
+    expect(tarefaEstaBloqueada(t1.id, conteudo.objetivos, conteudo.tarefas)).toBe(
       false,
     );
     expect(t2.bloqueadaPorIds).toEqual([t1.id]);
-    expect(tarefaEstaBloqueada(t2.id, estado.objetivos, estado.tarefas)).toBe(
+    expect(tarefaEstaBloqueada(t2.id, conteudo.objetivos, conteudo.tarefas)).toBe(
       true,
     );
     expect(t3.bloqueadaPorIds).toEqual([t2.id]);
-    expect(tarefaEstaBloqueada(t3.id, estado.objetivos, estado.tarefas)).toBe(
+    expect(tarefaEstaBloqueada(t3.id, conteudo.objetivos, conteudo.tarefas)).toBe(
       true,
     );
 
@@ -83,21 +88,21 @@ describe('criarEstadoExemplo (#62)', () => {
       (obj) => obj.prazo === adicionarDiasLocal(hoje, 10),
     );
     expect(objetivoB).toBeDefined();
-    expect(objetivoEstaBloqueado(objetivoB!.id, estado.objetivos)).toBe(true);
+    expect(objetivoEstaBloqueado(objetivoB!.id, conteudo.objetivos)).toBe(true);
     expect(
-      obterBloqueadoresObjetivo(objetivoB!.id, estado.objetivos).map(
+      obterBloqueadoresObjetivo(objetivoB!.id, conteudo.objetivos).map(
         (b) => b.id,
       ),
     ).toEqual([objetivoA!.id]);
 
-    const tarefasB = estado.tarefas.filter(
+    const tarefasB = conteudo.tarefas.filter(
       (tarefa) => tarefa.objetivoId === objetivoB?.id,
     );
     expect(tarefasB).toHaveLength(2);
     expect(tarefasB.every((tarefa) => tarefa.status === 'pendente')).toBe(true);
     expect(
       tarefasB.every((tarefa) =>
-        tarefaEstaBloqueada(tarefa.id, estado.objetivos, estado.tarefas),
+        tarefaEstaBloqueada(tarefa.id, conteudo.objetivos, conteudo.tarefas),
       ),
     ).toBe(true);
 
@@ -107,7 +112,7 @@ describe('criarEstadoExemplo (#62)', () => {
     expect(objetivoIndep?.prazo).toBe(adicionarDiasLocal(hoje, 6));
     expect(objetivoIndep?.prioridade).toBe('media');
 
-    const tarefasIndep = estado.tarefas.filter(
+    const tarefasIndep = conteudo.tarefas.filter(
       (tarefa) => tarefa.objetivoId === objetivoIndep?.id,
     );
     expect(tarefasIndep).toHaveLength(4);
@@ -134,21 +139,21 @@ describe('criarEstadoExemplo (#62)', () => {
 
     const progressoIndep = progressoAgregado(
       objetivoIndep!.id,
-      estado.objetivos,
-      estado.tarefas,
+      conteudo.objetivos,
+      conteudo.tarefas,
     );
     expect(progressoIndep.percentual).toBe(25);
 
     // Conquista de marco 25% registrada para o objetivo independente
-    expect(estado.conquistas).toHaveLength(1);
-    expect(estado.conquistas[0]).toMatchObject({
+    expect(conteudo.conquistas).toHaveLength(1);
+    expect(conteudo.conquistas[0]).toMatchObject({
       tipo: 'marco',
       objetivoId: objetivoIndep!.id,
       marco: 25,
     });
 
     // 1 Tarefa solta
-    const tarefasSoltas = estado.tarefas.filter(
+    const tarefasSoltas = conteudo.tarefas.filter(
       (tarefa) => tarefa.objetivoId === null,
     );
     expect(tarefasSoltas).toHaveLength(1);
@@ -157,15 +162,15 @@ describe('criarEstadoExemplo (#62)', () => {
 
     // Posições organizadas via organizarPorDia para todos os nós
     const posicoesEsperadas = organizarPorDia({
-      objetivos: estado.objetivos,
-      tarefas: estado.tarefas,
+      objetivos: conteudo.objetivos,
+      tarefas: conteudo.tarefas,
     });
-    expect(estado.mapa.posicoes).toEqual(posicoesEsperadas);
-    for (const obj of estado.objetivos) {
-      expect(estado.mapa.posicoes[chaveNoObjetivo(obj.id)]).toBeDefined();
+    expect(conteudo.mapa.posicoes).toEqual(posicoesEsperadas);
+    for (const obj of conteudo.objetivos) {
+      expect(conteudo.mapa.posicoes[chaveNoObjetivo(obj.id)]).toBeDefined();
     }
-    for (const tar of estado.tarefas) {
-      expect(estado.mapa.posicoes[chaveNoTarefa(tar.id)]).toBeDefined();
+    for (const tar of conteudo.tarefas) {
+      expect(conteudo.mapa.posicoes[chaveNoTarefa(tar.id)]).toBeDefined();
     }
   });
 
@@ -183,31 +188,33 @@ describe('criarEstadoExemplo (#62)', () => {
       tema: 'claro',
     });
 
+    const conteudo = obterConteudoMapaAtivo(estado);
+
     const atrasadas = listarTarefasAtrasadas(
-      estado.objetivos,
-      estado.tarefas,
+      conteudo.objetivos,
+      conteudo.tarefas,
       hoje,
     );
     expect(atrasadas).toHaveLength(1);
     expect(atrasadas[0].dataPlanejada).toBe('2026-12-29');
 
     const tarefasHoje = listarTarefasDeHoje(
-      estado.objetivos,
-      estado.tarefas,
+      conteudo.objetivos,
+      conteudo.tarefas,
       hoje,
     );
     expect(tarefasHoje).toHaveLength(2);
 
     const alocacao = alocarTarefasDoDia({
-      objetivos: estado.objetivos,
-      tarefas: estado.tarefas,
+      objetivos: conteudo.objetivos,
+      tarefas: conteudo.tarefas,
       hoje,
       capacidadeDiaria: estado.configuracoes.limiteDiarioTarefas,
     });
     const ordenadas = ordenarTarefasDeHojePorPrioridade(tarefasHoje, alocacao);
     const proxima = escolherProximaMelhorTarefa(ordenadas, alocacao, {
-      objetivos: estado.objetivos,
-      tarefas: estado.tarefas,
+      objetivos: conteudo.objetivos,
+      tarefas: conteudo.tarefas,
     });
     expect(proxima).not.toBeNull();
     expect(proxima?.tarefa.dataPlanejada).toBe(hoje);
@@ -222,20 +229,21 @@ describe('criarEstadoExemplo (#62)', () => {
 
   it('atribui cores distintas da paleta às raízes do plano de exemplo e deixa filhos herdando (#72)', () => {
     const estado = criarEstadoExemplo('2026-12-08');
-    const raizes = estado.objetivos.filter((obj) => obj.paiId === null);
+    const conteudo = obterConteudoMapaAtivo(estado);
+    const raizes = conteudo.objetivos.filter((obj) => obj.paiId === null);
     expect(raizes).toHaveLength(2);
     expect(raizes[0].cor).not.toBeNull();
     expect(raizes[1].cor).not.toBeNull();
     expect(raizes[0].cor).not.toBe(raizes[1].cor);
 
     const metaPai = raizes.find((obj) =>
-      estado.objetivos.some((filho) => filho.paiId === obj.id),
+      conteudo.objetivos.some((filho) => filho.paiId === obj.id),
     )!;
-    const filhos = estado.objetivos.filter((obj) => obj.paiId === metaPai.id);
+    const filhos = conteudo.objetivos.filter((obj) => obj.paiId === metaPai.id);
     expect(filhos.length).toBeGreaterThan(0);
     for (const filho of filhos) {
       expect(filho.cor).toBeNull();
-      expect(corEfetivaDoObjetivo(filho.id, estado.objetivos)).toBe(
+      expect(corEfetivaDoObjetivo(filho.id, conteudo.objetivos)).toBe(
         metaPai.cor,
       );
     }

@@ -51,6 +51,17 @@ import {
   organizarSelecaoNoMapa,
   organizarTarefasDoObjetivo,
 } from '../dominio/mapa';
+import {
+  adicionarMapa,
+  atualizarMetadadosMapa,
+  criarMapaPlanejamento,
+  excluirMapaDoEstado,
+  obterMapaAtivo,
+  sanitizarIconeMapa,
+  selecionarMapaAtivo,
+  validarDescricaoMapa,
+  validarTituloMapa,
+} from '../dominio/mapas';
 import { normalizarPrioridade } from '../dominio/prioridade';
 import { inicioDaSemana } from '../dominio/semana';
 import {
@@ -66,13 +77,16 @@ import {
   replanejarAtrasadas,
 } from '../dominio/tarefas';
 import type {
+  Configuracoes,
   Conquista,
+  ConteudoMapa,
   CorCategoria,
   DataLocal,
   DiaDaSemana,
   DirecaoLayoutMapa,
   EstadoApp,
   FocoSemanal,
+  IconeMapa,
   MapaEstado,
   NivelPrioridade,
   Objetivo,
@@ -83,6 +97,11 @@ import type {
   Tag,
   Tarefa,
 } from '../dominio/tipos';
+
+interface EstadoMapaAtivo extends ConteudoMapa {
+  readonly tags: readonly Tag[];
+  readonly configuracoes: Configuracoes;
+}
 
 export type PlanoInicialObjetivo =
   | {
@@ -118,7 +137,86 @@ export interface PayloadCriarObjetivo {
   readonly criarIdTarefa?: () => string;
 }
 
-export type AcaoApp =
+export type AcaoMapa =
+  | {
+      readonly type: 'CRIAR_MAPA';
+      readonly payload: {
+        readonly idMapa: string;
+        readonly titulo: string;
+        readonly descricao?: string | null;
+        readonly cor?: CorCategoria | null;
+        readonly icone?: IconeMapa | null;
+        readonly criadoEm: string;
+        readonly ativar?: boolean;
+      };
+    }
+  | {
+      readonly type: 'ATUALIZAR_MAPA';
+      readonly payload: {
+        readonly mapaId: string;
+        readonly titulo: string;
+        readonly descricao?: string | null;
+        readonly cor?: CorCategoria | null;
+        readonly icone?: IconeMapa | null;
+        readonly atualizadoEm: string;
+      };
+    }
+  | {
+      readonly type: 'EXCLUIR_MAPA';
+      readonly payload: {
+        readonly mapaId: string;
+      };
+    }
+  | {
+      readonly type: 'SELECIONAR_MAPA';
+      readonly payload: {
+        readonly mapaId: string;
+      };
+    };
+
+export type AcaoGlobal =
+  | {
+      readonly type: 'ATUALIZAR_LIMITE_DIARIO_TAREFAS';
+      readonly payload: {
+        readonly limiteDiarioTarefas: number;
+      };
+    }
+  | {
+      readonly type: 'ATUALIZAR_ANIMACOES';
+      readonly payload: {
+        readonly animacoes: PreferenciaAnimacoes;
+      };
+    }
+  | {
+      readonly type: 'ATUALIZAR_TEMA';
+      readonly payload: {
+        readonly tema: PreferenciaTema;
+      };
+    }
+  | {
+      readonly type: 'CRIAR_TAG';
+      readonly payload: {
+        readonly idTag: string;
+        readonly nome: string;
+        readonly cor: CorCategoria | null;
+      };
+    }
+  | {
+      readonly type: 'ATUALIZAR_TAG';
+      readonly payload: {
+        readonly tagId: string;
+        readonly nome: string;
+        readonly cor: CorCategoria | null;
+      };
+    }
+  | {
+      readonly type: 'EXCLUIR_TAG';
+      readonly payload: {
+        readonly tagId: string;
+      };
+    };
+
+export type AcaoConteudoMapa =
   | {
       readonly type: 'CRIAR_OBJETIVO';
       readonly payload: PayloadCriarObjetivo;
@@ -352,24 +450,6 @@ export type AcaoApp =
       };
     }
   | {
-      readonly type: 'ATUALIZAR_LIMITE_DIARIO_TAREFAS';
-      readonly payload: {
-        readonly limiteDiarioTarefas: number;
-      };
-    }
-  | {
-      readonly type: 'ATUALIZAR_ANIMACOES';
-      readonly payload: {
-        readonly animacoes: PreferenciaAnimacoes;
-      };
-    }
-  | {
-      readonly type: 'ATUALIZAR_TEMA';
-      readonly payload: {
-        readonly tema: PreferenciaTema;
-      };
-    }
-  | {
       readonly type: 'SALVAR_REFLEXAO_CONQUISTA';
       readonly payload: {
         readonly conquistaId: string;
@@ -431,34 +511,14 @@ export type AcaoApp =
       };
     }
   | {
-      readonly type: 'CRIAR_TAG';
-      readonly payload: {
-        readonly idTag: string;
-        readonly nome: string;
-        readonly cor: CorCategoria | null;
-      };
-    }
-  | {
-      readonly type: 'ATUALIZAR_TAG';
-      readonly payload: {
-        readonly tagId: string;
-        readonly nome: string;
-        readonly cor: CorCategoria | null;
-      };
-    }
-  | {
-      readonly type: 'EXCLUIR_TAG';
-      readonly payload: {
-        readonly tagId: string;
-      };
-    }
-  | {
       readonly type: 'DEFINIR_TAGS_TAREFA';
       readonly payload: {
         readonly tarefaId: string;
         readonly tagIds: readonly string[];
       };
     };
+
+export type AcaoApp = AcaoMapa | AcaoGlobal | AcaoConteudoMapa;
 
 function normalizarTextoOpcional(valor?: string | null): string | null {
   if (typeof valor !== 'string') {
@@ -605,10 +665,10 @@ function removerDirecoesObjetivos(
 }
 
 function excluirItens(
-  estado: EstadoApp,
+  estado: EstadoMapaAtivo,
   objetivoIds: readonly string[],
   tarefaIds: readonly string[],
-): EstadoApp {
+): EstadoMapaAtivo {
   if (objetivoIds.length === 0 && tarefaIds.length === 0) {
     return estado;
   }
@@ -711,12 +771,12 @@ function excluirItens(
 }
 
 function concluirListaDeTarefas(
-  estado: EstadoApp,
+  estado: EstadoMapaAtivo,
   tarefaIds: readonly string[],
   concluidaEm: string,
   hoje?: DataLocal,
   criarIdConquista?: () => string,
-): EstadoApp {
+): EstadoMapaAtivo {
   if (tarefaIds.length === 0) {
     return estado;
   }
@@ -772,10 +832,10 @@ function concluirListaDeTarefas(
 }
 
 function conectarListaDeTarefas(
-  estado: EstadoApp,
+  estado: EstadoMapaAtivo,
   tarefaIds: readonly string[],
   objetivoId: string,
-): EstadoApp {
+): EstadoMapaAtivo {
   if (tarefaIds.length === 0) {
     return estado;
   }
@@ -819,9 +879,9 @@ function conectarListaDeTarefas(
 }
 
 function desconectarListaDeTarefas(
-  estado: EstadoApp,
+  estado: EstadoMapaAtivo,
   tarefaIds: readonly string[],
-): EstadoApp {
+): EstadoMapaAtivo {
   if (tarefaIds.length === 0) {
     return estado;
   }
@@ -948,7 +1008,7 @@ function reabrirObjetivosEAncestraisIncompletos(
 }
 
 function anexarConquistasDaTransicao(
-  estadoAntes: EstadoApp,
+  estadoAntes: EstadoMapaAtivo,
   objetivosDepois: readonly Objetivo[],
   tarefasDepois: readonly Tarefa[],
   hoje: DataLocal,
@@ -1019,10 +1079,10 @@ function normalizarDiasAtivos(
 }
 
 function atualizarStatusObjetivo(
-  estado: EstadoApp,
+  estado: EstadoMapaAtivo,
   objetivoId: string,
   novoStatus: StatusObjetivo,
-): EstadoApp {
+): EstadoMapaAtivo {
   const alvo = estado.objetivos.find((objetivo) => objetivo.id === objetivoId);
   if (!alvo || alvo.status === novoStatus) {
     return estado;
@@ -1039,7 +1099,7 @@ function atualizarStatusObjetivo(
 }
 
 function atualizarPosicoesAposReplanejamento(
-  estado: EstadoApp,
+  estado: EstadoMapaAtivo,
   novasTarefas: readonly Tarefa[],
   idsObjetivosReplanejados: ReadonlySet<string>,
 ): Record<string, PosicaoMapa> {
@@ -1060,7 +1120,10 @@ function atualizarPosicoesAposReplanejamento(
   return novasPosicoes;
 }
 
-export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
+function aplicarAcaoConteudoMapa(
+  estado: EstadoMapaAtivo,
+  acao: AcaoConteudoMapa,
+): EstadoMapaAtivo {
   switch (acao.type) {
     case 'CRIAR_OBJETIVO': {
       const {
@@ -1946,61 +2009,6 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         acao.payload.tarefaIds,
       );
 
-    case 'ATUALIZAR_LIMITE_DIARIO_TAREFAS': {
-      const { limiteDiarioTarefas } = acao.payload;
-      if (
-        !Number.isSafeInteger(limiteDiarioTarefas) ||
-        limiteDiarioTarefas < 1 ||
-        limiteDiarioTarefas === estado.configuracoes.limiteDiarioTarefas
-      ) {
-        return estado;
-      }
-
-      return {
-        ...estado,
-        configuracoes: {
-          ...estado.configuracoes,
-          limiteDiarioTarefas,
-        },
-      };
-    }
-
-    case 'ATUALIZAR_ANIMACOES': {
-      const animacoes = normalizarPreferenciaAnimacoes(
-        acao.payload.animacoes,
-        estado.configuracoes.animacoes,
-      );
-      if (animacoes === estado.configuracoes.animacoes) {
-        return estado;
-      }
-
-      return {
-        ...estado,
-        configuracoes: {
-          ...estado.configuracoes,
-          animacoes,
-        },
-      };
-    }
-
-    case 'ATUALIZAR_TEMA': {
-      const tema = normalizarPreferenciaTema(
-        acao.payload.tema,
-        estado.configuracoes.tema,
-      );
-      if (tema === estado.configuracoes.tema) {
-        return estado;
-      }
-
-      return {
-        ...estado,
-        configuracoes: {
-          ...estado.configuracoes,
-          tema,
-        },
-      };
-    }
-
     case 'SALVAR_REFLEXAO_CONQUISTA': {
       const { conquistaId, reflexao } = acao.payload;
       const alvo = estado.conquistas.find(
@@ -2235,6 +2243,122 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       };
     }
 
+    case 'DEFINIR_TAGS_TAREFA': {
+      const { tarefaId, tagIds } = acao.payload;
+      const alvo = estado.tarefas.find((tarefa) => tarefa.id === tarefaId);
+      if (!alvo) {
+        return estado;
+      }
+
+      const idsValidos = new Set(estado.tags.map((tag) => tag.id));
+      const normalizadas = sanitizarTagIds(tagIds, idsValidos);
+      if (mesmosIds(normalizadas, alvo.tagIds)) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        tarefas: estado.tarefas.map((tarefa) =>
+          tarefa.id === tarefaId ? { ...tarefa, tagIds: normalizadas } : tarefa,
+        ),
+      };
+    }
+  }
+}
+
+export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
+  switch (acao.type) {
+    case 'CRIAR_MAPA': {
+      const { idMapa, titulo, descricao, cor, icone, criadoEm, ativar } =
+        acao.payload;
+      const idLimpo = idMapa.trim();
+      const validacaoTitulo = validarTituloMapa(titulo);
+      const validacaoDescricao = validarDescricaoMapa(descricao);
+      if (
+        idLimpo.length === 0 ||
+        !validacaoTitulo.ok ||
+        !validacaoDescricao.ok
+      ) {
+        return estado;
+      }
+
+      const novoMapa = criarMapaPlanejamento({
+        id: idLimpo,
+        titulo: validacaoTitulo.titulo,
+        descricao: validacaoDescricao.descricao,
+        cor: sanitizarCorCategoria(cor),
+        icone: sanitizarIconeMapa(icone),
+        criadoEm,
+        atualizadoEm: criadoEm,
+      });
+
+      return adicionarMapa(estado, novoMapa, ativar ?? true);
+    }
+
+    case 'ATUALIZAR_MAPA':
+      return atualizarMetadadosMapa(estado, acao.payload);
+
+    case 'EXCLUIR_MAPA':
+      return excluirMapaDoEstado(estado, acao.payload.mapaId);
+
+    case 'SELECIONAR_MAPA':
+      return selecionarMapaAtivo(estado, acao.payload.mapaId);
+
+    case 'ATUALIZAR_LIMITE_DIARIO_TAREFAS': {
+      const { limiteDiarioTarefas } = acao.payload;
+      if (
+        !Number.isSafeInteger(limiteDiarioTarefas) ||
+        limiteDiarioTarefas < 1 ||
+        limiteDiarioTarefas === estado.configuracoes.limiteDiarioTarefas
+      ) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        configuracoes: {
+          ...estado.configuracoes,
+          limiteDiarioTarefas,
+        },
+      };
+    }
+
+    case 'ATUALIZAR_ANIMACOES': {
+      const animacoes = normalizarPreferenciaAnimacoes(
+        acao.payload.animacoes,
+        estado.configuracoes.animacoes,
+      );
+      if (animacoes === estado.configuracoes.animacoes) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        configuracoes: {
+          ...estado.configuracoes,
+          animacoes,
+        },
+      };
+    }
+
+    case 'ATUALIZAR_TEMA': {
+      const tema = normalizarPreferenciaTema(
+        acao.payload.tema,
+        estado.configuracoes.tema,
+      );
+      if (tema === estado.configuracoes.tema) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        configuracoes: {
+          ...estado.configuracoes,
+          tema,
+        },
+      };
+    }
+
     case 'CRIAR_TAG': {
       const { idTag, nome, cor } = acao.payload;
       const idLimpo = idTag.trim();
@@ -2304,48 +2428,82 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       }
 
       const novasTags = estado.tags.filter((tag) => tag.id !== tagId);
-      const novosObjetivos = estado.objetivos.map((objetivo) =>
-        objetivo.tagIds.includes(tagId)
-          ? {
-              ...objetivo,
-              tagIds: objetivo.tagIds.filter((id) => id !== tagId),
-            }
-          : objetivo,
-      );
-      const novasTarefas = estado.tarefas.map((tarefa) =>
-        tarefa.tagIds.includes(tagId)
-          ? {
-              ...tarefa,
-              tagIds: tarefa.tagIds.filter((id) => id !== tagId),
-            }
-          : tarefa,
-      );
+      const novosMapas = estado.mapas.map((mapa) => {
+        const objetivosMudaram = mapa.objetivos.some((objetivo) =>
+          objetivo.tagIds.includes(tagId),
+        );
+        const tarefasMudaram = mapa.tarefas.some((tarefa) =>
+          tarefa.tagIds.includes(tagId),
+        );
+        if (!objetivosMudaram && !tarefasMudaram) {
+          return mapa;
+        }
+        return {
+          ...mapa,
+          objetivos: objetivosMudaram
+            ? mapa.objetivos.map((objetivo) =>
+                objetivo.tagIds.includes(tagId)
+                  ? {
+                      ...objetivo,
+                      tagIds: objetivo.tagIds.filter((id) => id !== tagId),
+                    }
+                  : objetivo,
+              )
+            : mapa.objetivos,
+          tarefas: tarefasMudaram
+            ? mapa.tarefas.map((tarefa) =>
+                tarefa.tagIds.includes(tagId)
+                  ? {
+                      ...tarefa,
+                      tagIds: tarefa.tagIds.filter((id) => id !== tagId),
+                    }
+                  : tarefa,
+              )
+            : mapa.tarefas,
+        };
+      });
 
       return {
         ...estado,
         tags: novasTags,
-        objetivos: novosObjetivos,
-        tarefas: novasTarefas,
+        mapas: novosMapas,
       };
     }
 
-    case 'DEFINIR_TAGS_TAREFA': {
-      const { tarefaId, tagIds } = acao.payload;
-      const alvo = estado.tarefas.find((tarefa) => tarefa.id === tarefaId);
-      if (!alvo) {
+    default: {
+      const mapaAtivo = obterMapaAtivo(estado);
+      if (!mapaAtivo) {
         return estado;
       }
 
-      const idsValidos = new Set(estado.tags.map((tag) => tag.id));
-      const normalizadas = sanitizarTagIds(tagIds, idsValidos);
-      if (mesmosIds(normalizadas, alvo.tagIds)) {
+      const contextoAtual: EstadoMapaAtivo = {
+        objetivos: mapaAtivo.objetivos,
+        tarefas: mapaAtivo.tarefas,
+        mapa: mapaAtivo.mapa,
+        conquistas: mapaAtivo.conquistas,
+        focosSemanais: mapaAtivo.focosSemanais,
+        tags: estado.tags,
+        configuracoes: estado.configuracoes,
+      };
+
+      const proximoContexto = aplicarAcaoConteudoMapa(contextoAtual, acao);
+      if (proximoContexto === contextoAtual) {
         return estado;
       }
 
       return {
         ...estado,
-        tarefas: estado.tarefas.map((tarefa) =>
-          tarefa.id === tarefaId ? { ...tarefa, tagIds: normalizadas } : tarefa,
+        mapas: estado.mapas.map((mapa) =>
+          mapa.id === mapaAtivo.id
+            ? {
+                ...mapa,
+                objetivos: proximoContexto.objetivos,
+                tarefas: proximoContexto.tarefas,
+                mapa: proximoContexto.mapa,
+                conquistas: proximoContexto.conquistas,
+                focosSemanais: proximoContexto.focosSemanais,
+              }
+            : mapa,
         ),
       };
     }

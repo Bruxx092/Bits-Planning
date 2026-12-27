@@ -107,13 +107,41 @@ export interface FocoSemanal {
   readonly texto: string | null;
 }
 
-export interface EstadoApp {
-  readonly versao: 1;
+export type IconeMapa =
+  | 'trabalho'
+  | 'estudos'
+  | 'pessoal'
+  | 'codigo'
+  | 'saude'
+  | 'financas'
+  | 'foguete'
+  | 'formatura'
+  | 'criativo'
+  | 'treino'
+  | 'bussola';
+
+export interface ConteudoMapa {
   readonly objetivos: readonly Objetivo[];
   readonly tarefas: readonly Tarefa[];
-  readonly tags: readonly Tag[];
   readonly mapa: MapaEstado;
   readonly conquistas: readonly Conquista[];
   readonly focosSemanais: Readonly<Record<DataLocal, FocoSemanal>>;
+}
+
+export interface MapaPlanejamento extends ConteudoMapa {
+  readonly id: string;
+  readonly titulo: string;
+  readonly descricao: string | null;
+  readonly cor: CorCategoria | null;
+  readonly icone: IconeMapa | null;
+  readonly criadoEm: string;
+  readonly atualizadoEm: string;
+}
+
+export interface EstadoApp {
+  readonly versao: 1;
+  readonly mapas: readonly MapaPlanejamento[];
+  readonly mapaAtivoId: string | null;
+  readonly tags: readonly Tag[];
   readonly configuracoes: Configuracoes;
 }
