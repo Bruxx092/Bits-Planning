@@ -17,9 +17,17 @@ function dataDaquiADias(dias: number): string {
   );
 }
 
+function lerMapaPrincipalSalvo() {
+  const estado = JSON.parse(
+    window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+  );
+  return estado.mapas?.[0] ?? estado;
+}
+
 describe('Fluxo ponta a ponta no Mapa (T02)', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.location.hash = '#/mapa/mapa-principal';
   });
 
   it('cria objetivo com 24 tarefas em 12 dias, conclui 1 tarefa em 1 clique (4%) e persiste ao recarregar', async () => {
@@ -75,11 +83,11 @@ describe('Fluxo ponta a ponta no Mapa (T02)', () => {
     expect(salvoBruto).not.toBeNull();
     const salvo = JSON.parse(salvoBruto ?? '{}');
     expect(salvo.versao).toBe(1);
-    expect(salvo.objetivos).toHaveLength(1);
-    expect(salvo.tarefas).toHaveLength(24);
+    expect(salvo.mapas[0].objetivos).toHaveLength(1);
+    expect(salvo.mapas[0].tarefas).toHaveLength(24);
     expect(salvo.nodes).toBeUndefined();
     expect(salvo.edges).toBeUndefined();
-    expect(Object.keys(salvo.mapa.posicoes)).toHaveLength(25);
+    expect(Object.keys(salvo.mapas[0].mapa.posicoes)).toHaveLength(25);
 
     unmount();
     render(<App />);
@@ -141,9 +149,7 @@ describe('Fluxo ponta a ponta no Mapa (T02)', () => {
       screen.getByRole('button', { name: /Organizar tarefas/i }),
     );
 
-    const salvo = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvo = lerMapaPrincipalSalvo();
     expect(salvo.mapa.posicoes).toEqual({
       'obj:obj-1': { x: 0, y: 0 },
       'tar:tar-1': { x: 320, y: 94 },
@@ -238,9 +244,7 @@ describe('Fluxo ponta a ponta no Mapa (T02)', () => {
       screen.getByRole('button', { name: /Organizar tarefas/i }),
     );
 
-    const salvo = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvo = lerMapaPrincipalSalvo();
     expect(salvo.objetivos[0]).toMatchObject({
       titulo: 'Meta Livre de Carreira',
       nomeUnidade: null,
@@ -254,7 +258,7 @@ describe('Fluxo ponta a ponta no Mapa (T02)', () => {
 describe('Gerenciar objetivos no Mapa (T08)', () => {
   beforeEach(() => {
     window.localStorage.clear();
-    window.location.hash = '#/';
+    window.location.hash = '#/mapa/mapa-principal';
   });
 
   it('abre PainelObjetivo ao clicar no objetivo, edita título/prazo/dias sem sobrescrever dataPlanejada das tarefas e sugere Distribuir', async () => {
@@ -341,9 +345,7 @@ describe('Gerenciar objetivos no Mapa (T08)', () => {
     );
     expect(screen.getByText('TypeScript Estrito')).toBeTruthy();
 
-    const salvo = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvo = lerMapaPrincipalSalvo();
     expect(salvo.objetivos[0]).toMatchObject({
       titulo: 'TypeScript Estrito',
       prazo: prazoNovo,
@@ -418,7 +420,7 @@ describe('Gerenciar objetivos no Mapa (T08)', () => {
     expect(screen.getByText(/Nenhuma tarefa planejada para hoje/i)).toBeTruthy();
 
     // Voltar para o Mapa e retomar
-    await user.click(within(nav).getByRole('link', { name: /Mapa/i }));
+    await user.click(within(nav).getByRole('link', { name: /^Mapa$/i }));
     fireEvent.click(screen.getByRole('button', { name: /Projeto Pessoal/i }));
     const painelReaberto = screen.getByRole('complementary', {
       name: /Detalhes do objetivo/i,
@@ -536,9 +538,7 @@ describe('Gerenciar objetivos no Mapa (T08)', () => {
       screen.queryByRole('complementary', { name: /Detalhes do objetivo/i }),
     ).toBeNull();
 
-    const salvo = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvo = lerMapaPrincipalSalvo();
     expect(salvo.objetivos).toEqual([]);
     expect(salvo.tarefas).toEqual([]);
     expect(salvo.mapa.posicoes).toEqual({});
@@ -707,7 +707,7 @@ describe('Gerenciar objetivos no Mapa (T08)', () => {
 describe('Atraso visual e Distribuir no Mapa (T06)', () => {
   beforeEach(() => {
     window.localStorage.clear();
-    window.location.hash = '#/';
+    window.location.hash = '#/mapa/mapa-principal';
   });
 
   it('destaca tarefa atrasada com borda tracejada e pílula calma, e Distribuir no objetivo redistribui atrasadas e sem data mantendo feitas intactas', async () => {
@@ -796,9 +796,7 @@ describe('Atraso visual e Distribuir no Mapa (T06)', () => {
         .getAttribute('data-atrasada'),
     ).toBeNull();
 
-    const salvo = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvo = lerMapaPrincipalSalvo();
     expect(
       salvo.tarefas.map(
         (t: { id: string; dataPlanejada: string; status: string }) => [
@@ -869,9 +867,7 @@ describe('Atraso visual e Distribuir no Mapa (T06)', () => {
       /O prazo de Meta Vencida já passou — atualize o prazo para replanejar/i,
     );
 
-    const salvo = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvo = lerMapaPrincipalSalvo();
     expect(salvo.tarefas[0].dataPlanejada).toBe(anteontem);
   });
 });
@@ -879,7 +875,7 @@ describe('Atraso visual e Distribuir no Mapa (T06)', () => {
 describe('Tarefas livres e conexões no Mapa (T26)', () => {
   beforeEach(() => {
     window.localStorage.clear();
-    window.location.hash = '#/';
+    window.location.hash = '#/mapa/mapa-principal';
   });
 
   it('cria tarefa solta pelo botão + Nova tarefa e pelo duplo clique no fundo do canvas próximo ao ponto clicado', async () => {
@@ -900,9 +896,7 @@ describe('Tarefas livres e conexões no Mapa (T26)', () => {
     expect(pane).not.toBeNull();
     fireEvent.doubleClick(pane as Element, { clientX: 480, clientY: 260 });
 
-    const salvo = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvo = lerMapaPrincipalSalvo();
     expect(salvo.tarefas).toHaveLength(2);
     expect(salvo.tarefas[1]).toMatchObject({
       objetivoId: null,
@@ -1028,9 +1022,7 @@ describe('Tarefas livres e conexões no Mapa (T26)', () => {
     });
     await user.click(botoesDistribuir[0]!);
 
-    const salvoAposDistribuir = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvoAposDistribuir = lerMapaPrincipalSalvo();
     const tarefaDistribuida = salvoAposDistribuir.tarefas.find(
       (t: { titulo: string }) => t.titulo === 'Estudar filas',
     );
@@ -1051,9 +1043,7 @@ describe('Tarefas livres e conexões no Mapa (T26)', () => {
     );
 
     expect(screen.getByText('50%')).toBeTruthy();
-    const salvoAposTroca = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvoAposTroca = lerMapaPrincipalSalvo();
     expect(
       salvoAposTroca.tarefas.find(
         (t: { titulo: string }) => t.titulo === 'Estudar filas',
@@ -1068,9 +1058,7 @@ describe('Tarefas livres e conexões no Mapa (T26)', () => {
       within(painelTroca).getByRole('button', { name: /Desligar do objetivo/i }),
     );
 
-    const salvoSolta = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvoSolta = lerMapaPrincipalSalvo();
     const tarefaSolta = salvoSolta.tarefas.find(
       (t: { titulo: string }) => t.titulo === 'Estudar filas',
     );
@@ -1085,9 +1073,7 @@ describe('Tarefas livres e conexões no Mapa (T26)', () => {
       screen.getByRole('button', { name: /Organizar tarefas/i }),
     );
 
-    const salvoOrganizado = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvoOrganizado = lerMapaPrincipalSalvo();
     const posObjB = salvoOrganizado.mapa.posicoes['obj:obj-b'];
     const posSolta = salvoOrganizado.mapa.posicoes[`tar:${tarefaSolta.id}`];
     expect(posSolta.y).toBeGreaterThan(posObjB.y);
@@ -1147,9 +1133,7 @@ describe('Tarefas livres e conexões no Mapa (T26)', () => {
       /Reabra a tarefa antes de alterar ou desligar/i,
     );
 
-    const salvo = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvo = lerMapaPrincipalSalvo();
     expect(salvo.tarefas[0]).toMatchObject({
       objetivoId: 'obj-1',
       dataPlanejada: hoje,
@@ -1191,7 +1175,7 @@ describe('Tarefas livres e conexões no Mapa (T26)', () => {
     botaoTarefa.dispatchEvent(eventoNoBotao);
     expect(eventoNoBotao.defaultPrevented).toBe(true);
 
-    const linkMapa = screen.getByRole('link', { name: /Mapa/i });
+    const linkMapa = screen.getByRole('link', { name: /^Mapa$/i });
     linkMapa.focus();
     const eventoNoLink = new KeyboardEvent('keydown', {
       key: 'Backspace',
@@ -1206,7 +1190,7 @@ describe('Tarefas livres e conexões no Mapa (T26)', () => {
 describe('Seleção múltipla e ações em lote no Mapa (#29)', () => {
   beforeEach(() => {
     window.localStorage.clear();
-    window.location.hash = '#/';
+    window.location.hash = '#/mapa/mapa-principal';
   });
 
   it('seleciona múltiplas tarefas com Ctrl+clique, vincula em lote a um objetivo, desliga e conclui em lote atualizando status do objetivo', async () => {
@@ -1310,9 +1294,7 @@ describe('Seleção múltipla e ações em lote no Mapa (#29)', () => {
       within(painelLote).getByRole('button', { name: /Vincular selecionadas/i }),
     );
 
-    const salvoVinculado = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvoVinculado = lerMapaPrincipalSalvo();
     expect(
       salvoVinculado.tarefas.map(
         (t: { id: string; objetivoId: string | null; dataPlanejada: string | null }) => [
@@ -1422,9 +1404,7 @@ describe('Seleção múltipla e ações em lote no Mapa (#29)', () => {
       /Reabra-as antes de alterar ou desligar/i,
     );
 
-    const salvoAposRecusa = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvoAposRecusa = lerMapaPrincipalSalvo();
     expect(
       salvoAposRecusa.tarefas.map((t: { objetivoId: string | null }) => t.objetivoId),
     ).toEqual(['obj-1', 'obj-1', 'obj-1']);
@@ -1436,9 +1416,7 @@ describe('Seleção múltipla e ações em lote no Mapa (#29)', () => {
       within(painel).getByRole('button', { name: /Desligar selecionadas/i }),
     );
 
-    const salvoAposDesligar = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvoAposDesligar = lerMapaPrincipalSalvo();
     expect(
       salvoAposDesligar.tarefas.map(
         (t: { id: string; objetivoId: string | null; dataPlanejada: string | null }) => [
@@ -1578,9 +1556,7 @@ describe('Seleção múltipla e ações em lote no Mapa (#29)', () => {
       screen.getByRole('button', { name: /Objetivo 1/i }).getAttribute('data-status'),
     ).toBe('concluido');
 
-    const salvo = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvo = lerMapaPrincipalSalvo();
     expect(salvo.tarefas.map((t: { id: string }) => t.id)).toEqual(['tar-1']);
     expect(Object.keys(salvo.mapa.posicoes).sort()).toEqual([
       'obj:obj-1',
@@ -1592,7 +1568,7 @@ describe('Seleção múltipla e ações em lote no Mapa (#29)', () => {
 describe('Prioridade e PainelResumo no Mapa (#10)', () => {
   beforeEach(() => {
     window.localStorage.clear();
-    window.location.hash = '#/';
+    window.location.hash = '#/mapa/mapa-principal';
   });
 
   it('exibe selo de urgência/importância nos nós e abre o PainelResumo com ranking explicado, carga e sobrecarga', async () => {
@@ -1819,7 +1795,7 @@ describe('Prioridade e PainelResumo no Mapa (#10)', () => {
 describe('Hierarquia e visão global no Mapa (#11)', () => {
   beforeEach(() => {
     window.localStorage.clear();
-    window.location.hash = '#/';
+    window.location.hash = '#/mapa/mapa-principal';
   });
 
   it('exibe progresso agregado (40% = 16/40), tarefas restantes, ritmo, lista hierárquica no Resumo e recalcula ao pausar filho', async () => {
@@ -1959,9 +1935,7 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     expect(within(noCarreiraAtualizado).getByText('6/24 tarefas')).toBeTruthy();
     expect(within(noCarreiraAtualizado).getByText('25%')).toBeTruthy();
 
-    const salvo = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvo = lerMapaPrincipalSalvo();
     expect('percentual' in salvo.objetivos[0]).toBe(false);
   });
 
@@ -2179,9 +2153,7 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     ).toBe('obj-a');
 
     // Confere posição salva logo à direita de t2 (540 + 244 = 784)
-    const salvoAposCriar = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvoAposCriar = lerMapaPrincipalSalvo();
     const novaTarefa = salvoAposCriar.tarefas.find(
       (t: { id: string }) => t.id !== 't1' && t.id !== 't2',
     );
@@ -2203,9 +2175,7 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
       screen.queryByRole('complementary', { name: /Detalhes da tarefa/i }),
     ).toBeNull();
 
-    const salvoAposExcluir = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvoAposExcluir = lerMapaPrincipalSalvo();
     expect(salvoAposExcluir.tarefas.map((t: { id: string }) => t.id)).toEqual([
       't1',
       't2',
@@ -2392,9 +2362,7 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
       within(painel).getByRole('button', { name: /Organizar tarefas/i }),
     );
 
-    const salvoAbaixo = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvoAbaixo = lerMapaPrincipalSalvo();
     expect(salvoAbaixo.nodes).toBeUndefined();
     expect(salvoAbaixo.edges).toBeUndefined();
     expect(salvoAbaixo.mapa.direcoes).toEqual({ 'obj-a': 'abaixo' });
@@ -2419,9 +2387,7 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     botaoOrganizar.focus();
     await user.keyboard('{Enter}');
 
-    const salvoGrade = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvoGrade = lerMapaPrincipalSalvo();
     expect(salvoGrade.mapa.direcoes).toEqual({ 'obj-a': 'grade' });
     expect(salvoGrade.mapa.posicoes['tar:a1']).toEqual({ x: 440, y: 149 });
     expect(salvoGrade.mapa.posicoes['tar:a2']).toEqual({ x: 684, y: 149 });
@@ -2510,9 +2476,7 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
       within(painelLote).getByRole('button', { name: /Organizar selecionados/i }),
     );
 
-    const salvo = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvo = lerMapaPrincipalSalvo();
     expect(salvo.mapa.posicoes['tar:s1']).toEqual({ x: 300, y: 155 });
     expect(salvo.mapa.posicoes['tar:s2']).toEqual({ x: 300, y: 245 });
     expect(salvo.mapa.posicoes['tar:s3']).toEqual({ x: -300, y: 900 });
@@ -2630,9 +2594,7 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     expect(within(botaoObjetivo).getByText('Sem pendências')).toBeTruthy();
     expect(within(botaoObjetivo).getByText('Concluído')).toBeTruthy();
 
-    const salvo = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvo = lerMapaPrincipalSalvo();
     expect(salvo.tarefas.map((t: { status: string }) => t.status)).toEqual([
       'feita',
       'feita',
@@ -2880,9 +2842,7 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
       within(painel).getByRole('button', { name: /Organizar objetivos/i }),
     );
 
-    let salvo = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    let salvo = lerMapaPrincipalSalvo();
     expect(salvo.mapa.direcoes).toEqual({ 'meta-1': 'abaixo' });
     expect(salvo.mapa.posicoes['obj:meta-1']).toEqual({ x: 100, y: 200 });
     expect(salvo.mapa.posicoes['obj:filho-1']).toEqual({ x: -60, y: 520 });
@@ -2910,9 +2870,7 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
       }),
     );
 
-    salvo = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    salvo = lerMapaPrincipalSalvo();
     // Meta Saúde fica à direita da subárvore de Meta Carreira sem sobrepor filho-2
     expect(salvo.mapa.posicoes['obj:outra'].x).toBeGreaterThanOrEqual(
       salvo.mapa.posicoes['obj:filho-2'].x + 260 + 60,
@@ -3076,9 +3034,7 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     expect(botaoMostrarTs.getAttribute('aria-expanded')).toBe('false');
 
     // Estado recolhido é persistido no localStorage sem perder posições das tarefas ocultas
-    const salvoAposRecolher = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvoAposRecolher = lerMapaPrincipalSalvo();
     expect(salvoAposRecolher.mapa.recolhidos).toEqual(['obj-ts']);
     expect(salvoAposRecolher.mapa.posicoes['tar:t-ts-2']).toEqual({
       x: 860,
@@ -3353,9 +3309,7 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
       within(painelTarefa).getByRole('button', { name: /Salvar alterações/i }),
     );
 
-    const salvo = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvo = lerMapaPrincipalSalvo();
     expect(
       salvo.tarefas.find((t: { id: string }) => t.id === 'tar-aula-1')?.link,
     ).toBe('https://react.dev/reference/react');
@@ -3431,9 +3385,7 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
       within(painel).getByRole('button', { name: /Salvar alterações/i }),
     );
 
-    const salvo = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvo = lerMapaPrincipalSalvo();
     expect(
       salvo.tarefas.find((t: { id: string }) => t.id === 'tar-1')?.dataPlanejada,
     ).toBe(hoje);
@@ -3628,7 +3580,7 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     expect(listaHoje.querySelector('[data-avatar-padrao="tarefa"]')).toBeNull();
     expect(destaque.querySelector('[data-avatar-padrao="tarefa"]')).toBeNull();
 
-    await user.click(within(nav).getByRole('link', { name: /Mapa/i }));
+    await user.click(within(nav).getByRole('link', { name: /^Mapa$/i }));
     const noTarefaSemIcone = screen.getByRole('button', {
       name: /Ler capítulo 1/i,
     });
@@ -3808,9 +3760,7 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
       /Alterações salvas/i,
     );
 
-    const salvo = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvo = lerMapaPrincipalSalvo();
     expect(
       salvo.tarefas.find((t: { id: string }) => t.id === 'tar-2')
         ?.dataPlanejada,
@@ -4095,7 +4045,7 @@ function simularMatchMedia(consultasAtivas: readonly string[]) {
 describe('Usabilidade mobile e toque no Mapa (#64)', () => {
   beforeEach(() => {
     window.localStorage.clear();
-    window.location.hash = '#/';
+    window.location.hash = '#/mapa/mapa-principal';
   });
 
   it('ancora o dock unificado (+, Organizar, Selecionar e Resumo) no rodapé no mobile (< md), oferece menu (+) acessível e posiciona o zoom horizontal no canto superior direito (#64, #70)', async () => {
@@ -4397,9 +4347,7 @@ describe('Usabilidade mobile e toque no Mapa (#64)', () => {
       screen.queryByRole('complementary', { name: /Detalhes do objetivo/i }),
     ).toBeNull();
 
-    const salvo = JSON.parse(
-      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-    );
+    const salvo = lerMapaPrincipalSalvo();
     expect(salvo.tarefas[0]?.objetivoId).toBe('obj-h1');
   });
 
@@ -4526,9 +4474,7 @@ describe('Usabilidade mobile e toque no Mapa (#64)', () => {
       await user.click(
         within(painelLote).getByRole('button', { name: /Concluir selecionadas/i }),
       );
-      const salvo = JSON.parse(
-        window.localStorage.getItem(ambiente.storageKey) ?? '{}',
-      );
+      const salvo = lerMapaPrincipalSalvo();
       expect(
         salvo.tarefas.every(
           (item: { status: string }) => item.status === 'feita',
@@ -4838,7 +4784,7 @@ describe('Usabilidade mobile e toque no Mapa (#64)', () => {
 describe('Cores com significado no Mapa (#72)', () => {
   beforeEach(() => {
     window.localStorage.clear();
-    window.location.hash = '';
+    window.location.hash = '#/mapa/mapa-principal';
   });
 
   it('cria meta raiz com cor sugerida, herda em objetivo filho e tarefa, edita cor com persistência e suporta Desfazer', async () => {
@@ -4879,8 +4825,7 @@ describe('Cores com significado no Mapa (#72)', () => {
     });
     await user.selectOptions(
       within(painelFilho).getByLabelText(/Meta principal/i),
-      JSON.parse(window.localStorage.getItem(ambiente.storageKey) ?? '{}')
-        .objetivos[0].id,
+      lerMapaPrincipalSalvo().objetivos[0].id,
     );
     expect(
       (
@@ -4980,7 +4925,7 @@ describe('Cores com significado no Mapa (#72)', () => {
 describe('Sistema de tags e filtros no Mapa (#71)', () => {
   beforeEach(() => {
     window.localStorage.clear();
-    window.location.hash = '#/';
+    window.location.hash = '#/mapa/mapa-principal';
   });
 
   it('cria tags em objetivo e tarefa, filtra no Mapa com lógica OU esmaecendo demais nós, limpa filtro e persiste ao recarregar', async () => {

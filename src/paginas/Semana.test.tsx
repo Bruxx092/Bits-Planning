@@ -17,7 +17,7 @@ describe('Semana — navegação e quadro semanal (#56)', () => {
     window.location.hash = '#/';
   });
 
-  it('exibe a navegação Mapa · Semana · Hoje · Ajustes e abre a rota #/semana com as 7 colunas da semana', async () => {
+  it('exibe a navegação Mapas · Mapa · Semana · Hoje · Ajustes e abre a rota #/semana com as 7 colunas da semana', async () => {
     const user = userEvent.setup();
     render(<App />);
 
@@ -26,6 +26,7 @@ describe('Semana — navegação e quadro semanal (#56)', () => {
     });
     const links = within(nav).getAllByRole('link');
     expect(links.map((link) => link.textContent?.trim())).toEqual([
+      'Mapas',
       'Mapa',
       'Semana',
       'Hoje',
@@ -431,11 +432,11 @@ describe('Semana — navegação e quadro semanal (#56)', () => {
       within(blocoFoco).getByText('Fechar leituras sem pressa'),
     ).toBeTruthy();
 
-    // Persiste no localStorage sob a chave da segunda-feira atual
+    // Persiste no localStorage sob a chave da segunda-feira atual no mapa ativo
     const salvo = JSON.parse(
       window.localStorage.getItem(ambiente.storageKey) ?? '{}',
     );
-    expect(salvo.focosSemanais[segundaAtual]).toEqual({
+    expect(salvo.mapas[0].focosSemanais[segundaAtual]).toEqual({
       objetivoId: 'obj-baixa',
       texto: 'Fechar leituras sem pressa',
     });
