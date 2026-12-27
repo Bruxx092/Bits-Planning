@@ -11,7 +11,7 @@ import {
   SelectionMode,
   useReactFlow,
   type Connection,
-  type Edge,
+  type EdgeTypes,
   type IsValidConnection,
   type NodeTypes,
   type OnConnect,
@@ -45,9 +45,12 @@ import {
   interpretarConexaoHierarquia,
   interpretarConexaoTarefaObjetivo,
   ordenarChavesPorDistanciaDaOrigem,
+  type ArestaMapaFlow,
+  type DimensaoNoMapa,
   type NoMapa,
   type TransicaoRecolhimentoNo,
 } from '../componentes/adaptadorMapa';
+import { ArestaMapa, TIPO_ARESTA_MAPA } from '../componentes/ArestaMapa';
 import { ehCampoEditavel } from '../componentes/atalhosTeclado';
 import { FiltroTagsPopover } from '../componentes/BarraFiltroTags';
 import { Celebracao } from '../componentes/Celebracao';
@@ -99,6 +102,10 @@ import {
 const nodeTypes: NodeTypes = {
   objetivo: NoObjetivo,
   tarefa: NoTarefa,
+};
+
+const edgeTypes: EdgeTypes = {
+  [TIPO_ARESTA_MAPA]: ArestaMapa,
 };
 
 const TECLAS_APAGAR_ARESTA = ['Backspace', 'Delete'];
@@ -272,6 +279,9 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
 
   const [posicoesArrasto, setPosicoesArrasto] = useState<
     Record<string, PosicaoMapa>
+  >({});
+  const [dimensoesNos, setDimensoesNos] = useState<
+    Record<string, DimensaoNoMapa>
   >({});
   const [filtroTagIdsBruto, setFiltroTagIdsBruto] = useState<string[]>([]);
   const filtroTagIds = useMemo(() => {
@@ -605,6 +615,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
         hoje,
         alocacao: alocacaoDia,
         posicoesArrasto,
+        dimensoesNos,
         nosSelecionados,
         modoSelecaoMultipla,
         arestaSelecionadaId,
@@ -624,6 +635,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
       hoje,
       alocacaoDia,
       posicoesArrasto,
+      dimensoesNos,
       nosSelecionados,
       modoSelecaoMultipla,
       arestaSelecionadaId,
@@ -696,6 +708,44 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
           } else if (!mudanca.dragging && mudanca.id in proximo) {
             delete proximo[mudanca.id];
             mudou = true;
+          }
+        }
+
+        return mudou ? proximo : atual;
+      });
+    }
+
+    const alteracoesDimensao = changes.getByType('dimensions');
+    if (alteracoesDimensao.length > 0) {
+      setDimensoesNos((atual) => {
+        let mudou = false;
+        const proximo = { ...atual };
+
+        for (const mudanca of alteracoesDimensao) {
+          const largura = mudanca.dimensions?.width;
+          const altura = mudanca.dimensions?.height;
+          if (
+            typeof largura === 'number' &&
+            Number.isFinite(largura) &&
+            largura > 0 &&
+            typeof altura === 'number' &&
+            Number.isFinite(altura) &&
+            altura > 0
+          ) {
+            const larguraArred = Math.round(largura);
+            const alturaArred = Math.round(altura);
+            const anterior = proximo[mudanca.id];
+            if (
+              !anterior ||
+              anterior.largura !== larguraArred ||
+              anterior.altura !== alturaArred
+            ) {
+              proximo[mudanca.id] = {
+                largura: larguraArred,
+                altura: alturaArred,
+              };
+              mudou = true;
+            }
           }
         }
 
@@ -798,7 +848,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     dispatchUi({ type: 'CLICAR_FUNDO' });
   }, [fecharMenuAdicionar]);
 
-  const aoAlterarArestas = useCallback<OnEdgesChange<Edge>>((changes) => {
+  const aoAlterarArestas = useCallback<OnEdgesChange<ArestaMapaFlow>>((changes) => {
     const selecoes = changes.getByType('select');
     if (selecoes.length === 0) {
       return;
@@ -810,8 +860,8 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     });
   }, []);
 
-  const ehConexaoValida = useCallback<IsValidConnection<Edge>>(
-    (conexao: Edge | Connection) =>
+  const ehConexaoValida = useCallback<IsValidConnection<ArestaMapaFlow>>(
+    (conexao: ArestaMapaFlow | Connection) =>
       interpretarConexaoTarefaObjetivo(conexao.source, conexao.target) !==
         null ||
       interpretarConexaoHierarquia(
@@ -863,7 +913,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     [conectarTarefaAoObjetivo, definirPaiObjetivo],
   );
 
-  const aoExcluirArestas = useCallback<OnEdgesDelete<Edge>>(
+  const aoExcluirArestas = useCallback<OnEdgesDelete<ArestaMapaFlow>>(
     (arestas) => {
       for (const aresta of arestas) {
         const dependencia = extrairDependenciaDaAresta(aresta);
@@ -1598,6 +1648,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
             nodes={nodes}
             edges={edges}
             nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
             nodesFocusable={false}
             edgesFocusable={false}
             selectNodesOnDrag={false}

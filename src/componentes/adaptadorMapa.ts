@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { MarkerType, type Edge, type Node } from '@xyflow/react';
 import { mapearCoresEfetivasObjetivos } from '../dominio/cores';
 import {
@@ -41,6 +42,23 @@ import type {
   Tarefa,
 } from '../dominio/tipos';
 import { corArestaHierarquia } from './estiloCorCategoria';
+import {
+  TIPO_ARESTA_MAPA,
+  type ArestaMapaFlow,
+} from './ArestaMapa';
+import {
+  rotearArestasMapa,
+  type ArestaParaRoteamento,
+  type CaixaNoMapa,
+  type LadoHandleMapa,
+} from './roteamentoArestasMapa';
+
+export type { ArestaMapaFlow, DadosArestaMapa } from './ArestaMapa';
+
+export interface DimensaoNoMapa {
+  readonly largura: number;
+  readonly altura: number;
+}
 
 export const HANDLE_META_ENTRADA = 'entrada-meta';
 export const HANDLE_META_ENTRADA_DIREITA = 'entrada-meta-direita';
@@ -60,99 +78,70 @@ export const HANDLE_TAREFA_SAIDA_ESQUERDA = 'saida-tarefa-esquerda';
 export const HANDLE_TAREFA_SAIDA_TOPO = 'saida-tarefa-topo';
 export const HANDLE_TAREFA_SAIDA_BAIXO = 'saida-tarefa-baixo';
 
-function escolherHandlesArestaHierarquia(
-  posPai: PosicaoMapa,
-  posFilho: PosicaoMapa,
-): { readonly sourceHandle: string; readonly targetHandle: string } {
-  if (posFilho.y >= posPai.y + ALTURA_OBJETIVO_MAPA - 20) {
-    return {
-      sourceHandle: HANDLE_OBJETIVO_SAIDA_ABAIXO,
-      targetHandle: HANDLE_META_ENTRADA_TOPO,
-    };
+function handleSaidaObjetivoPorLado(lado: LadoHandleMapa): string {
+  switch (lado) {
+    case 'baixo':
+      return HANDLE_OBJETIVO_SAIDA_ABAIXO;
+    case 'topo':
+      return HANDLE_OBJETIVO_SAIDA_ACIMA;
+    case 'esquerda':
+      return HANDLE_OBJETIVO_SAIDA_ESQUERDA;
+    case 'direita':
+      return HANDLE_OBJETIVO_SAIDA;
   }
-
-  if (posFilho.y + ALTURA_OBJETIVO_MAPA <= posPai.y + 20) {
-    return {
-      sourceHandle: HANDLE_OBJETIVO_SAIDA_ACIMA,
-      targetHandle: HANDLE_META_ENTRADA_BAIXO,
-    };
-  }
-
-  if (posFilho.x + LARGURA_OBJETIVO_MAPA <= posPai.x + 20) {
-    return {
-      sourceHandle: HANDLE_OBJETIVO_SAIDA_ESQUERDA,
-      targetHandle: HANDLE_META_ENTRADA_DIREITA,
-    };
-  }
-
-  return {
-    sourceHandle: HANDLE_OBJETIVO_SAIDA,
-    targetHandle: HANDLE_META_ENTRADA,
-  };
 }
 
-function escolherHandlesArestaTarefa(
-  posObjetivo: PosicaoMapa,
-  posTarefa: PosicaoMapa,
-): { readonly sourceHandle: string; readonly targetHandle: string } {
-  if (posTarefa.y >= posObjetivo.y + ALTURA_OBJETIVO_MAPA - 20) {
-    return {
-      sourceHandle: HANDLE_OBJETIVO_SAIDA_ABAIXO,
-      targetHandle: HANDLE_TAREFA_ENTRADA_TOPO,
-    };
+function handleEntradaObjetivoPorLado(lado: LadoHandleMapa): string {
+  switch (lado) {
+    case 'topo':
+      return HANDLE_META_ENTRADA_TOPO;
+    case 'baixo':
+      return HANDLE_META_ENTRADA_BAIXO;
+    case 'direita':
+      return HANDLE_META_ENTRADA_DIREITA;
+    case 'esquerda':
+      return HANDLE_META_ENTRADA;
   }
-
-  if (posTarefa.y + ALTURA_TAREFA_MAPA <= posObjetivo.y + 20) {
-    return {
-      sourceHandle: HANDLE_OBJETIVO_SAIDA_ACIMA,
-      targetHandle: HANDLE_TAREFA_ENTRADA_BAIXO,
-    };
-  }
-
-  if (posTarefa.x + LARGURA_TAREFA_MAPA <= posObjetivo.x + 20) {
-    return {
-      sourceHandle: HANDLE_OBJETIVO_SAIDA_ESQUERDA,
-      targetHandle: HANDLE_TAREFA_ENTRADA_DIREITA,
-    };
-  }
-
-  return {
-    sourceHandle: HANDLE_OBJETIVO_SAIDA,
-    targetHandle: HANDLE_TAREFA_ENTRADA_ESQUERDA,
-  };
 }
 
-function escolherHandlesArestaDependenciaTarefa(
-  posOrigem: PosicaoMapa,
-  posDestino: PosicaoMapa,
-): { readonly sourceHandle: string; readonly targetHandle: string } {
-  const dx = posDestino.x - posOrigem.x;
-  const dy = posDestino.y - posOrigem.y;
-
-  if (Math.abs(dy) > Math.abs(dx)) {
-    if (dy >= 0) {
-      return {
-        sourceHandle: HANDLE_TAREFA_SAIDA_BAIXO,
-        targetHandle: HANDLE_TAREFA_ENTRADA_TOPO,
-      };
-    }
-    return {
-      sourceHandle: HANDLE_TAREFA_SAIDA_TOPO,
-      targetHandle: HANDLE_TAREFA_ENTRADA_BAIXO,
-    };
+function handleEntradaTarefaPorLado(lado: LadoHandleMapa): string {
+  switch (lado) {
+    case 'topo':
+      return HANDLE_TAREFA_ENTRADA_TOPO;
+    case 'baixo':
+      return HANDLE_TAREFA_ENTRADA_BAIXO;
+    case 'direita':
+      return HANDLE_TAREFA_ENTRADA_DIREITA;
+    case 'esquerda':
+      return HANDLE_TAREFA_ENTRADA_ESQUERDA;
   }
+}
 
-  if (dx < 0) {
-    return {
-      sourceHandle: HANDLE_TAREFA_SAIDA_ESQUERDA,
-      targetHandle: HANDLE_TAREFA_ENTRADA_DIREITA,
-    };
+function handleSaidaTarefaPorLado(lado: LadoHandleMapa): string {
+  switch (lado) {
+    case 'topo':
+      return HANDLE_TAREFA_SAIDA_TOPO;
+    case 'baixo':
+      return HANDLE_TAREFA_SAIDA_BAIXO;
+    case 'esquerda':
+      return HANDLE_TAREFA_SAIDA_ESQUERDA;
+    case 'direita':
+      return HANDLE_TAREFA_SAIDA_DIREITA;
   }
+}
 
-  return {
-    sourceHandle: HANDLE_TAREFA_SAIDA_DIREITA,
-    targetHandle: HANDLE_TAREFA_ENTRADA_ESQUERDA,
-  };
+interface ArestaBrutaMapa {
+  readonly id: string;
+  readonly tipo: 'hierarquia' | 'dependencia';
+  readonly source: string;
+  readonly target: string;
+  readonly tipoOrigem: 'objetivo' | 'tarefa';
+  readonly tipoDestino: 'objetivo' | 'tarefa';
+  readonly selected: boolean;
+  readonly className?: string;
+  readonly zIndex?: number;
+  readonly markerEnd?: ArestaMapaFlow['markerEnd'];
+  readonly style: CSSProperties;
 }
 
 export interface TransicaoRecolhimentoNo {
@@ -477,6 +466,7 @@ export interface EntradaElementosMapa {
   readonly hoje: DataLocal;
   readonly alocacao?: ResultadoAlocacaoDia;
   readonly posicoesArrasto: Readonly<Record<string, PosicaoMapa>>;
+  readonly dimensoesNos?: Readonly<Record<string, DimensaoNoMapa>>;
   readonly nosSelecionados: ReadonlySet<string>;
   readonly modoSelecaoMultipla?: boolean;
   readonly arestaSelecionadaId?: string | null;
@@ -502,13 +492,14 @@ export interface EntradaElementosMapa {
 
 export interface ElementosMapa {
   readonly nodes: NoMapa[];
-  readonly edges: Edge[];
+  readonly edges: ArestaMapaFlow[];
 }
 
 export function construirElementosMapa({
   estado,
   hoje,
   posicoesArrasto,
+  dimensoesNos,
   nosSelecionados,
   modoSelecaoMultipla = false,
   arestaSelecionadaId = null,
@@ -577,7 +568,8 @@ export function construirElementosMapa({
   });
 
   const nodes: NoMapa[] = [];
-  const edges: Edge[] = [];
+  const arestasBrutas: ArestaBrutaMapa[] = [];
+  const caixasPorId = new Map<string, CaixaNoMapa>();
   const chavesObjetivosRenderizados = new Set<string>();
   const chavesTarefasRenderizadas = new Set<string>();
   const objetivosPorId = new Map(
@@ -594,6 +586,24 @@ export function construirElementosMapa({
       posicoesFallback[chave] ??
       fallback
     );
+  }
+
+  function resolverDimensaoChave(
+    chave: string,
+    padraoLargura: number,
+    padraoAltura: number,
+  ): DimensaoNoMapa {
+    const medida = dimensoesNos?.[chave];
+    if (
+      medida &&
+      Number.isFinite(medida.largura) &&
+      medida.largura > 0 &&
+      Number.isFinite(medida.altura) &&
+      medida.altura > 0
+    ) {
+      return medida;
+    }
+    return { largura: padraoLargura, altura: padraoAltura };
   }
 
   for (const objetivo of estado.objetivos) {
@@ -630,6 +640,18 @@ export function construirElementosMapa({
       hoje,
     });
     const position = resolverPosicaoChave(chave, { x: 0, y: 0 });
+    const dimensaoObj = resolverDimensaoChave(
+      chave,
+      LARGURA_OBJETIVO_MAPA,
+      ALTURA_OBJETIVO_MAPA,
+    );
+    caixasPorId.set(chave, {
+      id: chave,
+      x: position.x,
+      y: position.y,
+      largura: dimensaoObj.largura,
+      altura: dimensaoObj.altura,
+    });
     const posOrigemAnimacao = transicaoAtiva
       ? resolverPosicaoChave(chaveNoObjetivo(transicaoAtiva.origemId), position)
       : position;
@@ -719,12 +741,6 @@ export function construirElementosMapa({
 
     const chave = chaveNoObjetivo(objetivo.id);
     const origem = chaveNoObjetivo(objetivo.paiId);
-    const position = resolverPosicaoChave(chave, { x: 0, y: 0 });
-    const posOrigem = resolverPosicaoChave(origem, { x: 0, y: 0 });
-    const { sourceHandle, targetHandle } = escolherHandlesArestaHierarquia(
-      posOrigem,
-      position,
-    );
     const idAresta = `aresta:${origem}->${chave}`;
     const transicaoAlvo = transicoesRecolhimento?.get(chave);
     const estaOculto = objetivosOcultos.has(objetivo.id);
@@ -737,15 +753,16 @@ export function construirElementosMapa({
     const classeAresta = classeArestaParaTransicao(transicaoAresta);
     const atrasoAresta = atrasoArestaParaTransicao(transicaoAresta);
     const selecionadaAresta = !estaOculto && idAresta === arestaSelecionadaId;
-    edges.push({
+    arestasBrutas.push({
       id: idAresta,
+      tipo: 'hierarquia',
       source: origem,
-      sourceHandle,
       target: chave,
-      targetHandle,
+      tipoOrigem: 'objetivo',
+      tipoDestino: 'objetivo',
       selected: selecionadaAresta,
       ...(classeAresta ? { className: classeAresta } : {}),
-      interactionWidth: 20,
+      ...(selecionadaAresta ? { zIndex: 10 } : {}),
       style: {
         stroke: selecionadaAresta
           ? 'var(--focus)'
@@ -780,6 +797,18 @@ export function construirElementosMapa({
         : undefined;
 
     const position = resolverPosicaoChave(chave, { x: 320, y: 0 });
+    const dimensaoTar = resolverDimensaoChave(
+      chave,
+      LARGURA_TAREFA_MAPA,
+      ALTURA_TAREFA_MAPA,
+    );
+    caixasPorId.set(chave, {
+      id: chave,
+      x: position.x,
+      y: position.y,
+      largura: dimensaoTar.largura,
+      altura: dimensaoTar.altura,
+    });
     const posOrigemAnimacao = transicaoAtiva
       ? resolverPosicaoChave(chaveNoObjetivo(transicaoAtiva.origemId), position)
       : position;
@@ -851,24 +880,20 @@ export function construirElementosMapa({
       chavesObjetivosRenderizados.has(tarefa.objetivoId)
     ) {
       const origem = chaveNoObjetivo(tarefa.objetivoId);
-      const posOrigem = resolverPosicaoChave(origem, { x: 0, y: 0 });
-      const { sourceHandle, targetHandle } = escolherHandlesArestaTarefa(
-        posOrigem,
-        position,
-      );
       const idAresta = `aresta:${origem}->${chave}`;
       const classeAresta = classeArestaParaTransicao(transicaoAtiva);
       const atrasoAresta = atrasoArestaParaTransicao(transicaoAtiva);
       const selecionadaAresta = !saindo && idAresta === arestaSelecionadaId;
-      edges.push({
+      arestasBrutas.push({
         id: idAresta,
+        tipo: 'hierarquia',
         source: origem,
-        sourceHandle,
         target: chave,
-        targetHandle,
+        tipoOrigem: 'objetivo',
+        tipoDestino: 'tarefa',
         selected: selecionadaAresta,
         ...(classeAresta ? { className: classeAresta } : {}),
-        interactionWidth: 20,
+        ...(selecionadaAresta ? { zIndex: 10 } : {}),
         style: {
           stroke: selecionadaAresta
             ? 'var(--focus)'
@@ -892,7 +917,6 @@ export function construirElementosMapa({
       continue;
     }
     const chaveDestino = chaveNoObjetivo(objetivo.id);
-    const posDestino = resolverPosicaoChave(chaveDestino, { x: 0, y: 0 });
 
     for (const preReqId of objetivo.bloqueadoPorIds) {
       if (!chavesObjetivosRenderizados.has(preReqId)) {
@@ -901,11 +925,6 @@ export function construirElementosMapa({
       const preReq = objetivosPorId.get(preReqId);
       const ativa = preReq !== undefined && preReq.status !== 'concluido';
       const chaveOrigem = chaveNoObjetivo(preReqId);
-      const posOrigem = resolverPosicaoChave(chaveOrigem, { x: 0, y: 0 });
-      const { sourceHandle, targetHandle } = escolherHandlesArestaHierarquia(
-        posOrigem,
-        posDestino,
-      );
       const idAresta = `${PREFIXO_ARESTA_DEPENDENCIA}${chaveOrigem}->${chaveDestino}`;
       const selecionadaAresta = idAresta === arestaSelecionadaId;
       const corAresta = selecionadaAresta
@@ -914,15 +933,15 @@ export function construirElementosMapa({
           ? 'var(--priority-icon)'
           : 'var(--done-icon)';
 
-      edges.push({
+      arestasBrutas.push({
         id: idAresta,
+        tipo: 'dependencia',
         source: chaveOrigem,
-        sourceHandle,
         target: chaveDestino,
-        targetHandle,
+        tipoOrigem: 'objetivo',
+        tipoDestino: 'objetivo',
         selected: selecionadaAresta,
-        zIndex: 1,
-        interactionWidth: 20,
+        zIndex: selecionadaAresta ? 10 : 1,
         markerEnd: {
           type: MarkerType.ArrowClosed,
           color: corAresta,
@@ -951,7 +970,6 @@ export function construirElementosMapa({
       continue;
     }
     const chaveDestino = chaveNoTarefa(tarefa.id);
-    const posDestino = resolverPosicaoChave(chaveDestino, { x: 320, y: 0 });
 
     for (const preReqId of tarefa.bloqueadaPorIds) {
       if (!chavesTarefasRenderizadas.has(preReqId)) {
@@ -960,9 +978,6 @@ export function construirElementosMapa({
       const preReq = tarefasPorId.get(preReqId);
       const ativa = preReq !== undefined && preReq.status !== 'feita';
       const chaveOrigem = chaveNoTarefa(preReqId);
-      const posOrigem = resolverPosicaoChave(chaveOrigem, { x: 320, y: 0 });
-      const { sourceHandle, targetHandle } =
-        escolherHandlesArestaDependenciaTarefa(posOrigem, posDestino);
       const idAresta = `${PREFIXO_ARESTA_DEPENDENCIA}${chaveOrigem}->${chaveDestino}`;
       const selecionadaAresta = idAresta === arestaSelecionadaId;
       const corAresta = selecionadaAresta
@@ -971,15 +986,15 @@ export function construirElementosMapa({
           ? 'var(--priority-icon)'
           : 'var(--done-icon)';
 
-      edges.push({
+      arestasBrutas.push({
         id: idAresta,
+        tipo: 'dependencia',
         source: chaveOrigem,
-        sourceHandle,
         target: chaveDestino,
-        targetHandle,
+        tipoOrigem: 'tarefa',
+        tipoDestino: 'tarefa',
         selected: selecionadaAresta,
-        zIndex: 1,
-        interactionWidth: 20,
+        zIndex: selecionadaAresta ? 10 : 1,
         markerEnd: {
           type: MarkerType.ArrowClosed,
           color: corAresta,
@@ -1001,6 +1016,52 @@ export function construirElementosMapa({
       });
     }
   }
+
+  const arestasParaRoteamento: ArestaParaRoteamento[] = arestasBrutas.map(
+    (item) => ({
+      id: item.id,
+      tipo: item.tipo,
+      source: item.source,
+      target: item.target,
+    }),
+  );
+  const rotasPorId = rotearArestasMapa(arestasParaRoteamento, caixasPorId);
+
+  const edges: ArestaMapaFlow[] = arestasBrutas.map((item) => {
+    const rota = rotasPorId.get(item.id) ?? {
+      ladoOrigem: 'direita' as const,
+      ladoDestino: 'esquerda' as const,
+      modo: 'bezier' as const,
+    };
+    const sourceHandle =
+      item.tipoOrigem === 'objetivo'
+        ? handleSaidaObjetivoPorLado(rota.ladoOrigem)
+        : handleSaidaTarefaPorLado(rota.ladoOrigem);
+    const targetHandle =
+      item.tipoDestino === 'objetivo'
+        ? handleEntradaObjetivoPorLado(rota.ladoDestino)
+        : handleEntradaTarefaPorLado(rota.ladoDestino);
+
+    return {
+      id: item.id,
+      type: TIPO_ARESTA_MAPA,
+      source: item.source,
+      sourceHandle,
+      target: item.target,
+      targetHandle,
+      selected: item.selected,
+      ...(item.className ? { className: item.className } : {}),
+      ...(item.zIndex !== undefined ? { zIndex: item.zIndex } : {}),
+      ...(item.markerEnd ? { markerEnd: item.markerEnd } : {}),
+      interactionWidth: 20,
+      style: item.style,
+      data: {
+        tipoRelacao: item.tipo,
+        modoRota: rota.modo,
+        ...(rota.planoTrilho ? { planoTrilho: rota.planoTrilho } : {}),
+      },
+    };
+  });
 
   return { nodes, edges };
 }

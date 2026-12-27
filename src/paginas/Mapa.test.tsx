@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
@@ -2399,9 +2405,9 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     expect(salvoAbaixo.edges).toBeUndefined();
     expect(salvoAbaixo.mapa.direcoes).toEqual({ 'obj-a': 'abaixo' });
     expect(salvoAbaixo.mapa.posicoes['obj:obj-a']).toEqual({ x: 120, y: 100 });
-    expect(salvoAbaixo.mapa.posicoes['tar:a1']).toEqual({ x: 30, y: 420 });
-    expect(salvoAbaixo.mapa.posicoes['tar:a2']).toEqual({ x: 274, y: 420 });
-    expect(salvoAbaixo.mapa.posicoes['tar:a3']).toEqual({ x: 152, y: 510 });
+    expect(salvoAbaixo.mapa.posicoes['tar:a1']).toEqual({ x: 30, y: 436 });
+    expect(salvoAbaixo.mapa.posicoes['tar:a2']).toEqual({ x: 274, y: 436 });
+    expect(salvoAbaixo.mapa.posicoes['tar:a3']).toEqual({ x: 152, y: 548 });
     // Demais objetivos e tarefas soltas permanecem intactos
     expect(salvoAbaixo.mapa.posicoes['obj:obj-b']).toEqual({ x: 700, y: 400 });
     expect(salvoAbaixo.mapa.posicoes['tar:b1']).toEqual({ x: 1020, y: 430 });
@@ -2423,9 +2429,9 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
       window.localStorage.getItem(ambiente.storageKey) ?? '{}',
     );
     expect(salvoGrade.mapa.direcoes).toEqual({ 'obj-a': 'grade' });
-    expect(salvoGrade.mapa.posicoes['tar:a1']).toEqual({ x: 440, y: 149 });
-    expect(salvoGrade.mapa.posicoes['tar:a2']).toEqual({ x: 684, y: 149 });
-    expect(salvoGrade.mapa.posicoes['tar:a3']).toEqual({ x: 440, y: 239 });
+    expect(salvoGrade.mapa.posicoes['tar:a1']).toEqual({ x: 440, y: 138 });
+    expect(salvoGrade.mapa.posicoes['tar:a2']).toEqual({ x: 684, y: 138 });
+    expect(salvoGrade.mapa.posicoes['tar:a3']).toEqual({ x: 440, y: 250 });
 
     // Recarregar preserva a direção escolhida no PainelObjetivo
     unmount();
@@ -2513,8 +2519,8 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     const salvo = JSON.parse(
       window.localStorage.getItem(ambiente.storageKey) ?? '{}',
     );
-    expect(salvo.mapa.posicoes['tar:s1']).toEqual({ x: 300, y: 155 });
-    expect(salvo.mapa.posicoes['tar:s2']).toEqual({ x: 300, y: 245 });
+    expect(salvo.mapa.posicoes['tar:s1']).toEqual({ x: 300, y: 144 });
+    expect(salvo.mapa.posicoes['tar:s2']).toEqual({ x: 300, y: 256 });
     expect(salvo.mapa.posicoes['tar:s3']).toEqual({ x: -300, y: 900 });
   });
 
@@ -2885,8 +2891,8 @@ describe('Hierarquia e visão global no Mapa (#11)', () => {
     );
     expect(salvo.mapa.direcoes).toEqual({ 'meta-1': 'abaixo' });
     expect(salvo.mapa.posicoes['obj:meta-1']).toEqual({ x: 100, y: 200 });
-    expect(salvo.mapa.posicoes['obj:filho-1']).toEqual({ x: -60, y: 520 });
-    expect(salvo.mapa.posicoes['obj:filho-2']).toEqual({ x: 260, y: 520 });
+    expect(salvo.mapa.posicoes['obj:filho-1']).toEqual({ x: -68, y: 536 });
+    expect(salvo.mapa.posicoes['obj:filho-2']).toEqual({ x: 268, y: 536 });
     expect(salvo.mapa.posicoes['obj:outra']).toEqual({ x: 100, y: 900 });
 
     // 2. Abre Selecionar vários (Meta Carreira já vem selecionada), marca Meta Saúde e alinha lado a lado (Direita)
@@ -5218,6 +5224,287 @@ describe('Sistema de tags e filtros no Mapa (#71)', () => {
       expect(within(main).queryByRole('button', { name: /^Tags$/i })).toBeNull();
     } finally {
       window.matchMedia = matchMediaOriginal;
+    }
+  });
+});
+
+describe('Roteamento visual de arestas no Mapa (#86)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.location.hash = '#/';
+  });
+
+  it('renderiza arestas roteadas em barramento no Mapa separando hierarquia de encadeamento e permite desligar ligação (#86)', async () => {
+    const user = userEvent.setup();
+    const d1 = dataDaquiADias(0);
+    const d2 = dataDaquiADias(1);
+    const d3 = dataDaquiADias(2);
+    const d4 = dataDaquiADias(3);
+
+    const resizeObserverOriginal = globalThis.ResizeObserver;
+    const domMatrixOriginal = window.DOMMatrixReadOnly;
+    const offsetWidthDesc = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'offsetWidth',
+    );
+    const offsetHeightDesc = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'offsetHeight',
+    );
+    const getBcrOriginal = Element.prototype.getBoundingClientRect;
+
+    class DOMMatrixReadOnlyPolyfill {
+      readonly m22 = 1;
+      readonly m11 = 1;
+      readonly m41 = 0;
+      readonly m42 = 0;
+    }
+
+    const medirElemento = (el: Element): { width: number; height: number } => {
+      if (el.classList.contains('react-flow__handle')) {
+        return { width: 12, height: 12 };
+      }
+      if (el.classList.contains('react-flow__node-objetivo')) {
+        return { width: 260, height: 260 };
+      }
+      if (el.classList.contains('react-flow__node-tarefa')) {
+        return { width: 196, height: 72 };
+      }
+      return { width: 1200, height: 800 };
+    };
+
+    class ResizeObserverComMedicao {
+      private readonly cb: ResizeObserverCallback;
+      constructor(cb: ResizeObserverCallback) {
+        this.cb = cb;
+      }
+      observe(target: Element) {
+        const { width, height } = medirElemento(target);
+        this.cb(
+          [
+            {
+              target,
+              contentRect: {
+                x: 0,
+                y: 0,
+                width,
+                height,
+                top: 0,
+                left: 0,
+                bottom: height,
+                right: width,
+                toJSON: () => ({}),
+              },
+              borderBoxSize: [{ inlineSize: width, blockSize: height }],
+              contentBoxSize: [{ inlineSize: width, blockSize: height }],
+              devicePixelContentBoxSize: [],
+            } as unknown as ResizeObserverEntry,
+          ],
+          this as unknown as ResizeObserver,
+        );
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+
+    window.DOMMatrixReadOnly =
+      DOMMatrixReadOnlyPolyfill as unknown as typeof DOMMatrixReadOnly;
+    globalThis.ResizeObserver =
+      ResizeObserverComMedicao as unknown as typeof ResizeObserver;
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+      configurable: true,
+      get() {
+        return medirElemento(this as Element).width;
+      },
+    });
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get() {
+        return medirElemento(this as Element).height;
+      },
+    });
+    Element.prototype.getBoundingClientRect = function () {
+      const { width, height } = medirElemento(this);
+      return {
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        width,
+        height,
+        right: width,
+        bottom: height,
+        toJSON: () => ({}),
+      };
+    };
+
+    try {
+      window.localStorage.setItem(
+        ambiente.storageKey,
+        JSON.stringify({
+          versao: 1,
+          objetivos: [
+            {
+              id: 'obj-livro',
+              titulo: 'Ler livro',
+              paiId: null,
+              bloqueadoPorIds: [],
+              prioridade: 'media',
+              cor: 'esmeralda',
+              tagIds: [],
+              nomeUnidade: 'Capítulo',
+              primeiraUnidade: 1,
+              ultimaUnidade: 4,
+              tarefasPorUnidade: 1,
+              prazo: d4,
+              diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+              status: 'ativo',
+              criadoEm: '2026-12-01T09:00:00.000Z',
+            },
+          ],
+          tarefas: [
+            {
+              id: 'c1',
+              objetivoId: 'obj-livro',
+              bloqueadaPorIds: [],
+              unidade: 1,
+              parte: 1,
+              titulo: 'Capítulo 1',
+              dataPlanejada: d1,
+              prioridade: 'media',
+              tagIds: [],
+              status: 'pendente',
+              concluidaEm: null,
+            },
+            {
+              id: 'c2',
+              objetivoId: 'obj-livro',
+              bloqueadaPorIds: ['c1'],
+              unidade: 2,
+              parte: 1,
+              titulo: 'Capítulo 2',
+              dataPlanejada: d2,
+              prioridade: 'media',
+              tagIds: [],
+              status: 'pendente',
+              concluidaEm: null,
+            },
+            {
+              id: 'c3',
+              objetivoId: 'obj-livro',
+              bloqueadaPorIds: ['c1'],
+              unidade: 3,
+              parte: 1,
+              titulo: 'Capítulo 3',
+              dataPlanejada: d3,
+              prioridade: 'media',
+              tagIds: [],
+              status: 'pendente',
+              concluidaEm: null,
+            },
+            {
+              id: 'c4',
+              objetivoId: 'obj-livro',
+              bloqueadaPorIds: [],
+              unidade: 4,
+              parte: 1,
+              titulo: 'Capítulo 4',
+              dataPlanejada: d4,
+              prioridade: 'media',
+              tagIds: [],
+              status: 'pendente',
+              concluidaEm: null,
+            },
+          ],
+          mapa: { posicoes: {} },
+        }),
+      );
+
+      render(<App />);
+
+      // Todas as 4 ligações Objetivo -> Tarefa usam trilho compartilhado (barramento)
+      await waitFor(() => {
+        expect(
+          document.querySelectorAll(
+            'path.react-flow__edge-path[data-tipo-relacao="hierarquia"]',
+          ),
+        ).toHaveLength(4);
+      });
+
+      const arestasHierarquia = document.querySelectorAll(
+        'path.react-flow__edge-path[data-tipo-relacao="hierarquia"]',
+      );
+      for (const path of arestasHierarquia) {
+        expect(path.getAttribute('data-modo-rota')).toBe('trilho');
+        expect(path.getAttribute('style')).toContain('var(--cat-esmeralda-icon)');
+      }
+
+      // Dependências: c1->c2 adjacente (bezier) e c1->c3 pulando c2 (trilho por fora)
+      const arestasDependencia = document.querySelectorAll(
+        'path.react-flow__edge-path[data-tipo-relacao="dependencia"]',
+      );
+      expect(arestasDependencia).toHaveLength(2);
+      const modosDependencia = Array.from(arestasDependencia)
+        .map((path) => path.getAttribute('data-modo-rota'))
+        .sort();
+      expect(modosDependencia).toEqual(['bezier', 'trilho']);
+
+      // Trocar direção para Abaixo e reorganizar mantém todas as arestas hierárquicas em trilho vertical limpo
+      fireEvent.click(screen.getByRole('button', { name: /Ler livro/i }));
+      const painel = screen.getByRole('complementary', {
+        name: /Detalhes do objetivo/i,
+      });
+      await user.click(within(painel).getByRole('radio', { name: /Abaixo/i }));
+      await user.click(
+        within(painel).getByRole('button', { name: /Organizar tarefas/i }),
+      );
+      await user.keyboard('{Escape}');
+
+      const arestasAbaixo = document.querySelectorAll(
+        'path.react-flow__edge-path[data-tipo-relacao="hierarquia"]',
+      );
+      expect(arestasAbaixo).toHaveLength(4);
+      for (const path of arestasAbaixo) {
+        expect(path.getAttribute('data-modo-rota')).toBe('trilho');
+      }
+
+      // Selecionar uma aresta de dependência pelo canvas continua exibindo "Desligar ligação" e removendo o bloqueio
+      const arestaDepEl = document.querySelector(
+        '.react-flow__edge[data-id="dep:tar:c1->tar:c3"]',
+      );
+      expect(arestaDepEl).not.toBeNull();
+      fireEvent.click(arestaDepEl!);
+
+      const botaoDesligar = await screen.findByRole('button', {
+        name: /Desligar ligação/i,
+      });
+      await user.click(botaoDesligar);
+
+      await waitFor(() => {
+        expect(
+          document.querySelectorAll(
+            'path.react-flow__edge-path[data-tipo-relacao="dependencia"]',
+          ),
+        ).toHaveLength(1);
+      });
+    } finally {
+      window.DOMMatrixReadOnly = domMatrixOriginal;
+      globalThis.ResizeObserver = resizeObserverOriginal;
+      if (offsetWidthDesc) {
+        Object.defineProperty(
+          HTMLElement.prototype,
+          'offsetWidth',
+          offsetWidthDesc,
+        );
+      }
+      if (offsetHeightDesc) {
+        Object.defineProperty(
+          HTMLElement.prototype,
+          'offsetHeight',
+          offsetHeightDesc,
+        );
+      }
+      Element.prototype.getBoundingClientRect = getBcrOriginal;
     }
   });
 });
