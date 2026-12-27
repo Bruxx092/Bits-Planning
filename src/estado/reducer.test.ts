@@ -953,7 +953,7 @@ describe('estadoReducer — tarefas livres e conexões (T26)', () => {
     expect(semPosicao.tarefas[1]?.titulo).toBe('Nova tarefa');
     expect(semPosicao.mapa.posicoes['tar:tar-livre-2']).toEqual({
       x: 320,
-      y: 410,
+      y: 448,
     });
     expect(semPosicao.mapa.posicoes['tar:tar-livre-1']).toEqual({
       x: 413,
@@ -1999,8 +1999,8 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
 
     expect(estado.mapa.direcoes).toEqual({ 'obj-a': 'abaixo' });
     expect(estado.mapa.posicoes['obj:obj-a']).toEqual({ x: 150, y: 80 });
-    expect(estado.mapa.posicoes['tar:tar-1']).toEqual({ x: 182, y: 400 });
-    expect(estado.mapa.posicoes['tar:tar-2']).toEqual({ x: 182, y: 490 });
+    expect(estado.mapa.posicoes['tar:tar-1']).toEqual({ x: 182, y: 416 });
+    expect(estado.mapa.posicoes['tar:tar-2']).toEqual({ x: 182, y: 528 });
     // Outros nós permanecem intactos
     expect(estado.mapa.posicoes['obj:obj-b']).toEqual({ x: 600, y: 400 });
     expect(estado.mapa.posicoes['tar:tar-3']).toEqual({ x: 920, y: 420 });
@@ -2025,16 +2025,16 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
       },
     });
     expect(estado.mapa.direcoes).toEqual({ 'obj-a': 'abaixo' });
-    expect(estado.mapa.posicoes['tar:tar-1']).toEqual({ x: 232, y: 420 });
-    expect(estado.mapa.posicoes['tar:tar-2']).toEqual({ x: 232, y: 510 });
+    expect(estado.mapa.posicoes['tar:tar-1']).toEqual({ x: 232, y: 436 });
+    expect(estado.mapa.posicoes['tar:tar-2']).toEqual({ x: 232, y: 548 });
 
     // ORGANIZAR_POR_DIA respeita mapa.direcoes
     estado = estadoReducer(estado, { type: 'ORGANIZAR_POR_DIA' });
     expect(estado.mapa.direcoes).toEqual({ 'obj-a': 'abaixo' });
     expect(estado.mapa.posicoes['obj:obj-a']).toEqual({ x: 0, y: 0 });
-    expect(estado.mapa.posicoes['tar:tar-1']).toEqual({ x: 32, y: 320 });
-    expect(estado.mapa.posicoes['tar:tar-2']).toEqual({ x: 32, y: 410 });
-    expect(estado.mapa.posicoes['obj:obj-b']).toEqual({ x: 0, y: 560 });
+    expect(estado.mapa.posicoes['tar:tar-1']).toEqual({ x: 32, y: 336 });
+    expect(estado.mapa.posicoes['tar:tar-2']).toEqual({ x: 32, y: 448 });
+    expect(estado.mapa.posicoes['obj:obj-b']).toEqual({ x: 0, y: 636 });
 
     // EXCLUIR_OBJETIVO limpa a entrada de direcoes do objetivo removido
     estado = estadoReducer(estado, {
@@ -2087,8 +2087,8 @@ describe('estadoReducer — Recompensas, conquistas e animações (T31)', () => 
         direcao: 'abaixo',
       },
     });
-    expect(estado.mapa.posicoes['tar:solta-1']).toEqual({ x: 300, y: 555 });
-    expect(estado.mapa.posicoes['tar:solta-2']).toEqual({ x: 300, y: 645 });
+    expect(estado.mapa.posicoes['tar:solta-1']).toEqual({ x: 300, y: 544 });
+    expect(estado.mapa.posicoes['tar:solta-2']).toEqual({ x: 300, y: 656 });
     expect(estado.mapa.posicoes['tar:tar-1']).toEqual(posTar1Antes);
 
     // Organiza obj-a selecionado em grade e salva a direção dele

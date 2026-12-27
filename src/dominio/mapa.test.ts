@@ -81,11 +81,11 @@ describe('organizarPorDia', () => {
 
     expect(posicoes).toEqual({
       [chaveNoObjetivo('A')]: { x: 0, y: 0 },
-      [chaveNoTarefa('a1')]: { x: 320, y: 49 },
-      [chaveNoTarefa('a2')]: { x: 320, y: 139 },
+      [chaveNoTarefa('a1')]: { x: 320, y: 38 },
+      [chaveNoTarefa('a2')]: { x: 320, y: 150 },
       [chaveNoTarefa('a3')]: { x: 564, y: 94 },
-      [chaveNoObjetivo('B')]: { x: 0, y: 320 },
-      [chaveNoTarefa('b1')]: { x: 320, y: 414 },
+      [chaveNoObjetivo('B')]: { x: 0, y: 336 },
+      [chaveNoTarefa('b1')]: { x: 320, y: 430 },
     });
     expect(chaveNoObjetivo('A')).toBe('obj:A');
     expect(chaveNoTarefa('a1')).toBe('tar:a1');
@@ -116,8 +116,8 @@ describe('organizarPorDia', () => {
     const posicoes = organizarPorDia({ objetivos, tarefas });
 
     expect(posicoes['obj:vazio']).toEqual({ x: 0, y: 0 });
-    expect(posicoes['tar:solta-1']).toEqual({ x: 320, y: 320 });
-    expect(posicoes['tar:solta-2']).toEqual({ x: 320, y: 410 });
+    expect(posicoes['tar:solta-1']).toEqual({ x: 320, y: 336 });
+    expect(posicoes['tar:solta-2']).toEqual({ x: 320, y: 448 });
   });
 
   it('posiciona tarefas soltas na faixa inicial quando ainda não há objetivos', () => {
@@ -129,10 +129,10 @@ describe('organizarPorDia', () => {
     const posicoes = organizarPorDia({ objetivos: [], tarefas });
 
     expect(posicoes['tar:solta-1']).toEqual({ x: 320, y: 0 });
-    expect(posicoes['tar:solta-2']).toEqual({ x: 320, y: 90 });
+    expect(posicoes['tar:solta-2']).toEqual({ x: 320, y: 112 });
   });
 
-  it('centraliza Meta Carreira simetricamente entre A (0, 0) e B (0, 320) em (-320, 160)', () => {
+  it('centraliza Meta Carreira simetricamente entre A (0, 0) e B (0, 336) em (-320, 168)', () => {
     const objetivos = [
       criarObjetivo('carreira', 'Carreira', null),
       criarObjetivo('A', 'Objetivo A', 'carreira'),
@@ -147,13 +147,13 @@ describe('organizarPorDia', () => {
 
     const posicoes = organizarPorDia({ objetivos, tarefas });
 
-    expect(posicoes[chaveNoObjetivo('carreira')]).toEqual({ x: -320, y: 160 });
+    expect(posicoes[chaveNoObjetivo('carreira')]).toEqual({ x: -320, y: 168 });
     expect(posicoes[chaveNoObjetivo('A')]).toEqual({ x: 0, y: 0 });
-    expect(posicoes[chaveNoTarefa('a1')]).toEqual({ x: 320, y: 49 });
-    expect(posicoes[chaveNoTarefa('a2')]).toEqual({ x: 320, y: 139 });
+    expect(posicoes[chaveNoTarefa('a1')]).toEqual({ x: 320, y: 38 });
+    expect(posicoes[chaveNoTarefa('a2')]).toEqual({ x: 320, y: 150 });
     expect(posicoes[chaveNoTarefa('a3')]).toEqual({ x: 564, y: 94 });
-    expect(posicoes[chaveNoObjetivo('B')]).toEqual({ x: 0, y: 320 });
-    expect(posicoes[chaveNoTarefa('b1')]).toEqual({ x: 320, y: 414 });
+    expect(posicoes[chaveNoObjetivo('B')]).toEqual({ x: 0, y: 336 });
+    expect(posicoes[chaveNoTarefa('b1')]).toEqual({ x: 320, y: 430 });
   });
 
   it('posiciona hierarquia de 3 niveis em x = -640, -320 e 0 centralizada nos filhos', () => {
@@ -171,10 +171,10 @@ describe('organizarPorDia', () => {
 
     const posicoes = organizarPorDia({ objetivos, tarefas });
 
-    expect(posicoes[chaveNoObjetivo('vida')]).toEqual({ x: -640, y: 160 });
-    expect(posicoes[chaveNoObjetivo('carreira')]).toEqual({ x: -320, y: 160 });
+    expect(posicoes[chaveNoObjetivo('vida')]).toEqual({ x: -640, y: 168 });
+    expect(posicoes[chaveNoObjetivo('carreira')]).toEqual({ x: -320, y: 168 });
     expect(posicoes[chaveNoObjetivo('A')]).toEqual({ x: 0, y: 0 });
-    expect(posicoes[chaveNoObjetivo('B')]).toEqual({ x: 0, y: 320 });
+    expect(posicoes[chaveNoObjetivo('B')]).toEqual({ x: 0, y: 336 });
   });
 
   it('evita sobreposicao quando meta pai possui tarefas proprias e objetivos filhos', () => {
@@ -189,10 +189,33 @@ describe('organizarPorDia', () => {
 
     const posicoes = organizarPorDia({ objetivos, tarefas });
 
-    expect(posicoes[chaveNoObjetivo('carreira')]).toEqual({ x: -320, y: 160 });
+    expect(posicoes[chaveNoObjetivo('carreira')]).toEqual({ x: -320, y: 168 });
     expect(posicoes[chaveNoTarefa('c1')]).toEqual({ x: 320, y: 94 });
-    expect(posicoes[chaveNoObjetivo('A')]).toEqual({ x: 0, y: 320 });
-    expect(posicoes[chaveNoTarefa('a1')]).toEqual({ x: 320, y: 414 });
+    expect(posicoes[chaveNoObjetivo('A')]).toEqual({ x: 0, y: 336 });
+    expect(posicoes[chaveNoTarefa('a1')]).toEqual({ x: 320, y: 430 });
+  });
+
+  it('garante corredor vertical mínimo de 40px entre linhas de tarefas e 76px entre objetivos para trilhos de arestas (#86)', () => {
+    const objetivos = [criarObjetivo('A', 'A'), criarObjetivo('B', 'B')];
+    const tarefas = [
+      criarTarefa('a1', 'A', '2026-11-24'),
+      criarTarefa('a2', 'A', '2026-11-24'),
+      criarTarefa('a3', 'A', '2026-11-25'),
+      criarTarefa('a4', 'A', '2026-11-25'),
+    ];
+
+    const posGrade = organizarPorDia({
+      objetivos,
+      tarefas,
+      direcoes: { A: 'grade' },
+    });
+
+    const vaoVerticalTarefas =
+      posGrade['tar:a3'].y - (posGrade['tar:a1'].y + 72);
+    const vaoVerticalObjetivos =
+      posGrade['obj:B'].y - (posGrade['obj:A'].y + 260);
+    expect(vaoVerticalTarefas).toBeGreaterThanOrEqual(40);
+    expect(vaoVerticalObjetivos).toBeGreaterThanOrEqual(76);
   });
 });
 
@@ -453,8 +476,8 @@ describe('organizarTarefasDoObjetivo', () => {
 
     expect(resultado).toEqual({
       'obj:A': { x: 100, y: 200 },
-      'tar:a1': { x: 420, y: 249 },
-      'tar:a2': { x: 420, y: 339 },
+      'tar:a1': { x: 420, y: 238 },
+      'tar:a2': { x: 420, y: 350 },
       'tar:a3': { x: 664, y: 294 },
       'obj:B': { x: 500, y: 600 },
       'tar:b1': { x: 820, y: 650 },
@@ -486,10 +509,10 @@ describe('organizarTarefasDoObjetivo', () => {
     });
     expect(abaixo).toEqual({
       'obj:A': { x: 100, y: 200 },
-      'tar:a1': { x: 10, y: 520 },
-      'tar:a2': { x: 254, y: 520 },
-      'tar:a3': { x: 132, y: 610 },
-      'tar:sem-data': { x: 132, y: 700 },
+      'tar:a1': { x: 10, y: 536 },
+      'tar:a2': { x: 254, y: 536 },
+      'tar:a3': { x: 132, y: 648 },
+      'tar:sem-data': { x: 132, y: 760 },
     });
 
     const esquerda = organizarTarefasDoObjetivo({
@@ -501,8 +524,8 @@ describe('organizarTarefasDoObjetivo', () => {
     });
     expect(esquerda).toEqual({
       'obj:A': { x: 100, y: 200 },
-      'tar:a1': { x: -160, y: 249 },
-      'tar:a2': { x: -160, y: 339 },
+      'tar:a1': { x: -160, y: 238 },
+      'tar:a2': { x: -160, y: 350 },
       'tar:a3': { x: -404, y: 294 },
       'tar:sem-data': { x: -648, y: 294 },
     });
@@ -516,13 +539,13 @@ describe('organizarTarefasDoObjetivo', () => {
     });
     expect(acima).toEqual({
       'obj:A': { x: 100, y: 200 },
-      'tar:a1': { x: 10, y: 68 },
-      'tar:a2': { x: 254, y: 68 },
-      'tar:a3': { x: 132, y: -22 },
-      'tar:sem-data': { x: 132, y: -112 },
+      'tar:a1': { x: 10, y: 52 },
+      'tar:a2': { x: 254, y: 52 },
+      'tar:a3': { x: 132, y: -60 },
+      'tar:sem-data': { x: 132, y: -172 },
     });
 
-    // Grade 2x2 centralizada verticalmente no objetivo (yInicio = 200 + 49 = 249)
+    // Grade 2x2 centralizada verticalmente no objetivo (yInicio = 200 + 38 = 238)
     const grade = organizarTarefasDoObjetivo({
       objetivoId: 'A',
       objetivos,
@@ -532,10 +555,10 @@ describe('organizarTarefasDoObjetivo', () => {
     });
     expect(grade).toEqual({
       'obj:A': { x: 100, y: 200 },
-      'tar:a1': { x: 420, y: 249 },
-      'tar:a2': { x: 664, y: 249 },
-      'tar:a3': { x: 420, y: 339 },
-      'tar:sem-data': { x: 664, y: 339 },
+      'tar:a1': { x: 420, y: 238 },
+      'tar:a2': { x: 664, y: 238 },
+      'tar:a3': { x: 420, y: 350 },
+      'tar:sem-data': { x: 664, y: 350 },
     });
   });
 
@@ -554,12 +577,12 @@ describe('organizarTarefasDoObjetivo', () => {
 
     // 6 tarefas -> 2 linhas balanceadas de 3 tarefas centralizadas sob x=0 (centro 130):
     // x = -212, 32, 276
-    expect(posicoes['tar:t1']).toEqual({ x: -212, y: 320 });
-    expect(posicoes['tar:t2']).toEqual({ x: 32, y: 320 });
-    expect(posicoes['tar:t3']).toEqual({ x: 276, y: 320 });
-    expect(posicoes['tar:t4']).toEqual({ x: -212, y: 410 });
-    expect(posicoes['tar:t5']).toEqual({ x: 32, y: 410 });
-    expect(posicoes['tar:t6']).toEqual({ x: 276, y: 410 });
+    expect(posicoes['tar:t1']).toEqual({ x: -212, y: 336 });
+    expect(posicoes['tar:t2']).toEqual({ x: 32, y: 336 });
+    expect(posicoes['tar:t3']).toEqual({ x: 276, y: 336 });
+    expect(posicoes['tar:t4']).toEqual({ x: -212, y: 448 });
+    expect(posicoes['tar:t5']).toEqual({ x: 32, y: 448 });
+    expect(posicoes['tar:t6']).toEqual({ x: 276, y: 448 });
   });
 
   it('organizarPorDia respeita direcoes por objetivo mantendo hierarquia sem sobreposicao', () => {
@@ -581,13 +604,13 @@ describe('organizarTarefasDoObjetivo', () => {
     });
 
     expect(posicoes['obj:A']).toEqual({ x: 0, y: 0 });
-    expect(posicoes['tar:a1']).toEqual({ x: 32, y: 320 });
-    expect(posicoes['tar:a2']).toEqual({ x: 32, y: 410 });
-    // B fica abaixo da última tarefa de A + espaçamento (320 + 2*90 + 60 = 560)
-    expect(posicoes['obj:B']).toEqual({ x: 0, y: 560 });
-    expect(posicoes['tar:b1']).toEqual({ x: 320, y: 654 });
-    // Meta carreira centralizada entre A (0) e B (560)
-    expect(posicoes['obj:carreira']).toEqual({ x: -320, y: 280 });
+    expect(posicoes['tar:a1']).toEqual({ x: 32, y: 336 });
+    expect(posicoes['tar:a2']).toEqual({ x: 32, y: 448 });
+    // B fica abaixo da última tarefa de A + espaçamento (336 + 2*112 + 76 = 636)
+    expect(posicoes['obj:B']).toEqual({ x: 0, y: 636 });
+    expect(posicoes['tar:b1']).toEqual({ x: 320, y: 730 });
+    // Meta carreira centralizada entre A (0) e B (636)
+    expect(posicoes['obj:carreira']).toEqual({ x: -320, y: 318 });
   });
 
   it('evita sobreposicao em organizarPorDia com direcao acima e grade e ignora objetivo inexistente em organizarTarefasDoObjetivo', () => {
@@ -610,16 +633,16 @@ describe('organizarTarefasDoObjetivo', () => {
       direcoes: { A: 'acima', B: 'grade' },
     });
 
-    // A é deslocado para baixo para acomodar 2 linhas acima (132 + 90 = 222)
-    expect(posicoes['obj:A']).toEqual({ x: 0, y: 222 });
-    expect(posicoes['tar:a1']).toEqual({ x: 32, y: 90 });
+    // A é deslocado para baixo para acomodar 2 linhas acima (148 + 112 = 260)
+    expect(posicoes['obj:A']).toEqual({ x: 0, y: 260 });
+    expect(posicoes['tar:a1']).toEqual({ x: 32, y: 112 });
     expect(posicoes['tar:a2']).toEqual({ x: 32, y: 0 });
-    // B fica abaixo do card de A (222 + 320 = 542) com grade 2x2 centralizada
-    expect(posicoes['obj:B']).toEqual({ x: 0, y: 542 });
-    expect(posicoes['tar:b1']).toEqual({ x: 320, y: 591 });
-    expect(posicoes['tar:b2']).toEqual({ x: 564, y: 591 });
-    expect(posicoes['tar:b3']).toEqual({ x: 320, y: 681 });
-    expect(posicoes['tar:b4']).toEqual({ x: 564, y: 681 });
+    // B fica abaixo do card de A (260 + 336 = 596) com grade 2x2 centralizada
+    expect(posicoes['obj:B']).toEqual({ x: 0, y: 596 });
+    expect(posicoes['tar:b1']).toEqual({ x: 320, y: 634 });
+    expect(posicoes['tar:b2']).toEqual({ x: 564, y: 634 });
+    expect(posicoes['tar:b3']).toEqual({ x: 320, y: 746 });
+    expect(posicoes['tar:b4']).toEqual({ x: 564, y: 746 });
 
     const preservado = organizarTarefasDoObjetivo({
       objetivoId: 'nao-existe',
@@ -656,15 +679,15 @@ describe('organizarTarefasDoObjetivo', () => {
       direcao: 'abaixo',
     });
     expect(abaixo['obj:meta']).toEqual({ x: 100, y: 200 });
-    expect(abaixo['obj:f1'].y).toBe(520);
-    expect(abaixo['obj:f2'].y).toBe(520);
+    expect(abaixo['obj:f1'].y).toBe(536);
+    expect(abaixo['obj:f2'].y).toBe(536);
     // tar:t1 acompanhou f1 com o mesmo delta (+320, +94)
     expect(abaixo['tar:t1']).toEqual({
       x: abaixo['obj:f1'].x + 320,
       y: abaixo['obj:f1'].y + 94,
     });
-    // f2 começa depois da borda direita de tar:t1 (+ 60px)
-    expect(abaixo['obj:f2'].x).toBe(abaixo['tar:t1'].x + 196 + 60);
+    // f2 começa depois da borda direita de tar:t1 (+ 76px)
+    expect(abaixo['obj:f2'].x).toBe(abaixo['tar:t1'].x + 196 + 76);
 
     // Acima: filhos acima da Meta
     const acima = organizarTarefasDoObjetivo({
@@ -674,8 +697,8 @@ describe('organizarTarefasDoObjetivo', () => {
       posicoes: base,
       direcao: 'acima',
     });
-    expect(acima['obj:f1'].y).toBe(-120);
-    expect(acima['obj:f2'].y).toBe(-120);
+    expect(acima['obj:f1'].y).toBe(-136);
+    expect(acima['obj:f2'].y).toBe(-136);
 
     // Esquerda: filhos à esquerda da Meta sem tar:t1 sobrepor a Meta
     const esquerda = organizarTarefasDoObjetivo({
@@ -685,8 +708,8 @@ describe('organizarTarefasDoObjetivo', () => {
       posicoes: base,
       direcao: 'esquerda',
     });
-    expect(esquerda['tar:t1'].x + 196).toBeLessThanOrEqual(100 - 60);
-    expect(esquerda['obj:f2'].x + 260).toBeLessThanOrEqual(100 - 60);
+    expect(esquerda['tar:t1'].x + 196).toBeLessThanOrEqual(100 - 76);
+    expect(esquerda['obj:f2'].x + 260).toBeLessThanOrEqual(100 - 76);
 
     // Direita com 2 filhos sem tarefas: simetria exata à direita da Meta
     const direitaSemTarefas = organizarTarefasDoObjetivo({
@@ -702,8 +725,8 @@ describe('organizarTarefasDoObjetivo', () => {
     });
     expect(direitaSemTarefas).toEqual({
       'obj:meta': { x: 100, y: 200 },
-      'obj:f1': { x: 420, y: 40 },
-      'obj:f2': { x: 420, y: 360 },
+      'obj:f1': { x: 436, y: 32 },
+      'obj:f2': { x: 436, y: 368 },
     });
 
     // Grade com 4 filhos sem tarefas: 2x2 simétrico à direita
@@ -723,10 +746,10 @@ describe('organizarTarefasDoObjetivo', () => {
     });
     expect(grade).toEqual({
       'obj:meta': { x: 100, y: 200 },
-      'obj:f1': { x: 420, y: 40 },
-      'obj:f2': { x: 740, y: 40 },
-      'obj:f3': { x: 420, y: 360 },
-      'obj:f4': { x: 740, y: 360 },
+      'obj:f1': { x: 436, y: 32 },
+      'obj:f2': { x: 772, y: 32 },
+      'obj:f3': { x: 436, y: 368 },
+      'obj:f4': { x: 772, y: 368 },
     });
   });
 
@@ -748,10 +771,10 @@ describe('organizarTarefasDoObjetivo', () => {
       direcao: 'abaixo',
     });
 
-    // Tarefas em y=320 (altura 72 -> base 392); filho começa após 392 + 60 = 452
-    expect(abaixo['tar:t1'].y).toBe(320);
-    expect(abaixo['tar:t2'].y).toBe(320);
-    expect(abaixo['obj:filho']).toEqual({ x: 0, y: 452 });
+    // Tarefas em y=336 (altura 72 -> base 408); filho começa após 408 + 76 = 484
+    expect(abaixo['tar:t1'].y).toBe(336);
+    expect(abaixo['tar:t2'].y).toBe(336);
+    expect(abaixo['obj:filho']).toEqual({ x: 0, y: 484 });
   });
 
   it('organizarPorDia respeita direção configurada em uma Meta com objetivos filhos', () => {
@@ -768,13 +791,13 @@ describe('organizarTarefasDoObjetivo', () => {
       direcoes: { meta: 'abaixo' },
     });
 
-    // Filhos f1 e f2 ficam abaixo da meta (y = meta.y + 320), lado a lado
-    expect(posicoes['obj:f1'].y).toBe(posicoes['obj:meta'].y + 320);
-    expect(posicoes['obj:f2'].y).toBe(posicoes['obj:meta'].y + 320);
+    // Filhos f1 e f2 ficam abaixo da meta (y = meta.y + 336), lado a lado
+    expect(posicoes['obj:f1'].y).toBe(posicoes['obj:meta'].y + 336);
+    expect(posicoes['obj:f2'].y).toBe(posicoes['obj:meta'].y + 336);
     expect(posicoes['obj:f2'].x).toBeGreaterThan(posicoes['obj:f1'].x);
     // Próxima meta raiz (Saúde) fica abaixo dos filhos sem sobreposição
     expect(posicoes['obj:outra'].y).toBeGreaterThanOrEqual(
-      posicoes['obj:f1'].y + 260 + 60,
+      posicoes['obj:f1'].y + 260 + 76,
     );
   });
 });
@@ -807,8 +830,8 @@ describe('organizarSelecaoNoMapa', () => {
     // Apenas a1 e a2 vão simetricamente abaixo de A; a3 e solta não se movem
     expect(resultado).toEqual({
       'obj:A': { x: 100, y: 200 },
-      'tar:a1': { x: 10, y: 520 },
-      'tar:a2': { x: 254, y: 520 },
+      'tar:a1': { x: 10, y: 536 },
+      'tar:a2': { x: 254, y: 536 },
       'tar:a3': { x: 700, y: 50 },
       'tar:solta': { x: -300, y: 400 },
     });
@@ -831,8 +854,8 @@ describe('organizarSelecaoNoMapa', () => {
     };
 
     // Centro do grupo selecionado: x = 300, y = 200
-    // Grade 2x2: largura = 244 (entre origens), altura = 90 (entre origens)
-    // x = 178, 422 | y = 155, 245
+    // Grade 2x2: largura = 244 (entre origens), altura = 112 (entre origens)
+    // x = 178, 422 | y = 144, 256
     const resultado = organizarSelecaoNoMapa({
       chavesSelecionadas: ['tar:s1', 'tar:s2', 'tar:s3', 'tar:s4'],
       objetivos: [],
@@ -842,10 +865,10 @@ describe('organizarSelecaoNoMapa', () => {
     });
 
     expect(resultado).toEqual({
-      'tar:s1': { x: 178, y: 155 },
-      'tar:s2': { x: 422, y: 155 },
-      'tar:s3': { x: 178, y: 245 },
-      'tar:s4': { x: 422, y: 245 },
+      'tar:s1': { x: 178, y: 144 },
+      'tar:s2': { x: 422, y: 144 },
+      'tar:s3': { x: 178, y: 256 },
+      'tar:s4': { x: 422, y: 256 },
       'tar:outra': { x: -400, y: -200 },
     });
   });
@@ -914,7 +937,7 @@ describe('organizarSelecaoNoMapa', () => {
       x: direita['obj:A'].x + 320,
       y: direita['obj:A'].y + 94,
     });
-    expect(direita['obj:B'].x).toBe(direita['tar:a1'].x + 196 + 60);
+    expect(direita['obj:B'].x).toBe(direita['tar:a1'].x + 196 + 76);
     // C e sua tarefa permanecem intactos
     expect(direita['obj:C']).toEqual({ x: -800, y: -400 });
     expect(direita['tar:c1']).toEqual({ x: -480, y: -306 });
@@ -931,7 +954,7 @@ describe('organizarSelecaoNoMapa', () => {
       direcao: 'abaixo',
     });
     expect(abaixo['obj:A'].x).toBe(abaixo['obj:B'].x);
-    expect(abaixo['obj:B'].y).toBe(abaixo['obj:A'].y + 320);
+    expect(abaixo['obj:B'].y).toBe(abaixo['obj:A'].y + 336);
 
     // Seleciona Meta + seus 2 filhos em "abaixo": ancora a Meta e organiza os filhos sob ela
     const metaEFilhos = organizarSelecaoNoMapa({
@@ -951,8 +974,8 @@ describe('organizarSelecaoNoMapa', () => {
     });
     expect(metaEFilhos).toEqual({
       'obj:M': { x: 100, y: 200 },
-      'obj:F1': { x: -60, y: 520 },
-      'obj:F2': { x: 260, y: 520 },
+      'obj:F1': { x: -68, y: 536 },
+      'obj:F2': { x: 268, y: 536 },
     });
   });
 });
