@@ -35,6 +35,14 @@ import {
   extrairMotivoFalhaConexaoTarefa,
 } from '../dominio/mapa';
 import {
+  obterConteudoMapaAtivo,
+  obterMapaAtivo,
+  obterMapaPorId,
+  sanitizarIconeMapa,
+  validarDescricaoMapa,
+  validarTituloMapa,
+} from '../dominio/mapas';
+import {
   extrairMotivoFalhaReplanejamento,
   replanejar,
   replanejarAtrasadas,
@@ -56,13 +64,17 @@ import type {
 } from '../dominio/tipos';
 import {
   AppContext,
+  type EntradaAtualizarMapa,
+  type EntradaCriarMapa,
   type EntradaCriarObjetivo,
   type EntradaCriarTarefaLivre,
   type EntradaEditarObjetivo,
   type ResultadoAgendamentoTarefa,
+  type ResultadoAtualizarMapa,
   type ResultadoAtualizarTag,
   type ResultadoBloqueio,
   type ResultadoConexaoTarefa,
+  type ResultadoCriarMapa,
   type ResultadoCriarObjetivo,
   type ResultadoCriarTag,
   type ResultadoDistribuicaoObjetivo,
@@ -92,6 +104,11 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
   const estadoRealAnteriorRef = useRef(estadoReal);
   const [erroArmazenamento, setErroArmazenamento] = useState<string | null>(
     null,
+  );
+  const mapaAtivo = useMemo(() => obterMapaAtivo(estado), [estado]);
+  const conteudoMapaAtivo = useMemo(
+    () => obterConteudoMapaAtivo(estado),
+    [estado],
   );
 
   const dispatch = useCallback((acao: AcaoApp, eventoId?: string) => {
@@ -180,6 +197,95 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     dispatchProvider({ kind: 'DISPENSAR_AVISO_HISTORICO' });
   }, []);
 
+  const criarMapa = useCallback(
+    (entrada: EntradaCriarMapa): ResultadoCriarMapa => {
+      const validacaoTitulo = validarTituloMapa(entrada.titulo);
+      if (!validacaoTitulo.ok) {
+        return { ok: false, motivo: validacaoTitulo.motivo };
+      }
+      const validacaoDescricao = validarDescricaoMapa(entrada.descricao);
+      if (!validacaoDescricao.ok) {
+        return { ok: false, motivo: validacaoDescricao.motivo };
+      }
+
+      const mapaId = crypto.randomUUID();
+      dispatch({
+        type: 'CRIAR_MAPA',
+        payload: {
+          idMapa: mapaId,
+          titulo: validacaoTitulo.titulo,
+          descricao: validacaoDescricao.descricao,
+          cor: sanitizarCorCategoria(entrada.cor),
+          icone: sanitizarIconeMapa(entrada.icone),
+          criadoEm: new Date().toISOString(),
+          ativar: entrada.ativar ?? true,
+        },
+      });
+      return { ok: true, mapaId };
+    },
+    [dispatch],
+  );
+
+  const atualizarMapa = useCallback(
+    (entrada: EntradaAtualizarMapa): ResultadoAtualizarMapa => {
+      const alvo = obterMapaPorId(estado.mapas, entrada.mapaId);
+      if (!alvo) {
+        return { ok: false, motivo: 'NAO_ENCONTRADO' };
+      }
+      const validacaoTitulo = validarTituloMapa(entrada.titulo);
+      if (!validacaoTitulo.ok) {
+        return { ok: false, motivo: validacaoTitulo.motivo };
+      }
+      const validacaoDescricao =
+        entrada.descricao !== undefined
+          ? validarDescricaoMapa(entrada.descricao)
+          : { ok: true as const, descricao: alvo.descricao };
+      if (!validacaoDescricao.ok) {
+        return { ok: false, motivo: validacaoDescricao.motivo };
+      }
+
+      dispatch({
+        type: 'ATUALIZAR_MAPA',
+        payload: {
+          mapaId: entrada.mapaId,
+          titulo: validacaoTitulo.titulo,
+          descricao: validacaoDescricao.descricao,
+          cor:
+            entrada.cor !== undefined
+              ? sanitizarCorCategoria(entrada.cor)
+              : alvo.cor,
+          icone:
+            entrada.icone !== undefined
+              ? sanitizarIconeMapa(entrada.icone)
+              : alvo.icone,
+          atualizadoEm: new Date().toISOString(),
+        },
+      });
+      return { ok: true };
+    },
+    [dispatch, estado.mapas],
+  );
+
+  const excluirMapa = useCallback(
+    (mapaId: string) => {
+      dispatch({
+        type: 'EXCLUIR_MAPA',
+        payload: { mapaId },
+      });
+    },
+    [dispatch],
+  );
+
+  const selecionarMapa = useCallback(
+    (mapaId: string) => {
+      dispatch({
+        type: 'SELECIONAR_MAPA',
+        payload: { mapaId },
+      });
+    },
+    [dispatch],
+  );
+
   const criarObjetivo = useCallback(
     (entrada: EntradaCriarObjetivo): ResultadoCriarObjetivo => {
       const agora = new Date();
@@ -216,8 +322,8 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
         }
 
         const verificacao = verificarLimiteAoPlanejarDatas({
-          objetivos: estado.objetivos,
-          tarefas: estado.tarefas,
+          objetivos: conteudoMapaAtivo.objetivos,
+          tarefas: conteudoMapaAtivo.tarefas,
           novasDatas: datasGeradas,
           limiteDiario: estado.configuracoes.limiteDiarioTarefas,
         });
@@ -252,10 +358,10 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       return { ok: true };
     },
     [
+      conteudoMapaAtivo.objetivos,
+      conteudoMapaAtivo.tarefas,
       dispatch,
       estado.configuracoes.limiteDiarioTarefas,
-      estado.objetivos,
-      estado.tarefas,
     ],
   );
 
@@ -274,15 +380,19 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       objetivoId: string,
       paiId: string | null,
     ): ResultadoHierarquiaObjetivo => {
-      const existe = estado.objetivos.some(
+      const existe = conteudoMapaAtivo.objetivos.some(
         (objetivo) => objetivo.id === objetivoId,
       );
       if (!existe) {
         return { ok: false, motivo: 'OBJETIVO_NAO_ENCONTRADO' };
       }
       if (
-        !podeSerFilho(estado.objetivos, objetivoId, paiId) ||
-        !dependenciasValidasComNovoPai(estado.objetivos, objetivoId, paiId)
+        !podeSerFilho(conteudoMapaAtivo.objetivos, objetivoId, paiId) ||
+        !dependenciasValidasComNovoPai(
+          conteudoMapaAtivo.objetivos,
+          objetivoId,
+          paiId,
+        )
       ) {
         return { ok: false, motivo: 'CICLO_HIERARQUIA' };
       }
@@ -293,7 +403,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       });
       return { ok: true };
     },
-    [dispatch, estado.objetivos],
+    [conteudoMapaAtivo.objetivos, dispatch],
   );
 
   const pausarObjetivo = useCallback(
@@ -483,8 +593,8 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       }
 
       const verificacao = verificarLimiteAoAgendarTarefa({
-        objetivos: estado.objetivos,
-        tarefas: estado.tarefas,
+        objetivos: conteudoMapaAtivo.objetivos,
+        tarefas: conteudoMapaAtivo.tarefas,
         tarefaId,
         novaData: dataNormalizada,
         limiteDiario: estado.configuracoes.limiteDiarioTarefas,
@@ -507,10 +617,10 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       return { ok: true };
     },
     [
+      conteudoMapaAtivo.objetivos,
+      conteudoMapaAtivo.tarefas,
       dispatch,
       estado.configuracoes.limiteDiarioTarefas,
-      estado.objetivos,
-      estado.tarefas,
     ],
   );
 
@@ -559,7 +669,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
   const conectarTarefaAoObjetivo = useCallback(
     (tarefaId: string, objetivoId: string): ResultadoConexaoTarefa => {
       try {
-        conectarTarefa(estado.tarefas, tarefaId, objetivoId);
+        conectarTarefa(conteudoMapaAtivo.tarefas, tarefaId, objetivoId);
       } catch (erro) {
         const motivo = extrairMotivoFalhaConexaoTarefa(erro);
         if (motivo !== null) {
@@ -577,13 +687,13 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       });
       return { ok: true };
     },
-    [dispatch, estado.tarefas],
+    [conteudoMapaAtivo.tarefas, dispatch],
   );
 
   const desconectarTarefaDoObjetivo = useCallback(
     (tarefaId: string): ResultadoConexaoTarefa => {
       try {
-        desconectarTarefa(estado.tarefas, tarefaId);
+        desconectarTarefa(conteudoMapaAtivo.tarefas, tarefaId);
       } catch (erro) {
         const motivo = extrairMotivoFalhaConexaoTarefa(erro);
         if (motivo !== null) {
@@ -600,7 +710,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       });
       return { ok: true };
     },
-    [dispatch, estado.tarefas],
+    [conteudoMapaAtivo.tarefas, dispatch],
   );
 
   const conectarTarefasAoObjetivo = useCallback(
@@ -609,7 +719,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       objetivoId: string,
     ): ResultadoConexaoTarefa => {
       try {
-        conectarTarefas(estado.tarefas, tarefaIds, objetivoId);
+        conectarTarefas(conteudoMapaAtivo.tarefas, tarefaIds, objetivoId);
       } catch (erro) {
         const motivo = extrairMotivoFalhaConexaoTarefa(erro);
         if (motivo !== null) {
@@ -627,13 +737,13 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       });
       return { ok: true };
     },
-    [dispatch, estado.tarefas],
+    [conteudoMapaAtivo.tarefas, dispatch],
   );
 
   const desconectarTarefasDoObjetivo = useCallback(
     (tarefaIds: readonly string[]): ResultadoConexaoTarefa => {
       try {
-        desconectarTarefas(estado.tarefas, tarefaIds);
+        desconectarTarefas(conteudoMapaAtivo.tarefas, tarefaIds);
       } catch (erro) {
         const motivo = extrairMotivoFalhaConexaoTarefa(erro);
         if (motivo !== null) {
@@ -650,7 +760,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       });
       return { ok: true };
     },
-    [dispatch, estado.tarefas],
+    [conteudoMapaAtivo.tarefas, dispatch],
   );
 
   const moverNo = useCallback(
@@ -727,7 +837,9 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
 
   const distribuirObjetivo = useCallback(
     (objetivoId: string): ResultadoDistribuicaoObjetivo => {
-      const objetivo = estado.objetivos.find((item) => item.id === objetivoId);
+      const objetivo = conteudoMapaAtivo.objetivos.find(
+        (item) => item.id === objetivoId,
+      );
       if (!objetivo) {
         return { ok: true };
       }
@@ -735,7 +847,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       const hoje = formatarDataLocal(new Date());
       let novasTarefas;
       try {
-        novasTarefas = replanejar(objetivo, estado.tarefas, hoje);
+        novasTarefas = replanejar(objetivo, conteudoMapaAtivo.tarefas, hoje);
       } catch (erro) {
         const motivo = extrairMotivoFalhaReplanejamento(erro);
         if (motivo !== null) {
@@ -749,8 +861,8 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
         objetivoId,
       );
       const verificacao = verificarLimiteAoPlanejarDatas({
-        objetivos: estado.objetivos,
-        tarefas: estado.tarefas,
+        objetivos: conteudoMapaAtivo.objetivos,
+        tarefas: conteudoMapaAtivo.tarefas,
         novasDatas: novasDatasObjetivo,
         limiteDiario: estado.configuracoes.limiteDiarioTarefas,
         ignorarObjetivoId: objetivoId,
@@ -770,18 +882,18 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       return { ok: true };
     },
     [
+      conteudoMapaAtivo.objetivos,
+      conteudoMapaAtivo.tarefas,
       dispatch,
       estado.configuracoes.limiteDiarioTarefas,
-      estado.objetivos,
-      estado.tarefas,
     ],
   );
 
   const replanejarTarefasAtrasadas = useCallback((): ResultadoReplanejarAtrasadas => {
     const hoje = formatarDataLocal(new Date());
     const resultado = replanejarAtrasadas(
-      estado.objetivos,
-      estado.tarefas,
+      conteudoMapaAtivo.objetivos,
+      conteudoMapaAtivo.tarefas,
       hoje,
       estado.configuracoes.limiteDiarioTarefas,
     );
@@ -797,10 +909,10 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       falhas: resultado.falhas,
     };
   }, [
+    conteudoMapaAtivo.objetivos,
+    conteudoMapaAtivo.tarefas,
     dispatch,
     estado.configuracoes.limiteDiarioTarefas,
-    estado.objetivos,
-    estado.tarefas,
   ]);
 
   const atualizarLimiteDiarioTarefas = useCallback(
@@ -865,14 +977,18 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
 
   const adicionarBloqueioTarefa = useCallback(
     (tarefaId: string, preRequisitoId: string): ResultadoBloqueio => {
-      const existeTarefa = estado.tarefas.some((item) => item.id === tarefaId);
-      const existePreReq = estado.tarefas.some(
+      const existeTarefa = conteudoMapaAtivo.tarefas.some(
+        (item) => item.id === tarefaId,
+      );
+      const existePreReq = conteudoMapaAtivo.tarefas.some(
         (item) => item.id === preRequisitoId,
       );
       if (!existeTarefa || !existePreReq) {
         return { ok: false, motivo: 'ITEM_NAO_ENCONTRADO' };
       }
-      if (!podeBloquearTarefa(estado.tarefas, tarefaId, preRequisitoId)) {
+      if (
+        !podeBloquearTarefa(conteudoMapaAtivo.tarefas, tarefaId, preRequisitoId)
+      ) {
         return { ok: false, motivo: 'CICLO_DEPENDENCIA' };
       }
       dispatch({
@@ -881,7 +997,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       });
       return { ok: true };
     },
-    [dispatch, estado.tarefas],
+    [conteudoMapaAtivo.tarefas, dispatch],
   );
 
   const removerBloqueioTarefa = useCallback(
@@ -896,16 +1012,22 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
 
   const adicionarBloqueioObjetivo = useCallback(
     (objetivoId: string, preRequisitoId: string): ResultadoBloqueio => {
-      const existeObjetivo = estado.objetivos.some(
+      const existeObjetivo = conteudoMapaAtivo.objetivos.some(
         (item) => item.id === objetivoId,
       );
-      const existePreReq = estado.objetivos.some(
+      const existePreReq = conteudoMapaAtivo.objetivos.some(
         (item) => item.id === preRequisitoId,
       );
       if (!existeObjetivo || !existePreReq) {
         return { ok: false, motivo: 'ITEM_NAO_ENCONTRADO' };
       }
-      if (!podeBloquearObjetivo(estado.objetivos, objetivoId, preRequisitoId)) {
+      if (
+        !podeBloquearObjetivo(
+          conteudoMapaAtivo.objetivos,
+          objetivoId,
+          preRequisitoId,
+        )
+      ) {
         return { ok: false, motivo: 'CICLO_DEPENDENCIA' };
       }
       dispatch({
@@ -914,7 +1036,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       });
       return { ok: true };
     },
-    [dispatch, estado.objetivos],
+    [conteudoMapaAtivo.objetivos, dispatch],
   );
 
   const removerBloqueioObjetivo = useCallback(
@@ -1057,6 +1179,8 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
   const valor = useMemo(
     () => ({
       estado,
+      mapaAtivo,
+      conteudoMapaAtivo,
       modoExemplo,
       versaoSessao,
       revisaoHistorico,
@@ -1072,6 +1196,10 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       desfazer,
       refazer,
       dispensarAvisoHistorico,
+      criarMapa,
+      atualizarMapa,
+      excluirMapa,
+      selecionarMapa,
       criarObjetivo,
       editarObjetivo,
       definirPaiObjetivo,
@@ -1126,6 +1254,8 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     }),
     [
       estado,
+      mapaAtivo,
+      conteudoMapaAtivo,
       modoExemplo,
       versaoSessao,
       revisaoHistorico,
@@ -1141,6 +1271,10 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       desfazer,
       refazer,
       dispensarAvisoHistorico,
+      criarMapa,
+      atualizarMapa,
+      excluirMapa,
+      selecionarMapa,
       criarObjetivo,
       editarObjetivo,
       definirPaiObjetivo,
