@@ -23,6 +23,7 @@ import {
   tarefaEstaBloqueada,
 } from '../dominio/dependencias';
 import {
+  calcularImpactoExclusao,
   coletarIdsSubarvore,
   podeSerFilho,
   progressoAgregado,
@@ -344,6 +345,13 @@ export type AcaoApp =
       };
     }
   | {
+      readonly type: 'EXCLUIR_ITENS_EM_LOTE';
+      readonly payload: {
+        readonly objetivoIds: readonly string[];
+        readonly tarefaIds: readonly string[];
+      };
+    }
+  | {
       readonly type: 'ATUALIZAR_LIMITE_DIARIO_TAREFAS';
       readonly payload: {
         readonly limiteDiarioTarefas: number;
@@ -460,15 +468,19 @@ function normalizarTextoOpcional(valor?: string | null): string | null {
   return limpo.length > 0 ? limpo : null;
 }
 
-function limparObjetivoDosFocosSemanais(
+function limparObjetivosDosFocosSemanais(
   focosSemanais: Readonly<Record<DataLocal, FocoSemanal>>,
-  objetivoId: string,
+  objetivoIds: ReadonlySet<string>,
 ): Readonly<Record<DataLocal, FocoSemanal>> {
+  if (objetivoIds.size === 0) {
+    return focosSemanais;
+  }
+
   let alterou = false;
   const proximos: Record<DataLocal, FocoSemanal> = {};
 
   for (const [semana, foco] of Object.entries(focosSemanais)) {
-    if (foco.objetivoId !== objetivoId) {
+    if (foco.objetivoId === null || !objetivoIds.has(foco.objetivoId)) {
       proximos[semana] = foco;
       continue;
     }
@@ -575,9 +587,9 @@ function removerRecolhidos(
   return filtrados.length === recolhidos.length ? recolhidos : filtrados;
 }
 
-function removerDirecaoObjetivo(
+function removerDirecoesObjetivos(
   direcoes: Readonly<Record<string, DirecaoLayoutMapa>> | undefined,
-  objetivoId: string,
+  objetivoIds: ReadonlySet<string>,
 ): Record<string, DirecaoLayoutMapa> {
   if (!direcoes) {
     return {};
@@ -585,11 +597,117 @@ function removerDirecaoObjetivo(
 
   const restantes: Record<string, DirecaoLayoutMapa> = {};
   for (const [id, direcao] of Object.entries(direcoes)) {
-    if (id !== objetivoId) {
+    if (!objetivoIds.has(id)) {
       restantes[id] = direcao;
     }
   }
   return restantes;
+}
+
+function excluirItens(
+  estado: EstadoApp,
+  objetivoIds: readonly string[],
+  tarefaIds: readonly string[],
+): EstadoApp {
+  if (objetivoIds.length === 0 && tarefaIds.length === 0) {
+    return estado;
+  }
+
+  const { objetivoIdsRemovidos, tarefaIdsRemovidas } = calcularImpactoExclusao(
+    estado.objetivos,
+    estado.tarefas,
+    objetivoIds,
+    tarefaIds,
+  );
+
+  if (objetivoIdsRemovidos.size === 0 && tarefaIdsRemovidas.size === 0) {
+    return estado;
+  }
+
+  const chavesRemovidas = new Set<string>();
+  const objetivosAfetados = new Set<string>();
+
+  for (const objetivo of estado.objetivos) {
+    if (!objetivoIdsRemovidos.has(objetivo.id)) {
+      continue;
+    }
+    chavesRemovidas.add(chaveNoObjetivo(objetivo.id));
+    if (objetivo.paiId !== null && !objetivoIdsRemovidos.has(objetivo.paiId)) {
+      objetivosAfetados.add(objetivo.paiId);
+    }
+  }
+
+  const novasTarefas = estado.tarefas.filter((tarefa) => {
+    if (!tarefaIdsRemovidas.has(tarefa.id)) {
+      return true;
+    }
+    chavesRemovidas.add(chaveNoTarefa(tarefa.id));
+    if (
+      tarefa.objetivoId !== null &&
+      !objetivoIdsRemovidos.has(tarefa.objetivoId)
+    ) {
+      objetivosAfetados.add(tarefa.objetivoId);
+    }
+    return false;
+  });
+
+  const novasPosicoes = removerPosicoes(estado.mapa.posicoes, chavesRemovidas);
+  const novasDirecoes =
+    objetivoIdsRemovidos.size > 0
+      ? removerDirecoesObjetivos(estado.mapa.direcoes, objetivoIdsRemovidos)
+      : estado.mapa.direcoes;
+  const novosRecolhidos =
+    objetivoIdsRemovidos.size > 0
+      ? removerRecolhidos(estado.mapa.recolhidos, objetivoIdsRemovidos)
+      : estado.mapa.recolhidos;
+  const novosFocosSemanais =
+    objetivoIdsRemovidos.size > 0
+      ? limparObjetivosDosFocosSemanais(
+          estado.focosSemanais,
+          objetivoIdsRemovidos,
+        )
+      : estado.focosSemanais;
+
+  const objetivosSemExcluidos =
+    objetivoIdsRemovidos.size > 0
+      ? estado.objetivos
+          .filter((objetivo) => !objetivoIdsRemovidos.has(objetivo.id))
+          .map((objetivo) =>
+            objetivo.paiId !== null && objetivoIdsRemovidos.has(objetivo.paiId)
+              ? { ...objetivo, paiId: null }
+              : objetivo,
+          )
+      : estado.objetivos;
+
+  const { objetivos: objetivosLimpos, tarefas: tarefasLimpas } =
+    limparReferenciasOrfas(objetivosSemExcluidos, novasTarefas);
+
+  const novosObjetivos = concluirObjetivosEAncestraisCompletos(
+    objetivosLimpos,
+    tarefasLimpas,
+    objetivosAfetados,
+  );
+
+  const novasConquistas =
+    objetivoIdsRemovidos.size > 0
+      ? estado.conquistas.filter(
+          (conquista) => !objetivoIdsRemovidos.has(conquista.objetivoId),
+        )
+      : estado.conquistas;
+
+  return {
+    ...estado,
+    objetivos: novosObjetivos,
+    tarefas: tarefasLimpas,
+    conquistas: novasConquistas,
+    focosSemanais: novosFocosSemanais,
+    mapa: comMapaAtualizado(
+      estado.mapa,
+      novasPosicoes,
+      novasDirecoes,
+      novosRecolhidos,
+    ),
+  };
 }
 
 function concluirListaDeTarefas(
@@ -1225,67 +1343,8 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       };
     }
 
-    case 'EXCLUIR_OBJETIVO': {
-      const { objetivoId } = acao.payload;
-      const existe = estado.objetivos.some(
-        (objetivo) => objetivo.id === objetivoId,
-      );
-      if (!existe) {
-        return estado;
-      }
-
-      const chavesRemovidas = new Set<string>([chaveNoObjetivo(objetivoId)]);
-      const novasTarefas = estado.tarefas.filter((tarefa) => {
-        if (tarefa.objetivoId === objetivoId) {
-          chavesRemovidas.add(chaveNoTarefa(tarefa.id));
-          return false;
-        }
-        return true;
-      });
-
-      const novasPosicoes = removerPosicoes(
-        estado.mapa.posicoes,
-        chavesRemovidas,
-      );
-      const novasDirecoes = removerDirecaoObjetivo(
-        estado.mapa.direcoes,
-        objetivoId,
-      );
-      const novosRecolhidos = removerRecolhidos(
-        estado.mapa.recolhidos,
-        new Set([objetivoId]),
-      );
-      const novosFocosSemanais = limparObjetivoDosFocosSemanais(
-        estado.focosSemanais,
-        objetivoId,
-      );
-
-      const objetivosSemExcluido = estado.objetivos
-        .filter((objetivo) => objetivo.id !== objetivoId)
-        .map((objetivo) =>
-          objetivo.paiId === objetivoId
-            ? { ...objetivo, paiId: null }
-            : objetivo,
-        );
-      const { objetivos: objetivosLimpos, tarefas: tarefasLimpas } =
-        limparReferenciasOrfas(objetivosSemExcluido, novasTarefas);
-
-      return {
-        ...estado,
-        objetivos: objetivosLimpos,
-        tarefas: tarefasLimpas,
-        conquistas: estado.conquistas.filter(
-          (conquista) => conquista.objetivoId !== objetivoId,
-        ),
-        focosSemanais: novosFocosSemanais,
-        mapa: comMapaAtualizado(
-          estado.mapa,
-          novasPosicoes,
-          novasDirecoes,
-          novosRecolhidos,
-        ),
-      };
-    }
+    case 'EXCLUIR_OBJETIVO':
+      return excluirItens(estado, [acao.payload.objetivoId], []);
 
     case 'CONCLUIR_TAREFA':
       return concluirListaDeTarefas(
@@ -1877,56 +1936,15 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
     case 'DESCONECTAR_TAREFAS':
       return desconectarListaDeTarefas(estado, acao.payload.tarefaIds);
 
-    case 'EXCLUIR_TAREFAS': {
-      const { tarefaIds } = acao.payload;
-      if (tarefaIds.length === 0) {
-        return estado;
-      }
+    case 'EXCLUIR_TAREFAS':
+      return excluirItens(estado, [], acao.payload.tarefaIds);
 
-      const idsParaExcluir = new Set(tarefaIds);
-      const chavesRemovidas = new Set<string>();
-      const objetivosAfetados = new Set<string>();
-      let excluiuAlguma = false;
-
-      const novasTarefas = estado.tarefas.filter((tarefa) => {
-        if (!idsParaExcluir.has(tarefa.id)) {
-          return true;
-        }
-        excluiuAlguma = true;
-        chavesRemovidas.add(chaveNoTarefa(tarefa.id));
-        if (tarefa.objetivoId !== null) {
-          objetivosAfetados.add(tarefa.objetivoId);
-        }
-        return false;
-      });
-
-      if (!excluiuAlguma) {
-        return estado;
-      }
-
-      const novasPosicoes = removerPosicoes(
-        estado.mapa.posicoes,
-        chavesRemovidas,
+    case 'EXCLUIR_ITENS_EM_LOTE':
+      return excluirItens(
+        estado,
+        acao.payload.objetivoIds,
+        acao.payload.tarefaIds,
       );
-
-      const { tarefas: tarefasLimpas } = limparReferenciasOrfas(
-        estado.objetivos,
-        novasTarefas,
-      );
-
-      const novosObjetivos = concluirObjetivosEAncestraisCompletos(
-        estado.objetivos,
-        tarefasLimpas,
-        objetivosAfetados,
-      );
-
-      return {
-        ...estado,
-        objetivos: novosObjetivos,
-        tarefas: tarefasLimpas,
-        mapa: comMapaAtualizado(estado.mapa, novasPosicoes),
-      };
-    }
 
     case 'ATUALIZAR_LIMITE_DIARIO_TAREFAS': {
       const { limiteDiarioTarefas } = acao.payload;

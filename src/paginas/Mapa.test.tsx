@@ -1549,7 +1549,7 @@ describe('Seleção múltipla e ações em lote no Mapa (#29)', () => {
     await user.click(within(painel).getByLabelText(/Apagar Solta/i));
 
     await user.click(
-      within(painel).getByRole('button', { name: /Excluir selecionadas/i }),
+      within(painel).getByRole('button', { name: /Excluir selecionados/i }),
     );
     expect(document.activeElement).toBe(
       within(painel).getByRole('button', { name: /Cancelar exclusão/i }),
@@ -1561,11 +1561,11 @@ describe('Seleção múltipla e ações em lote no Mapa (#29)', () => {
       screen.getByRole('complementary', { name: /Seleção em lote/i }),
     ).toBeTruthy();
     expect(document.activeElement).toBe(
-      within(painel).getByRole('button', { name: /Excluir selecionadas/i }),
+      within(painel).getByRole('button', { name: /Excluir selecionados/i }),
     );
 
     await user.click(
-      within(painel).getByRole('button', { name: /Excluir selecionadas/i }),
+      within(painel).getByRole('button', { name: /Excluir selecionados/i }),
     );
     await user.click(
       within(painel).getByRole('button', { name: /Confirmar exclusão/i }),
@@ -5219,5 +5219,598 @@ describe('Sistema de tags e filtros no Mapa (#71)', () => {
     } finally {
       window.matchMedia = matchMediaOriginal;
     }
+  });
+});
+
+describe('Exclusão em lote de objetivos e tarefas no Mapa (#87)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.location.hash = '#/';
+  });
+
+  it('permite excluir apenas objetivos selecionados em lote com contagem real, Escape e restauração integral em um Ctrl+Z', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'meta-1',
+            titulo: 'Meta Principal',
+            paiId: null,
+            bloqueadoPorIds: [],
+            prioridade: 'alta',
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-30',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:00:00.000Z',
+          },
+          {
+            id: 'obj-a',
+            titulo: 'Objetivo A',
+            paiId: 'meta-1',
+            bloqueadoPorIds: [],
+            prioridade: 'media',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-20',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:01:00.000Z',
+          },
+          {
+            id: 'obj-c',
+            titulo: 'Objetivo Mantido',
+            paiId: 'meta-1',
+            bloqueadoPorIds: ['obj-a'],
+            prioridade: 'media',
+            nomeUnidade: null,
+            primeiraUnidade: null,
+            ultimaUnidade: null,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-25',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:02:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 't-a1',
+            objetivoId: 'obj-a',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Tarefa A1',
+            dataPlanejada: '2026-12-10',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-a2',
+            objetivoId: 'obj-a',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Tarefa A2',
+            dataPlanejada: '2026-12-11',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        focosSemanais: {
+          '2026-12-07': { objetivoId: 'obj-a', texto: 'Foco com nota' },
+        },
+        mapa: {
+          posicoes: {
+            'obj:meta-1': { x: 0, y: 0 },
+            'obj:obj-a': { x: 240, y: 0 },
+            'obj:obj-c': { x: 240, y: 200 },
+            'tar:t-a1': { x: 480, y: 0 },
+            'tar:t-a2': { x: 700, y: 0 },
+          },
+          direcoes: {
+            'meta-1': 'abaixo',
+            'obj-a': 'esquerda',
+            'obj-c': 'direita',
+          },
+        },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    await user.click(
+      screen.getByRole('button', { name: /Selecionar vários/i }),
+    );
+    const painel = screen.getByRole('complementary', {
+      name: /Seleção em lote/i,
+    });
+
+    const grupoObjetivos = within(painel).getByRole('group', {
+      name: /^Objetivos$/i,
+    });
+    await user.click(
+      within(grupoObjetivos).getByRole('checkbox', { name: /Meta Principal/i }),
+    );
+    await user.click(
+      within(grupoObjetivos).getByRole('checkbox', { name: /Objetivo A/i }),
+    );
+
+    // Texto de orientação não diz mais que exclusão é só para tarefas
+    expect(painel.textContent).not.toMatch(/exclusão em lote se aplicam às tarefas/i);
+
+    const botaoExcluir = within(painel).getByRole('button', {
+      name: /Excluir selecionados/i,
+    });
+    expect(botaoExcluir.className).toContain('min-h-[44px]');
+    await user.click(botaoExcluir);
+
+    expect(document.activeElement).toBe(
+      within(painel).getByRole('button', { name: /Cancelar exclusão/i }),
+    );
+    expect(painel.textContent).toContain(
+      'Excluir 2 objetivos selecionados e 2 tarefas vinculadas? 1 objetivo filho ficará sem meta principal. Você poderá desfazer com Ctrl+Z nesta sessão.',
+    );
+
+    // Escape cancela só a confirmação e devolve o foco ao botão Excluir selecionados
+    await user.keyboard('{Escape}');
+    expect(
+      screen.getByRole('complementary', { name: /Seleção em lote/i }),
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(
+      within(painel).getByRole('button', { name: /Excluir selecionados/i }),
+    );
+
+    await user.click(
+      within(painel).getByRole('button', { name: /Excluir selecionados/i }),
+    );
+    await user.click(
+      within(painel).getByRole('button', { name: /Confirmar exclusão/i }),
+    );
+
+    // Foco permanece contido no painel (aviso de status) em vez de cair no document.body
+    expect(document.activeElement).toBe(within(painel).getByRole('status'));
+    expect(within(painel).getByRole('status').textContent).toContain(
+      '2 objetivos e 2 tarefas excluídos.',
+    );
+
+    expect(screen.queryByRole('button', { name: /Meta Principal/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Objetivo A/i })).toBeNull();
+    expect(screen.queryByText('Tarefa A1')).toBeNull();
+    expect(screen.queryByText('Tarefa A2')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: /Objetivo Mantido/i }),
+    ).toBeTruthy();
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(salvo.objetivos).toHaveLength(1);
+    expect(salvo.objetivos[0]).toMatchObject({
+      id: 'obj-c',
+      paiId: null,
+      bloqueadoPorIds: [],
+    });
+    expect(salvo.tarefas).toHaveLength(0);
+    expect(Object.keys(salvo.mapa.posicoes)).toEqual(['obj:obj-c']);
+    expect(salvo.mapa.direcoes).toEqual({ 'obj-c': 'direita' });
+    expect(salvo.focosSemanais).toEqual({
+      '2026-12-07': { objetivoId: null, texto: 'Foco com nota' },
+    });
+
+    // Um único Ctrl+Z restaura tudo
+    await user.keyboard('{Control>}z{/Control}');
+
+    expect(
+      screen.getByRole('button', { name: /^Meta Principal/i }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /^Objetivo A/i }),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Tarefa A1/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Tarefa A2/i })).toBeTruthy();
+
+    const salvoAposUndo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(salvoAposUndo.objetivos.map((o: { id: string }) => o.id)).toEqual([
+      'meta-1',
+      'obj-a',
+      'obj-c',
+    ]);
+    expect(
+      salvoAposUndo.objetivos.find((o: { id: string }) => o.id === 'obj-c'),
+    ).toMatchObject({
+      paiId: 'meta-1',
+      bloqueadoPorIds: ['obj-a'],
+    });
+    expect(salvoAposUndo.focosSemanais).toEqual({
+      '2026-12-07': { objetivoId: 'obj-a', texto: 'Foco com nota' },
+    });
+  });
+
+  it('exclui seleção mista de objetivo e tarefas sem duplicar contagem, conclui objetivo restante e restaura com um Ctrl+Z', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-1',
+            titulo: 'Objetivo Apagar',
+            paiId: null,
+            prioridade: 'media',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-20',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:00:00.000Z',
+          },
+          {
+            id: 'obj-2',
+            titulo: 'Objetivo Restante',
+            paiId: null,
+            prioridade: 'media',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-20',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:01:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 't-1',
+            objetivoId: 'obj-1',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Vinculada 1',
+            dataPlanejada: '2026-12-10',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-2',
+            objetivoId: 'obj-1',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Vinculada 2',
+            dataPlanejada: '2026-12-11',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-3',
+            objetivoId: 'obj-2',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Restante Feita',
+            dataPlanejada: '2026-12-10',
+            status: 'feita',
+            concluidaEm: '2026-12-10T10:00:00.000Z',
+          },
+          {
+            id: 't-4',
+            objetivoId: 'obj-2',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Restante Pendente',
+            dataPlanejada: '2026-12-11',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-solta',
+            objetivoId: null,
+            unidade: null,
+            parte: null,
+            titulo: 'Tarefa Solta Extra',
+            dataPlanejada: null,
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {} },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    await user.click(
+      screen.getByRole('button', { name: /Selecionar vários/i }),
+    );
+    const painel = screen.getByRole('complementary', {
+      name: /Seleção em lote/i,
+    });
+
+    // Marca obj-1 + t-1 (que já pertence a obj-1!) + t-4 (de obj-2) + t-solta
+    const grupoObjetivos = within(painel).getByRole('group', {
+      name: /^Objetivos$/i,
+    });
+    const grupoTarefas = within(painel).getByRole('group', {
+      name: /^Tarefas$/i,
+    });
+    await user.click(
+      within(grupoObjetivos).getByRole('checkbox', {
+        name: /Objetivo Apagar/i,
+      }),
+    );
+    await user.click(
+      within(grupoTarefas).getByRole('checkbox', { name: /Vinculada 1/i }),
+    );
+    await user.click(
+      within(grupoTarefas).getByRole('checkbox', {
+        name: /Restante Pendente/i,
+      }),
+    );
+    await user.click(
+      within(grupoTarefas).getByRole('checkbox', {
+        name: /Tarefa Solta Extra/i,
+      }),
+    );
+
+    await user.click(
+      within(painel).getByRole('button', { name: /Excluir selecionados/i }),
+    );
+
+    // t-1 NÃO pode ser contada duas vezes: 2 vinculadas (t-1, t-2) + 2 adicionais (t-4, t-solta) = 4 no total
+    expect(painel.textContent).toContain(
+      'Excluir 1 objetivo, 2 tarefas vinculadas e 2 tarefas adicionais (4 tarefas no total)? Você poderá desfazer com Ctrl+Z nesta sessão.',
+    );
+
+    await user.click(
+      within(painel).getByRole('button', { name: /Confirmar exclusão/i }),
+    );
+
+    expect(screen.queryByRole('button', { name: /Objetivo Apagar/i })).toBeNull();
+    expect(screen.queryByText('Vinculada 1')).toBeNull();
+    expect(screen.queryByText('Vinculada 2')).toBeNull();
+    expect(screen.queryByText('Restante Pendente')).toBeNull();
+    expect(screen.queryByText('Tarefa Solta Extra')).toBeNull();
+    expect(
+      screen
+        .getByRole('button', { name: /Objetivo Restante/i })
+        .getAttribute('data-status'),
+    ).toBe('concluido');
+
+    // Um único Ctrl+Z restaura tudo e reabre obj-2 para ativo
+    await user.keyboard('{Control>}z{/Control}');
+
+    expect(
+      screen.getByRole('button', { name: /Objetivo Apagar/i }),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Vinculada 1/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Vinculada 2/i })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /Restante Pendente/i }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /Tarefa Solta Extra/i }),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole('button', { name: /Objetivo Restante/i })
+        .getAttribute('data-status'),
+    ).toBe('ativo');
+  });
+
+  it('no mobile (380px / < sm), permite selecionar objetivo e tarefa e excluir em lote com alvos >= 44px e desfazer', async () => {
+    const user = userEvent.setup();
+    const matchMediaOriginal = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches:
+        query === '(max-width: 767px)' ||
+        query === '(max-width: 639px)' ||
+        query === '(pointer: coarse)',
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    try {
+      window.localStorage.setItem(
+        ambiente.storageKey,
+        JSON.stringify({
+          versao: 1,
+          objetivos: [
+            {
+              id: 'obj-m1',
+              titulo: 'Meta Mobile',
+              paiId: null,
+              prioridade: 'media',
+              nomeUnidade: null,
+              primeiraUnidade: null,
+              ultimaUnidade: null,
+              tarefasPorUnidade: 1,
+              prazo: '2026-12-30',
+              diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+              status: 'ativo',
+              criadoEm: '2026-12-01T09:00:00.000Z',
+            },
+          ],
+          tarefas: [
+            {
+              id: 't-m1',
+              objetivoId: null,
+              unidade: null,
+              parte: null,
+              titulo: 'Tarefa Mobile',
+              dataPlanejada: null,
+              status: 'pendente',
+              concluidaEm: null,
+            },
+          ],
+          mapa: { posicoes: {} },
+          configuracoes: { limiteDiarioTarefas: 6 },
+        }),
+      );
+
+      render(<App />);
+
+      await user.click(
+        screen.getByRole('button', { name: /Selecionar vários/i }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: /Meta Mobile/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Tarefa Mobile/i }));
+
+      await user.click(screen.getByRole('button', { name: /^Ações$/i }));
+      const painel = screen.getByRole('complementary', {
+        name: /Seleção em lote/i,
+      });
+
+      const botaoExcluir = within(painel).getByRole('button', {
+        name: /Excluir selecionados/i,
+      });
+      expect(botaoExcluir.className).toContain('min-h-[44px]');
+      await user.click(botaoExcluir);
+
+      const botaoCancelar = within(painel).getByRole('button', {
+        name: /Cancelar exclusão/i,
+      });
+      const botaoConfirmar = within(painel).getByRole('button', {
+        name: /Confirmar exclusão/i,
+      });
+      expect(botaoCancelar.className).toContain('min-h-[44px]');
+      expect(botaoConfirmar.className).toContain('min-h-[44px]');
+      expect(painel.textContent).toContain(
+        'Excluir 1 objetivo e 1 tarefa selecionada? Você poderá desfazer com Ctrl+Z nesta sessão.',
+      );
+
+      await user.click(botaoConfirmar);
+      expect(screen.queryByRole('button', { name: /Meta Mobile/i })).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: /Tarefa Mobile/i }),
+      ).toBeNull();
+
+      // Ao fechar o painel no mobile com o Mapa vazio, encerra o modo de seleção sem deixar barra flutuante órfã
+      await user.click(
+        within(painel).getByRole('button', { name: /Fechar seleção em lote/i }),
+      );
+      expect(
+        screen.queryByRole('region', { name: /Seleção múltipla/i }),
+      ).toBeNull();
+
+      await user.keyboard('{Control>}z{/Control}');
+      expect(
+        screen.getByRole('button', { name: /Meta Mobile/i }),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: /Tarefa Mobile/i }),
+      ).toBeTruthy();
+    } finally {
+      window.matchMedia = matchMediaOriginal;
+    }
+  });
+
+  it('contabiliza e remove tarefas ocultas de objetivo recolhido ao excluir em lote e limpa recolhidos', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        objetivos: [
+          {
+            id: 'obj-rec',
+            titulo: 'Objetivo Recolhido',
+            paiId: null,
+            prioridade: 'media',
+            nomeUnidade: 'Tarefa',
+            primeiraUnidade: 1,
+            ultimaUnidade: 2,
+            tarefasPorUnidade: 1,
+            prazo: '2026-12-30',
+            diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+            status: 'ativo',
+            criadoEm: '2026-12-01T09:00:00.000Z',
+          },
+        ],
+        tarefas: [
+          {
+            id: 't-oculta-1',
+            objetivoId: 'obj-rec',
+            unidade: 1,
+            parte: 1,
+            titulo: 'Oculta 1',
+            dataPlanejada: '2026-12-10',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+          {
+            id: 't-oculta-2',
+            objetivoId: 'obj-rec',
+            unidade: 2,
+            parte: 1,
+            titulo: 'Oculta 2',
+            dataPlanejada: '2026-12-11',
+            status: 'pendente',
+            concluidaEm: null,
+          },
+        ],
+        mapa: { posicoes: {}, recolhidos: ['obj-rec'] },
+        configuracoes: { limiteDiarioTarefas: 6 },
+      }),
+    );
+
+    render(<App />);
+
+    await user.click(
+      screen.getByRole('button', { name: /Selecionar vários/i }),
+    );
+    const painel = screen.getByRole('complementary', {
+      name: /Seleção em lote/i,
+    });
+
+    await user.click(
+      within(
+        within(painel).getByRole('group', { name: /^Objetivos$/i }),
+      ).getByRole('checkbox', { name: /Objetivo Recolhido/i }),
+    );
+
+    await user.click(
+      within(painel).getByRole('button', { name: /Excluir selecionados/i }),
+    );
+    expect(painel.textContent).toContain(
+      'Excluir 1 objetivo selecionado e 2 tarefas vinculadas? Você poderá desfazer com Ctrl+Z nesta sessão.',
+    );
+
+    await user.click(
+      within(painel).getByRole('button', { name: /Confirmar exclusão/i }),
+    );
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(salvo.objetivos).toHaveLength(0);
+    expect(salvo.tarefas).toHaveLength(0);
+    expect(salvo.mapa.recolhidos).toBeUndefined();
+
+    await user.keyboard('{Control>}z{/Control}');
+    const salvoAposUndo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(salvoAposUndo.objetivos.map((o: { id: string }) => o.id)).toEqual([
+      'obj-rec',
+    ]);
+    expect(salvoAposUndo.tarefas).toHaveLength(2);
+    expect(salvoAposUndo.mapa.recolhidos).toEqual(['obj-rec']);
   });
 });
