@@ -18,6 +18,8 @@ import {
   HANDLE_TAREFA_ENTRADA_DIREITA,
   HANDLE_TAREFA_ENTRADA_ESQUERDA,
   HANDLE_TAREFA_ENTRADA_TOPO,
+  HANDLE_TAREFA_SAIDA_BAIXO,
+  HANDLE_TAREFA_SAIDA_DIREITA,
   interpretarConexaoHierarquia,
   interpretarConexaoTarefaObjetivo,
   ordenarChavesPorDistanciaDaOrigem,
@@ -1127,5 +1129,178 @@ describe('sistema de tags e filtro no adaptador do Mapa (#71)', () => {
     );
     expect(noObjOutroRecolhido?.data.esmaecidoPorFiltro).toBe(false);
     expect(noObjOutroRecolhido?.data.correspondeFiltro).toBe(true);
+  });
+});
+
+describe('roteamento visual de arestas no adaptador do Mapa (#86)', () => {
+  it('agrupa tarefas na mesma linha em barramento superior limpo, separa bloqueios adjacentes e desvia pulos por baixo', () => {
+    let seq = 0;
+    let estado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-livro',
+        titulo: 'Ler livro',
+        cor: 'esmeralda',
+        plano: { modo: 'quantidade', quantidadeTarefas: 4 },
+        prazo: '2026-12-04',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+        criarIdTarefa: () => `cap-${++seq}`,
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'ADICIONAR_BLOQUEIO_TAREFA',
+      payload: { tarefaId: 'cap-2', preRequisitoId: 'cap-1' },
+    });
+    estado = estadoReducer(estado, {
+      type: 'ADICIONAR_BLOQUEIO_TAREFA',
+      payload: { tarefaId: 'cap-3', preRequisitoId: 'cap-1' },
+    });
+
+    const { edges } = construirElementosMapa({
+      estado,
+      hoje: '2026-12-01',
+      posicoesArrasto: {},
+      nosSelecionados: new Set(),
+      arestaSelecionadaId: 'aresta:obj:obj-livro->tar:cap-3',
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+
+    const arestasHierarquia = edges.filter((e) =>
+      e.id.startsWith('aresta:obj:obj-livro->'),
+    );
+    expect(arestasHierarquia).toHaveLength(4);
+
+    const trilhosY = new Set<number>();
+    for (const aresta of arestasHierarquia) {
+      expect(aresta.type).toBe('roteada');
+      expect(aresta.sourceHandle).toBe(HANDLE_OBJETIVO_SAIDA);
+      expect(aresta.targetHandle).toBe(HANDLE_TAREFA_ENTRADA_TOPO);
+      expect(aresta.data?.tipoRelacao).toBe('hierarquia');
+      expect(aresta.data?.modoRota).toBe('trilho');
+      if (aresta.data?.planoTrilho?.formato === 'barramento-horizontal') {
+        trilhosY.add(aresta.data.planoTrilho.railY);
+      }
+    }
+    expect(trilhosY.size).toBe(1);
+
+    // Aresta selecionada sobe em zIndex e recebe --focus, enquanto irmãs mantêm --cat-esmeralda-icon
+    const selecionada = edges.find(
+      (e) => e.id === 'aresta:obj:obj-livro->tar:cap-3',
+    );
+    const irma = edges.find((e) => e.id === 'aresta:obj:obj-livro->tar:cap-2');
+    expect(selecionada?.zIndex).toBe(10);
+    expect(selecionada?.style?.stroke).toBe('var(--focus)');
+    expect(selecionada?.style?.strokeWidth).toBe(2);
+    expect(String(irma?.style?.stroke)).toContain('var(--cat-esmeralda-icon)');
+
+    // Bloqueio adjacente (cap-1 -> cap-2) corre livre entre os cards (direita -> esquerda)
+    const depAdjacente = edges.find(
+      (e) => e.id === 'dep:tar:cap-1->tar:cap-2',
+    );
+    expect(depAdjacente).toMatchObject({
+      type: 'roteada',
+      sourceHandle: HANDLE_TAREFA_SAIDA_DIREITA,
+      targetHandle: HANDLE_TAREFA_ENTRADA_ESQUERDA,
+      zIndex: 1,
+    });
+    expect(depAdjacente?.data?.tipoRelacao).toBe('dependencia');
+    expect(depAdjacente?.data?.modoRota).toBe('bezier');
+
+    // Bloqueio que pula cap-2 (cap-1 -> cap-3) contorna por baixo (baixo -> baixo)
+    const depPulo = edges.find((e) => e.id === 'dep:tar:cap-1->tar:cap-3');
+    expect(depPulo).toMatchObject({
+      type: 'roteada',
+      sourceHandle: HANDLE_TAREFA_SAIDA_BAIXO,
+      targetHandle: HANDLE_TAREFA_ENTRADA_BAIXO,
+      zIndex: 1,
+    });
+    expect(depPulo?.data?.modoRota).toBe('trilho');
+    expect(depPulo?.data?.planoTrilho?.formato).toBe('arco-externo');
+  });
+
+  it('usa dimensoesNos medidas ao vivo para calcular trilhos abaixo de cards mais altos', () => {
+    let seq = 0;
+    let estado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-grade',
+        titulo: 'Grade',
+        plano: { modo: 'quantidade', quantidadeTarefas: 4 },
+        prazo: '2026-12-04',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+        criarIdTarefa: () => `g-${++seq}`,
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'ORGANIZAR_OBJETIVO',
+      payload: { objetivoId: 'obj-grade', direcao: 'grade' },
+    });
+
+    const { edges: padrao } = construirElementosMapa({
+      estado,
+      hoje: '2026-12-01',
+      posicoesArrasto: {},
+      nosSelecionados: new Set(),
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+
+    const { edges: comCardAlto } = construirElementosMapa({
+      estado,
+      hoje: '2026-12-01',
+      posicoesArrasto: {},
+      dimensoesNos: {
+        'tar:g-3': { largura: 196, altura: 118 },
+      },
+      nosSelecionados: new Set(),
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+
+    const g3Padrao = padrao.find((e) => e.id === 'aresta:obj:obj-grade->tar:g-3');
+    const g3Alto = comCardAlto.find(
+      (e) => e.id === 'aresta:obj:obj-grade->tar:g-3',
+    );
+    expect(g3Padrao?.targetHandle).toBe(HANDLE_TAREFA_ENTRADA_BAIXO);
+    expect(g3Alto?.targetHandle).toBe(HANDLE_TAREFA_ENTRADA_BAIXO);
+    if (
+      g3Padrao?.data?.planoTrilho?.formato === 'barramento-horizontal' &&
+      g3Alto?.data?.planoTrilho?.formato === 'barramento-horizontal'
+    ) {
+      expect(g3Alto.data.planoTrilho.railY).toBeGreaterThan(
+        g3Padrao.data.planoTrilho.railY + 30,
+      );
+    } else {
+      throw new Error('Esperado barramento-horizontal na grade 2x2');
+    }
+
+    // Preserva `measured` nos nós controlados para evitar que @xyflow/react v13 descarte handleBounds e suma com as arestas
+    const { nodes: nosMedidos } = construirElementosMapa({
+      estado,
+      hoje: '2026-12-01',
+      posicoesArrasto: {},
+      dimensoesNos: {
+        'obj:obj-grade': { largura: 260, altura: 292 },
+        'tar:g-3': { largura: 196, altura: 118 },
+      },
+      nosSelecionados: new Set(),
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+    expect(
+      nosMedidos.find((n) => n.id === 'obj:obj-grade')?.measured,
+    ).toEqual({ width: 260, height: 292 });
+    expect(nosMedidos.find((n) => n.id === 'tar:g-3')?.measured).toEqual({
+      width: 196,
+      height: 118,
+    });
+    expect(nosMedidos.find((n) => n.id === 'tar:g-1')?.measured).toBeUndefined();
   });
 });

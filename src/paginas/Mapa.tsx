@@ -11,7 +11,7 @@ import {
   SelectionMode,
   useReactFlow,
   type Connection,
-  type Edge,
+  type EdgeTypes,
   type IsValidConnection,
   type NodeTypes,
   type OnConnect,
@@ -44,9 +44,12 @@ import {
   interpretarConexaoHierarquia,
   interpretarConexaoTarefaObjetivo,
   ordenarChavesPorDistanciaDaOrigem,
+  type ArestaMapaFlow,
+  type DimensaoNoMapa,
   type NoMapa,
   type TransicaoRecolhimentoNo,
 } from '../componentes/adaptadorMapa';
+import { ArestaMapa, TIPO_ARESTA_MAPA } from '../componentes/ArestaMapa';
 import { ehCampoEditavel } from '../componentes/atalhosTeclado';
 import { FiltroTagsPopover } from '../componentes/BarraFiltroTags';
 import { Celebracao } from '../componentes/Celebracao';
@@ -102,6 +105,10 @@ import {
 const nodeTypes: NodeTypes = {
   objetivo: NoObjetivo,
   tarefa: NoTarefa,
+};
+
+const edgeTypes: EdgeTypes = {
+  [TIPO_ARESTA_MAPA]: ArestaMapa,
 };
 
 const TECLAS_APAGAR_ARESTA = ['Backspace', 'Delete'];
@@ -278,6 +285,9 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
 
   const [posicoesArrasto, setPosicoesArrasto] = useState<
     Record<string, PosicaoMapa>
+  >({});
+  const [dimensoesNos, setDimensoesNos] = useState<
+    Record<string, DimensaoNoMapa>
   >({});
   const [filtroTagIdsBruto, setFiltroTagIdsBruto] = useState<string[]>([]);
   const filtroTagIds = useMemo(() => {
@@ -604,6 +614,27 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     ],
   );
 
+  const chavesAtivasEstado = useMemo(() => {
+    const chaves = new Set<string>();
+    for (const objetivo of conteudoMapaAtivo.objetivos) {
+      chaves.add(chaveNoObjetivo(objetivo.id));
+    }
+    for (const tarefa of conteudoMapaAtivo.tarefas) {
+      chaves.add(chaveNoTarefa(tarefa.id));
+    }
+    return chaves;
+  }, [conteudoMapaAtivo.objetivos, conteudoMapaAtivo.tarefas]);
+
+  const dimensoesNosAtivos = useMemo(() => {
+    const filtradas: Record<string, DimensaoNoMapa> = {};
+    for (const [chave, dimensao] of Object.entries(dimensoesNos)) {
+      if (chavesAtivasEstado.has(chave)) {
+        filtradas[chave] = dimensao;
+      }
+    }
+    return filtradas;
+  }, [dimensoesNos, chavesAtivasEstado]);
+
   const { nodes, edges } = useMemo(
     () =>
       construirElementosMapa({
@@ -611,6 +642,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
         hoje,
         alocacao: alocacaoDia,
         posicoesArrasto,
+        dimensoesNos: dimensoesNosAtivos,
         nosSelecionados,
         modoSelecaoMultipla,
         arestaSelecionadaId,
@@ -630,6 +662,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
       hoje,
       alocacaoDia,
       posicoesArrasto,
+      dimensoesNosAtivos,
       nosSelecionados,
       modoSelecaoMultipla,
       arestaSelecionadaId,
@@ -702,6 +735,50 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
           } else if (!mudanca.dragging && mudanca.id in proximo) {
             delete proximo[mudanca.id];
             mudou = true;
+          }
+        }
+
+        return mudou ? proximo : atual;
+      });
+    }
+
+    const alteracoesDimensao = changes.getByType('dimensions');
+    const alteracoesRemocao = changes.getByType('remove');
+    if (alteracoesDimensao.length > 0 || alteracoesRemocao.length > 0) {
+      setDimensoesNos((atual) => {
+        let mudou = false;
+        const proximo = { ...atual };
+
+        for (const remocao of alteracoesRemocao) {
+          if (remocao.id in proximo) {
+            delete proximo[remocao.id];
+            mudou = true;
+          }
+        }
+
+        for (const mudanca of alteracoesDimensao) {
+          const largura = mudanca.dimensions?.width;
+          const altura = mudanca.dimensions?.height;
+          if (
+            typeof largura === 'number' &&
+            Number.isFinite(largura) &&
+            largura > 0 &&
+            typeof altura === 'number' &&
+            Number.isFinite(altura) &&
+            altura > 0
+          ) {
+            const anterior = proximo[mudanca.id];
+            if (
+              !anterior ||
+              anterior.largura !== largura ||
+              anterior.altura !== altura
+            ) {
+              proximo[mudanca.id] = {
+                largura,
+                altura,
+              };
+              mudou = true;
+            }
           }
         }
 
@@ -804,7 +881,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     dispatchUi({ type: 'CLICAR_FUNDO' });
   }, [fecharMenuAdicionar]);
 
-  const aoAlterarArestas = useCallback<OnEdgesChange<Edge>>((changes) => {
+  const aoAlterarArestas = useCallback<OnEdgesChange<ArestaMapaFlow>>((changes) => {
     const selecoes = changes.getByType('select');
     if (selecoes.length === 0) {
       return;
@@ -816,8 +893,8 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     });
   }, []);
 
-  const ehConexaoValida = useCallback<IsValidConnection<Edge>>(
-    (conexao: Edge | Connection) =>
+  const ehConexaoValida = useCallback<IsValidConnection<ArestaMapaFlow>>(
+    (conexao: ArestaMapaFlow | Connection) =>
       interpretarConexaoTarefaObjetivo(conexao.source, conexao.target) !==
         null ||
       interpretarConexaoHierarquia(
@@ -869,7 +946,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     [conectarTarefaAoObjetivo, definirPaiObjetivo],
   );
 
-  const aoExcluirArestas = useCallback<OnEdgesDelete<Edge>>(
+  const aoExcluirArestas = useCallback<OnEdgesDelete<ArestaMapaFlow>>(
     (arestas) => {
       for (const aresta of arestas) {
         const dependencia = extrairDependenciaDaAresta(aresta);
@@ -1613,6 +1690,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
             nodes={nodes}
             edges={edges}
             nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
             nodesFocusable={false}
             edgesFocusable={false}
             selectNodesOnDrag={false}
