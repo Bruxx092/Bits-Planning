@@ -1,11 +1,12 @@
 import { distribuirTarefas, expandirDistribuicao } from './distribuicao';
 import {
+  contarTarefasPendentesPorDiaNosMapas,
   extrairDatasPendentesDoObjetivo,
   verificarLimiteAoPlanejarDatas,
   type ViolacaoLimiteDiario,
 } from './limiteDiario';
 import { PRIORIDADE_PADRAO } from './prioridade';
-import type { DataLocal, Objetivo, Tarefa } from './tipos';
+import type { DataLocal, MapaPlanejamento, Objetivo, Tarefa } from './tipos';
 
 export function gerarTarefas(
   objetivo: Objetivo,
@@ -140,12 +141,21 @@ export interface FalhaReplanejamento {
   readonly objetivoTitulo: string;
   readonly motivo: MotivoFalhaReplanejamento;
   readonly violacoesLimite?: readonly ViolacaoLimiteDiario[];
+  readonly mapaId?: string;
+  readonly mapaTitulo?: string;
 }
 
 export interface ResultadoReplanejamentoLote {
   readonly tarefas: Tarefa[];
   readonly replanejados: string[];
   readonly falhas: FalhaReplanejamento[];
+}
+
+export interface ResultadoReplanejamentoNosMapas {
+  readonly mapasAtualizados: readonly MapaPlanejamento[];
+  readonly replanejadosPorMapa: ReadonlyMap<string, readonly string[]>;
+  readonly replanejados: readonly string[];
+  readonly falhas: readonly FalhaReplanejamento[];
 }
 
 export function extrairMotivoFalhaReplanejamento(
@@ -167,6 +177,7 @@ export function replanejarAtrasadas(
   tarefas: readonly Tarefa[],
   hoje: DataLocal,
   limiteDiario?: number,
+  existentesExternosPorDia?: ReadonlyMap<DataLocal, number>,
 ): ResultadoReplanejamentoLote {
   const atrasadas = listarTarefasAtrasadas(objetivos, tarefas, hoje);
   const idsObjetivosComAtraso = new Set(
@@ -198,6 +209,7 @@ export function replanejarAtrasadas(
           novasDatas,
           limiteDiario,
           ignorarObjetivoId: objetivo.id,
+          existentesExternosPorDia,
         });
 
         if (!verificacao.ok) {
@@ -228,6 +240,68 @@ export function replanejarAtrasadas(
 
   return {
     tarefas: tarefasAtuais,
+    replanejados,
+    falhas,
+  };
+}
+
+export function replanejarAtrasadasNosMapas(
+  mapas: readonly MapaPlanejamento[],
+  hoje: DataLocal,
+  limiteDiario?: number,
+  escopoMapaId?: string | null,
+): ResultadoReplanejamentoNosMapas {
+  const mapasTrabalho = [...mapas];
+  const replanejadosPorMapa = new Map<string, readonly string[]>();
+  const replanejados: string[] = [];
+  const falhas: FalhaReplanejamento[] = [];
+
+  for (let indice = 0; indice < mapasTrabalho.length; indice += 1) {
+    const mapa = mapasTrabalho[indice];
+    if (
+      escopoMapaId !== undefined &&
+      escopoMapaId !== null &&
+      mapa.id !== escopoMapaId
+    ) {
+      continue;
+    }
+
+    const existentesExternosPorDia =
+      limiteDiario !== undefined
+        ? contarTarefasPendentesPorDiaNosMapas(mapasTrabalho, {
+            ignorarMapaId: mapa.id,
+          })
+        : undefined;
+
+    const resultado = replanejarAtrasadas(
+      mapa.objetivos,
+      mapa.tarefas,
+      hoje,
+      limiteDiario,
+      existentesExternosPorDia,
+    );
+
+    if (resultado.replanejados.length > 0) {
+      mapasTrabalho[indice] = {
+        ...mapa,
+        tarefas: resultado.tarefas,
+      };
+      replanejadosPorMapa.set(mapa.id, resultado.replanejados);
+      replanejados.push(...resultado.replanejados);
+    }
+
+    for (const falha of resultado.falhas) {
+      falhas.push({
+        ...falha,
+        mapaId: mapa.id,
+        mapaTitulo: mapa.titulo,
+      });
+    }
+  }
+
+  return {
+    mapasAtualizados: mapasTrabalho,
+    replanejadosPorMapa,
     replanejados,
     falhas,
   };

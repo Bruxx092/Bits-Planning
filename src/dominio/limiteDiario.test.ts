@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   contarTarefasPendentesPorDia,
+  contarTarefasPendentesPorDiaNosMapas,
   verificarLimiteAoAgendarTarefa,
   verificarLimiteAoPlanejarDatas,
 } from './limiteDiario';
@@ -248,5 +249,80 @@ describe('verificador de limite diário de tarefas (#55)', () => {
         },
       ],
     });
+  });
+
+  it('soma tarefas pendentes entre múltiplos mapas e respeita o limite global ao agendar ou planejar (#92)', () => {
+    const mapaTrabalho = {
+      id: 'mapa-trabalho',
+      objetivos: [criarObjetivo('obj-t')],
+      tarefas: [
+        criarTarefa('t-1', 'obj-t', '2026-12-08'),
+        criarTarefa('t-2', 'obj-t', '2026-12-08'),
+      ],
+    };
+    const mapaFaculdade = {
+      id: 'mapa-faculdade',
+      objetivos: [criarObjetivo('obj-f'), criarObjetivo('obj-f-pausado', 'pausado')],
+      tarefas: [
+        criarTarefa('f-1', 'obj-f', '2026-12-08'),
+        criarTarefa('f-2', 'obj-f', '2026-12-09'),
+        criarTarefa('f-pausada', 'obj-f-pausado', '2026-12-08'),
+        criarTarefa('f-feita', 'obj-f', '2026-12-08', 'feita'),
+      ],
+    };
+
+    const contagemTotal = contarTarefasPendentesPorDiaNosMapas([
+      mapaTrabalho,
+      mapaFaculdade,
+    ]);
+    expect(contagemTotal.get('2026-12-08')).toBe(3);
+    expect(contagemTotal.get('2026-12-09')).toBe(1);
+
+    const externosParaFaculdade = contarTarefasPendentesPorDiaNosMapas(
+      [mapaTrabalho, mapaFaculdade],
+      { ignorarMapaId: 'mapa-faculdade' },
+    );
+    expect(externosParaFaculdade.get('2026-12-08')).toBe(2);
+
+    // Faculdade tem apenas 1 tarefa em 08/12, mas Trabalho tem 2 -> limite 3 já está cheio!
+    const bloqueioAgendar = verificarLimiteAoAgendarTarefa({
+      objetivos: mapaFaculdade.objetivos,
+      tarefas: mapaFaculdade.tarefas,
+      tarefaId: 'f-2',
+      novaData: '2026-12-08',
+      limiteDiario: 3,
+      existentesExternosPorDia: externosParaFaculdade,
+    });
+    expect(bloqueioAgendar).toEqual({
+      ok: false,
+      violacoes: [
+        {
+          data: '2026-12-08',
+          existentes: 3,
+          adicionadas: 1,
+          totalResultante: 4,
+          limite: 3,
+        },
+      ],
+    });
+
+    // Planejar novo objetivo em Faculdade colocando 1 em 08/12 também estoura limite 3
+    const bloqueioPlanejar = verificarLimiteAoPlanejarDatas({
+      objetivos: mapaFaculdade.objetivos,
+      tarefas: mapaFaculdade.tarefas,
+      novasDatas: ['2026-12-08'],
+      limiteDiario: 3,
+      existentesExternosPorDia: externosParaFaculdade,
+    });
+    expect(bloqueioPlanejar.ok).toBe(false);
+    if (!bloqueioPlanejar.ok) {
+      expect(bloqueioPlanejar.violacoes[0]).toEqual({
+        data: '2026-12-08',
+        existentes: 3,
+        adicionadas: 1,
+        totalResultante: 4,
+        limite: 3,
+      });
+    }
   });
 });

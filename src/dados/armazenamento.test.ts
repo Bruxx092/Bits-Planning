@@ -26,6 +26,7 @@ describe('armazenamento (localStorage)', () => {
       versao: 1,
       mapas: [criarMapaPadrao()],
       mapaAtivoId: ID_MAPA_PADRAO,
+      focosSemanais: {},
       tags: [],
       configuracoes: {
         limiteDiarioTarefas: ambiente.limiteDiarioTarefasPadrao,
@@ -671,7 +672,7 @@ describe('armazenamento (localStorage)', () => {
       }),
     );
 
-    expect(obterConteudoMapaAtivo(carregarEstado()).focosSemanais).toEqual({});
+    expect(carregarEstado().focosSemanais).toEqual({});
 
     window.localStorage.setItem(
       ambiente.storageKey,
@@ -716,7 +717,7 @@ describe('armazenamento (localStorage)', () => {
       }),
     );
 
-    expect(obterConteudoMapaAtivo(carregarEstado()).focosSemanais).toEqual({
+    expect(carregarEstado().focosSemanais).toEqual({
       '2026-12-07': {
         objetivoId: 'obj-1',
         texto: 'Entregar quadro semanal',
@@ -1225,8 +1226,102 @@ describe('armazenamento (localStorage)', () => {
       recolhidos: ['meta-1'],
     });
     expect(mapaPrincipal.conquistas).toHaveLength(1);
-    expect(mapaPrincipal.focosSemanais).toEqual({
+    expect(migrado.focosSemanais).toEqual({
       '2026-12-07': { objetivoId: 'meta-1', texto: 'Fechar primeira etapa' },
+    });
+  });
+
+  it('migra focosSemanais legados salvos dentro de cada mapa para focosSemanais global (#92)', () => {
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        mapaAtivoId: 'mapa-b',
+        mapas: [
+          {
+            id: 'mapa-a',
+            titulo: 'Trabalho',
+            criadoEm: '2026-12-01T09:00:00.000Z',
+            atualizadoEm: '2026-12-01T09:00:00.000Z',
+            objetivos: [
+              {
+                id: 'obj-a',
+                titulo: 'Entrega A',
+                paiId: null,
+                bloqueadoPorIds: [],
+                prioridade: 'alta',
+                cor: null,
+                tagIds: [],
+                recompensa: null,
+                link: null,
+                iconeDataUrl: null,
+                nomeUnidade: null,
+                primeiraUnidade: null,
+                ultimaUnidade: null,
+                tarefasPorUnidade: 1,
+                prazo: '2026-12-20',
+                diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+                status: 'ativo',
+                criadoEm: '2026-12-01T09:00:00.000Z',
+              },
+            ],
+            tarefas: [],
+            mapa: { posicoes: {} },
+            conquistas: [],
+            focosSemanais: {
+              '2026-12-07': { objetivoId: 'obj-a', texto: 'Foco de A' },
+              '2026-12-14': { objetivoId: 'obj-a', texto: 'Só em A' },
+            },
+          },
+          {
+            id: 'mapa-b',
+            titulo: 'Faculdade',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+            atualizadoEm: '2026-12-01T10:00:00.000Z',
+            objetivos: [
+              {
+                id: 'obj-b',
+                titulo: 'Prova B',
+                paiId: null,
+                bloqueadoPorIds: [],
+                prioridade: 'media',
+                cor: null,
+                tagIds: [],
+                recompensa: null,
+                link: null,
+                iconeDataUrl: null,
+                nomeUnidade: null,
+                primeiraUnidade: null,
+                ultimaUnidade: null,
+                tarefasPorUnidade: 1,
+                prazo: '2026-12-20',
+                diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+                status: 'ativo',
+                criadoEm: '2026-12-01T10:00:00.000Z',
+              },
+            ],
+            tarefas: [],
+            mapa: { posicoes: {} },
+            conquistas: [],
+            focosSemanais: {
+              '2026-12-07': { objetivoId: 'obj-b', texto: 'Foco do mapa ativo B' },
+            },
+          },
+        ],
+        tags: [],
+        configuracoes: {
+          limiteDiarioTarefas: 6,
+          animacoes: 'normal',
+          tema: 'sistema',
+        },
+      }),
+    );
+
+    const migrado = carregarEstado();
+    // Na semana em conflito (07/12), o foco do mapa ativo (mapa-b) tem precedência; semana 14/12 de mapa-a é preservada!
+    expect(migrado.focosSemanais).toEqual({
+      '2026-12-07': { objetivoId: 'obj-b', texto: 'Foco do mapa ativo B' },
+      '2026-12-14': { objetivoId: 'obj-a', texto: 'Só em A' },
     });
   });
 

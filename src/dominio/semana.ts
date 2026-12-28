@@ -35,6 +35,7 @@ export interface ColunaDiaSemana {
   readonly dataCurta: string;
   readonly ehHoje: boolean;
   readonly tarefas: readonly Tarefa[];
+  readonly pendentesNoEscopo: number;
   readonly pendentesNoLimite: number;
   readonly limiteDiario: number;
   readonly atingiuLimite: boolean;
@@ -53,6 +54,7 @@ export interface EntradaQuadroSemanal {
   readonly dataReferencia: DataLocal;
   readonly hoje: DataLocal;
   readonly limiteDiario: number;
+  readonly contagemGlobalPorDia?: ReadonlyMap<DataLocal, number>;
 }
 
 function normalizarLimite(limiteDiario: number): number {
@@ -101,6 +103,7 @@ export function montarQuadroSemanal({
   dataReferencia,
   hoje,
   limiteDiario,
+  contagemGlobalPorDia,
 }: EntradaQuadroSemanal): QuadroSemanal {
   const inicioSemana = inicioDaSemana(dataReferencia);
   const fimSemana = adicionarDiasLocal(inicioSemana, 6);
@@ -158,7 +161,10 @@ export function montarQuadroSemanal({
       brutas.filter((tarefa) => tarefa.status === 'feita'),
       alocacao,
     );
-    const pendentesNoLimite = contagemPorDia.get(data) ?? 0;
+    const pendentesNoEscopo = contagemPorDia.get(data) ?? 0;
+    const pendentesNoLimite = contagemGlobalPorDia
+      ? (contagemGlobalPorDia.get(data) ?? 0)
+      : pendentesNoEscopo;
 
     colunas.push({
       data,
@@ -168,6 +174,7 @@ export function montarQuadroSemanal({
       dataCurta: formatarDiaMes(data),
       ehHoje: data === hoje,
       tarefas: [...pendentes, ...feitas],
+      pendentesNoEscopo,
       pendentesNoLimite,
       limiteDiario: limite,
       atingiuLimite: pendentesNoLimite >= limite,
@@ -189,6 +196,7 @@ export interface EntradaResolverFocoSemanal {
   readonly dataReferencia: DataLocal;
   readonly hoje: DataLocal;
   readonly capacidadeDiaria: number;
+  readonly objetivosReferenciaManual?: readonly Objetivo[];
 }
 
 export type FocoSemanalResolvido =
@@ -218,18 +226,24 @@ export function resolverFocoSemanal({
   dataReferencia,
   hoje,
   capacidadeDiaria,
+  objetivosReferenciaManual,
 }: EntradaResolverFocoSemanal): FocoSemanalResolvido {
   const inicioSemana = inicioDaSemana(dataReferencia);
   const fimSemana = adicionarDiasLocal(inicioSemana, 6);
   const objetivosPorId = new Map(
     objetivos.map((objetivo) => [objetivo.id, objetivo]),
   );
+  const objetivosManuaisPorId = objetivosReferenciaManual
+    ? new Map(
+        objetivosReferenciaManual.map((objetivo) => [objetivo.id, objetivo]),
+      )
+    : objetivosPorId;
 
   const manual = focosSemanais[inicioSemana];
   if (manual) {
     const objetivoManual =
       manual.objetivoId !== null
-        ? (objetivosPorId.get(manual.objetivoId) ?? null)
+        ? (objetivosManuaisPorId.get(manual.objetivoId) ?? null)
         : null;
     const textoLimpo = manual.texto?.trim() ?? '';
     const textoManual = textoLimpo.length > 0 ? textoLimpo : null;

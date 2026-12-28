@@ -332,13 +332,13 @@ export function criarEstadoExemplo(
       posicoes: organizarPorDia({ objetivos, tarefas }),
     },
     conquistas,
-    focosSemanais: {},
   });
 
   return {
     versao: 1,
     mapas: [mapaExemplo],
     mapaAtivoId: ID_MAPA_EXEMPLO,
+    focosSemanais: {},
     tags,
     configuracoes: {
       limiteDiarioTarefas: normalizarLimiteDiario(

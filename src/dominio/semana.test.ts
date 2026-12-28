@@ -338,4 +338,50 @@ describe('resolverFocoSemanal', () => {
       inicioSemana: '2026-12-07',
     });
   });
+
+  it('usa contagemGlobalPorDia no quadro semanal e objetivosReferenciaManual no foco global (#92)', () => {
+    const objMapaA = criarObjetivo({ id: 'obj-a', titulo: 'Meta Trabalho', prioridade: 'alta' });
+    const objMapaB = criarObjetivo({ id: 'obj-b', titulo: 'Meta Faculdade', prioridade: 'baixa' });
+
+    const quadro = montarQuadroSemanal({
+      objetivos: [objMapaB],
+      tarefas: [
+        criarTarefa({
+          id: 't-b1',
+          objetivoId: 'obj-b',
+          dataPlanejada: '2026-12-08',
+        }),
+      ],
+      dataReferencia: '2026-12-08',
+      hoje: '2026-12-08',
+      limiteDiario: 3,
+      contagemGlobalPorDia: new Map([['2026-12-08', 3]]),
+    });
+
+    const terca = quadro.colunas.find((c) => c.data === '2026-12-08')!;
+    expect(terca.pendentesNoEscopo).toBe(1);
+    expect(terca.pendentesNoLimite).toBe(3);
+    expect(terca.atingiuLimite).toBe(true);
+    expect(terca.acimaDoLimite).toBe(false);
+
+    // Foco manual aponta para obj-a (de outro mapa) mesmo quando o escopo está filtrado em obj-b
+    const foco = resolverFocoSemanal({
+      objetivos: [objMapaB],
+      tarefas: [],
+      focosSemanais: {
+        '2026-12-07': { objetivoId: 'obj-a', texto: 'Foco global' },
+      },
+      dataReferencia: '2026-12-08',
+      hoje: '2026-12-08',
+      capacidadeDiaria: 3,
+      objetivosReferenciaManual: [objMapaA, objMapaB],
+    });
+
+    expect(foco).toEqual({
+      modo: 'manual',
+      inicioSemana: '2026-12-07',
+      objetivo: objMapaA,
+      texto: 'Foco global',
+    });
+  });
 });
