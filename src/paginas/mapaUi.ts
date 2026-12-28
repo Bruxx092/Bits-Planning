@@ -8,7 +8,10 @@ export type PainelAuxiliarMapa =
   | 'formulario-link'
   | 'resumo';
 
+export type ModoVisualizacaoMapa = 'cards' | 'grafo';
+
 export interface EstadoUiMapa {
+  readonly modoVisualizacao: ModoVisualizacaoMapa;
   readonly painel: PainelAuxiliarMapa;
   readonly modoSelecaoMultipla: boolean;
   readonly painelLoteAberto: boolean;
@@ -24,6 +27,10 @@ export interface AlteracaoSelecaoNo {
 }
 
 export type AcaoUiMapa =
+  | {
+      readonly type: 'DEFINIR_MODO_VISUALIZACAO';
+      readonly modo: ModoVisualizacaoMapa;
+    }
   | { readonly type: 'ABRIR_FORMULARIO' }
   | { readonly type: 'FECHAR_FORMULARIO' }
   | { readonly type: 'ABRIR_FORMULARIO_LINK' }
@@ -87,6 +94,7 @@ export function criarEstadoUiMapa(
   objetivoInicialId?: string | null,
 ): EstadoUiMapa {
   return {
+    modoVisualizacao: 'cards',
     painel: 'nenhum',
     modoSelecaoMultipla: false,
     painelLoteAberto: false,
@@ -117,8 +125,22 @@ export function mapaUiReducer(
   acao: AcaoUiMapa,
 ): EstadoUiMapa {
   switch (acao.type) {
+    case 'DEFINIR_MODO_VISUALIZACAO': {
+      if (estado.modoVisualizacao === acao.modo) {
+        return estado;
+      }
+      return {
+        ...estado,
+        modoVisualizacao: acao.modo,
+        arestaSelecionadaId: null,
+        erroDistribuicaoPainel: null,
+        erroConexaoCanvas: null,
+      };
+    }
+
     case 'ABRIR_FORMULARIO':
       return {
+        modoVisualizacao: estado.modoVisualizacao,
         painel: 'formulario',
         modoSelecaoMultipla: false,
         painelLoteAberto: false,
@@ -135,6 +157,7 @@ export function mapaUiReducer(
 
     case 'ABRIR_FORMULARIO_LINK':
       return {
+        modoVisualizacao: estado.modoVisualizacao,
         painel: 'formulario-link',
         modoSelecaoMultipla: false,
         painelLoteAberto: false,
@@ -151,6 +174,7 @@ export function mapaUiReducer(
 
     case 'ALTERNAR_RESUMO':
       return {
+        modoVisualizacao: estado.modoVisualizacao,
         painel: estado.painel === 'resumo' ? 'nenhum' : 'resumo',
         modoSelecaoMultipla: false,
         painelLoteAberto: false,
@@ -168,6 +192,7 @@ export function mapaUiReducer(
     case 'ALTERNAR_MODO_SELECAO':
       if (estado.modoSelecaoMultipla) {
         return {
+          modoVisualizacao: estado.modoVisualizacao,
           painel: 'nenhum',
           modoSelecaoMultipla: false,
           painelLoteAberto: false,
@@ -178,6 +203,7 @@ export function mapaUiReducer(
         };
       }
       return {
+        modoVisualizacao: estado.modoVisualizacao,
         painel: 'nenhum',
         modoSelecaoMultipla: true,
         painelLoteAberto: acao.abrirPainel ?? true,
@@ -213,6 +239,7 @@ export function mapaUiReducer(
         acao.chaveNo,
       );
       return {
+        modoVisualizacao: estado.modoVisualizacao,
         painel: 'nenhum',
         modoSelecaoMultipla: estado.modoSelecaoMultipla,
         painelLoteAberto: estado.painelLoteAberto,
@@ -224,7 +251,8 @@ export function mapaUiReducer(
     }
 
     case 'SELECIONAR_CHAVE': {
-      const emModoMultiplo = acao.alternarMultiplo || estado.modoSelecaoMultipla;
+      const emModoMultiplo =
+        acao.alternarMultiplo || estado.modoSelecaoMultipla;
       const proximoConjunto = emModoMultiplo
         ? alternarNoConjunto(estado.nosSelecionados, acao.chaveNo)
         : new Set([acao.chaveNo]);
@@ -233,6 +261,7 @@ export function mapaUiReducer(
         acao.abrirPainelLoteSeMultiplo !== false &&
         proximoConjunto.size >= 2;
       return {
+        modoVisualizacao: estado.modoVisualizacao,
         painel: 'nenhum',
         modoSelecaoMultipla: estado.modoSelecaoMultipla,
         painelLoteAberto: emModoMultiplo
@@ -247,6 +276,7 @@ export function mapaUiReducer(
 
     case 'FOCAR_OBJETIVO':
       return {
+        modoVisualizacao: estado.modoVisualizacao,
         painel: 'nenhum',
         modoSelecaoMultipla: false,
         painelLoteAberto: false,
@@ -258,6 +288,7 @@ export function mapaUiReducer(
 
     case 'SELECIONAR_NOVA_TAREFA':
       return {
+        modoVisualizacao: estado.modoVisualizacao,
         painel: 'nenhum',
         modoSelecaoMultipla: false,
         painelLoteAberto: false,
@@ -269,6 +300,7 @@ export function mapaUiReducer(
 
     case 'SELECIONAR_NOVO_LINK_MAPA':
       return {
+        modoVisualizacao: estado.modoVisualizacao,
         painel: 'nenhum',
         modoSelecaoMultipla: false,
         painelLoteAberto: false,

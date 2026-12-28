@@ -31,12 +31,26 @@ import {
   ListOrdered,
   Maximize2,
   Plus,
+  RefreshCw,
+  SquareStack,
   Target,
   Unlink,
+  Waypoints,
   X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import {
+  calcularPosicoesBaseDeTopologiaSerializada,
+  construirElementosGrafoMapa,
+  DIAMETRO_ALVO_TAREFA,
+  LARGURA_CAIXA_NO_GRAFO,
+  serializarTopologiaGrafoMapa,
+  TIPO_ARESTA_GRAFO,
+  TIPO_NO_GRAFO,
+  type ArestaGrafoFlow,
+  type NoGrafoFlow,
+} from '../componentes/adaptadorGrafoMapa';
 import {
   construirElementosMapa,
   extrairDependenciaDaAresta,
@@ -52,6 +66,7 @@ import {
   type NoMapa,
   type TransicaoRecolhimentoNo,
 } from '../componentes/adaptadorMapa';
+import { ArestaGrafoMapa } from '../componentes/ArestaGrafoMapa';
 import { ArestaMapa, TIPO_ARESTA_MAPA } from '../componentes/ArestaMapa';
 import { ehCampoEditavel } from '../componentes/atalhosTeclado';
 import { FiltroTagsPopover } from '../componentes/BarraFiltroTags';
@@ -75,6 +90,7 @@ import {
   mensagemFalhaLinkMapa,
 } from '../componentes/mensagensConexao';
 import { mensagemFalhaReplanejamento } from '../componentes/mensagensReplanejamento';
+import { NoGrafoMapa } from '../componentes/NoGrafoMapa';
 import { NoLinkMapa } from '../componentes/NoLinkMapa';
 import { NoObjetivo } from '../componentes/NoObjetivo';
 import { NoTarefa } from '../componentes/NoTarefa';
@@ -93,10 +109,13 @@ import { formatarDataLocal } from '../dominio/datas';
 import {
   calcularImpactoExclusao,
   contribuicaoDaTarefa,
+  progressoAgregado,
+  ritmoNecessario,
 } from '../dominio/hierarquia';
 import { contarTarefasPendentesPorDiaNosMapas } from '../dominio/limiteDiario';
 import {
   avancarTrilhaMapa,
+  calcularResumoSeguroMapa,
   chaveNoLinkMapa,
   construirTrilhaNavegacao,
   decodificarTrilhaQuery,
@@ -116,16 +135,24 @@ import {
   derivarPainelAtivoMapa,
   mapaUiReducer,
   podarEstadoUiMapa,
+  type ModoVisualizacaoMapa,
 } from './mapaUi';
+
+type NoCanvasMapa = NoMapa | NoGrafoFlow;
+type ArestaCanvasMapa = ArestaMapaFlow | ArestaGrafoFlow;
+
+const POSICOES_GRAFO_VAZIAS: Readonly<Record<string, PosicaoMapa>> = {};
 
 const nodeTypes: NodeTypes = {
   objetivo: NoObjetivo,
   tarefa: NoTarefa,
   linkMapa: NoLinkMapa,
+  [TIPO_NO_GRAFO]: NoGrafoMapa,
 };
 
 const edgeTypes: EdgeTypes = {
   [TIPO_ARESTA_MAPA]: ArestaMapa,
+  [TIPO_ARESTA_GRAFO]: ArestaGrafoMapa,
 };
 
 const TECLAS_APAGAR_ARESTA = ['Backspace', 'Delete'];
@@ -184,6 +211,9 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     desconectarTarefaDoObjetivo,
     desconectarTarefasDoObjetivo,
     moverNos,
+    posicoesGrafoMapaAtivo,
+    moverNosNoGrafo,
+    reorganizarGrafo,
     organizarMapaPorDia,
     organizarObjetivoNoMapa,
     organizarSelecaoNoMapa,
@@ -254,12 +284,14 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
   const formularioLinkAberto = ui.painel === 'formulario-link';
   const resumoAberto = ui.painel === 'resumo';
   const {
+    modoVisualizacao,
     modoSelecaoMultipla,
     nosSelecionados,
     arestaSelecionadaId,
     erroDistribuicaoPainel,
     erroConexaoCanvas,
   } = ui;
+  const emModoGrafo = modoVisualizacao === 'grafo';
 
   const expandirObjetivoEAncestraisRecolhidos = useCallback(
     (objetivoId: string, incluirProprio: boolean) => {
@@ -324,6 +356,9 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
   }, []);
 
   const [posicoesArrasto, setPosicoesArrasto] = useState<
+    Record<string, PosicaoMapa>
+  >({});
+  const [posicoesGrafoArrasto, setPosicoesGrafoArrasto] = useState<
     Record<string, PosicaoMapa>
   >({});
   const [dimensoesNos, setDimensoesNos] = useState<
@@ -721,52 +756,98 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     return filtradas;
   }, [dimensoesNos, chavesAtivasEstado]);
 
-  const { nodes, edges } = useMemo(
+  const topologiaSerializadaGrafo = useMemo(
+    () => (emModoGrafo ? serializarTopologiaGrafoMapa(estado) : ''),
+    [emModoGrafo, estado],
+  );
+
+  const posicoesBaseGrafo = useMemo(
     () =>
-      construirElementosMapa({
+      emModoGrafo && topologiaSerializadaGrafo.length > 0
+        ? calcularPosicoesBaseDeTopologiaSerializada(topologiaSerializadaGrafo)
+        : POSICOES_GRAFO_VAZIAS,
+    [emModoGrafo, topologiaSerializadaGrafo],
+  );
+
+  const aoSelecionarNoGrafo = useCallback(
+    (chaveNo: string, alternarMultiplo: boolean) => {
+      fecharMenuAdicionar();
+      selecionarChave(chaveNo, alternarMultiplo);
+    },
+    [fecharMenuAdicionar, selecionarChave],
+  );
+
+  const { nodes, edges } = useMemo<{
+    readonly nodes: NoCanvasMapa[];
+    readonly edges: ArestaCanvasMapa[];
+  }>(() => {
+    if (emModoGrafo) {
+      return construirElementosGrafoMapa({
         estado,
         hoje,
-        alocacao: alocacaoDia,
-        posicoesArrasto,
-        dimensoesNos: dimensoesNosAtivos,
+        posicoesBase: posicoesBaseGrafo,
+        posicoesManuais: posicoesGrafoMapaAtivo,
+        posicoesArrasto: posicoesGrafoArrasto,
         nosSelecionados,
         modoSelecaoMultipla,
         arestaSelecionadaId,
         marcosRecentesIds,
         filtroTagIds,
         modoAnimacao,
-        transicoesRecolhimento:
-          modoAnimacao === 'normal' ? transicoesRecolhimento : undefined,
-        aoSelecionarObjetivo: selecionarObjetivo,
-        aoSelecionarTarefa: selecionarTarefa,
-        aoSelecionarLinkMapa: selecionarLinkMapa,
+        aoSelecionarNo: aoSelecionarNoGrafo,
         aoAbrirMapaVinculado,
-        aoDistribuirObjetivo: aoDistribuirNoMapa,
-        aoAdicionarTarefaNoObjetivo: aoCriarTarefaNoObjetivo,
         aoAlternarRecolhimentoObjetivo: aoAlternarRecolhimento,
-      }),
-    [
+      });
+    }
+
+    return construirElementosMapa({
       estado,
       hoje,
-      alocacaoDia,
+      alocacao: alocacaoDia,
       posicoesArrasto,
-      dimensoesNosAtivos,
+      dimensoesNos: dimensoesNosAtivos,
       nosSelecionados,
       modoSelecaoMultipla,
       arestaSelecionadaId,
       marcosRecentesIds,
       filtroTagIds,
       modoAnimacao,
-      transicoesRecolhimento,
-      selecionarObjetivo,
-      selecionarTarefa,
-      selecionarLinkMapa,
+      transicoesRecolhimento:
+        modoAnimacao === 'normal' ? transicoesRecolhimento : undefined,
+      aoSelecionarObjetivo: selecionarObjetivo,
+      aoSelecionarTarefa: selecionarTarefa,
+      aoSelecionarLinkMapa: selecionarLinkMapa,
       aoAbrirMapaVinculado,
-      aoDistribuirNoMapa,
-      aoCriarTarefaNoObjetivo,
-      aoAlternarRecolhimento,
-    ],
-  );
+      aoDistribuirObjetivo: aoDistribuirNoMapa,
+      aoAdicionarTarefaNoObjetivo: aoCriarTarefaNoObjetivo,
+      aoAlternarRecolhimentoObjetivo: aoAlternarRecolhimento,
+    });
+  }, [
+    emModoGrafo,
+    estado,
+    hoje,
+    posicoesBaseGrafo,
+    posicoesGrafoMapaAtivo,
+    posicoesGrafoArrasto,
+    alocacaoDia,
+    posicoesArrasto,
+    dimensoesNosAtivos,
+    nosSelecionados,
+    modoSelecaoMultipla,
+    arestaSelecionadaId,
+    marcosRecentesIds,
+    filtroTagIds,
+    modoAnimacao,
+    transicoesRecolhimento,
+    aoSelecionarNoGrafo,
+    selecionarObjetivo,
+    selecionarTarefa,
+    selecionarLinkMapa,
+    aoAbrirMapaVinculado,
+    aoDistribuirNoMapa,
+    aoCriarTarefaNoObjetivo,
+    aoAlternarRecolhimento,
+  ]);
 
   const chavesNosVisiveis = useMemo(
     () =>
@@ -810,83 +891,91 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     dispatchUi({ type: 'LIMPAR_ERROS_TEMPORARIOS' });
   }, [revisaoHistorico]);
 
-  const aoAlterarNos = useCallback<OnNodesChange<NoMapa>>((changes) => {
-    const alteracoesPosicao = changes.getByType('position');
-    if (alteracoesPosicao.length > 0) {
-      setPosicoesArrasto((atual) => {
-        let mudou = false;
-        const proximo = { ...atual };
+  const aoAlterarNos = useCallback<OnNodesChange<NoCanvasMapa>>(
+    (changes) => {
+      const alteracoesPosicao = changes.getByType('position');
+      if (alteracoesPosicao.length > 0) {
+        const atualizarArrasto = emModoGrafo
+          ? setPosicoesGrafoArrasto
+          : setPosicoesArrasto;
+        atualizarArrasto((atual) => {
+          let mudou = false;
+          const proximo = { ...atual };
 
-        for (const mudanca of alteracoesPosicao) {
-          if (mudanca.dragging && mudanca.position) {
-            refArrastoRecente.current = true;
-            proximo[mudanca.id] = mudanca.position;
-            mudou = true;
-          } else if (!mudanca.dragging && mudanca.id in proximo) {
-            delete proximo[mudanca.id];
-            mudou = true;
-          }
-        }
-
-        return mudou ? proximo : atual;
-      });
-    }
-
-    const alteracoesDimensao = changes.getByType('dimensions');
-    const alteracoesRemocao = changes.getByType('remove');
-    if (alteracoesDimensao.length > 0 || alteracoesRemocao.length > 0) {
-      setDimensoesNos((atual) => {
-        let mudou = false;
-        const proximo = { ...atual };
-
-        for (const remocao of alteracoesRemocao) {
-          if (remocao.id in proximo) {
-            delete proximo[remocao.id];
-            mudou = true;
-          }
-        }
-
-        for (const mudanca of alteracoesDimensao) {
-          const largura = mudanca.dimensions?.width;
-          const altura = mudanca.dimensions?.height;
-          if (
-            typeof largura === 'number' &&
-            Number.isFinite(largura) &&
-            largura > 0 &&
-            typeof altura === 'number' &&
-            Number.isFinite(altura) &&
-            altura > 0
-          ) {
-            const anterior = proximo[mudanca.id];
-            if (
-              !anterior ||
-              anterior.largura !== largura ||
-              anterior.altura !== altura
-            ) {
-              proximo[mudanca.id] = {
-                largura,
-                altura,
-              };
+          for (const mudanca of alteracoesPosicao) {
+            if (mudanca.dragging && mudanca.position) {
+              refArrastoRecente.current = true;
+              proximo[mudanca.id] = mudanca.position;
+              mudou = true;
+            } else if (!mudanca.dragging && mudanca.id in proximo) {
+              delete proximo[mudanca.id];
               mudou = true;
             }
           }
+
+          return mudou ? proximo : atual;
+        });
+      }
+
+      if (!emModoGrafo) {
+        const alteracoesDimensao = changes.getByType('dimensions');
+        const alteracoesRemocao = changes.getByType('remove');
+        if (alteracoesDimensao.length > 0 || alteracoesRemocao.length > 0) {
+          setDimensoesNos((atual) => {
+            let mudou = false;
+            const proximo = { ...atual };
+
+            for (const remocao of alteracoesRemocao) {
+              if (remocao.id in proximo) {
+                delete proximo[remocao.id];
+                mudou = true;
+              }
+            }
+
+            for (const mudanca of alteracoesDimensao) {
+              const largura = mudanca.dimensions?.width;
+              const altura = mudanca.dimensions?.height;
+              if (
+                typeof largura === 'number' &&
+                Number.isFinite(largura) &&
+                largura > 0 &&
+                typeof altura === 'number' &&
+                Number.isFinite(altura) &&
+                altura > 0
+              ) {
+                const anterior = proximo[mudanca.id];
+                if (
+                  !anterior ||
+                  anterior.largura !== largura ||
+                  anterior.altura !== altura
+                ) {
+                  proximo[mudanca.id] = {
+                    largura,
+                    altura,
+                  };
+                  mudou = true;
+                }
+              }
+            }
+
+            return mudou ? proximo : atual;
+          });
         }
+      }
 
-        return mudou ? proximo : atual;
-      });
-    }
-
-    const alteracoesSelecao = changes.getByType('select');
-    if (alteracoesSelecao.length > 0) {
-      dispatchUi({
-        type: 'SINCRONIZAR_SELECAO_CANVAS',
-        alteracoes: alteracoesSelecao,
-      });
-    }
-  }, []);
+      const alteracoesSelecao = changes.getByType('select');
+      if (alteracoesSelecao.length > 0) {
+        dispatchUi({
+          type: 'SINCRONIZAR_SELECAO_CANVAS',
+          alteracoes: alteracoesSelecao,
+        });
+      }
+    },
+    [emModoGrafo],
+  );
 
   const salvarPosicoesNos = useCallback(
-    (nosMovidos: readonly NoMapa[], deToque = false) => {
+    (nosMovidos: readonly NoCanvasMapa[], deToque = false) => {
       if (refArrastoRecente.current) {
         agendarLiberacaoCliqueAposArrasto(deToque);
       }
@@ -896,6 +985,31 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
       }
 
       const idsMovidos = new Set(nosMovidos.map((item) => item.id));
+      const posicoesAtualizadas: Record<string, PosicaoMapa> = {};
+      for (const item of nosMovidos) {
+        posicoesAtualizadas[item.id] = {
+          x: Math.round(item.position.x),
+          y: Math.round(item.position.y),
+        };
+      }
+
+      if (emModoGrafo) {
+        setPosicoesGrafoArrasto((atual) => {
+          let mudou = false;
+          const proximo = { ...atual };
+          for (const id of idsMovidos) {
+            if (id in proximo) {
+              delete proximo[id];
+              mudou = true;
+            }
+          }
+          return mudou ? proximo : atual;
+        });
+
+        moverNosNoGrafo(posicoesAtualizadas);
+        return;
+      }
+
       setPosicoesArrasto((atual) => {
         let mudou = false;
         const proximo = { ...atual };
@@ -908,25 +1022,18 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
         return mudou ? proximo : atual;
       });
 
-      const posicoesAtualizadas: Record<string, PosicaoMapa> = {};
-      for (const item of nosMovidos) {
-        posicoesAtualizadas[item.id] = {
-          x: Math.round(item.position.x),
-          y: Math.round(item.position.y),
-        };
-      }
       moverNos(posicoesAtualizadas);
     },
-    [agendarLiberacaoCliqueAposArrasto, moverNos],
+    [agendarLiberacaoCliqueAposArrasto, emModoGrafo, moverNos, moverNosNoGrafo],
   );
 
-  const aoIniciarArrastoNo = useCallback<OnNodeDrag<NoMapa>>(() => {
+  const aoIniciarArrastoNo = useCallback<OnNodeDrag<NoCanvasMapa>>(() => {
     limparTimerArrasto();
     refArrastoRecente.current = true;
     fecharMenuAdicionar();
   }, [limparTimerArrasto, fecharMenuAdicionar]);
 
-  const aoSoltarNo = useCallback<OnNodeDrag<NoMapa>>(
+  const aoSoltarNo = useCallback<OnNodeDrag<NoCanvasMapa>>(
     (evento, no, nos) => {
       salvarPosicoesNos(nos.length > 0 ? nos : [no], ehEventoDeToque(evento));
     },
@@ -934,7 +1041,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
   );
 
   const aoSoltarSelecao = useCallback(
-    (evento: React.MouseEvent, nos: NoMapa[]) => {
+    (evento: React.MouseEvent, nos: NoCanvasMapa[]) => {
       salvarPosicoesNos(nos, ehEventoDeToque(evento));
     },
     [salvarPosicoesNos],
@@ -956,7 +1063,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
   );
 
   const aoClicarNo = useCallback(
-    (evento: React.MouseEvent, no: NoMapa) => {
+    (evento: React.MouseEvent, no: NoCanvasMapa) => {
       fecharMenuAdicionar();
       const alternarMultiplo =
         evento.ctrlKey || evento.metaKey || evento.shiftKey;
@@ -971,20 +1078,23 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     dispatchUi({ type: 'CLICAR_FUNDO' });
   }, [fecharMenuAdicionar]);
 
-  const aoAlterarArestas = useCallback<OnEdgesChange<ArestaMapaFlow>>((changes) => {
-    const selecoes = changes.getByType('select');
-    if (selecoes.length === 0) {
-      return;
-    }
+  const aoAlterarArestas = useCallback<OnEdgesChange<ArestaCanvasMapa>>(
+    (changes) => {
+      const selecoes = changes.getByType('select');
+      if (selecoes.length === 0) {
+        return;
+      }
 
-    dispatchUi({
-      type: 'SINCRONIZAR_SELECAO_ARESTAS',
-      alteracoes: selecoes,
-    });
-  }, []);
+      dispatchUi({
+        type: 'SINCRONIZAR_SELECAO_ARESTAS',
+        alteracoes: selecoes,
+      });
+    },
+    [],
+  );
 
-  const ehConexaoValida = useCallback<IsValidConnection<ArestaMapaFlow>>(
-    (conexao: ArestaMapaFlow | Connection) =>
+  const ehConexaoValida = useCallback<IsValidConnection<ArestaCanvasMapa>>(
+    (conexao: ArestaCanvasMapa | Connection) =>
       interpretarConexaoTarefaObjetivo(conexao.source, conexao.target) !==
         null ||
       interpretarConexaoLinkMapaObjetivo(conexao.source, conexao.target) !==
@@ -1054,7 +1164,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     [atualizarLinkMapa, conectarTarefaAoObjetivo, definirPaiObjetivo],
   );
 
-  const aoExcluirArestas = useCallback<OnEdgesDelete<ArestaMapaFlow>>(
+  const aoExcluirArestas = useCallback<OnEdgesDelete<ArestaCanvasMapa>>(
     (arestas) => {
       for (const aresta of arestas) {
         const dependencia = extrairDependenciaDaAresta(aresta);
@@ -1125,11 +1235,25 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
   const aoCriarTarefaLivre = useCallback(
     (posicao?: PosicaoMapa, origem: 'dock' | 'outro' = 'outro') => {
       fecharMenuAdicionar();
-      const novaTarefaId = criarTarefaLivre({ posicao });
+      const novaTarefaId = criarTarefaLivre({
+        posicao: emModoGrafo ? undefined : posicao,
+      });
+      if (emModoGrafo && posicao) {
+        const chave = chaveNoTarefa(novaTarefaId);
+        moverNosNoGrafo(
+          {
+            [chave]: {
+              x: Math.round(posicao.x - LARGURA_CAIXA_NO_GRAFO / 2),
+              y: Math.round(posicao.y - DIAMETRO_ALVO_TAREFA / 2),
+            },
+          },
+          { registrarNoHistorico: false },
+        );
+      }
       refTarefaLivreDoDockId.current = origem === 'dock' ? novaTarefaId : null;
       dispatchUi({ type: 'SELECIONAR_NOVA_TAREFA', tarefaId: novaTarefaId });
     },
-    [criarTarefaLivre, fecharMenuAdicionar],
+    [criarTarefaLivre, emModoGrafo, fecharMenuAdicionar, moverNosNoGrafo],
   );
 
   const aoCapturarCliqueCanvas = useCallback(
@@ -1341,6 +1465,45 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     [criarObjetivo, fitView, opcoesAjusteVisao, duracaoTransicaoMapa],
   );
 
+  const aoAlternarModoVisualizacao = useCallback(
+    (modo: ModoVisualizacaoMapa) => {
+      if (modo === modoVisualizacao) {
+        return;
+      }
+      fecharMenuAdicionar();
+      dispensarAvisoHistorico();
+      setPosicoesArrasto({});
+      setPosicoesGrafoArrasto({});
+      dispatchUi({ type: 'DEFINIR_MODO_VISUALIZACAO', modo });
+      requestAnimationFrame(() => {
+        void fitView({ ...opcoesAjusteVisao, duration: duracaoTransicaoMapa });
+      });
+    },
+    [
+      dispensarAvisoHistorico,
+      duracaoTransicaoMapa,
+      fecharMenuAdicionar,
+      fitView,
+      modoVisualizacao,
+      opcoesAjusteVisao,
+    ],
+  );
+
+  const aoReorganizarGrafo = useCallback(() => {
+    fecharMenuAdicionar();
+    setPosicoesGrafoArrasto({});
+    reorganizarGrafo();
+    requestAnimationFrame(() => {
+      void fitView({ ...opcoesAjusteVisao, duration: duracaoTransicaoMapa });
+    });
+  }, [
+    duracaoTransicaoMapa,
+    fecharMenuAdicionar,
+    fitView,
+    opcoesAjusteVisao,
+    reorganizarGrafo,
+  ]);
+
   const aoOrganizarPorDia = useCallback(() => {
     fecharMenuAdicionar();
     setPosicoesArrasto({});
@@ -1424,10 +1587,69 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     if (!objetivoSelecionadoId) {
       return null;
     }
-    const chave = chaveNoObjetivo(objetivoSelecionadoId);
-    const no = nodes.find((item) => item.id === chave);
-    return no?.type === 'objetivo' ? no.data : null;
-  }, [nodes, objetivoSelecionadoId]);
+    const objetivo = conteudoMapaAtivo.objetivos.find(
+      (item) => item.id === objetivoSelecionadoId,
+    );
+    if (!objetivo) {
+      return null;
+    }
+    const progresso = progressoAgregado(
+      objetivo.id,
+      conteudoMapaAtivo.objetivos,
+      conteudoMapaAtivo.tarefas,
+    );
+    const tarefasRestantes = Math.max(0, progresso.total - progresso.feitos);
+    const ritmo = ritmoNecessario({
+      tarefasRestantes,
+      prazo: objetivo.prazo,
+      diasAtivos: objetivo.diasAtivos,
+      hoje,
+    });
+    const temPendentes = conteudoMapaAtivo.tarefas.some(
+      (tarefa) =>
+        tarefa.objetivoId === objetivo.id && tarefa.status === 'pendente',
+    );
+    const temTarefasDiretas = conteudoMapaAtivo.tarefas.some(
+      (tarefa) => tarefa.objetivoId === objetivo.id,
+    );
+    const quantidadeFilhos = conteudoMapaAtivo.objetivos.filter(
+      (item) => item.paiId === objetivo.id,
+    ).length;
+    const recolhido = (conteudoMapaAtivo.mapa.recolhidos ?? []).includes(
+      objetivo.id,
+    );
+    const { contagemSubarvorePorObjetivo } = calcularVisibilidadeMapa({
+      objetivos: conteudoMapaAtivo.objetivos,
+      tarefas: conteudoMapaAtivo.tarefas,
+      linksMapas: conteudoMapaAtivo.linksMapas,
+      recolhidos: conteudoMapaAtivo.mapa.recolhidos,
+    });
+    const resumoSubarvore = contagemSubarvorePorObjetivo.get(objetivo.id) ?? {
+      objetivosDescendentes: 0,
+      tarefasSubarvore: 0,
+    };
+
+    return {
+      objetivo,
+      progresso,
+      ritmo,
+      temPendentes,
+      temTarefasDiretas,
+      quantidadeFilhos,
+      recolhido,
+      quantidadeObjetivosDescendentes: resumoSubarvore.objetivosDescendentes,
+      quantidadeTarefasSubarvore: resumoSubarvore.tarefasSubarvore,
+      marcoRecente: marcosRecentesIds.has(objetivo.id),
+    };
+  }, [
+    conteudoMapaAtivo.linksMapas,
+    conteudoMapaAtivo.mapa.recolhidos,
+    conteudoMapaAtivo.objetivos,
+    conteudoMapaAtivo.tarefas,
+    hoje,
+    marcosRecentesIds,
+    objetivoSelecionadoId,
+  ]);
 
   const tarefaSelecionada = useMemo(
     () =>
@@ -1441,10 +1663,24 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     if (!linkMapaSelecionadoId) {
       return null;
     }
-    const chave = chaveNoLinkMapa(linkMapaSelecionadoId);
-    const no = nodes.find((item) => item.id === chave);
-    return no?.type === 'linkMapa' ? no.data : null;
-  }, [nodes, linkMapaSelecionadoId]);
+    const link = conteudoMapaAtivo.linksMapas.find(
+      (item) => item.id === linkMapaSelecionadoId,
+    );
+    if (!link) {
+      return null;
+    }
+    const mapaDestino = estado.mapas.find(
+      (item) => item.id === link.mapaDestinoId,
+    );
+    if (!mapaDestino) {
+      return null;
+    }
+    const resumo = calcularResumoSeguroMapa(estado.mapas, mapaDestino.id);
+    if (!resumo) {
+      return null;
+    }
+    return { link, mapaDestino, resumo };
+  }, [conteudoMapaAtivo.linksMapas, estado.mapas, linkMapaSelecionadoId]);
 
   const painelLateralAberto =
     formularioAberto ||
@@ -1698,22 +1934,83 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     ? 'inline-flex min-h-[44px] shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-pill border px-2.5 py-1 text-[11px] leading-none font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50'
     : 'inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-pill border px-3.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:px-4';
 
-  const botoesAcoesMapa = (
-    <>
+  const alternadorModoVisualizacao = (
+    <div
+      role="group"
+      aria-label="Modo de visualização do Mapa"
+      className={`inline-flex shrink-0 items-center gap-0.5 rounded-pill border-[length:var(--hairline)] border-border ${
+        ehMobileMd
+          ? 'bg-surface/95 p-0.5 shadow-sm backdrop-blur-md'
+          : 'bg-surface'
+      }`}
+    >
       <button
         type="button"
-        aria-label="Organizar tarefas"
-        onClick={aoOrganizarPorDia}
-        disabled={mapaVazio}
-        className={`${classeBotaoAcaoSecundaria} ${
-          ehMobileMd
-            ? 'border-transparent bg-transparent text-text hover:bg-fill-subtle'
-            : 'border-[length:var(--hairline)] border-border bg-surface text-text hover:bg-fill-subtle'
+        aria-pressed={!emModoGrafo}
+        onClick={() => aoAlternarModoVisualizacao('cards')}
+        className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill transition-colors ${
+          ehMobileMd ? 'px-2.5 text-xs font-medium' : 'px-3 text-sm font-medium'
+        } ${
+          !emModoGrafo
+            ? 'bg-btn-primary-bg text-btn-primary-text'
+            : 'bg-transparent text-text-2 hover:bg-fill-subtle hover:text-text'
         }`}
       >
-        <LayoutGrid size={16} strokeWidth={1.5} aria-hidden="true" />
-        <span>{ehMobileMd ? 'Organizar' : 'Organizar tarefas'}</span>
+        <SquareStack size={15} strokeWidth={1.5} aria-hidden="true" />
+        <span>Cards</span>
       </button>
+
+      <button
+        type="button"
+        aria-pressed={emModoGrafo}
+        onClick={() => aoAlternarModoVisualizacao('grafo')}
+        className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill transition-colors ${
+          ehMobileMd ? 'px-2.5 text-xs font-medium' : 'px-3 text-sm font-medium'
+        } ${
+          emModoGrafo
+            ? 'bg-btn-primary-bg text-btn-primary-text'
+            : 'bg-transparent text-text-2 hover:bg-fill-subtle hover:text-text'
+        }`}
+      >
+        <Waypoints size={15} strokeWidth={1.5} aria-hidden="true" />
+        <span>Grafo</span>
+      </button>
+    </div>
+  );
+
+  const botoesAcoesMapa = (
+    <>
+      {emModoGrafo ? (
+        <button
+          type="button"
+          aria-label="Reorganizar grafo"
+          onClick={aoReorganizarGrafo}
+          disabled={mapaVazio}
+          className={`${classeBotaoAcaoSecundaria} ${
+            ehMobileMd
+              ? 'border-transparent bg-transparent text-text hover:bg-fill-subtle'
+              : 'border-[length:var(--hairline)] border-border bg-surface text-text hover:bg-fill-subtle'
+          }`}
+        >
+          <RefreshCw size={16} strokeWidth={1.5} aria-hidden="true" />
+          <span>{ehMobileMd ? 'Reorganizar' : 'Reorganizar grafo'}</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          aria-label="Organizar tarefas"
+          onClick={aoOrganizarPorDia}
+          disabled={mapaVazio}
+          className={`${classeBotaoAcaoSecundaria} ${
+            ehMobileMd
+              ? 'border-transparent bg-transparent text-text hover:bg-fill-subtle'
+              : 'border-[length:var(--hairline)] border-border bg-surface text-text hover:bg-fill-subtle'
+          }`}
+        >
+          <LayoutGrid size={16} strokeWidth={1.5} aria-hidden="true" />
+          <span>{ehMobileMd ? 'Organizar' : 'Organizar tarefas'}</span>
+        </button>
+      )}
 
       <button
         ref={refBotaoSelecionarVarios}
@@ -1783,33 +2080,37 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     <main className="flex min-h-0 flex-1 flex-col overflow-clip">
       <TrilhaNavegacaoMapa trilha={trilhaNavegacao} />
       <div className="relative min-h-0 flex-1 overflow-clip">
-      {ehMobileMd &&
-        mostrarFiltroTags &&
-        !painelLateralAberto &&
-        !painelExternoAberto && (
-        <div className="pointer-events-none absolute top-2.5 left-2.5 z-[35] flex items-start">
-          <div className="pointer-events-auto">
-            <FiltroTagsPopover
-              tags={estado.tags}
-              tagIdsSelecionadas={filtroTagIds}
-              aoAlternarTag={alternarFiltroTag}
-              aoLimparFiltro={limparFiltroTags}
-              resumoContagem={resumoFiltroTags}
-              alinhamento="esquerda"
-              flutuante
-              aoAbrir={() => {
-                fecharMenuAdicionar();
-                dispensarAvisoHistorico();
-              }}
-            />
-          </div>
+      {ehMobileMd && !painelLateralAberto && !painelExternoAberto && (
+        <div className="pointer-events-none absolute top-2.5 left-2.5 z-[35] flex flex-col items-start gap-2">
+          <div className="pointer-events-auto">{alternadorModoVisualizacao}</div>
+          {mostrarFiltroTags && (
+            <div className="pointer-events-auto">
+              <FiltroTagsPopover
+                tags={estado.tags}
+                tagIdsSelecionadas={filtroTagIds}
+                aoAlternarTag={alternarFiltroTag}
+                aoLimparFiltro={limparFiltroTags}
+                resumoContagem={resumoFiltroTags}
+                alinhamento="esquerda"
+                flutuante
+                aoAbrir={() => {
+                  fecharMenuAdicionar();
+                  dispensarAvisoHistorico();
+                }}
+              />
+            </div>
+          )}
         </div>
       )}
 
       {mostrarFaixaTopo && (
         <div
           className={`pointer-events-none absolute inset-x-0 z-10 flex flex-col items-center gap-2 ${
-            ehMobileMd ? 'top-[64px] px-2.5' : 'top-2 px-2.5 sm:top-4 sm:px-4'
+            ehMobileMd
+              ? mostrarFiltroTags && !painelLateralAberto && !painelExternoAberto
+                ? 'top-[120px] px-2.5'
+                : 'top-[64px] px-2.5'
+              : 'top-2 px-2.5 sm:top-4 sm:px-4'
           }`}
         >
           {!ehMobileMd && (
@@ -1859,6 +2160,13 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
                   aoAbrir={dispensarAvisoHistorico}
                 />
               )}
+
+              <span
+                aria-hidden="true"
+                className="mx-0.5 hidden h-6 w-[var(--hairline)] bg-border sm:inline-block"
+              />
+
+              {alternadorModoVisualizacao}
             </div>
           )}
 
@@ -1896,6 +2204,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
 
         <div
           className="h-full w-full"
+          data-modo-visualizacao={modoVisualizacao}
           onTouchStartCapture={aoCapturarToqueCanvas}
           onClickCapture={aoCapturarCliqueCanvas}
           onDoubleClick={aoDuploCliqueCanvas}
@@ -1930,7 +2239,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
             zoomOnDoubleClick={false}
             fitView
             fitViewOptions={opcoesAjusteVisao}
-            minZoom={0.2}
+            minZoom={emModoGrafo ? 0.15 : 0.2}
             maxZoom={1.8}
           >
             <Background
@@ -1986,6 +2295,38 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
             </Controls>
           </ReactFlow>
         </div>
+
+        {emModoGrafo && !mapaVazio && !ehMobileMd && (
+          <div
+            aria-label="Legenda do modo Grafo"
+            className={`pointer-events-none absolute bottom-4 left-4 z-10 hidden items-center gap-3 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-3.5 py-2 text-xs text-text-2 shadow-sm ${
+              painelLateralAberto ? 'lg:inline-flex' : 'md:inline-flex'
+            }`}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="inline-block h-[1.5px] w-4 rounded-pill bg-text-2"
+              />
+              <span>Hierarquia</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="inline-block w-4 border-t-[1.5px] border-dashed border-priority-icon"
+              />
+              <span>Bloqueio</span>
+            </span>
+            <span aria-hidden="true" className="text-border">
+              ·
+            </span>
+            <span>
+              {nosSelecionadosEfetivos.size > 0
+                ? 'Conexões diretas em foco · clique no fundo para limpar'
+                : 'Clique em um nó para destacar conexões'}
+            </span>
+          </div>
+        )}
 
         {mapaVazio && !formularioAberto && !formularioLinkAberto && !resumoAberto && (
           <div className="pointer-events-none absolute inset-x-0 top-[64px] bottom-0 flex items-start justify-center overflow-y-auto px-3 pt-2 pb-[calc(80px+var(--safe-bottom))] sm:items-center sm:px-6 sm:pt-6 md:pb-6">
@@ -2091,7 +2432,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
             aoExcluirTag={aoExcluirTag}
             aoAdicionarTarefa={aoCriarTarefaNoObjetivo}
             aoDistribuir={aoDistribuirNoPainel}
-            aoOrganizarTarefas={aoOrganizarObjetivoNoMapa}
+            aoOrganizarTarefas={emModoGrafo ? undefined : aoOrganizarObjetivoNoMapa}
             aoAlternarRecolhimento={aoAlternarRecolhimento}
             aoAdicionarBloqueio={adicionarBloqueioObjetivo}
             aoRemoverBloqueio={removerBloqueioObjetivo}
@@ -2337,7 +2678,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
             revisaoHistorico={revisaoHistorico}
             aoAlternarChave={alternarChaveSelecionada}
             aoLimparSelecao={limparSelecao}
-            aoOrganizarSelecao={aoOrganizarSelecaoNoMapa}
+            aoOrganizarSelecao={emModoGrafo ? undefined : aoOrganizarSelecaoNoMapa}
             aoDefinirPrioridadeTarefas={definirPrioridadeTarefas}
             aoConectarTarefas={conectarTarefasAoObjetivo}
             aoDesconectarTarefas={desconectarTarefasDoObjetivo}

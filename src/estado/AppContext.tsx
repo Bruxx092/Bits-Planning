@@ -102,6 +102,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     {
       estado,
       estadoReal,
+      posicoesGrafoPorMapa,
       modoExemplo,
       versaoSessao,
       revisaoHistorico,
@@ -1404,6 +1405,40 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     [dispatch],
   );
 
+  const mapaAtivoId = mapaAtivo?.id ?? '';
+  const posicoesGrafoMapaAtivo = useMemo(
+    () => posicoesGrafoPorMapa[mapaAtivoId] ?? {},
+    [posicoesGrafoPorMapa, mapaAtivoId],
+  );
+
+  const moverNosNoGrafo = useCallback(
+    (
+      posicoes: Readonly<Record<string, PosicaoMapa>>,
+      opcoes?: { readonly registrarNoHistorico?: boolean },
+    ) => {
+      if (!mapaAtivoId) {
+        return;
+      }
+      dispatchProvider({
+        kind: 'MOVER_NOS_GRAFO',
+        mapaId: mapaAtivoId,
+        posicoes,
+        registrarNoHistorico: opcoes?.registrarNoHistorico,
+      });
+    },
+    [mapaAtivoId],
+  );
+
+  const reorganizarGrafo = useCallback(() => {
+    if (!mapaAtivoId) {
+      return;
+    }
+    dispatchProvider({
+      kind: 'REORGANIZAR_GRAFO',
+      mapaId: mapaAtivoId,
+    });
+  }, [mapaAtivoId]);
+
   const dispensarAvisoTarefa = useCallback(() => {
     dispatchProvider({ kind: 'DISPENSAR_AVISO_TAREFA' });
   }, []);
@@ -1473,6 +1508,9 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       desconectarTarefasDoObjetivo,
       moverNo,
       moverNos,
+      posicoesGrafoMapaAtivo,
+      moverNosNoGrafo,
+      reorganizarGrafo,
       organizarMapaPorDia,
       organizarObjetivoNoMapa,
       organizarSelecaoNoMapa,
@@ -1553,6 +1591,9 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       desconectarTarefasDoObjetivo,
       moverNo,
       moverNos,
+      posicoesGrafoMapaAtivo,
+      moverNosNoGrafo,
+      reorganizarGrafo,
       organizarMapaPorDia,
       organizarObjetivoNoMapa,
       organizarSelecaoNoMapa,

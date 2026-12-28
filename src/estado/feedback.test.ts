@@ -1027,4 +1027,59 @@ describe('providerReducer (feedback de transições)', () => {
       obterConteudoMapaAtivo(aposDesfazerExclusao.estado).linksMapas,
     ).toHaveLength(1);
   });
+
+  it('registra movimentos e reorganização do modo Grafo na pilha de Desfazer/Refazer sem alterar estadoReal (#75)', () => {
+    const inicial = criarEstadoComMetaEFilho();
+    const estadoRealOriginal = inicial.estadoReal;
+
+    const aposMover = providerReducer(inicial, {
+      kind: 'MOVER_NOS_GRAFO',
+      mapaId: 'mapa-principal',
+      posicoes: { 'obj:meta-1': { x: 320, y: -120 } },
+    });
+    expect(aposMover.estadoReal).toBe(estadoRealOriginal);
+    expect(aposMover.posicoesGrafoPorMapa['mapa-principal']).toEqual({
+      'obj:meta-1': { x: 320, y: -120 },
+    });
+    expect(aposMover.historicoPassado).toHaveLength(1);
+
+    const aposReorganizar = providerReducer(aposMover, {
+      kind: 'REORGANIZAR_GRAFO',
+      mapaId: 'mapa-principal',
+    });
+    expect(aposReorganizar.estadoReal).toBe(estadoRealOriginal);
+    expect(aposReorganizar.posicoesGrafoPorMapa['mapa-principal']).toBeUndefined();
+    expect(aposReorganizar.historicoPassado).toHaveLength(2);
+
+    // Desfazer 1: restaura posição movida antes do Reorganizar grafo
+    const aposDesfazerReorg = providerReducer(aposReorganizar, {
+      kind: 'DESFAZER',
+    });
+    expect(aposDesfazerReorg.avisoHistorico?.mensagem).toBe(
+      'Desfeito: reorganizar grafo.',
+    );
+    expect(aposDesfazerReorg.posicoesGrafoPorMapa['mapa-principal']).toEqual({
+      'obj:meta-1': { x: 320, y: -120 },
+    });
+
+    // Desfazer 2: restaura estado limpo anterior ao movimento no Grafo
+    const aposDesfazerMover = providerReducer(aposDesfazerReorg, {
+      kind: 'DESFAZER',
+    });
+    expect(aposDesfazerMover.avisoHistorico?.mensagem).toBe(
+      'Desfeito: mover item no Grafo.',
+    );
+    expect(aposDesfazerMover.posicoesGrafoPorMapa).toEqual({});
+
+    // Refazer: volta o movimento do nó no Grafo
+    const aposRefazerMover = providerReducer(aposDesfazerMover, {
+      kind: 'REFAZER',
+    });
+    expect(aposRefazerMover.avisoHistorico?.mensagem).toBe(
+      'Refeito: mover item no Grafo.',
+    );
+    expect(aposRefazerMover.posicoesGrafoPorMapa['mapa-principal']).toEqual({
+      'obj:meta-1': { x: 320, y: -120 },
+    });
+  });
 });

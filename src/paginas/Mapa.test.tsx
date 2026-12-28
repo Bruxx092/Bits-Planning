@@ -4532,7 +4532,9 @@ describe('Usabilidade mobile e toque no Mapa (#64)', () => {
       const toolbar = screen.getByRole('toolbar', { name: /Ações do Mapa/i });
       expect(toolbar.getAttribute('data-posicao')).toBe('superior');
       expect(toolbar.parentElement?.className).toContain('top-2');
-      expect(within(toolbar).getAllByRole('button')).toHaveLength(6);
+      expect(within(toolbar).getAllByRole('button')).toHaveLength(8);
+      expect(within(toolbar).getByRole('button', { name: /^Cards$/i })).toBeTruthy();
+      expect(within(toolbar).getByRole('button', { name: /^Grafo$/i })).toBeTruthy();
       expect(
         screen.queryByRole('button', { name: /Adicionar ao Mapa/i }),
       ).toBeNull();

@@ -273,4 +273,38 @@ describe('mapaUiReducer — máquina de estado da UI do Mapa', () => {
     expect(comErros.erroConexaoCanvas).toBeNull();
     expect(comErros.erroDistribuicaoPainel).toBeNull();
   });
+
+  it('alterna modoVisualizacao entre cards e grafo preservando seleção simples e múltipla (#75)', () => {
+    let ui = criarEstadoUiMapa('obj-1');
+    expect(ui.modoVisualizacao).toBe('cards');
+
+    // Seleção unitária é mantida ao entrar no modo grafo
+    ui = mapaUiReducer(ui, {
+      type: 'DEFINIR_MODO_VISUALIZACAO',
+      modo: 'grafo',
+    });
+    expect(ui.modoVisualizacao).toBe('grafo');
+    expect([...ui.nosSelecionados]).toEqual([chaveNoObjetivo('obj-1')]);
+
+    // No modo grafo, seleção múltipla com Shift/Ctrl ou botão Selecionar vários funciona normalmente
+    ui = mapaUiReducer(ui, {
+      type: 'SELECIONAR_CHAVE',
+      chaveNo: chaveNoTarefa('t1'),
+      alternarMultiplo: true,
+    });
+    expect([...ui.nosSelecionados]).toEqual([
+      chaveNoObjetivo('obj-1'),
+      chaveNoTarefa('t1'),
+    ]);
+    expect(derivarPainelAtivoMapa(ui).mostrarPainelLote).toBe(true);
+
+    // Alternar de volta para cards preserva a seleção e limpa aresta/erros de conexão
+    ui = mapaUiReducer(ui, {
+      type: 'DEFINIR_MODO_VISUALIZACAO',
+      modo: 'cards',
+    });
+    expect(ui.modoVisualizacao).toBe('cards');
+    expect(ui.nosSelecionados.size).toBe(2);
+    expect(ui.arestaSelecionadaId).toBeNull();
+  });
 });
