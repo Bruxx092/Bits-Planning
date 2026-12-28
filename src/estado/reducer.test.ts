@@ -2525,7 +2525,7 @@ describe('estadoReducer — Foco da semana (#56)', () => {
         texto: '  Finalizar quadro semanal  ',
       },
     });
-    expect(ativo(estado).focosSemanais).toEqual({
+    expect(estado.focosSemanais).toEqual({
       '2026-12-07': {
         objetivoId: 'obj-1',
         texto: 'Finalizar quadro semanal',
@@ -2541,7 +2541,7 @@ describe('estadoReducer — Foco da semana (#56)', () => {
         texto: null,
       },
     });
-    expect(ativo(estado).focosSemanais['2026-12-14']).toEqual({
+    expect(estado.focosSemanais['2026-12-14']).toEqual({
       objetivoId: 'obj-1',
       texto: null,
     });
@@ -2551,7 +2551,7 @@ describe('estadoReducer — Foco da semana (#56)', () => {
       type: 'EXCLUIR_OBJETIVO',
       payload: { objetivoId: 'obj-1' },
     });
-    expect(ativo(aposExcluir).focosSemanais).toEqual({
+    expect(aposExcluir.focosSemanais).toEqual({
       '2026-12-07': {
         objetivoId: null,
         texto: 'Finalizar quadro semanal',
@@ -2563,7 +2563,7 @@ describe('estadoReducer — Foco da semana (#56)', () => {
       type: 'LIMPAR_FOCO_SEMANAL',
       payload: { inicioSemana: '2026-12-10' },
     });
-    expect(ativo(aposLimpar).focosSemanais).toEqual({});
+    expect(aposLimpar.focosSemanais).toEqual({});
   });
 });
 
@@ -3210,9 +3210,12 @@ describe('estadoReducer — múltiplos mapas (#90)', () => {
     expect(ativo(estado).tarefas).toEqual([]);
     expect(ativo(estado).mapa).toEqual({ posicoes: {} });
     expect(ativo(estado).conquistas).toEqual([]);
-    expect(ativo(estado).focosSemanais).toEqual({});
+    expect(estado.focosSemanais['2026-12-07']).toEqual({
+      objetivoId: 'obj-principal',
+      texto: 'Foco do mapa principal',
+    });
 
-    // Cria objetivo no mapa Estudos usando a mesma tag global e foco próprio
+    // Cria objetivo no mapa Estudos usando a mesma tag global e atualiza o foco semanal global para apontar para ele
     estado = estadoReducer(estado, {
       type: 'CRIAR_OBJETIVO',
       payload: {
@@ -3234,7 +3237,7 @@ describe('estadoReducer — múltiplos mapas (#90)', () => {
       },
     });
 
-    // Mapa principal preservou 100% do seu conteúdo, layout, conquistas e focos independentes
+    // Mapa principal preservou 100% do seu conteúdo, layout e conquistas; foco semanal é global
     const principal = obterMapaPorId(estado.mapas, ID_MAPA_PADRAO)!;
     const estudos = obterMapaPorId(estado.mapas, 'mapa-estudos')!;
     expect(principal.objetivos.map((o) => o.id)).toEqual(['obj-principal']);
@@ -3245,14 +3248,10 @@ describe('estadoReducer — múltiplos mapas (#90)', () => {
     expect(principal.mapa.direcoes).toEqual({ 'obj-principal': 'abaixo' });
     expect(principal.mapa.recolhidos).toEqual(['obj-principal']);
     expect(principal.conquistas.map((c) => c.id)).toContain('conq-principal');
-    expect(principal.focosSemanais['2026-12-07']).toEqual({
-      objetivoId: 'obj-principal',
-      texto: 'Foco do mapa principal',
-    });
     expect(estudos.objetivos.map((o) => o.id)).toEqual(['obj-estudos']);
     expect(estudos.mapa.recolhidos).toBeUndefined();
     expect(estudos.conquistas).toEqual([]);
-    expect(estudos.focosSemanais['2026-12-07']).toEqual({
+    expect(estado.focosSemanais['2026-12-07']).toEqual({
       objetivoId: 'obj-estudos',
       texto: 'Foco de estudos',
     });
@@ -3472,11 +3471,6 @@ describe('estadoReducer — EXCLUIR_ITENS_EM_LOTE (#87)', () => {
           reflexao: null,
         },
       ],
-      focosSemanais: {
-        '2026-12-07': { objetivoId: 'meta-1', texto: 'Manter texto' },
-        '2026-12-14': { objetivoId: 'obj-apagar', texto: null },
-        '2026-12-21': { objetivoId: 'obj-filho-mantido', texto: 'Foco vivo' },
-      },
       mapa: {
         posicoes: {
           'obj:meta-1': { x: 0, y: 0 },
@@ -3499,7 +3493,15 @@ describe('estadoReducer — EXCLUIR_ITENS_EM_LOTE (#87)', () => {
 
     // Seleciona meta-1, obj-apagar, uma tarefa já vinculada a obj-apagar (sobreposição),
     // a única tarefa pendente de obj-filho-mantido e a tarefa solta
-    const proximo = estadoReducer(inicial, {
+    const inicialComFocos: EstadoApp = {
+      ...inicial,
+      focosSemanais: {
+        '2026-12-07': { objetivoId: 'meta-1', texto: 'Manter texto' },
+        '2026-12-14': { objetivoId: 'obj-apagar', texto: null },
+        '2026-12-21': { objetivoId: 'obj-filho-mantido', texto: 'Foco vivo' },
+      },
+    };
+    const proximo = estadoReducer(inicialComFocos, {
       type: 'EXCLUIR_ITENS_EM_LOTE',
       payload: {
         objetivoIds: ['meta-1', 'obj-apagar'],
@@ -3534,7 +3536,7 @@ describe('estadoReducer — EXCLUIR_ITENS_EM_LOTE (#87)', () => {
     expect(conteudoProximo.mapa.recolhidos).toEqual(['obj-filho-mantido']);
 
     // Focos semanais e conquistas limpos
-    expect(conteudoProximo.focosSemanais).toEqual({
+    expect(proximo.focosSemanais).toEqual({
       '2026-12-07': { objetivoId: null, texto: 'Manter texto' },
       '2026-12-21': { objetivoId: 'obj-filho-mantido', texto: 'Foco vivo' },
     });
@@ -3665,5 +3667,171 @@ describe('estadoReducer — EXCLUIR_ITENS_EM_LOTE (#87)', () => {
     expect(ativo(proximo).objetivos.find((o) => o.id === 'meta-1')?.status).toBe(
       'concluido',
     );
+  });
+});
+
+describe('estadoReducer — operações multimapa e limite diário global (#92)', () => {
+  it('atualiza tarefa de um mapa inativo (concluir, reabrir, reagendar), limpa foco ao excluir mapa e aplica limite diário entre mapas', () => {
+    let estado = criarEstadoInicial(2);
+
+    // Mapa principal com 1 tarefa em 2026-12-08
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-principal',
+        titulo: 'Objetivo Trabalho',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-08',
+        hoje: '2026-12-08',
+        criadoEm: '2026-12-01T09:00:00.000Z',
+        criarIdTarefa: () => 'tar-principal-1',
+      },
+    });
+
+    // Cria segundo mapa (fica ativo) com 1 tarefa em 2026-12-08 e 1 em 2026-12-09
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_MAPA',
+      payload: {
+        idMapa: 'mapa-estudos',
+        titulo: 'Estudos',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-estudos',
+        titulo: 'Objetivo Estudos',
+        plano: { modo: 'quantidade', quantidadeTarefas: 2 },
+        prazo: '2026-12-09',
+        hoje: '2026-12-08',
+        criadoEm: '2026-12-01T10:05:00.000Z',
+        criarIdTarefa: (() => {
+          let i = 0;
+          return () => `tar-estudos-${++i}`;
+        })(),
+      },
+    });
+
+    // Agora 2026-12-08 tem 2 tarefas (1 em Trabalho + 1 em Estudos) == limite 2.
+    // Tentar mover tar-estudos-2 para 2026-12-08 deve ser bloqueado pelo limite global!
+    const bloqueado = estadoReducer(estado, {
+      type: 'DEFINIR_DATA_PLANEJADA_TAREFA',
+      payload: {
+        tarefaId: 'tar-estudos-2',
+        dataPlanejada: '2026-12-08',
+      },
+    });
+    expect(bloqueado).toBe(estado);
+
+    // Concluir tar-principal-1 (que está no mapa INATIVO!) atualiza o mapa principal sem trocar mapaAtivoId
+    const aposConcluirInativo = estadoReducer(estado, {
+      type: 'CONCLUIR_TAREFA',
+      payload: {
+        tarefaId: 'tar-principal-1',
+        concluidaEm: '2026-12-08T12:00:00.000Z',
+        hoje: '2026-12-08',
+      },
+    });
+    expect(aposConcluirInativo.mapaAtivoId).toBe('mapa-estudos');
+    expect(
+      obterMapaPorId(aposConcluirInativo.mapas, ID_MAPA_PADRAO)?.tarefas[0]
+        ?.status,
+    ).toBe('feita');
+
+    // Agora que tar-principal-1 foi concluída, 2026-12-08 tem só 1 pendente -> mover tar-estudos-2 para 2026-12-08 passa!
+    const aposReagendar = estadoReducer(aposConcluirInativo, {
+      type: 'DEFINIR_DATA_PLANEJADA_TAREFA',
+      payload: {
+        tarefaId: 'tar-estudos-2',
+        dataPlanejada: '2026-12-08',
+      },
+    });
+    expect(
+      obterMapaPorId(aposReagendar.mapas, 'mapa-estudos')?.tarefas.find(
+        (t) => t.id === 'tar-estudos-2',
+      )?.dataPlanejada,
+    ).toBe('2026-12-08');
+
+    // Reabrir tar-principal-1 no mapa inativo também funciona
+    const aposReabrir = estadoReducer(aposReagendar, {
+      type: 'REABRIR_TAREFA',
+      payload: { tarefaId: 'tar-principal-1' },
+    });
+    expect(
+      obterMapaPorId(aposReabrir.mapas, ID_MAPA_PADRAO)?.tarefas[0]?.status,
+    ).toBe('pendente');
+
+    // Foco semanal global pode apontar para objetivo do mapa inativo e limpa ao excluir esse mapa
+    const comFocoGlobal = estadoReducer(aposReabrir, {
+      type: 'DEFINIR_FOCO_SEMANAL',
+      payload: {
+        inicioSemana: '2026-12-07',
+        objetivoId: 'obj-principal',
+        texto: 'Foco global no Trabalho',
+      },
+    });
+    expect(comFocoGlobal.focosSemanais['2026-12-07']).toEqual({
+      objetivoId: 'obj-principal',
+      texto: 'Foco global no Trabalho',
+    });
+
+    const aposExcluirMapa = estadoReducer(comFocoGlobal, {
+      type: 'EXCLUIR_MAPA',
+      payload: { mapaId: ID_MAPA_PADRAO },
+    });
+    expect(aposExcluirMapa.focosSemanais['2026-12-07']).toEqual({
+      objetivoId: null,
+      texto: 'Foco global no Trabalho',
+    });
+  });
+
+  it('replaneja atrasadas em todos os mapas (ou em um mapa filtrado) respeitando o limite diário global (#92)', () => {
+    let estado = criarEstadoInicial(1);
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-a',
+        titulo: 'Obj A',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-08',
+        hoje: '2026-12-06',
+        criadoEm: '2026-12-01T09:00:00.000Z',
+        criarIdTarefa: () => 't-a',
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_MAPA',
+      payload: {
+        idMapa: 'mapa-b',
+        titulo: 'Mapa B',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-b',
+        titulo: 'Obj B',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-08',
+        hoje: '2026-12-07',
+        criadoEm: '2026-12-01T10:05:00.000Z',
+        criarIdTarefa: () => 't-b',
+      },
+    });
+
+    // Com limite 1 e escopo unificado (null), apenas o primeiro mapa consegue ocupar 2026-12-08
+    const replanejado = estadoReducer(estado, {
+      type: 'REPLANEJAR_ATRASADAS',
+      payload: { hoje: '2026-12-08', escopoMapaId: null },
+    });
+    expect(
+      obterMapaPorId(replanejado.mapas, ID_MAPA_PADRAO)?.tarefas[0]
+        ?.dataPlanejada,
+    ).toBe('2026-12-08');
+    expect(
+      obterMapaPorId(replanejado.mapas, 'mapa-b')?.tarefas[0]?.dataPlanejada,
+    ).toBe('2026-12-07');
   });
 });

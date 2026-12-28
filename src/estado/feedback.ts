@@ -3,7 +3,6 @@ import {
   resumoDaConquistaDoObjetivo,
 } from '../dominio/conquistas';
 import { progressoAgregado } from '../dominio/hierarquia';
-import { obterConteudoMapaAtivo } from '../dominio/mapas';
 import { progressoDoObjetivo } from '../dominio/progresso';
 import { listarTarefasDeHoje } from '../dominio/tarefas';
 import type { DataLocal, EstadoApp } from '../dominio/tipos';
@@ -220,23 +219,24 @@ export function calcularFeedbackTransicao(
     return FEEDBACK_VAZIO;
   }
 
-  const conteudoAnterior = obterConteudoMapaAtivo(anterior.estado);
-  const conteudoProximo = obterConteudoMapaAtivo(proximoEstado);
-
-  const novasConquistas = conteudoProximo.conquistas.slice(
-    conteudoAnterior.conquistas.length,
+  const mapasAnterioresPorId = new Map(
+    anterior.estado.mapas.map((mapa) => [mapa.id, mapa]),
   );
 
   let avisoTarefa = anterior.feedback.avisoTarefa;
   if (acao.type === 'CONCLUIR_TAREFA' || acao.type === 'CONCLUIR_TAREFAS') {
-    const feitasAntes = contarTarefasConcluidas(conteudoAnterior.tarefas);
-    const feitasDepois = contarTarefasConcluidas(conteudoProximo.tarefas);
+    const feitasAntes = anterior.estado.mapas.reduce(
+      (acumulado, mapa) => acumulado + contarTarefasConcluidas(mapa.tarefas),
+      0,
+    );
+    const feitasDepois = proximoEstado.mapas.reduce(
+      (acumulado, mapa) => acumulado + contarTarefasConcluidas(mapa.tarefas),
+      0,
+    );
     const quantidadeConcluida = Math.max(1, feitasDepois - feitasAntes);
     const hoje = acao.payload.hoje ?? hojeReferencia;
-    const tarefasDeHoje = listarTarefasDeHoje(
-      conteudoProximo.objetivos,
-      conteudoProximo.tarefas,
-      hoje,
+    const tarefasDeHoje = proximoEstado.mapas.flatMap((mapa) =>
+      listarTarefasDeHoje(mapa.objetivos, mapa.tarefas, hoje),
     );
     const progressoHoje = progressoDoObjetivo(tarefasDeHoje);
 
@@ -252,15 +252,21 @@ export function calcularFeedbackTransicao(
   let celebracoes: readonly FeedbackCelebracaoObjetivo[] =
     anterior.feedback.celebracoes;
 
-  if (novasConquistas.length > 0) {
-    const objetivosPorId = new Map(
-      conteudoProximo.objetivos.map((objetivo) => [objetivo.id, objetivo]),
-    );
+  const novasConquistasPorMapa = proximoEstado.mapas.flatMap((mapaProximo) => {
+    const mapaAnterior = mapasAnterioresPorId.get(mapaProximo.id);
+    const conquistasAnteriores = mapaAnterior?.conquistas.length ?? 0;
+    const novas = mapaProximo.conquistas.slice(conquistasAnteriores);
+    return novas.map((conquista) => ({ conquista, mapa: mapaProximo }));
+  });
+
+  if (novasConquistasPorMapa.length > 0) {
     const proximosMarcos = [...marcos];
     const proximasCelebracoes = [...celebracoes];
 
-    for (const conquista of novasConquistas) {
-      const objetivo = objetivosPorId.get(conquista.objetivoId);
+    for (const { conquista, mapa: mapaProximo } of novasConquistasPorMapa) {
+      const objetivo = mapaProximo.objetivos.find(
+        (item) => item.id === conquista.objetivoId,
+      );
       if (!objetivo) {
         continue;
       }
@@ -268,8 +274,8 @@ export function calcularFeedbackTransicao(
       if (conquista.tipo === 'marco' && conquista.marco !== 100) {
         const progresso = progressoAgregado(
           objetivo.id,
-          conteudoProximo.objetivos,
-          conteudoProximo.tarefas,
+          mapaProximo.objetivos,
+          mapaProximo.tarefas,
         );
         const indiceExistente = proximosMarcos.findIndex(
           (item) => item.objetivoId === objetivo.id,
@@ -291,7 +297,7 @@ export function calcularFeedbackTransicao(
           (item) => item.conquistaId === conquista.id,
         );
         if (!jaNaFila) {
-          const ehMeta = conteudoProximo.objetivos.some(
+          const ehMeta = mapaProximo.objetivos.some(
             (item) => item.paiId === objetivo.id,
           );
           proximasCelebracoes.push({
@@ -302,8 +308,8 @@ export function calcularFeedbackTransicao(
             recompensa: objetivo.recompensa,
             resumo: resumoDaConquistaDoObjetivo(
               objetivo.id,
-              conteudoProximo.objetivos,
-              conteudoProximo.tarefas,
+              mapaProximo.objetivos,
+              mapaProximo.tarefas,
             ),
           });
         }
