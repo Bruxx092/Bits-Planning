@@ -28,6 +28,10 @@ import {
   verificarLimiteAoPlanejarDatas,
 } from '../dominio/limiteDiario';
 import {
+  podeVincularMapa,
+  validarRotuloLinkMapa,
+} from '../dominio/linksMapas';
+import {
   conectarTarefa,
   conectarTarefas,
   desconectarTarefa,
@@ -64,16 +68,22 @@ import type {
 } from '../dominio/tipos';
 import {
   AppContext,
+  type EntradaAdicionarLinkMapa,
+  type EntradaAtualizarLinkMapa,
   type EntradaAtualizarMapa,
+  type EntradaCriarELinkarMapa,
   type EntradaCriarMapa,
   type EntradaCriarObjetivo,
   type EntradaCriarTarefaLivre,
   type EntradaEditarObjetivo,
+  type ResultadoAdicionarLinkMapa,
   type ResultadoAgendamentoTarefa,
+  type ResultadoAtualizarLinkMapa,
   type ResultadoAtualizarMapa,
   type ResultadoAtualizarTag,
   type ResultadoBloqueio,
   type ResultadoConexaoTarefa,
+  type ResultadoCriarELinkarMapa,
   type ResultadoCriarMapa,
   type ResultadoCriarObjetivo,
   type ResultadoCriarTag,
@@ -284,6 +294,171 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       });
     },
     [dispatch],
+  );
+
+  const adicionarLinkMapa = useCallback(
+    (entrada: EntradaAdicionarLinkMapa): ResultadoAdicionarLinkMapa => {
+      const mapaOrigemId = entrada.mapaOrigemId ?? mapaAtivo?.id;
+      if (!mapaOrigemId) {
+        return { ok: false, motivo: 'MAPA_ORIGEM_NAO_ENCONTRADO' };
+      }
+
+      const validacaoRotulo = validarRotuloLinkMapa(entrada.rotulo);
+      if (!validacaoRotulo.ok) {
+        return { ok: false, motivo: validacaoRotulo.motivo };
+      }
+
+      const validacao = podeVincularMapa(
+        estado.mapas,
+        mapaOrigemId,
+        entrada.mapaDestinoId,
+        { objetivoId: entrada.objetivoId ?? null },
+      );
+      if (!validacao.ok) {
+        return { ok: false, motivo: validacao.motivo };
+      }
+
+      const linkId = crypto.randomUUID();
+      dispatch({
+        type: 'ADICIONAR_LINK_MAPA',
+        payload: {
+          idLink: linkId,
+          mapaOrigemId,
+          mapaDestinoId: entrada.mapaDestinoId,
+          objetivoId: entrada.objetivoId ?? null,
+          rotulo: validacaoRotulo.rotulo,
+          posicao: entrada.posicao,
+        },
+      });
+      return { ok: true, linkId };
+    },
+    [dispatch, estado.mapas, mapaAtivo?.id],
+  );
+
+  const criarELinkarMapa = useCallback(
+    (entrada: EntradaCriarELinkarMapa): ResultadoCriarELinkarMapa => {
+      const mapaOrigemId = entrada.mapaOrigemId ?? mapaAtivo?.id;
+      const mapaOrigem = obterMapaPorId(estado.mapas, mapaOrigemId);
+      if (!mapaOrigem || !mapaOrigemId) {
+        return { ok: false, motivo: 'MAPA_ORIGEM_NAO_ENCONTRADO' };
+      }
+
+      const validacaoTitulo = validarTituloMapa(entrada.titulo);
+      if (!validacaoTitulo.ok) {
+        return { ok: false, motivo: validacaoTitulo.motivo };
+      }
+      const validacaoDescricao = validarDescricaoMapa(entrada.descricao);
+      if (!validacaoDescricao.ok) {
+        return { ok: false, motivo: validacaoDescricao.motivo };
+      }
+      const validacaoRotulo = validarRotuloLinkMapa(entrada.rotulo);
+      if (!validacaoRotulo.ok) {
+        return { ok: false, motivo: validacaoRotulo.motivo };
+      }
+
+      const objetivoId = entrada.objetivoId ?? null;
+      if (
+        objetivoId !== null &&
+        !mapaOrigem.objetivos.some((objetivo) => objetivo.id === objetivoId)
+      ) {
+        return { ok: false, motivo: 'OBJETIVO_NAO_ENCONTRADO' };
+      }
+
+      const mapaId = crypto.randomUUID();
+      const linkId = crypto.randomUUID();
+      dispatch({
+        type: 'CRIAR_E_LINKAR_MAPA',
+        payload: {
+          idMapa: mapaId,
+          idLink: linkId,
+          mapaOrigemId,
+          titulo: validacaoTitulo.titulo,
+          descricao: validacaoDescricao.descricao,
+          cor: sanitizarCorCategoria(entrada.cor),
+          icone: sanitizarIconeMapa(entrada.icone),
+          criadoEm: new Date().toISOString(),
+          objetivoId,
+          rotulo: validacaoRotulo.rotulo,
+          posicao: entrada.posicao,
+        },
+      });
+      return { ok: true, mapaId, linkId };
+    },
+    [dispatch, estado.mapas, mapaAtivo?.id],
+  );
+
+  const atualizarLinkMapa = useCallback(
+    (entrada: EntradaAtualizarLinkMapa): ResultadoAtualizarLinkMapa => {
+      const mapaOrigemId = entrada.mapaOrigemId ?? mapaAtivo?.id;
+      const mapaOrigem = obterMapaPorId(estado.mapas, mapaOrigemId);
+      if (!mapaOrigem || !mapaOrigemId) {
+        return { ok: false, motivo: 'MAPA_ORIGEM_NAO_ENCONTRADO' };
+      }
+
+      const linkAtual = mapaOrigem.linksMapas.find(
+        (link) => link.id === entrada.linkId,
+      );
+      if (!linkAtual) {
+        return { ok: false, motivo: 'LINK_NAO_ENCONTRADO' };
+      }
+
+      const validacaoRotulo =
+        entrada.rotulo !== undefined
+          ? validarRotuloLinkMapa(entrada.rotulo)
+          : { ok: true as const, rotulo: linkAtual.rotulo };
+      if (!validacaoRotulo.ok) {
+        return { ok: false, motivo: validacaoRotulo.motivo };
+      }
+
+      const proximoDestinoId = entrada.mapaDestinoId ?? linkAtual.mapaDestinoId;
+      const proximoObjetivoId =
+        entrada.objetivoId !== undefined
+          ? entrada.objetivoId
+          : linkAtual.objetivoId;
+
+      const validacao = podeVincularMapa(
+        estado.mapas,
+        mapaOrigemId,
+        proximoDestinoId,
+        {
+          objetivoId: proximoObjetivoId,
+          ignorarLinkId: entrada.linkId,
+        },
+      );
+      if (!validacao.ok) {
+        return { ok: false, motivo: validacao.motivo };
+      }
+
+      dispatch({
+        type: 'ATUALIZAR_LINK_MAPA',
+        payload: {
+          mapaOrigemId,
+          linkId: entrada.linkId,
+          mapaDestinoId: proximoDestinoId,
+          objetivoId: proximoObjetivoId,
+          rotulo: validacaoRotulo.rotulo,
+        },
+      });
+      return { ok: true };
+    },
+    [dispatch, estado.mapas, mapaAtivo?.id],
+  );
+
+  const removerLinksMapas = useCallback(
+    (linkIds: readonly string[], mapaOrigemId?: string) => {
+      const origemId = mapaOrigemId ?? mapaAtivo?.id;
+      if (!origemId || linkIds.length === 0) {
+        return;
+      }
+      dispatch({
+        type: 'REMOVER_LINKS_MAPAS',
+        payload: {
+          mapaOrigemId: origemId,
+          linkIds,
+        },
+      });
+    },
+    [dispatch, mapaAtivo?.id],
   );
 
   const criarObjetivo = useCallback(
@@ -509,8 +684,16 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
   );
 
   const excluirItensEmLote = useCallback(
-    (objetivoIds: readonly string[], tarefaIds: readonly string[]) => {
-      if (objetivoIds.length === 0 && tarefaIds.length === 0) {
+    (
+      objetivoIds: readonly string[],
+      tarefaIds: readonly string[],
+      linkMapaIds: readonly string[] = [],
+    ) => {
+      if (
+        objetivoIds.length === 0 &&
+        tarefaIds.length === 0 &&
+        linkMapaIds.length === 0
+      ) {
         return;
       }
       dispatch({
@@ -518,6 +701,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
         payload: {
           objetivoIds,
           tarefaIds,
+          ...(linkMapaIds.length > 0 ? { linkMapaIds } : {}),
         },
       });
     },
@@ -1216,6 +1400,10 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       atualizarMapa,
       excluirMapa,
       selecionarMapa,
+      adicionarLinkMapa,
+      criarELinkarMapa,
+      atualizarLinkMapa,
+      removerLinksMapas,
       criarObjetivo,
       editarObjetivo,
       definirPaiObjetivo,
@@ -1292,6 +1480,10 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       atualizarMapa,
       excluirMapa,
       selecionarMapa,
+      adicionarLinkMapa,
+      criarELinkarMapa,
+      atualizarLinkMapa,
+      removerLinksMapas,
       criarObjetivo,
       editarObjetivo,
       definirPaiObjetivo,

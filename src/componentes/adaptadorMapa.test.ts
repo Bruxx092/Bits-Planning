@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { criarEstadoInicial } from '../dados/armazenamento';
 import { estadoReducer } from '../estado/reducer';
 import {
+  classificarNosSelecionados,
   construirElementosMapa,
   extrairDependenciaDaAresta,
   extrairFilhoIdDaArestaHierarquia,
+  extrairLinkMapaIdDaAresta,
   extrairTarefaIdDaAresta,
+  HANDLE_LINK_ENTRADA_ESQUERDA,
   HANDLE_META_ENTRADA,
   HANDLE_META_ENTRADA_BAIXO,
   HANDLE_META_ENTRADA_DIREITA,
@@ -21,6 +24,7 @@ import {
   HANDLE_TAREFA_SAIDA_BAIXO,
   HANDLE_TAREFA_SAIDA_DIREITA,
   interpretarConexaoHierarquia,
+  interpretarConexaoLinkMapaObjetivo,
   interpretarConexaoTarefaObjetivo,
   ordenarChavesPorDistanciaDaOrigem,
 } from './adaptadorMapa';
@@ -1302,5 +1306,86 @@ describe('roteamento visual de arestas no adaptador do Mapa (#86)', () => {
       height: 118,
     });
     expect(nosMedidos.find((n) => n.id === 'tar:g-1')?.measured).toBeUndefined();
+  });
+
+  it('constrói nós e arestas de links entre mapas com resumo derivado e classificação de seleção (#91)', () => {
+    let estado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_MAPA',
+      payload: {
+        idMapa: 'sub-backend',
+        titulo: 'Backend',
+        cor: 'ciano',
+        icone: 'codigo',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+        ativar: false,
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-macro',
+        titulo: 'Arquitetura',
+        plano: { modo: 'livre' },
+        prazo: '2026-12-30',
+        hoje: '2026-12-01',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'ADICIONAR_LINK_MAPA',
+      payload: {
+        idLink: 'lnk-back',
+        mapaOrigemId: 'mapa-principal',
+        mapaDestinoId: 'sub-backend',
+        objetivoId: 'obj-macro',
+        rotulo: 'Serviços',
+        posicao: { x: 420, y: 0 },
+      },
+    });
+
+    const { nodes, edges } = construirElementosMapa({
+      estado,
+      hoje: '2026-12-01',
+      posicoesArrasto: {},
+      nosSelecionados: new Set(['lnk:lnk-back']),
+      aoSelecionarObjetivo: () => {},
+      aoSelecionarTarefa: () => {},
+      aoDistribuirObjetivo: () => {},
+    });
+
+    const noLink = nodes.find((n) => n.id === 'lnk:lnk-back');
+    expect(noLink?.type).toBe('linkMapa');
+    expect(noLink?.selected).toBe(true);
+    if (noLink?.type === 'linkMapa') {
+      expect(noLink.data.mapaDestino.titulo).toBe('Backend');
+      expect(noLink.data.link.rotulo).toBe('Serviços');
+      expect(noLink.data.resumo.percentual).toBe(0);
+    }
+
+    const arestaLink = edges.find(
+      (e) => e.id === 'aresta:obj:obj-macro->lnk:lnk-back',
+    );
+    expect(arestaLink).toBeDefined();
+    expect(arestaLink?.targetHandle).toBe(HANDLE_LINK_ENTRADA_ESQUERDA);
+
+    expect(
+      interpretarConexaoLinkMapaObjetivo('obj:obj-macro', 'lnk:lnk-back'),
+    ).toEqual({
+      objetivoId: 'obj-macro',
+      linkId: 'lnk-back',
+    });
+    expect(
+      extrairLinkMapaIdDaAresta({
+        source: 'obj:obj-macro',
+        target: 'lnk:lnk-back',
+      }),
+    ).toBe('lnk-back');
+    expect(
+      classificarNosSelecionados(new Set(['obj:1', 'tar:2', 'lnk:lnk-back'])),
+    ).toEqual({
+      objetivoIds: ['1'],
+      tarefaIds: ['2'],
+      linkMapaIds: ['lnk-back'],
+    });
   });
 });

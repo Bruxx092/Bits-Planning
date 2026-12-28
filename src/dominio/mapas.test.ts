@@ -392,4 +392,59 @@ describe('domínio de múltiplos mapas (#90)', () => {
     });
     expect(alterado.mapas[0]?.icone).toBe('foguete');
   });
+
+  it('limpa links e posições em outros mapas ao excluir um mapa referenciado (#91)', () => {
+    const estado = criarEstadoBase([
+      criarMapaPlanejamento({
+        id: 'macro',
+        titulo: 'Plano 2026',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+        linksMapas: [
+          { id: 'l-back', mapaDestinoId: 'backend', objetivoId: null, rotulo: null },
+          { id: 'l-est', mapaDestinoId: 'estudos', objetivoId: null, rotulo: null },
+        ],
+        mapa: {
+          posicoes: {
+            'lnk:l-back': { x: 120, y: 80 },
+            'lnk:l-est': { x: 400, y: 80 },
+          },
+        },
+      }),
+      criarMapaPlanejamento({
+        id: 'backend',
+        titulo: 'Backend',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+      }),
+      criarMapaPlanejamento({
+        id: 'estudos',
+        titulo: 'Estudos',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+      }),
+    ]);
+
+    const aposExclusao = excluirMapaDoEstado(estado, 'backend');
+    expect(aposExclusao.mapas.map((m) => m.id)).toEqual(['macro', 'estudos']);
+    expect(aposExclusao.mapas[0]?.linksMapas).toEqual([
+      { id: 'l-est', mapaDestinoId: 'estudos', objetivoId: null, rotulo: null },
+    ]);
+    expect(aposExclusao.mapas[0]?.mapa.posicoes).toEqual({
+      'lnk:l-est': { x: 400, y: 80 },
+    });
+  });
+
+  it('inclui links de mapa na visão geral para mapas hub sem objetivos (#91)', () => {
+    const mapaHub = criarMapaPlanejamento({
+      id: 'hub',
+      titulo: 'Hub',
+      criadoEm: '2026-12-01T10:00:00.000Z',
+      linksMapas: [
+        { id: 'l1', mapaDestinoId: 'sub', objetivoId: null, rotulo: null },
+      ],
+    });
+
+    const visao = calcularVisaoGeralMapa(mapaHub);
+    expect(visao.vazio).toBe(false);
+    expect(visao.nos).toHaveLength(1);
+    expect(visao.nos[0]?.tipo).toBe('linkMapa');
+  });
 });

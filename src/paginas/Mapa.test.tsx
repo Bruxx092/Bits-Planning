@@ -4164,12 +4164,13 @@ describe('Usabilidade mobile e toque no Mapa (#64)', () => {
         name: /Adicionar ao Mapa/i,
       });
       const itensAdicionar = within(menuAdicionar).getAllByRole('menuitem');
-      expect(itensAdicionar).toHaveLength(2);
+      expect(itensAdicionar).toHaveLength(3);
       for (const item of itensAdicionar) {
         expect(item.classList.contains('min-h-[44px]')).toBe(true);
       }
       expect(menuAdicionar.textContent).toMatch(/Novo objetivo/i);
       expect(menuAdicionar.textContent).toMatch(/Nova tarefa/i);
+      expect(menuAdicionar.textContent).toMatch(/Linkar mapa/i);
       expect(menuAdicionar.textContent).toMatch(/prazo e tarefas/i);
       expect(menuAdicionar.textContent).toMatch(/ação pontual/i);
 
@@ -4263,6 +4264,10 @@ describe('Usabilidade mobile e toque no Mapa (#64)', () => {
       await user.keyboard('{ArrowDown}');
       expect(document.activeElement).toBe(
         within(menuAberto).getByRole('menuitem', { name: /Nova tarefa/i }),
+      );
+      await user.keyboard('{ArrowDown}');
+      expect(document.activeElement).toBe(
+        within(menuAberto).getByRole('menuitem', { name: /Linkar mapa/i }),
       );
       await user.tab();
       expect(
@@ -4527,7 +4532,7 @@ describe('Usabilidade mobile e toque no Mapa (#64)', () => {
       const toolbar = screen.getByRole('toolbar', { name: /Ações do Mapa/i });
       expect(toolbar.getAttribute('data-posicao')).toBe('superior');
       expect(toolbar.parentElement?.className).toContain('top-2');
-      expect(within(toolbar).getAllByRole('button')).toHaveLength(5);
+      expect(within(toolbar).getAllByRole('button')).toHaveLength(6);
       expect(
         screen.queryByRole('button', { name: /Adicionar ao Mapa/i }),
       ).toBeNull();
@@ -6094,5 +6099,309 @@ describe('Roteamento visual de arestas no Mapa (#86)', () => {
       }
       Element.prototype.getBoundingClientRect = getBcrOriginal;
     }
+  });
+});
+
+describe('Links entre mapas e navegação de retorno (#91)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.location.hash = '#/mapa/mapa-macro';
+  });
+
+  function salvarMapasIniciais() {
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        mapaAtivoId: 'mapa-macro',
+        tags: [],
+        mapas: [
+          {
+            id: 'mapa-macro',
+            titulo: 'Plano 2026',
+            descricao: 'Visão geral',
+            cor: 'indigo',
+            icone: 'bussola',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+            atualizadoEm: '2026-12-01T10:00:00.000Z',
+            objetivos: [
+              {
+                id: 'obj-tech',
+                titulo: 'Tecnologia',
+                paiId: null,
+                bloqueadoPorIds: [],
+                prioridade: 'media',
+                cor: null,
+                tagIds: [],
+                recompensa: null,
+                link: null,
+                iconeDataUrl: null,
+                nomeUnidade: null,
+                primeiraUnidade: null,
+                ultimaUnidade: null,
+                tarefasPorUnidade: 1,
+                prazo: '2026-12-30',
+                diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+                status: 'ativo',
+                criadoEm: '2026-12-01T10:00:00.000Z',
+              },
+            ],
+            tarefas: [],
+            linksMapas: [],
+            mapa: { posicoes: {} },
+            conquistas: [],
+            focosSemanais: {},
+          },
+          {
+            id: 'mapa-backend',
+            titulo: 'Backend',
+            descricao: 'Serviços e APIs',
+            cor: 'ciano',
+            icone: 'codigo',
+            criadoEm: '2026-12-01T10:00:00.000Z',
+            atualizadoEm: '2026-12-01T10:00:00.000Z',
+            objetivos: [
+              {
+                id: 'obj-api',
+                titulo: 'API REST',
+                paiId: null,
+                bloqueadoPorIds: [],
+                prioridade: 'alta',
+                cor: null,
+                tagIds: [],
+                recompensa: null,
+                link: null,
+                iconeDataUrl: null,
+                nomeUnidade: null,
+                primeiraUnidade: null,
+                ultimaUnidade: null,
+                tarefasPorUnidade: 1,
+                prazo: '2026-12-28',
+                diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+                status: 'ativo',
+                criadoEm: '2026-12-01T10:00:00.000Z',
+              },
+            ],
+            tarefas: [
+              {
+                id: 't-b1',
+                objetivoId: 'obj-api',
+                bloqueadaPorIds: [],
+                unidade: null,
+                parte: null,
+                titulo: 'Criar endpoints',
+                dataPlanejada: '2026-12-10',
+                prioridade: 'media',
+                tagIds: [],
+                link: null,
+                iconeDataUrl: null,
+                status: 'feita',
+                concluidaEm: '2026-12-02T10:00:00.000Z',
+              },
+              {
+                id: 't-b2',
+                objetivoId: 'obj-api',
+                bloqueadaPorIds: [],
+                unidade: null,
+                parte: null,
+                titulo: 'Escrever testes',
+                dataPlanejada: '2026-12-11',
+                prioridade: 'media',
+                tagIds: [],
+                link: null,
+                iconeDataUrl: null,
+                status: 'pendente',
+                concluidaEm: null,
+              },
+            ],
+            linksMapas: [],
+            mapa: { posicoes: {} },
+            conquistas: [],
+            focosSemanais: {},
+          },
+        ],
+        configuracoes: {
+          limiteDiarioTarefas: 5,
+          animacoes: 'desligada',
+          tema: 'sistema',
+        },
+      }),
+    );
+  }
+
+  it('linka mapa existente, exibe progresso derivado, navega ida e volta pela trilha, bloqueia ciclo e suporta Ctrl+Z', async () => {
+    const user = userEvent.setup();
+    salvarMapasIniciais();
+
+    render(<App />);
+
+    // 1. Abre o formulário de link pela barra do Mapa
+    const toolbar = screen.getByRole('toolbar', { name: /Ações do Mapa/i });
+    await user.click(within(toolbar).getByRole('button', { name: /Linkar mapa/i }));
+
+    const painelFormulario = screen.getByRole('complementary', {
+      name: /Linkar mapa no canvas/i,
+    });
+    expect(within(painelFormulario).getByText(/1 objetivo · 50%/i)).toBeTruthy();
+
+    // Conecta ao objetivo "Tecnologia" e salva
+    await user.selectOptions(
+      within(painelFormulario).getByLabelText(/Conectar a um objetivo/i),
+      'obj-tech',
+    );
+    await user.click(
+      within(painelFormulario).getByRole('button', { name: /Adicionar link/i }),
+    );
+
+    // 2. Card portal aparece no canvas com resumo derivado e PainelLinkMapa selecionado
+    const botaoAbrirNoCard = screen.getByRole('button', {
+      name: /Abrir mapa Backend/i,
+    });
+    expect(botaoAbrirNoCard).toBeTruthy();
+    const cardPortal = botaoAbrirNoCard.closest('[data-tipo-no="link-mapa"]');
+    expect(cardPortal?.textContent).toMatch(/1 objetivo · 1\/2 tarefas/i);
+    expect(cardPortal?.textContent).toMatch(/50%/i);
+
+    // 3. Abre o mapa vinculado clicando no botão do card
+    await user.click(botaoAbrirNoCard);
+
+    // 4. Trilha de navegação (breadcrumb) aparece com Plano 2026 → Backend
+    const trilha = await screen.findByRole('navigation', {
+      name: /Trilha de navegação entre mapas/i,
+    });
+    expect(within(trilha).getByRole('link', { name: /Mapas/i })).toBeTruthy();
+    expect(
+      within(trilha).getByRole('link', { name: /^Plano 2026$/i }),
+    ).toBeTruthy();
+    expect(
+      within(trilha).getByRole('link', { name: /Voltar para Plano 2026/i }),
+    ).toBeTruthy();
+    expect(within(trilha).getByText(/^Backend$/i)).toBeTruthy();
+
+    // 5. Dentro de Backend, tentar linkar de volta para Plano 2026 aparece bloqueado (Criaria ciclo)
+    await user.click(
+      within(screen.getByRole('toolbar', { name: /Ações do Mapa/i })).getByRole(
+        'button',
+        { name: /Linkar mapa/i },
+      ),
+    );
+    const formNoSubmapa = screen.getByRole('complementary', {
+      name: /Linkar mapa no canvas/i,
+    });
+    const botaoPlanoCiclo = within(formNoSubmapa).getByRole('button', {
+      name: /Plano 2026.*Criaria ciclo/i,
+    }) as HTMLButtonElement;
+    expect(botaoPlanoCiclo.disabled).toBe(true);
+    await user.click(
+      within(formNoSubmapa).getByRole('button', { name: /Cancelar/i }),
+    );
+
+    // 6. Volta para Plano 2026 pela trilha
+    await user.click(
+      within(trilha).getByRole('link', { name: /Voltar para Plano 2026/i }),
+    );
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('navigation', {
+          name: /Trilha de navegação entre mapas/i,
+        }),
+      ).toBeNull();
+    });
+
+    // 7. Seleciona o card portal, remove o link sem excluir o mapa Backend e desfaz com Ctrl+Z
+    const cardPortalDeVolta = screen
+      .getByRole('button', { name: /Abrir mapa Backend/i })
+      .closest('[data-tipo-no="link-mapa"]');
+    const botaoCard = cardPortalDeVolta?.querySelector('button');
+    expect(botaoCard).toBeTruthy();
+    fireEvent.click(botaoCard!);
+
+    const painelDetalhes = screen.getByRole('complementary', {
+      name: /Detalhes do link para Backend/i,
+    });
+
+    // Edita rótulo no PainelLinkMapa, salva e desfaz com Ctrl+Z mantendo o painel sincronizado
+    const campoRotulo = within(painelDetalhes).getByLabelText(
+      /Rótulo no card/i,
+    ) as HTMLInputElement;
+    await user.clear(campoRotulo);
+    await user.type(campoRotulo, 'Serviços Core');
+    await user.click(
+      within(painelDetalhes).getByRole('button', { name: /Salvar alterações/i }),
+    );
+    expect(within(painelDetalhes).getByText(/Link de mapa atualizado\./i)).toBeTruthy();
+    expect(screen.getByText('Serviços Core')).toBeTruthy();
+
+    // Tira foco do campo de texto para acionar Ctrl+Z global
+    campoRotulo.blur();
+    await user.keyboard('{Control>}z{/Control}');
+    expect(campoRotulo.value).toBe('');
+    expect(
+      within(painelDetalhes).queryByText(/Link de mapa atualizado\./i),
+    ).toBeNull();
+
+    await user.click(
+      within(painelDetalhes).getByRole('button', {
+        name: /Remover link do Mapa/i,
+      }),
+    );
+
+    expect(
+      screen.queryByRole('button', { name: /Abrir mapa Backend/i }),
+    ).toBeNull();
+
+    // Mapa Backend continua existindo no estado salvo
+    const salvoSemLink = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(
+      salvoSemLink.mapas.some((m: { id: string }) => m.id === 'mapa-backend'),
+    ).toBe(true);
+
+    // Ctrl+Z restaura o link
+    await user.keyboard('{Control>}z{/Control}');
+    expect(
+      await screen.findByRole('button', { name: /Abrir mapa Backend/i }),
+    ).toBeTruthy();
+  });
+
+  it('permite criar um novo mapa já linkado pelo canvas e navegar para ele com trilha', async () => {
+    const user = userEvent.setup();
+    salvarMapasIniciais();
+
+    render(<App />);
+
+    await user.click(
+      within(screen.getByRole('toolbar', { name: /Ações do Mapa/i })).getByRole(
+        'button',
+        { name: /Linkar mapa/i },
+      ),
+    );
+    const painel = screen.getByRole('complementary', {
+      name: /Linkar mapa no canvas/i,
+    });
+
+    await user.click(within(painel).getByRole('button', { name: /^Novo mapa$/i }));
+    await user.type(
+      within(painel).getByLabelText(/Nome do novo mapa/i),
+      'Lançamento',
+    );
+    await user.click(
+      within(painel).getByRole('button', { name: /Criar e linkar mapa/i }),
+    );
+
+    const botaoAbrirNovo = await screen.findByRole('button', {
+      name: /Abrir mapa Lançamento/i,
+    });
+    botaoAbrirNovo.focus();
+    await user.keyboard('{Enter}');
+
+    const trilha = await screen.findByRole('navigation', {
+      name: /Trilha de navegação entre mapas/i,
+    });
+    expect(
+      within(trilha).getByRole('link', { name: /Voltar para Plano 2026/i }),
+    ).toBeTruthy();
+    expect(within(trilha).getByText(/^Lançamento$/i)).toBeTruthy();
   });
 });

@@ -1,6 +1,12 @@
 import { indexarHierarquiaObjetivos } from './hierarquia';
+import {
+  ALTURA_LINK_MAPA,
+  chaveNoLinkMapa,
+  LARGURA_LINK_MAPA,
+} from './linksMapas';
 import type {
   DirecaoLayoutMapa,
+  LinkMapa,
   Objetivo,
   PosicaoMapa,
   Tarefa,
@@ -60,6 +66,7 @@ export function chaveNoTarefa(id: string): string {
 export interface EntradaOrganizarPorDia {
   readonly objetivos: readonly Objetivo[];
   readonly tarefas: readonly Tarefa[];
+  readonly linksMapas?: readonly LinkMapa[];
   readonly direcoes?: Readonly<Record<string, DirecaoLayoutMapa>>;
 }
 
@@ -87,6 +94,9 @@ function dimensoesDaChave(chave: string): {
 } {
   if (chave.startsWith('obj:')) {
     return { largura: LARGURA_OBJETIVO_MAPA, altura: ALTURA_OBJETIVO_MAPA };
+  }
+  if (chave.startsWith('lnk:')) {
+    return { largura: LARGURA_LINK_MAPA, altura: ALTURA_LINK_MAPA };
   }
   return { largura: LARGURA_TAREFA_MAPA, altura: ALTURA_TAREFA_MAPA };
 }
@@ -699,6 +709,7 @@ function posicionarTarefasSoltasNaFaixa(
 export function organizarPorDia({
   objetivos,
   tarefas,
+  linksMapas = [],
   direcoes,
 }: EntradaOrganizarPorDia): Record<string, PosicaoMapa> {
   const posicoes: Record<string, PosicaoMapa> = {};
@@ -869,6 +880,74 @@ export function organizarPorDia({
 
   if (tarefasSoltas.length > 0) {
     posicionarTarefasSoltasNaFaixa(tarefasSoltas, faixaY, posicoes);
+    const gruposSoltas = agruparTarefasPorDia(tarefasSoltas);
+    const maiorColunaSoltas = Math.max(
+      1,
+      ...gruposSoltas.map((grupo) => grupo.length),
+    );
+    faixaY +=
+      (maiorColunaSoltas - 1) * ALTURA_LINHA_TAREFA +
+      ALTURA_TAREFA_MAPA +
+      ESPACAMENTO_FAIXAS;
+  }
+
+  if (linksMapas.length > 0) {
+    const linksPorObjetivo = new Map<string, LinkMapa[]>();
+    const linksSoltos: LinkMapa[] = [];
+
+    for (const link of linksMapas) {
+      if (link.objetivoId !== null && porId.has(link.objetivoId)) {
+        const lista = linksPorObjetivo.get(link.objetivoId) ?? [];
+        lista.push(link);
+        linksPorObjetivo.set(link.objetivoId, lista);
+      } else {
+        linksSoltos.push(link);
+      }
+    }
+
+    const passoLinkX = LARGURA_LINK_MAPA + 44;
+    const passoLinkY = ALTURA_LINK_MAPA + 36;
+
+    for (const [objetivoId, linksObj] of linksPorObjetivo) {
+      const posObj = posicoes[chaveNoObjetivo(objetivoId)] ?? {
+        x: X_OBJETIVO,
+        y: faixaY,
+      };
+      const tarefasObj = tarefasPorObjetivo.get(objetivoId) ?? [];
+      let maiorX = posObj.x + LARGURA_OBJETIVO_MAPA;
+      let maiorY = posObj.y;
+      for (const tarefa of tarefasObj) {
+        const posTar = posicoes[chaveNoTarefa(tarefa.id)];
+        if (posTar) {
+          maiorX = Math.max(maiorX, posTar.x + LARGURA_TAREFA_MAPA);
+          maiorY = Math.max(maiorY, posTar.y);
+        }
+      }
+
+      linksObj.forEach((link, indice) => {
+        posicoes[chaveNoLinkMapa(link.id)] = {
+          x: Math.round(maiorX + 64),
+          y: Math.round(posObj.y + indice * passoLinkY),
+        };
+      });
+      faixaY = Math.max(
+        faixaY,
+        posObj.y + linksObj.length * passoLinkY + ESPACAMENTO_FAIXAS,
+        maiorY + ALTURA_TAREFA_MAPA + ESPACAMENTO_FAIXAS,
+      );
+    }
+
+    if (linksSoltos.length > 0) {
+      const porLinha = 3;
+      linksSoltos.forEach((link, indice) => {
+        const col = indice % porLinha;
+        const lin = Math.floor(indice / porLinha);
+        posicoes[chaveNoLinkMapa(link.id)] = {
+          x: X_OBJETIVO + col * passoLinkX,
+          y: faixaY + lin * passoLinkY,
+        };
+      });
+    }
   }
 
   return posicoes;
@@ -965,6 +1044,7 @@ export interface EntradaOrganizarSelecao {
   readonly chavesSelecionadas: readonly string[];
   readonly objetivos: readonly Objetivo[];
   readonly tarefas: readonly Tarefa[];
+  readonly linksMapas?: readonly LinkMapa[];
   readonly posicoes: Readonly<Record<string, PosicaoMapa>>;
   readonly direcao?: DirecaoLayoutMapa;
 }
@@ -1050,6 +1130,7 @@ export function organizarSelecaoNoMapa({
   chavesSelecionadas,
   objetivos,
   tarefas,
+  linksMapas = [],
   posicoes,
   direcao = DIRECAO_LAYOUT_PADRAO,
 }: EntradaOrganizarSelecao): Record<string, PosicaoMapa> {
@@ -1160,6 +1241,72 @@ export function organizarSelecaoNoMapa({
       chavesSet.has(chaveNoTarefa(tarefa.id)) &&
       (tarefa.objetivoId === null || !idsObjetivosSelecionados.has(tarefa.objetivoId)),
   );
+
+  const linksSelecionados = linksMapas.filter((link) =>
+    chavesSet.has(chaveNoLinkMapa(link.id)),
+  );
+
+  if (linksSelecionados.length > 0) {
+    const posicoesFallbackLinks = organizarPorDia({
+      objetivos,
+      tarefas,
+      linksMapas,
+    });
+    const passoX = LARGURA_LINK_MAPA + 44;
+    const passoY = ALTURA_LINK_MAPA + 36;
+
+    let minX = Number.POSITIVE_INFINITY;
+    let maxX = Number.NEGATIVE_INFINITY;
+    let minY = Number.POSITIVE_INFINITY;
+    let maxY = Number.NEGATIVE_INFINITY;
+    for (const link of linksSelecionados) {
+      const chave = chaveNoLinkMapa(link.id);
+      const pos =
+        novasPosicoes[chave] ?? posicoesFallbackLinks[chave] ?? { x: 0, y: 0 };
+      minX = Math.min(minX, pos.x);
+      maxX = Math.max(maxX, pos.x);
+      minY = Math.min(minY, pos.y);
+      maxY = Math.max(maxY, pos.y);
+    }
+
+    const centroX = Math.round((minX + maxX) / 2);
+    const centroY = Math.round((minY + maxY) / 2);
+
+    if (direcaoFinal === 'grade') {
+      const colunas = Math.max(1, Math.ceil(Math.sqrt(linksSelecionados.length)));
+      const linhas = Math.ceil(linksSelecionados.length / colunas);
+      const xInicio = Math.round(centroX - ((colunas - 1) * passoX) / 2);
+      const yInicio = Math.round(centroY - ((linhas - 1) * passoY) / 2);
+      linksSelecionados.forEach((link, indice) => {
+        novasPosicoes[chaveNoLinkMapa(link.id)] = {
+          x: xInicio + passoX * (indice % colunas),
+          y: yInicio + passoY * Math.floor(indice / colunas),
+        };
+      });
+    } else if (direcaoFinal === 'abaixo' || direcaoFinal === 'acima') {
+      const passo = direcaoFinal === 'abaixo' ? passoY : -passoY;
+      const yInicio = Math.round(
+        centroY - ((linksSelecionados.length - 1) * passo) / 2,
+      );
+      linksSelecionados.forEach((link, indice) => {
+        novasPosicoes[chaveNoLinkMapa(link.id)] = {
+          x: centroX,
+          y: yInicio + passo * indice,
+        };
+      });
+    } else {
+      const passo = direcaoFinal === 'esquerda' ? -passoX : passoX;
+      const xInicio = Math.round(
+        centroX - ((linksSelecionados.length - 1) * passo) / 2,
+      );
+      linksSelecionados.forEach((link, indice) => {
+        novasPosicoes[chaveNoLinkMapa(link.id)] = {
+          x: xInicio + passo * indice,
+          y: centroY,
+        };
+      });
+    }
+  }
 
   if (tarefasRestantes.length === 0) {
     return novasPosicoes;
@@ -1390,6 +1537,7 @@ export function calcularPosicaoNovaTarefaNoObjetivo(
 export interface EntradaVisibilidadeMapa {
   readonly objetivos: readonly Objetivo[];
   readonly tarefas: readonly Tarefa[];
+  readonly linksMapas?: readonly LinkMapa[];
   readonly recolhidos?: readonly string[];
 }
 
@@ -1401,6 +1549,7 @@ export interface ResumoSubarvoreMapa {
 export interface VisibilidadeMapa {
   readonly objetivosOcultos: ReadonlySet<string>;
   readonly tarefasOcultas: ReadonlySet<string>;
+  readonly linksMapasOcultos: ReadonlySet<string>;
   readonly contagemSubarvorePorObjetivo: ReadonlyMap<
     string,
     ResumoSubarvoreMapa
@@ -1410,6 +1559,7 @@ export interface VisibilidadeMapa {
 export function calcularVisibilidadeMapa({
   objetivos,
   tarefas,
+  linksMapas = [],
   recolhidos,
 }: EntradaVisibilidadeMapa): VisibilidadeMapa {
   const { porId, filhosPorPai } = indexarHierarquiaObjetivos(objetivos);
@@ -1496,9 +1646,21 @@ export function calcularVisibilidadeMapa({
     }
   }
 
+  const linksMapasOcultos = new Set<string>();
+  for (const link of linksMapas) {
+    if (
+      link.objetivoId !== null &&
+      (recolhidosValidos.has(link.objetivoId) ||
+        objetivosOcultos.has(link.objetivoId))
+    ) {
+      linksMapasOcultos.add(link.id);
+    }
+  }
+
   return {
     objetivosOcultos,
     tarefasOcultas,
+    linksMapasOcultos,
     contagemSubarvorePorObjetivo,
   };
 }

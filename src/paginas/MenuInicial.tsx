@@ -22,6 +22,7 @@ import { obterEstiloCorCategoria } from '../componentes/estiloCorCategoria';
 import { rotaMapa } from '../componentes/rotasMapa';
 import { usePrefereMovimentoReduzido } from '../componentes/usePrefereMovimentoReduzido';
 import { resolverModoAnimacao } from '../dominio/conquistas';
+import { contarLinksApontandoParaMapa } from '../dominio/linksMapas';
 import {
   calcularResumoMapa,
   obterMapaPorId,
@@ -509,6 +510,17 @@ export function MenuInicial({
                               resumo.totalTarefas === 0
                                 ? 'Este mapa está vazio (0 objetivos e 0 tarefas).'
                                 : `Isso removerá ${formatarContagem(resumo.totalObjetivos, 'objetivo', 'objetivos')} e ${formatarContagem(resumo.totalTarefas, 'tarefa', 'tarefas')}.`}
+                              {(() => {
+                                const linksRecebidos =
+                                  contarLinksApontandoParaMapa(
+                                    estado.mapas,
+                                    mapa.id,
+                                  );
+                                if (linksRecebidos === 0) {
+                                  return null;
+                                }
+                                return ` Também removerá ${formatarContagem(linksRecebidos, 'link em outro mapa', 'links em outros mapas')}.`;
+                              })()}
                             </p>
                           </div>
 
