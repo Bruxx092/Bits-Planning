@@ -131,32 +131,36 @@ export function NoGrafoMapa({ data, selected }: NodeProps<NoGrafoFlow>) {
     return (
       <span
         style={{ width: diametroVisual, height: diametroVisual }}
-        className={`relative inline-flex items-center justify-center overflow-hidden rounded-pill border-[1.5px] ${classeFundoETexto} ${classeBorda} ${classeTransicao}`}
+        className={`relative inline-flex items-center justify-center overflow-hidden rounded-pill border-[1.5px] bg-surface ${classeBorda} ${classeTransicao}`}
       >
-        {concluido ? (
-          <Check size={13} strokeWidth={1.5} aria-hidden="true" />
-        ) : bloqueado ? (
-          <Lock size={12} strokeWidth={1.5} aria-hidden="true" />
-        ) : atrasado ? (
-          <AlertCircle size={12} strokeWidth={1.5} aria-hidden="true" />
-        ) : prioridadeAlta ? (
-          <Flag size={12} strokeWidth={1.5} aria-hidden="true" />
-        ) : imagemValida && iconeDataUrl ? (
-          <img
-            src={iconeDataUrl}
-            alt=""
-            aria-hidden="true"
-            onError={() => setIconeComErro(iconeDataUrl)}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <span
-            aria-hidden="true"
-            className={`h-2 w-2 rounded-pill ${
-              estiloCor ? estiloCor.classeFaixa : 'bg-text-2'
-            }`}
-          />
-        )}
+        <span
+          className={`inline-flex h-full w-full items-center justify-center ${classeFundoETexto}`}
+        >
+          {concluido ? (
+            <Check size={14} strokeWidth={1.5} aria-hidden="true" />
+          ) : bloqueado ? (
+            <Lock size={13} strokeWidth={1.5} aria-hidden="true" />
+          ) : atrasado ? (
+            <AlertCircle size={13} strokeWidth={1.5} aria-hidden="true" />
+          ) : prioridadeAlta ? (
+            <Flag size={13} strokeWidth={1.5} aria-hidden="true" />
+          ) : imagemValida && iconeDataUrl ? (
+            <img
+              src={iconeDataUrl}
+              alt=""
+              aria-hidden="true"
+              onError={() => setIconeComErro(iconeDataUrl)}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <span
+              aria-hidden="true"
+              className={`h-2 w-2 rounded-pill ${
+                estiloCor ? estiloCor.classeFaixa : 'bg-text-2'
+              }`}
+            />
+          )}
+        </span>
       </span>
     );
   }
@@ -231,27 +235,31 @@ export function NoGrafoMapa({ data, selected }: NodeProps<NoGrafoFlow>) {
         {bloqueado && ehObjetivoOuMeta && (
           <span
             aria-hidden="true"
-            className="absolute -right-0.5 -bottom-0.5 inline-flex h-5 w-5 items-center justify-center rounded-pill border border-priority-border bg-priority-bg text-priority-text"
+            className="absolute -right-1 -bottom-1 inline-flex h-[22px] w-[22px] items-center justify-center rounded-pill bg-surface shadow-xs ring-2 ring-canvas"
           >
-            <Lock size={11} strokeWidth={1.5} />
+            <span className="inline-flex h-full w-full items-center justify-center rounded-pill border border-priority-icon bg-priority-bg text-priority-text">
+              <Lock size={12} strokeWidth={1.5} />
+            </span>
           </span>
         )}
 
         {!bloqueado && prioridadeAlta && ehObjetivoOuMeta && (
           <span
             aria-hidden="true"
-            className="absolute -right-0.5 -bottom-0.5 inline-flex h-5 w-5 items-center justify-center rounded-pill border border-priority-border bg-priority-bg text-priority-text"
+            className="absolute -right-1 -bottom-1 inline-flex h-[22px] w-[22px] items-center justify-center rounded-pill bg-surface shadow-xs ring-2 ring-canvas"
           >
-            <Flag size={11} strokeWidth={1.5} />
+            <span className="inline-flex h-full w-full items-center justify-center rounded-pill border border-priority-icon bg-priority-bg text-priority-text">
+              <Flag size={12} strokeWidth={1.5} />
+            </span>
           </span>
         )}
 
         {ehLinkMapa && (
           <span
             aria-hidden="true"
-            className="absolute -right-0.5 -bottom-0.5 inline-flex h-5 w-5 items-center justify-center rounded-pill border border-border bg-surface text-text-2"
+            className="absolute -right-1 -bottom-1 inline-flex h-[22px] w-[22px] items-center justify-center rounded-pill border border-border bg-surface text-text-2 shadow-xs ring-2 ring-canvas"
           >
-            <FolderSymlink size={11} strokeWidth={1.5} />
+            <FolderSymlink size={12} strokeWidth={1.5} />
           </span>
         )}
       </span>
