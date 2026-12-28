@@ -1,7 +1,12 @@
 import { classificarNosSelecionados } from '../componentes/adaptadorMapa';
+import { chaveNoLinkMapa } from '../dominio/linksMapas';
 import { chaveNoObjetivo, chaveNoTarefa } from '../dominio/mapa';
 
-export type PainelAuxiliarMapa = 'nenhum' | 'formulario' | 'resumo';
+export type PainelAuxiliarMapa =
+  | 'nenhum'
+  | 'formulario'
+  | 'formulario-link'
+  | 'resumo';
 
 export interface EstadoUiMapa {
   readonly painel: PainelAuxiliarMapa;
@@ -21,6 +26,8 @@ export interface AlteracaoSelecaoNo {
 export type AcaoUiMapa =
   | { readonly type: 'ABRIR_FORMULARIO' }
   | { readonly type: 'FECHAR_FORMULARIO' }
+  | { readonly type: 'ABRIR_FORMULARIO_LINK' }
+  | { readonly type: 'FECHAR_FORMULARIO_LINK' }
   | { readonly type: 'ALTERNAR_RESUMO' }
   | { readonly type: 'FECHAR_RESUMO' }
   | { readonly type: 'ALTERNAR_MODO_SELECAO'; readonly abrirPainel?: boolean }
@@ -39,6 +46,7 @@ export type AcaoUiMapa =
       readonly erroDistribuicao?: string | null;
     }
   | { readonly type: 'SELECIONAR_NOVA_TAREFA'; readonly tarefaId: string }
+  | { readonly type: 'SELECIONAR_NOVO_LINK_MAPA'; readonly linkId: string }
   | {
       readonly type: 'SINCRONIZAR_SELECAO_CANVAS';
       readonly alteracoes: readonly AlteracaoSelecaoNo[];
@@ -72,6 +80,7 @@ export interface PainelAtivoMapa {
   readonly mostrarBarraSelecaoMovel: boolean;
   readonly objetivoSelecionadoId: string | null;
   readonly tarefaSelecionadaId: string | null;
+  readonly linkMapaSelecionadoId: string | null;
 }
 
 export function criarEstadoUiMapa(
@@ -121,6 +130,22 @@ export function mapaUiReducer(
 
     case 'FECHAR_FORMULARIO':
       return estado.painel === 'formulario'
+        ? { ...estado, painel: 'nenhum' }
+        : estado;
+
+    case 'ABRIR_FORMULARIO_LINK':
+      return {
+        painel: 'formulario-link',
+        modoSelecaoMultipla: false,
+        painelLoteAberto: false,
+        nosSelecionados: new Set(),
+        arestaSelecionadaId: null,
+        erroDistribuicaoPainel: null,
+        erroConexaoCanvas: null,
+      };
+
+    case 'FECHAR_FORMULARIO_LINK':
+      return estado.painel === 'formulario-link'
         ? { ...estado, painel: 'nenhum' }
         : estado;
 
@@ -237,6 +262,17 @@ export function mapaUiReducer(
         modoSelecaoMultipla: false,
         painelLoteAberto: false,
         nosSelecionados: new Set([chaveNoTarefa(acao.tarefaId)]),
+        arestaSelecionadaId: null,
+        erroDistribuicaoPainel: null,
+        erroConexaoCanvas: null,
+      };
+
+    case 'SELECIONAR_NOVO_LINK_MAPA':
+      return {
+        painel: 'nenhum',
+        modoSelecaoMultipla: false,
+        painelLoteAberto: false,
+        nosSelecionados: new Set([chaveNoLinkMapa(acao.linkId)]),
         arestaSelecionadaId: null,
         erroDistribuicaoPainel: null,
         erroConexaoCanvas: null,
@@ -448,17 +484,28 @@ export function derivarPainelAtivoMapa(ui: EstadoUiMapa): PainelAtivoMapa {
       mostrarBarraSelecaoMovel: !ui.painelLoteAberto,
       objetivoSelecionadoId: null,
       tarefaSelecionadaId: null,
+      linkMapaSelecionadoId: null,
     };
   }
 
   const classificada = classificarNosSelecionados(ui.nosSelecionados);
   const objetivoSelecionadoId =
-    classificada.objetivoIds.length === 1 && classificada.tarefaIds.length === 0
+    classificada.objetivoIds.length === 1 &&
+    classificada.tarefaIds.length === 0 &&
+    classificada.linkMapaIds.length === 0
       ? (classificada.objetivoIds[0] ?? null)
       : null;
   const tarefaSelecionadaId =
-    classificada.tarefaIds.length === 1 && classificada.objetivoIds.length === 0
+    classificada.tarefaIds.length === 1 &&
+    classificada.objetivoIds.length === 0 &&
+    classificada.linkMapaIds.length === 0
       ? (classificada.tarefaIds[0] ?? null)
+      : null;
+  const linkMapaSelecionadoId =
+    classificada.linkMapaIds.length === 1 &&
+    classificada.objetivoIds.length === 0 &&
+    classificada.tarefaIds.length === 0
+      ? (classificada.linkMapaIds[0] ?? null)
       : null;
 
   return {
@@ -466,5 +513,6 @@ export function derivarPainelAtivoMapa(ui: EstadoUiMapa): PainelAtivoMapa {
     mostrarBarraSelecaoMovel: false,
     objetivoSelecionadoId,
     tarefaSelecionadaId,
+    linkMapaSelecionadoId,
   };
 }

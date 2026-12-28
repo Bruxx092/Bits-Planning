@@ -16,6 +16,7 @@ describe('mapaUiReducer — máquina de estado da UI do Mapa', () => {
       mostrarBarraSelecaoMovel: false,
       objetivoSelecionadoId: null,
       tarefaSelecionadaId: null,
+      linkMapaSelecionadoId: null,
     });
 
     const comObjetivo = criarEstadoUiMapa('obj-1');
@@ -25,6 +26,7 @@ describe('mapaUiReducer — máquina de estado da UI do Mapa', () => {
       mostrarBarraSelecaoMovel: false,
       objetivoSelecionadoId: 'obj-1',
       tarefaSelecionadaId: null,
+      linkMapaSelecionadoId: null,
     });
   });
 
@@ -76,6 +78,7 @@ describe('mapaUiReducer — máquina de estado da UI do Mapa', () => {
       mostrarBarraSelecaoMovel: false,
       objetivoSelecionadoId: null,
       tarefaSelecionadaId: 't1',
+      linkMapaSelecionadoId: null,
     });
 
     // Ctrl+clique em segunda tarefa ativa painel em lote
@@ -89,6 +92,7 @@ describe('mapaUiReducer — máquina de estado da UI do Mapa', () => {
       mostrarBarraSelecaoMovel: false,
       objetivoSelecionadoId: null,
       tarefaSelecionadaId: null,
+      linkMapaSelecionadoId: null,
     });
 
     // Remover uma chave selecionada devolve seleção unitária
@@ -101,6 +105,7 @@ describe('mapaUiReducer — máquina de estado da UI do Mapa', () => {
       mostrarBarraSelecaoMovel: false,
       objetivoSelecionadoId: null,
       tarefaSelecionadaId: 't2',
+      linkMapaSelecionadoId: null,
     });
 
     // Sincronização do React Flow selecionando novo nó fecha resumo e limpa erros
@@ -154,6 +159,7 @@ describe('mapaUiReducer — máquina de estado da UI do Mapa', () => {
       mostrarBarraSelecaoMovel: true,
       objetivoSelecionadoId: null,
       tarefaSelecionadaId: null,
+      linkMapaSelecionadoId: null,
     });
 
     // Seleciona duas tarefas sem abrir o painel em lote
@@ -190,6 +196,26 @@ describe('mapaUiReducer — máquina de estado da UI do Mapa', () => {
       mostrarBarraSelecaoMovel: false,
       objetivoSelecionadoId: null,
       tarefaSelecionadaId: null,
+      linkMapaSelecionadoId: null,
+    });
+  });
+
+  it('controla formulário e seleção de nó Link de mapa (#91)', () => {
+    let ui = criarEstadoUiMapa();
+    ui = mapaUiReducer(ui, { type: 'ABRIR_FORMULARIO_LINK' });
+    expect(ui.painel).toBe('formulario-link');
+
+    ui = mapaUiReducer(ui, {
+      type: 'SELECIONAR_NOVO_LINK_MAPA',
+      linkId: 'lnk-1',
+    });
+    expect(ui.painel).toBe('nenhum');
+    expect(derivarPainelAtivoMapa(ui)).toEqual({
+      mostrarPainelLote: false,
+      mostrarBarraSelecaoMovel: false,
+      objetivoSelecionadoId: null,
+      tarefaSelecionadaId: null,
+      linkMapaSelecionadoId: 'lnk-1',
     });
   });
 

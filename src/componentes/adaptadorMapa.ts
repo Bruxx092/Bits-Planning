@@ -13,6 +13,14 @@ import {
   type ResultadoRitmoNecessario,
 } from '../dominio/hierarquia';
 import {
+  ALTURA_LINK_MAPA,
+  calcularResumoSeguroMapa,
+  chaveNoLinkMapa,
+  LARGURA_LINK_MAPA,
+  PREFIXO_NO_LINK_MAPA,
+  type ResumoSeguroMapa,
+} from '../dominio/linksMapas';
+import {
   ALTURA_OBJETIVO_MAPA,
   ALTURA_TAREFA_MAPA,
   calcularVisibilidadeMapa,
@@ -36,6 +44,8 @@ import type {
   CorCategoria,
   DataLocal,
   EstadoApp,
+  LinkMapa,
+  MapaPlanejamento,
   Objetivo,
   PosicaoMapa,
   PreferenciaAnimacoes,
@@ -78,6 +88,11 @@ export const HANDLE_TAREFA_SAIDA_DIREITA = 'saida-tarefa-direita';
 export const HANDLE_TAREFA_SAIDA_ESQUERDA = 'saida-tarefa-esquerda';
 export const HANDLE_TAREFA_SAIDA_TOPO = 'saida-tarefa-topo';
 export const HANDLE_TAREFA_SAIDA_BAIXO = 'saida-tarefa-baixo';
+
+export const HANDLE_LINK_ENTRADA_ESQUERDA = 'entrada-link-esquerda';
+export const HANDLE_LINK_ENTRADA_DIREITA = 'entrada-link-direita';
+export const HANDLE_LINK_ENTRADA_TOPO = 'entrada-link-topo';
+export const HANDLE_LINK_ENTRADA_BAIXO = 'entrada-link-baixo';
 
 function handleSaidaObjetivoPorLado(lado: LadoHandleMapa): string {
   switch (lado) {
@@ -131,13 +146,26 @@ function handleSaidaTarefaPorLado(lado: LadoHandleMapa): string {
   }
 }
 
+function handleEntradaLinkMapaPorLado(lado: LadoHandleMapa): string {
+  switch (lado) {
+    case 'topo':
+      return HANDLE_LINK_ENTRADA_TOPO;
+    case 'baixo':
+      return HANDLE_LINK_ENTRADA_BAIXO;
+    case 'direita':
+      return HANDLE_LINK_ENTRADA_DIREITA;
+    case 'esquerda':
+      return HANDLE_LINK_ENTRADA_ESQUERDA;
+  }
+}
+
 interface ArestaBrutaMapa {
   readonly id: string;
   readonly tipo: 'hierarquia' | 'dependencia';
   readonly source: string;
   readonly target: string;
   readonly tipoOrigem: 'objetivo' | 'tarefa';
-  readonly tipoDestino: 'objetivo' | 'tarefa';
+  readonly tipoDestino: 'objetivo' | 'tarefa' | 'linkMapa';
   readonly selected: boolean;
   readonly className?: string;
   readonly zIndex?: number;
@@ -290,13 +318,36 @@ export interface DadosNoTarefa extends Record<string, unknown> {
   readonly aoAdicionarTarefaNoObjetivo?: (objetivoId: string) => void;
 }
 
+export interface DadosNoLinkMapa extends Record<string, unknown> {
+  readonly link: LinkMapa;
+  readonly mapaDestino: MapaPlanejamento;
+  readonly resumo: ResumoSeguroMapa;
+  readonly esmaecidoPorFiltro: boolean;
+  readonly correspondeFiltro: boolean;
+  readonly selecionado: boolean;
+  readonly modoSelecaoMultipla: boolean;
+  readonly modoAnimacao: PreferenciaAnimacoes;
+  readonly transicaoRecolhimento?: AnimacaoRecolhimentoNo;
+  readonly aoSelecionar: (
+    linkId: string,
+    alternarMultiplo: boolean,
+  ) => void;
+  readonly aoAbrirMapa: (mapaDestinoId: string) => void;
+}
+
 export type NoObjetivoFlow = Node<DadosNoObjetivo, 'objetivo'>;
 export type NoTarefaFlow = Node<DadosNoTarefa, 'tarefa'>;
-export type NoMapa = NoObjetivoFlow | NoTarefaFlow;
+export type NoLinkMapaFlow = Node<DadosNoLinkMapa, 'linkMapa'>;
+export type NoMapa = NoObjetivoFlow | NoTarefaFlow | NoLinkMapaFlow;
 
 export interface ConexaoTarefaObjetivo {
   readonly objetivoId: string;
   readonly tarefaId: string;
+}
+
+export interface ConexaoLinkMapaObjetivo {
+  readonly objetivoId: string;
+  readonly linkId: string;
 }
 
 export interface ConexaoHierarquiaObjetivo {
@@ -342,6 +393,35 @@ export function interpretarConexaoTarefaObjetivo(
   }
 
   return null;
+}
+
+export function interpretarConexaoLinkMapaObjetivo(
+  origem: string | null | undefined,
+  destino: string | null | undefined,
+): ConexaoLinkMapaObjetivo | null {
+  const objetivoDaOrigem = extrairIdComPrefixo(origem, PREFIXO_OBJETIVO);
+  const linkDoDestino = extrairIdComPrefixo(destino, PREFIXO_NO_LINK_MAPA);
+  if (objetivoDaOrigem && linkDoDestino) {
+    return { objetivoId: objetivoDaOrigem, linkId: linkDoDestino };
+  }
+
+  const linkDaOrigem = extrairIdComPrefixo(origem, PREFIXO_NO_LINK_MAPA);
+  const objetivoDoDestino = extrairIdComPrefixo(destino, PREFIXO_OBJETIVO);
+  if (linkDaOrigem && objetivoDoDestino) {
+    return { objetivoId: objetivoDoDestino, linkId: linkDaOrigem };
+  }
+
+  return null;
+}
+
+export function extrairLinkMapaIdDaAresta(
+  aresta: Pick<Edge, 'source' | 'target'>,
+): string | null {
+  const conexao = interpretarConexaoLinkMapaObjetivo(
+    aresta.source,
+    aresta.target,
+  );
+  return conexao?.linkId ?? null;
 }
 
 export function interpretarConexaoHierarquia(
@@ -438,6 +518,7 @@ export function extrairFilhoIdDaArestaHierarquia(
 export interface SelecaoClassificadaMapa {
   readonly objetivoIds: readonly string[];
   readonly tarefaIds: readonly string[];
+  readonly linkMapaIds: readonly string[];
 }
 
 export function classificarNosSelecionados(
@@ -445,6 +526,7 @@ export function classificarNosSelecionados(
 ): SelecaoClassificadaMapa {
   const objetivoIds: string[] = [];
   const tarefaIds: string[] = [];
+  const linkMapaIds: string[] = [];
 
   for (const chave of nosSelecionados) {
     const objetivoId = extrairIdComPrefixo(chave, PREFIXO_OBJETIVO);
@@ -456,10 +538,16 @@ export function classificarNosSelecionados(
     const tarefaId = extrairIdComPrefixo(chave, PREFIXO_TAREFA);
     if (tarefaId) {
       tarefaIds.push(tarefaId);
+      continue;
+    }
+
+    const linkId = extrairIdComPrefixo(chave, PREFIXO_NO_LINK_MAPA);
+    if (linkId) {
+      linkMapaIds.push(linkId);
     }
   }
 
-  return { objetivoIds, tarefaIds };
+  return { objetivoIds, tarefaIds, linkMapaIds };
 }
 
 export interface EntradaElementosMapa {
@@ -486,6 +574,11 @@ export interface EntradaElementosMapa {
     tarefaId: string,
     alternarMultiplo: boolean,
   ) => void;
+  readonly aoSelecionarLinkMapa?: (
+    linkId: string,
+    alternarMultiplo: boolean,
+  ) => void;
+  readonly aoAbrirMapaVinculado?: (mapaDestinoId: string) => void;
   readonly aoDistribuirObjetivo: (objetivoId: string) => void;
   readonly aoAdicionarTarefaNoObjetivo?: (objetivoId: string) => void;
   readonly aoAlternarRecolhimentoObjetivo?: (objetivoId: string) => void;
@@ -510,14 +603,18 @@ export function construirElementosMapa({
   transicoesRecolhimento,
   aoSelecionarObjetivo,
   aoSelecionarTarefa,
+  aoSelecionarLinkMapa,
+  aoAbrirMapaVinculado,
   aoDistribuirObjetivo,
   aoAdicionarTarefaNoObjetivo,
   aoAlternarRecolhimentoObjetivo,
 }: EntradaElementosMapa): ElementosMapa {
-  const { objetivos, tarefas, mapa } = obterConteudoMapaAtivo(estado);
+  const { objetivos, tarefas, linksMapas, mapa } =
+    obterConteudoMapaAtivo(estado);
   const posicoesFallback = organizarPorDia({
     objetivos,
     tarefas,
+    linksMapas,
     direcoes: mapa.direcoes,
   });
   const posicoesEfetivas: Record<string, PosicaoMapa> = {
@@ -560,12 +657,15 @@ export function construirElementosMapa({
   const {
     objetivosOcultos,
     tarefasOcultas,
+    linksMapasOcultos,
     contagemSubarvorePorObjetivo,
   } = calcularVisibilidadeMapa({
     objetivos,
     tarefas,
+    linksMapas,
     recolhidos: mapa.recolhidos,
   });
+  const mapasPorId = new Map(estado.mapas.map((item) => [item.id, item]));
 
   const nodes: NoMapa[] = [];
   const arestasBrutas: ArestaBrutaMapa[] = [];
@@ -919,6 +1019,129 @@ export function construirElementosMapa({
     }
   }
 
+  // Nós e arestas de links para outros mapas
+  const selecionarLinkFallback = aoSelecionarLinkMapa ?? (() => undefined);
+  const abrirMapaFallback = aoAbrirMapaVinculado ?? (() => undefined);
+  for (const link of linksMapas) {
+    const mapaDestino = mapasPorId.get(link.mapaDestinoId);
+    if (!mapaDestino) {
+      continue;
+    }
+    const resumo = calcularResumoSeguroMapa(estado.mapas, mapaDestino.id);
+    if (!resumo) {
+      continue;
+    }
+
+    const chave = chaveNoLinkMapa(link.id);
+    const transicao = transicoesRecolhimento?.get(chave);
+    const estaOculto = linksMapasOcultos.has(link.id);
+    const saindo = estaOculto && transicao?.tipo === 'saindo';
+    if (estaOculto && !saindo) {
+      continue;
+    }
+
+    const transicaoAtiva = saindo
+      ? transicao
+      : !estaOculto && transicao?.tipo === 'entrando'
+        ? transicao
+        : undefined;
+
+    const position = resolverPosicaoChave(chave, { x: 0, y: 0 });
+    const dimensaoLink = resolverDimensaoChave(
+      chave,
+      LARGURA_LINK_MAPA,
+      ALTURA_LINK_MAPA,
+    );
+    caixasPorId.set(chave, {
+      id: chave,
+      x: position.x,
+      y: position.y,
+      largura: dimensaoLink.largura,
+      altura: dimensaoLink.altura,
+    });
+    const posOrigemAnimacao = transicaoAtiva
+      ? resolverPosicaoChave(chaveNoObjetivo(transicaoAtiva.origemId), position)
+      : position;
+    const animacaoRecolhimento = calcularAnimacaoRecolhimento(
+      transicaoAtiva,
+      position,
+      posOrigemAnimacao,
+    );
+
+    const selecionado = !saindo && nosSelecionados.has(chave);
+    const esmaecidoPorFiltro = correspondenciaFiltro.ativo;
+    if (esmaecidoPorFiltro) {
+      nosEsmaecidos.add(chave);
+    }
+
+    const medidaLink = obterMedidaValida(chave);
+    nodes.push({
+      id: chave,
+      type: 'linkMapa',
+      position,
+      selected: selecionado,
+      ...(saindo
+        ? { draggable: false, selectable: false, focusable: false }
+        : {}),
+      ...(medidaLink ? { measured: medidaLink } : {}),
+      initialWidth: LARGURA_LINK_MAPA,
+      initialHeight: ALTURA_LINK_MAPA,
+      data: {
+        link,
+        mapaDestino,
+        resumo,
+        esmaecidoPorFiltro,
+        correspondeFiltro: false,
+        selecionado,
+        modoSelecaoMultipla,
+        modoAnimacao,
+        ...(animacaoRecolhimento
+          ? { transicaoRecolhimento: animacaoRecolhimento }
+          : {}),
+        aoSelecionar: selecionarLinkFallback,
+        aoAbrirMapa: abrirMapaFallback,
+      },
+    });
+
+    if (
+      link.objetivoId !== null &&
+      chavesObjetivosRenderizados.has(link.objetivoId)
+    ) {
+      const origem = chaveNoObjetivo(link.objetivoId);
+      const idAresta = `aresta:${origem}->${chave}`;
+      const classeAresta = classeArestaParaTransicao(transicaoAtiva);
+      const atrasoAresta = atrasoArestaParaTransicao(transicaoAtiva);
+      const selecionadaAresta = !saindo && idAresta === arestaSelecionadaId;
+      const corAresta =
+        mapaDestino.cor ??
+        coresEfetivasPorObjetivo.get(link.objetivoId) ??
+        null;
+
+      arestasBrutas.push({
+        id: idAresta,
+        tipo: 'hierarquia',
+        source: origem,
+        target: chave,
+        tipoOrigem: 'objetivo',
+        tipoDestino: 'linkMapa',
+        selected: selecionadaAresta,
+        ...(classeAresta ? { className: classeAresta } : {}),
+        ...(selecionadaAresta ? { zIndex: 10 } : {}),
+        style: {
+          stroke: selecionadaAresta
+            ? 'var(--focus)'
+            : corArestaHierarquia(corAresta),
+          strokeWidth: selecionadaAresta ? 2 : 1.5,
+          ...(correspondenciaFiltro.ativo &&
+          (nosEsmaecidos.has(origem) || nosEsmaecidos.has(chave))
+            ? { opacity: 0.22 }
+            : {}),
+          ...(atrasoAresta ? { animationDelay: atrasoAresta } : {}),
+        },
+      });
+    }
+  }
+
   // Arestas tracejadas de dependência entre objetivos
   for (const objetivo of objetivos) {
     if (!chavesObjetivosRenderizados.has(objetivo.id)) {
@@ -1049,7 +1272,9 @@ export function construirElementosMapa({
     const targetHandle =
       item.tipoDestino === 'objetivo'
         ? handleEntradaObjetivoPorLado(rota.ladoDestino)
-        : handleEntradaTarefaPorLado(rota.ladoDestino);
+        : item.tipoDestino === 'linkMapa'
+          ? handleEntradaLinkMapaPorLado(rota.ladoDestino)
+          : handleEntradaTarefaPorLado(rota.ladoDestino);
 
     return {
       id: item.id,
