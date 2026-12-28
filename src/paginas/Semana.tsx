@@ -918,7 +918,7 @@ export function Semana({ painelExternoAberto = false }: SemanaProps = {}) {
                                           evento.target.value,
                                         )
                                       }
-                                      className="min-h-[44px] min-w-0 flex-1 cursor-pointer rounded-row border-[length:var(--hairline)] border-border bg-canvas px-2 text-xs font-medium text-text tabular-nums transition-colors hover:border-text-3 focus:border-focus focus:bg-canvas focus:text-text focus:shadow-[0_0_0_3px_var(--focus-halo)] focus:outline-none md:border-transparent md:bg-transparent md:px-1.5 md:font-normal md:text-text-2 md:hover:border-border md:hover:bg-fill-subtle/60 md:hover:text-text"
+                                      className="h-11 min-h-[44px] min-w-[116px] flex-1 cursor-pointer rounded-row border-[length:var(--hairline)] border-border bg-canvas px-2 text-xs font-medium text-text tabular-nums transition-colors hover:border-text-3 focus:border-focus focus:bg-canvas focus:text-text focus:shadow-[0_0_0_3px_var(--focus-halo)] focus:outline-none md:border-transparent md:bg-transparent md:px-1.5 md:font-normal md:text-text-2 md:hover:border-border md:hover:bg-fill-subtle/60 md:hover:text-text"
                                     >
                                       {quadro.colunas.map((diaDestino) => (
                                         <option

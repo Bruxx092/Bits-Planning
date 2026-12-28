@@ -261,7 +261,9 @@ export function Ajustes() {
       setTagEditandoId(null);
     }
     excluirTag(tag.id);
-    setAvisoTag(`Tag "${tag.nome}" removida de todos os mapas.`);
+    setAvisoTag(
+      `Tag "${tag.nome}" removida de todos os mapas. Você pode desfazer com Ctrl+Z.`,
+    );
   }
 
   return (
