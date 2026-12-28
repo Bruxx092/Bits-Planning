@@ -181,6 +181,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     conteudoMapaAtivo,
     revisaoHistorico,
     feedback,
+    avisoHistorico,
     criarObjetivo,
     editarObjetivo,
     definirPaiObjetivo,
@@ -2296,7 +2297,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
           </ReactFlow>
         </div>
 
-        {emModoGrafo && !mapaVazio && !ehMobileMd && (
+        {emModoGrafo && !mapaVazio && !ehMobileMd && !avisoHistorico && (
           <div
             aria-label="Legenda do modo Grafo"
             className={`pointer-events-none absolute bottom-4 left-4 z-10 hidden items-center gap-3 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-3.5 py-2 text-xs text-text-2 shadow-sm ${
