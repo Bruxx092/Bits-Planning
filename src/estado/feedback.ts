@@ -81,6 +81,16 @@ export function descreverAcaoParaHistorico(acao: AcaoApp): string | null {
       return 'editar mapa';
     case 'EXCLUIR_MAPA':
       return 'excluir mapa';
+    case 'ADICIONAR_LINK_MAPA':
+      return 'linkar mapa';
+    case 'CRIAR_E_LINKAR_MAPA':
+      return 'criar e linkar mapa';
+    case 'ATUALIZAR_LINK_MAPA':
+      return 'atualizar link de mapa';
+    case 'REMOVER_LINKS_MAPAS':
+      return acao.payload.linkIds.length > 1
+        ? 'remover links de mapas'
+        : 'remover link de mapa';
     case 'CRIAR_OBJETIVO':
       return 'criar objetivo';
     case 'EDITAR_OBJETIVO':
@@ -152,11 +162,21 @@ export function descreverAcaoParaHistorico(acao: AcaoApp): string | null {
     case 'EXCLUIR_ITENS_EM_LOTE': {
       const qtdObjetivos = new Set(acao.payload.objetivoIds).size;
       const qtdTarefas = new Set(acao.payload.tarefaIds).size;
-      if (qtdObjetivos > 0 && qtdTarefas > 0) {
+      const qtdLinks = new Set(acao.payload.linkMapaIds ?? []).size;
+      const tiposPresentes =
+        (qtdObjetivos > 0 ? 1 : 0) +
+        (qtdTarefas > 0 ? 1 : 0) +
+        (qtdLinks > 0 ? 1 : 0);
+      if (tiposPresentes > 1) {
         return 'excluir itens selecionados';
       }
       if (qtdObjetivos > 0) {
         return qtdObjetivos > 1 ? 'excluir objetivos' : 'excluir objetivo';
+      }
+      if (qtdLinks > 0) {
+        return qtdLinks > 1
+          ? 'remover links de mapas'
+          : 'remover link de mapa';
       }
       return qtdTarefas > 1 ? 'excluir tarefas' : 'excluir tarefa';
     }

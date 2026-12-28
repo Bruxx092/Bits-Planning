@@ -18,7 +18,7 @@ export interface ArestaParaRoteamento {
   readonly tipo: 'hierarquia' | 'dependencia';
   readonly source: string;
   readonly target: string;
-  readonly tipoDestino?: 'objetivo' | 'tarefa';
+  readonly tipoDestino?: 'objetivo' | 'tarefa' | 'linkMapa';
 }
 
 export type PlanoTrilhoAresta =
@@ -2090,7 +2090,12 @@ export function rotearArestasMapa(
     }
 
     const grupoDestino =
-      aresta.tipoDestino ?? (aresta.target.startsWith('obj:') ? 'objetivo' : 'tarefa');
+      aresta.tipoDestino ??
+      (aresta.target.startsWith('obj:')
+        ? 'objetivo'
+        : aresta.target.startsWith('lnk:')
+          ? 'linkMapa'
+          : 'tarefa');
     const chaveGrupo = `${aresta.source}|${grupoDestino}`;
     const lista = hierarquiaPorGrupo.get(chaveGrupo) ?? [];
     lista.push(aresta);

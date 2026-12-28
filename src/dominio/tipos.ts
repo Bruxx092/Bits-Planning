@@ -120,9 +120,17 @@ export type IconeMapa =
   | 'treino'
   | 'bussola';
 
+export interface LinkMapa {
+  readonly id: string;
+  readonly mapaDestinoId: string;
+  readonly objetivoId: string | null;
+  readonly rotulo: string | null;
+}
+
 export interface ConteudoMapa {
   readonly objetivos: readonly Objetivo[];
   readonly tarefas: readonly Tarefa[];
+  readonly linksMapas: readonly LinkMapa[];
   readonly mapa: MapaEstado;
   readonly conquistas: readonly Conquista[];
 }

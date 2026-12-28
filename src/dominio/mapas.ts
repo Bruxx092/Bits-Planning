@@ -6,6 +6,14 @@ import {
 } from './cores';
 import { progressoAgregado } from './hierarquia';
 import {
+  ALTURA_LINK_MAPA,
+  calcularResumoBaseMapa,
+  chaveNoLinkMapa,
+  LARGURA_LINK_MAPA,
+  limparLinksParaMapaExcluido,
+  type ResumoBaseMapa,
+} from './linksMapas';
+import {
   ALTURA_OBJETIVO_MAPA,
   ALTURA_TAREFA_MAPA,
   calcularVisibilidadeMapa,
@@ -15,7 +23,6 @@ import {
   LARGURA_TAREFA_MAPA,
   organizarPorDia,
 } from './mapa';
-import { progressoDoObjetivo } from './progresso';
 import type {
   Conquista,
   ConteudoMapa,
@@ -24,6 +31,7 @@ import type {
   EstadoApp,
   FocoSemanal,
   IconeMapa,
+  LinkMapa,
   MapaEstado,
   MapaPlanejamento,
   Objetivo,
@@ -81,6 +89,7 @@ export function rotuloIconeMapa(icone: IconeMapa | null): string {
 export const CONTEUDO_MAPA_VAZIO: ConteudoMapa = {
   objetivos: [],
   tarefas: [],
+  linksMapas: [],
   mapa: { posicoes: {} },
   conquistas: [],
 };
@@ -97,19 +106,11 @@ export type ResultadoValidacaoDescricaoMapa =
   | { readonly ok: true; readonly descricao: string | null }
   | { readonly ok: false; readonly motivo: MotivoDescricaoMapaInvalida };
 
-export interface ResumoMapa {
-  readonly totalObjetivos: number;
-  readonly objetivosAtivos: number;
-  readonly objetivosConcluidos: number;
-  readonly totalTarefas: number;
-  readonly tarefasPendentes: number;
-  readonly tarefasConcluidas: number;
-  readonly percentual: number;
-}
+export type ResumoMapa = ResumoBaseMapa;
 
 export interface NoVisaoGeralMapa {
   readonly id: string;
-  readonly tipo: 'objetivo' | 'tarefa';
+  readonly tipo: 'objetivo' | 'tarefa' | 'linkMapa';
   readonly ehMeta: boolean;
   readonly x: number;
   readonly y: number;
@@ -124,7 +125,7 @@ export interface NoVisaoGeralMapa {
 
 export interface ArestaVisaoGeralMapa {
   readonly id: string;
-  readonly tipo: 'hierarquia' | 'tarefa' | 'bloqueio';
+  readonly tipo: 'hierarquia' | 'tarefa' | 'bloqueio' | 'linkMapa';
   readonly x1: number;
   readonly y1: number;
   readonly x2: number;
@@ -155,6 +156,7 @@ export interface EntradaCriarMapaPlanejamento {
   readonly atualizadoEm?: string;
   readonly objetivos?: readonly Objetivo[];
   readonly tarefas?: readonly Tarefa[];
+  readonly linksMapas?: readonly LinkMapa[];
   readonly mapa?: MapaEstado;
   readonly conquistas?: readonly Conquista[];
 }
@@ -227,6 +229,7 @@ export function criarMapaPlanejamento(
     atualizadoEm,
     objetivos: entrada.objetivos ?? [],
     tarefas: entrada.tarefas ?? [],
+    linksMapas: entrada.linksMapas ?? [],
     mapa: entrada.mapa ?? { posicoes: {} },
     conquistas: entrada.conquistas ?? [],
   };
@@ -245,6 +248,7 @@ export function criarMapaPadrao(
     atualizadoEm: opcoes?.atualizadoEm,
     objetivos: opcoes?.objetivos,
     tarefas: opcoes?.tarefas,
+    linksMapas: opcoes?.linksMapas,
     mapa: opcoes?.mapa,
     conquistas: opcoes?.conquistas,
   });
@@ -335,36 +339,7 @@ export function encontrarMapaDaConquista(
 export function calcularResumoMapa(
   mapa: Pick<MapaPlanejamento, 'objetivos' | 'tarefas'>,
 ): ResumoMapa {
-  const totalObjetivos = mapa.objetivos.length;
-  let objetivosAtivos = 0;
-  let objetivosConcluidos = 0;
-
-  for (const objetivo of mapa.objetivos) {
-    if (objetivo.status === 'ativo') {
-      objetivosAtivos += 1;
-    } else if (objetivo.status === 'concluido') {
-      objetivosConcluidos += 1;
-    }
-  }
-
-  const progressoTarefas = progressoDoObjetivo(mapa.tarefas);
-  const tarefasPendentes = progressoTarefas.total - progressoTarefas.feitos;
-  const percentual =
-    progressoTarefas.total > 0
-      ? progressoTarefas.percentual
-      : totalObjetivos > 0 && objetivosConcluidos === totalObjetivos
-        ? 100
-        : 0;
-
-  return {
-    totalObjetivos,
-    objetivosAtivos,
-    objetivosConcluidos,
-    totalTarefas: progressoTarefas.total,
-    tarefasPendentes,
-    tarefasConcluidas: progressoTarefas.feitos,
-    percentual,
-  };
+  return calcularResumoBaseMapa(mapa);
 }
 
 export function adicionarMapa(
@@ -499,7 +474,10 @@ export function excluirMapaDoEstado(
   }
 
   const mapaExcluido = estado.mapas[indice];
-  const restantes = estado.mapas.filter((mapa) => mapa.id !== mapaId);
+  const restantesSemExcluido = estado.mapas.filter(
+    (mapa) => mapa.id !== mapaId,
+  );
+  const restantes = limparLinksParaMapaExcluido(restantesSemExcluido, mapaId);
   let proximoAtivoId = estado.mapaAtivoId;
 
   if (restantes.length === 0) {
@@ -560,18 +538,24 @@ const LARGURA_MINIMA_VISAO_GERAL = 960;
 const ALTURA_MINIMA_VISAO_GERAL = 480;
 
 export function calcularVisaoGeralMapa(
-  mapa: Pick<MapaPlanejamento, 'objetivos' | 'tarefas' | 'mapa'>,
+  mapa: Pick<MapaPlanejamento, 'objetivos' | 'tarefas' | 'mapa'> & {
+    readonly linksMapas?: readonly LinkMapa[];
+  },
 ): VisaoGeralMapa {
   const { objetivos, tarefas, mapa: estadoLayout } = mapa;
-  const { objetivosOcultos, tarefasOcultas } = calcularVisibilidadeMapa({
-    objetivos,
-    tarefas,
-    recolhidos: estadoLayout.recolhidos,
-  });
+  const linksMapas = mapa.linksMapas ?? [];
+  const { objetivosOcultos, tarefasOcultas, linksMapasOcultos } =
+    calcularVisibilidadeMapa({
+      objetivos,
+      tarefas,
+      linksMapas,
+      recolhidos: estadoLayout.recolhidos,
+    });
 
   const posicoesFallback = organizarPorDia({
     objetivos,
     tarefas,
+    linksMapas,
     direcoes: estadoLayout.direcoes,
   });
   const coresEfetivasPorObjetivo = mapearCoresEfetivasObjetivos(objetivos);
@@ -589,6 +573,7 @@ export function calcularVisaoGeralMapa(
   const centrosPorChave = new Map<string, { x: number; y: number }>();
   const objetivosVisiveis = new Set<string>();
   const tarefasVisiveis = new Set<string>();
+  const linksVisiveis = new Set<string>();
 
   for (const objetivo of objetivos) {
     if (objetivosOcultos.has(objetivo.id)) {
@@ -662,6 +647,43 @@ export function calcularVisaoGeralMapa(
     });
   }
 
+  for (const link of linksMapas) {
+    if (linksMapasOcultos.has(link.id)) {
+      continue;
+    }
+
+    const chave = chaveNoLinkMapa(link.id);
+    const pos = estadoLayout.posicoes[chave] ??
+      posicoesFallback[chave] ?? { x: 0, y: 0 };
+    const objetivoPai =
+      link.objetivoId !== null
+        ? (objetivosPorId.get(link.objetivoId) ?? null)
+        : null;
+
+    linksVisiveis.add(link.id);
+    centrosPorChave.set(chave, {
+      x: pos.x + LARGURA_LINK_MAPA / 2,
+      y: pos.y + ALTURA_LINK_MAPA / 2,
+    });
+    nos.push({
+      id: chave,
+      tipo: 'linkMapa',
+      ehMeta: false,
+      x: pos.x,
+      y: pos.y,
+      largura: LARGURA_LINK_MAPA,
+      altura: ALTURA_LINK_MAPA,
+      cor:
+        link.objetivoId !== null
+          ? (coresEfetivasPorObjetivo.get(link.objetivoId) ?? null)
+          : null,
+      concluido: false,
+      pausado: objetivoPai?.status === 'pausado',
+      percentual: 0,
+      recolhido: false,
+    });
+  }
+
   if (nos.length === 0) {
     return {
       vazio: true,
@@ -723,6 +745,31 @@ export function calcularVisaoGeralMapa(
         x2: destino.x,
         y2: destino.y,
         cor: coresEfetivasPorObjetivo.get(tarefa.objetivoId) ?? null,
+        ativa: true,
+      });
+    }
+  }
+
+  for (const link of linksMapas) {
+    if (
+      !linksVisiveis.has(link.id) ||
+      link.objetivoId === null ||
+      !objetivosVisiveis.has(link.objetivoId)
+    ) {
+      continue;
+    }
+
+    const origem = centrosPorChave.get(chaveNoObjetivo(link.objetivoId));
+    const destino = centrosPorChave.get(chaveNoLinkMapa(link.id));
+    if (origem && destino) {
+      arestas.push({
+        id: `lnk:${link.objetivoId}->${link.id}`,
+        tipo: 'linkMapa',
+        x1: origem.x,
+        y1: origem.y,
+        x2: destino.x,
+        y2: destino.y,
+        cor: coresEfetivasPorObjetivo.get(link.objetivoId) ?? null,
         ativa: true,
       });
     }

@@ -935,4 +935,96 @@ describe('providerReducer (feedback de transições)', () => {
     const aposDesfazer = providerReducer(aposConcluirA, { kind: 'DESFAZER' });
     expect(aposDesfazer.estado).toBe(inicial.estado);
   });
+
+  it('suporta desfazer e refazer ao criar, linkar, remover link e excluir mapa referenciado (#91)', () => {
+    const inicial = criarEstadoProvider(criarEstadoInicial());
+
+    // Criar e linkar mapa em uma única ação
+    const aposCriarELinkar = providerReducer(inicial, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      acao: {
+        type: 'CRIAR_E_LINKAR_MAPA',
+        payload: {
+          idMapa: 'sub-api',
+          idLink: 'lnk-api',
+          mapaOrigemId: 'mapa-principal',
+          titulo: 'API',
+          criadoEm: '2026-12-02T10:00:00.000Z',
+        },
+      },
+    });
+    expect(aposCriarELinkar.estado.mapas).toHaveLength(2);
+    expect(obterConteudoMapaAtivo(aposCriarELinkar.estado).linksMapas).toHaveLength(1);
+
+    // Desfazer desfaz criação + link atomicamente
+    const aposDesfazerCriar = providerReducer(aposCriarELinkar, {
+      kind: 'DESFAZER',
+    });
+    expect(aposDesfazerCriar.estado.mapas).toHaveLength(1);
+    expect(
+      obterConteudoMapaAtivo(aposDesfazerCriar.estado).linksMapas,
+    ).toHaveLength(0);
+    expect(aposDesfazerCriar.avisoHistorico?.mensagem).toBe(
+      'Desfeito: criar e linkar mapa.',
+    );
+
+    // Refazer restaura o submapa e o link
+    const aposRefazerCriar = providerReducer(aposDesfazerCriar, {
+      kind: 'REFAZER',
+    });
+    expect(aposRefazerCriar.estado.mapas).toHaveLength(2);
+    expect(
+      obterConteudoMapaAtivo(aposRefazerCriar.estado).linksMapas,
+    ).toHaveLength(1);
+
+    // Remover link e desfazer
+    const aposRemoverLink = providerReducer(aposRefazerCriar, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      acao: {
+        type: 'REMOVER_LINKS_MAPAS',
+        payload: {
+          mapaOrigemId: 'mapa-principal',
+          linkIds: ['lnk-api'],
+        },
+      },
+    });
+    expect(
+      obterConteudoMapaAtivo(aposRemoverLink.estado).linksMapas,
+    ).toHaveLength(0);
+    expect(aposRemoverLink.estado.mapas).toHaveLength(2);
+
+    const aposDesfazerRemover = providerReducer(aposRemoverLink, {
+      kind: 'DESFAZER',
+    });
+    expect(
+      obterConteudoMapaAtivo(aposDesfazerRemover.estado).linksMapas,
+    ).toHaveLength(1);
+    expect(aposDesfazerRemover.avisoHistorico?.mensagem).toBe(
+      'Desfeito: remover link de mapa.',
+    );
+
+    // Excluir mapa referenciado limpa link; desfazer restaura mapa e link
+    const aposExcluirMapa = providerReducer(aposDesfazerRemover, {
+      kind: 'APP',
+      hoje: '2026-12-02',
+      acao: {
+        type: 'EXCLUIR_MAPA',
+        payload: { mapaId: 'sub-api' },
+      },
+    });
+    expect(aposExcluirMapa.estado.mapas).toHaveLength(1);
+    expect(
+      obterConteudoMapaAtivo(aposExcluirMapa.estado).linksMapas,
+    ).toHaveLength(0);
+
+    const aposDesfazerExclusao = providerReducer(aposExcluirMapa, {
+      kind: 'DESFAZER',
+    });
+    expect(aposDesfazerExclusao.estado.mapas).toHaveLength(2);
+    expect(
+      obterConteudoMapaAtivo(aposDesfazerExclusao.estado).linksMapas,
+    ).toHaveLength(1);
+  });
 });

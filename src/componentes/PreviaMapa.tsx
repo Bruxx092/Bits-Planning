@@ -186,6 +186,66 @@ export function PreviaMapa({ mapa, aoAbrir }: PreviaMapaProps) {
                 );
               }
 
+              if (no.tipo === 'linkMapa') {
+                const corDestaque = estiloCor?.varIcon ?? null;
+                return (
+                  <g
+                    key={no.id}
+                    data-no-previa="linkMapa"
+                    opacity={opacidadeNo}
+                  >
+                    <rect
+                      x={no.x}
+                      y={no.y}
+                      width={no.largura}
+                      height={no.altura}
+                      rx={18}
+                      fill="var(--surface)"
+                      stroke="var(--border)"
+                      strokeWidth={tracoBorda}
+                      strokeDasharray={tracoTracejado}
+                    />
+                    {corDestaque && (
+                      <rect
+                        x={no.x + 16}
+                        y={no.y + 4}
+                        width={no.largura - 32}
+                        height={10}
+                        rx={5}
+                        fill={corDestaque}
+                      />
+                    )}
+                    <rect
+                      x={no.x + 22}
+                      y={no.y + 28}
+                      width={26}
+                      height={26}
+                      rx={8}
+                      fill={estiloCor?.varBg ?? 'var(--fill-subtle)'}
+                      stroke={estiloCor?.varIcon ?? 'var(--border)'}
+                      strokeWidth={Math.max(2, tracoBorda * 0.6)}
+                    />
+                    <rect
+                      x={no.x + 58}
+                      y={no.y + 34}
+                      width={no.largura - 82}
+                      height={14}
+                      rx={7}
+                      fill="var(--text)"
+                      opacity={0.7}
+                    />
+                    <rect
+                      x={no.x + 22}
+                      y={no.y + no.altura - 30}
+                      width={no.largura - 44}
+                      height={12}
+                      rx={6}
+                      fill="var(--fill-subtle)"
+                    />
+                  </g>
+                );
+              }
+
               return (
                 <g key={no.id} data-no-previa="tarefa" opacity={opacidadeNo}>
                   <rect

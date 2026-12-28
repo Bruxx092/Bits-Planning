@@ -1391,4 +1391,125 @@ describe('armazenamento (localStorage)', () => {
     expect(vazio.mapaAtivoId).toBeNull();
     expect(vazio.configuracoes.limiteDiarioTarefas).toBe(5);
   });
+
+  it('persiste links entre mapas e sanitiza auto-links, ciclos, alvos inexistentes e objetivos órfãos (#91)', () => {
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        mapaAtivoId: 'm-1',
+        tags: [],
+        mapas: [
+          {
+            id: 'm-1',
+            titulo: 'Plano 2026',
+            objetivos: [
+              {
+                id: 'obj-1',
+                titulo: 'Backend',
+                paiId: null,
+                bloqueadoPorIds: [],
+                prioridade: 'media',
+                cor: null,
+                tagIds: [],
+                recompensa: null,
+                link: null,
+                iconeDataUrl: null,
+                nomeUnidade: null,
+                primeiraUnidade: null,
+                ultimaUnidade: null,
+                tarefasPorUnidade: 1,
+                prazo: '2026-12-31',
+                diasAtivos: [1, 2, 3, 4, 5],
+                status: 'ativo',
+                criadoEm: '2026-12-01T10:00:00.000Z',
+              },
+            ],
+            tarefas: [],
+            linksMapas: [
+              {
+                id: 'l-valido',
+                mapaDestinoId: 'm-2',
+                objetivoId: 'obj-1',
+                rotulo: '  Submapa Backend  ',
+              },
+              {
+                id: 'l-auto',
+                mapaDestinoId: 'm-1',
+                objetivoId: null,
+                rotulo: null,
+              },
+              {
+                id: 'l-orfao',
+                mapaDestinoId: 'nao-existe',
+                objetivoId: null,
+                rotulo: null,
+              },
+              {
+                id: 'l-dup',
+                mapaDestinoId: 'm-2',
+                objetivoId: null,
+                rotulo: null,
+              },
+            ],
+            mapa: {
+              posicoes: { 'lnk:l-valido': { x: 240, y: 120 } },
+            },
+          },
+          {
+            id: 'm-2',
+            titulo: 'Backend',
+            objetivos: [],
+            tarefas: [],
+            linksMapas: [
+              {
+                id: 'l-ciclo',
+                mapaDestinoId: 'm-1',
+                objetivoId: null,
+                rotulo: null,
+              },
+              {
+                id: 'l-c',
+                mapaDestinoId: 'm-3',
+                objetivoId: 'obj-inexistente',
+                rotulo: null,
+              },
+            ],
+            mapa: { posicoes: {} },
+          },
+          {
+            id: 'm-3',
+            titulo: 'API',
+            objetivos: [],
+            tarefas: [],
+            mapa: { posicoes: {} },
+          },
+        ],
+        configuracoes: {
+          limiteDiarioTarefas: 5,
+          animacoes: 'normal',
+          tema: 'sistema',
+        },
+      }),
+    );
+
+    const carregado = carregarEstado();
+    expect(carregado.mapas[0]?.linksMapas).toEqual([
+      {
+        id: 'l-valido',
+        mapaDestinoId: 'm-2',
+        objetivoId: 'obj-1',
+        rotulo: 'Submapa Backend',
+      },
+    ]);
+    expect(carregado.mapas[1]?.linksMapas).toEqual([
+      {
+        id: 'l-c',
+        mapaDestinoId: 'm-3',
+        objetivoId: null,
+        rotulo: null,
+      },
+    ]);
+    expect(carregado.mapas[2]?.linksMapas).toEqual([]);
+  });
 });

@@ -41,6 +41,11 @@ import {
   validarLink,
 } from '../dominio/links';
 import {
+  chaveNoLinkMapa,
+  podeVincularMapa,
+  validarRotuloLinkMapa,
+} from '../dominio/linksMapas';
+import {
   calcularPosicaoNovaTarefaNoObjetivo,
   chaveNoObjetivo,
   chaveNoTarefa,
@@ -91,6 +96,7 @@ import type {
   DirecaoLayoutMapa,
   EstadoApp,
   IconeMapa,
+  LinkMapa,
   MapaEstado,
   MapaPlanejamento,
   NivelPrioridade,
@@ -177,6 +183,50 @@ export type AcaoMapa =
       readonly type: 'SELECIONAR_MAPA';
       readonly payload: {
         readonly mapaId: string;
+      };
+    }
+  | {
+      readonly type: 'ADICIONAR_LINK_MAPA';
+      readonly payload: {
+        readonly idLink: string;
+        readonly mapaOrigemId: string;
+        readonly mapaDestinoId: string;
+        readonly objetivoId?: string | null;
+        readonly rotulo?: string | null;
+        readonly posicao?: PosicaoMapa;
+      };
+    }
+  | {
+      readonly type: 'CRIAR_E_LINKAR_MAPA';
+      readonly payload: {
+        readonly idMapa: string;
+        readonly idLink: string;
+        readonly mapaOrigemId: string;
+        readonly titulo: string;
+        readonly descricao?: string | null;
+        readonly cor?: CorCategoria | null;
+        readonly icone?: IconeMapa | null;
+        readonly criadoEm: string;
+        readonly objetivoId?: string | null;
+        readonly rotulo?: string | null;
+        readonly posicao?: PosicaoMapa;
+      };
+    }
+  | {
+      readonly type: 'ATUALIZAR_LINK_MAPA';
+      readonly payload: {
+        readonly mapaOrigemId: string;
+        readonly linkId: string;
+        readonly mapaDestinoId?: string;
+        readonly objetivoId?: string | null;
+        readonly rotulo?: string | null;
+      };
+    }
+  | {
+      readonly type: 'REMOVER_LINKS_MAPAS';
+      readonly payload: {
+        readonly mapaOrigemId: string;
+        readonly linkIds: readonly string[];
       };
     };
 
@@ -468,6 +518,7 @@ export type AcaoConteudoMapa =
       readonly payload: {
         readonly objetivoIds: readonly string[];
         readonly tarefaIds: readonly string[];
+        readonly linkMapaIds?: readonly string[];
       };
     }
   | {
@@ -649,8 +700,13 @@ function excluirItens(
   estado: EstadoMapaAtivo,
   objetivoIds: readonly string[],
   tarefaIds: readonly string[],
+  linkMapaIds: readonly string[] = [],
 ): EstadoMapaAtivo {
-  if (objetivoIds.length === 0 && tarefaIds.length === 0) {
+  if (
+    objetivoIds.length === 0 &&
+    tarefaIds.length === 0 &&
+    linkMapaIds.length === 0
+  ) {
     return estado;
   }
 
@@ -660,8 +716,17 @@ function excluirItens(
     objetivoIds,
     tarefaIds,
   );
+  const linkIdsRemovidos = new Set(
+    linkMapaIds.filter((id) =>
+      estado.linksMapas.some((link) => link.id === id),
+    ),
+  );
 
-  if (objetivoIdsRemovidos.size === 0 && tarefaIdsRemovidas.size === 0) {
+  if (
+    objetivoIdsRemovidos.size === 0 &&
+    tarefaIdsRemovidas.size === 0 &&
+    linkIdsRemovidos.size === 0
+  ) {
     return estado;
   }
 
@@ -691,6 +756,27 @@ function excluirItens(
     }
     return false;
   });
+
+  for (const linkId of linkIdsRemovidos) {
+    chavesRemovidas.add(chaveNoLinkMapa(linkId));
+  }
+
+  let alterouLinks = linkIdsRemovidos.size > 0;
+  const novosLinksMapas: LinkMapa[] = [];
+  for (const link of estado.linksMapas) {
+    if (linkIdsRemovidos.has(link.id)) {
+      continue;
+    }
+    if (
+      link.objetivoId !== null &&
+      objetivoIdsRemovidos.has(link.objetivoId)
+    ) {
+      alterouLinks = true;
+      novosLinksMapas.push({ ...link, objetivoId: null });
+    } else {
+      novosLinksMapas.push(link);
+    }
+  }
 
   const novasPosicoes = removerPosicoes(estado.mapa.posicoes, chavesRemovidas);
   const novasDirecoes =
@@ -733,6 +819,7 @@ function excluirItens(
     ...estado,
     objetivos: novosObjetivos,
     tarefas: tarefasLimpas,
+    linksMapas: alterouLinks ? novosLinksMapas : estado.linksMapas,
     conquistas: novasConquistas,
     mapa: comMapaAtualizado(
       estado.mapa,
@@ -1479,6 +1566,7 @@ function aplicarAcaoConteudoMapa(
       const novasPosicoes = organizarPorDia({
         objetivos: estado.objetivos,
         tarefas: estado.tarefas,
+        linksMapas: estado.linksMapas,
         direcoes: estado.mapa.direcoes,
       });
       if (posicoesIguais(estado.mapa.posicoes, novasPosicoes)) {
@@ -1540,6 +1628,7 @@ function aplicarAcaoConteudoMapa(
         chavesSelecionadas,
         objetivos: estado.objetivos,
         tarefas: estado.tarefas,
+        linksMapas: estado.linksMapas,
         posicoes: estado.mapa.posicoes,
         direcao: direcaoFinal,
       });
@@ -1958,6 +2047,7 @@ function aplicarAcaoConteudoMapa(
         estado,
         acao.payload.objetivoIds,
         acao.payload.tarefaIds,
+        acao.payload.linkMapaIds ?? [],
       );
 
     case 'SALVAR_REFLEXAO_CONQUISTA': {
@@ -2293,6 +2383,278 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
     case 'SELECIONAR_MAPA':
       return selecionarMapaAtivo(estado, acao.payload.mapaId);
 
+    case 'ADICIONAR_LINK_MAPA': {
+      const {
+        idLink,
+        mapaOrigemId,
+        mapaDestinoId,
+        objetivoId = null,
+        rotulo = null,
+        posicao,
+      } = acao.payload;
+      const idLinkLimpo = idLink.trim();
+      if (idLinkLimpo.length === 0) {
+        return estado;
+      }
+
+      const validacaoRotulo = validarRotuloLinkMapa(rotulo);
+      if (!validacaoRotulo.ok) {
+        return estado;
+      }
+
+      const validacaoLink = podeVincularMapa(
+        estado.mapas,
+        mapaOrigemId,
+        mapaDestinoId,
+        { objetivoId },
+      );
+      if (!validacaoLink.ok) {
+        return estado;
+      }
+
+      const mapaOrigem = estado.mapas.find((mapa) => mapa.id === mapaOrigemId);
+      if (
+        !mapaOrigem ||
+        mapaOrigem.linksMapas.some((link) => link.id === idLinkLimpo)
+      ) {
+        return estado;
+      }
+
+      const novoLink: LinkMapa = {
+        id: idLinkLimpo,
+        mapaDestinoId,
+        objetivoId,
+        rotulo: validacaoRotulo.rotulo,
+      };
+      const proximosLinks = [...mapaOrigem.linksMapas, novoLink];
+      const chaveLink = chaveNoLinkMapa(idLinkLimpo);
+      const posicoesFallback = organizarPorDia({
+        objetivos: mapaOrigem.objetivos,
+        tarefas: mapaOrigem.tarefas,
+        linksMapas: proximosLinks,
+        direcoes: mapaOrigem.mapa.direcoes,
+      });
+      const posicaoFinal = posicao ??
+        posicoesFallback[chaveLink] ?? { x: 0, y: 0 };
+
+      return {
+        ...estado,
+        mapas: estado.mapas.map((mapa) =>
+          mapa.id === mapaOrigemId
+            ? {
+                ...mapa,
+                linksMapas: proximosLinks,
+                mapa: comMapaAtualizado(mapa.mapa, {
+                  ...mapa.mapa.posicoes,
+                  [chaveLink]: {
+                    x: Math.round(posicaoFinal.x),
+                    y: Math.round(posicaoFinal.y),
+                  },
+                }),
+              }
+            : mapa,
+        ),
+      };
+    }
+
+    case 'CRIAR_E_LINKAR_MAPA': {
+      const {
+        idMapa,
+        idLink,
+        mapaOrigemId,
+        titulo,
+        descricao,
+        cor,
+        icone,
+        criadoEm,
+        objetivoId = null,
+        rotulo = null,
+        posicao,
+      } = acao.payload;
+      const idMapaLimpo = idMapa.trim();
+      const idLinkLimpo = idLink.trim();
+      const validacaoTitulo = validarTituloMapa(titulo);
+      const validacaoDescricao = validarDescricaoMapa(descricao);
+      const validacaoRotulo = validarRotuloLinkMapa(rotulo);
+      const mapaOrigem = estado.mapas.find((mapa) => mapa.id === mapaOrigemId);
+
+      if (
+        !mapaOrigem ||
+        idMapaLimpo.length === 0 ||
+        idLinkLimpo.length === 0 ||
+        estado.mapas.some((mapa) => mapa.id === idMapaLimpo) ||
+        mapaOrigem.linksMapas.some((link) => link.id === idLinkLimpo) ||
+        !validacaoTitulo.ok ||
+        !validacaoDescricao.ok ||
+        !validacaoRotulo.ok
+      ) {
+        return estado;
+      }
+
+      if (
+        objetivoId !== null &&
+        !mapaOrigem.objetivos.some((objetivo) => objetivo.id === objetivoId)
+      ) {
+        return estado;
+      }
+
+      const novoMapa = criarMapaPlanejamento({
+        id: idMapaLimpo,
+        titulo: validacaoTitulo.titulo,
+        descricao: validacaoDescricao.descricao,
+        cor: sanitizarCorCategoria(cor),
+        icone: sanitizarIconeMapa(icone),
+        criadoEm,
+        atualizadoEm: criadoEm,
+      });
+      const novoLink: LinkMapa = {
+        id: idLinkLimpo,
+        mapaDestinoId: idMapaLimpo,
+        objetivoId,
+        rotulo: validacaoRotulo.rotulo,
+      };
+      const proximosLinks = [...mapaOrigem.linksMapas, novoLink];
+      const chaveLink = chaveNoLinkMapa(idLinkLimpo);
+      const posicoesFallback = organizarPorDia({
+        objetivos: mapaOrigem.objetivos,
+        tarefas: mapaOrigem.tarefas,
+        linksMapas: proximosLinks,
+        direcoes: mapaOrigem.mapa.direcoes,
+      });
+      const posicaoFinal = posicao ??
+        posicoesFallback[chaveLink] ?? { x: 0, y: 0 };
+
+      return {
+        ...estado,
+        mapas: [
+          ...estado.mapas.map((mapa) =>
+            mapa.id === mapaOrigemId
+              ? {
+                  ...mapa,
+                  linksMapas: proximosLinks,
+                  mapa: comMapaAtualizado(mapa.mapa, {
+                    ...mapa.mapa.posicoes,
+                    [chaveLink]: {
+                      x: Math.round(posicaoFinal.x),
+                      y: Math.round(posicaoFinal.y),
+                    },
+                  }),
+                }
+              : mapa,
+          ),
+          novoMapa,
+        ],
+      };
+    }
+
+    case 'ATUALIZAR_LINK_MAPA': {
+      const { mapaOrigemId, linkId, mapaDestinoId, objetivoId, rotulo } =
+        acao.payload;
+      const mapaOrigem = estado.mapas.find((mapa) => mapa.id === mapaOrigemId);
+      if (!mapaOrigem) {
+        return estado;
+      }
+      const alvo = mapaOrigem.linksMapas.find((link) => link.id === linkId);
+      if (!alvo) {
+        return estado;
+      }
+
+      const proximoDestinoId = mapaDestinoId ?? alvo.mapaDestinoId;
+      const proximoObjetivoId =
+        objetivoId !== undefined ? objetivoId : alvo.objetivoId;
+      const validacaoRotulo =
+        rotulo !== undefined
+          ? validarRotuloLinkMapa(rotulo)
+          : { ok: true as const, rotulo: alvo.rotulo };
+      if (!validacaoRotulo.ok) {
+        return estado;
+      }
+
+      const validacao = podeVincularMapa(
+        estado.mapas,
+        mapaOrigemId,
+        proximoDestinoId,
+        {
+          objetivoId: proximoObjetivoId,
+          ignorarLinkId: linkId,
+        },
+      );
+      if (!validacao.ok) {
+        return estado;
+      }
+
+      if (
+        alvo.mapaDestinoId === proximoDestinoId &&
+        alvo.objetivoId === proximoObjetivoId &&
+        alvo.rotulo === validacaoRotulo.rotulo
+      ) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        mapas: estado.mapas.map((mapa) =>
+          mapa.id === mapaOrigemId
+            ? {
+                ...mapa,
+                linksMapas: mapa.linksMapas.map((link) =>
+                  link.id === linkId
+                    ? {
+                        ...link,
+                        mapaDestinoId: proximoDestinoId,
+                        objetivoId: proximoObjetivoId,
+                        rotulo: validacaoRotulo.rotulo,
+                      }
+                    : link,
+                ),
+              }
+            : mapa,
+        ),
+      };
+    }
+
+    case 'REMOVER_LINKS_MAPAS': {
+      const { mapaOrigemId, linkIds } = acao.payload;
+      if (linkIds.length === 0) {
+        return estado;
+      }
+      const mapaOrigem = estado.mapas.find((mapa) => mapa.id === mapaOrigemId);
+      if (!mapaOrigem) {
+        return estado;
+      }
+
+      const idsParaRemover = new Set(linkIds);
+      const removidos = mapaOrigem.linksMapas.filter((link) =>
+        idsParaRemover.has(link.id),
+      );
+      if (removidos.length === 0) {
+        return estado;
+      }
+
+      const chavesRemovidas = new Set(
+        removidos.map((link) => chaveNoLinkMapa(link.id)),
+      );
+      const novasPosicoes = removerPosicoes(
+        mapaOrigem.mapa.posicoes,
+        chavesRemovidas,
+      );
+
+      return {
+        ...estado,
+        mapas: estado.mapas.map((mapa) =>
+          mapa.id === mapaOrigemId
+            ? {
+                ...mapa,
+                linksMapas: mapa.linksMapas.filter(
+                  (link) => !idsParaRemover.has(link.id),
+                ),
+                mapa: comMapaAtualizado(mapa.mapa, novasPosicoes),
+              }
+            : mapa,
+        ),
+      };
+    }
+
     case 'ATUALIZAR_LIMITE_DIARIO_TAREFAS': {
       const { limiteDiarioTarefas } = acao.payload;
       if (
@@ -2578,6 +2940,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       const contextoAtual: EstadoMapaAtivo = {
         objetivos: mapaAlvo.objetivos,
         tarefas: mapaAlvo.tarefas,
+        linksMapas: mapaAlvo.linksMapas,
         mapa: mapaAlvo.mapa,
         conquistas: mapaAlvo.conquistas,
         tags: estado.tags,
@@ -2616,6 +2979,7 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
                 ...mapa,
                 objetivos: proximoContexto.objetivos,
                 tarefas: proximoContexto.tarefas,
+                linksMapas: proximoContexto.linksMapas,
                 mapa: proximoContexto.mapa,
                 conquistas: proximoContexto.conquistas,
               }

@@ -14,6 +14,11 @@ import {
   sanitizarIconeDataUrl,
   sanitizarLinkPersistido,
 } from '../dominio/links';
+import {
+  normalizarRotuloLinkMapa,
+  sanitizarLinksDeTodosMapas,
+  TAMANHO_MAXIMO_ROTULO_LINK_MAPA,
+} from '../dominio/linksMapas';
 import { ehDirecaoLayoutMapa } from '../dominio/mapa';
 import {
   criarMapaPadrao,
@@ -39,6 +44,7 @@ import type {
   DirecaoLayoutMapa,
   EstadoApp,
   FocoSemanal,
+  LinkMapa,
   MapaPlanejamento,
   MarcoConquista,
   Objetivo,
@@ -254,6 +260,53 @@ function sanitizarFocosSemanais(
   return focos;
 }
 
+function sanitizarLinksMapasBrutos(
+  bruto: unknown,
+  idsObjetivosValidos: ReadonlySet<string>,
+): LinkMapa[] {
+  if (!Array.isArray(bruto)) {
+    return [];
+  }
+
+  const links: LinkMapa[] = [];
+  const idsVistos = new Set<string>();
+  for (const item of bruto) {
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) {
+      continue;
+    }
+
+    const registro = item as Record<string, unknown>;
+    const id = sanitizarTextoOpcional(registro.id);
+    const mapaDestinoId = sanitizarTextoOpcional(registro.mapaDestinoId);
+    if (id === null || mapaDestinoId === null || idsVistos.has(id)) {
+      continue;
+    }
+
+    idsVistos.add(id);
+    const objetivoIdBruto = sanitizarTextoOpcional(registro.objetivoId);
+    const objetivoId =
+      objetivoIdBruto !== null && idsObjetivosValidos.has(objetivoIdBruto)
+        ? objetivoIdBruto
+        : null;
+    const rotuloLimpo = normalizarRotuloLinkMapa(
+      typeof registro.rotulo === 'string' ? registro.rotulo : null,
+    );
+    const rotulo =
+      rotuloLimpo !== null
+        ? rotuloLimpo.slice(0, TAMANHO_MAXIMO_ROTULO_LINK_MAPA)
+        : null;
+
+    links.push({
+      id,
+      mapaDestinoId,
+      objetivoId,
+      rotulo,
+    });
+  }
+
+  return links;
+}
+
 function sanitizarConteudoMapa(
   dados: Record<string, unknown>,
   idsTagsValidos: ReadonlySet<string>,
@@ -389,6 +442,10 @@ function sanitizarConteudoMapa(
   return {
     objetivos: objetivosNormalizados,
     tarefas: tarefasNormalizadas,
+    linksMapas: sanitizarLinksMapasBrutos(
+      dados.linksMapas,
+      idsObjetivosValidos,
+    ),
     mapa: {
       posicoes: sanitizarPosicoes(mapaBruto.posicoes),
       ...(direcoesSanitizadas ? { direcoes: direcoesSanitizadas } : {}),
@@ -569,11 +626,15 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
   };
 
   if (Array.isArray(dados.mapas)) {
-    const { mapas: mapasNormalizados, focosLegadosPorMapa } =
+    const { mapas: mapasBrutosNormalizados, focosLegadosPorMapa } =
       sanitizarListaMapas(dados.mapas, idsTagsValidos);
-    if (dados.mapas.length > 0 && mapasNormalizados.length === 0) {
+    if (dados.mapas.length > 0 && mapasBrutosNormalizados.length === 0) {
       return fallback;
     }
+
+    const mapasNormalizados = sanitizarLinksDeTodosMapas(
+      mapasBrutosNormalizados,
+    );
 
     const ativoBruto = sanitizarTextoOpcional(dados.mapaAtivoId);
     const mapaAtivoId =
@@ -612,6 +673,7 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
     criadoEm: criadoEmLegado,
     atualizadoEm: criadoEmLegado,
     ...conteudoLegado,
+    linksMapas: [],
   });
   const idsObjetivosLegado = new Set(
     mapaMigrado.objetivos.map((objetivo) => objetivo.id),

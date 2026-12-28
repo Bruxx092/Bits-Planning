@@ -816,4 +816,89 @@ describe('Menu inicial e múltiplos mapas (#90)', () => {
     ) as { mapas?: { icone?: string | null }[] };
     expect(salvo3.mapas?.[0]?.icone).toBeNull();
   });
+
+  it('avisa sobre links em outros mapas ao excluir mapa referenciado e limpa os links atomicamente (#91)', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        mapaAtivoId: 'macro',
+        tags: [],
+        mapas: [
+          {
+            id: 'macro',
+            titulo: 'Plano 2026',
+            descricao: null,
+            cor: 'indigo',
+            icone: null,
+            criadoEm: '2026-12-01T10:00:00.000Z',
+            atualizadoEm: '2026-12-01T10:00:00.000Z',
+            objetivos: [],
+            tarefas: [],
+            linksMapas: [
+              {
+                id: 'lnk-back',
+                mapaDestinoId: 'backend',
+                objetivoId: null,
+                rotulo: null,
+              },
+            ],
+            mapa: { posicoes: { 'lnk:lnk-back': { x: 100, y: 100 } } },
+            conquistas: [],
+            focosSemanais: {},
+          },
+          {
+            id: 'backend',
+            titulo: 'Backend',
+            descricao: null,
+            cor: 'ciano',
+            icone: null,
+            criadoEm: '2026-12-01T10:00:00.000Z',
+            atualizadoEm: '2026-12-01T10:00:00.000Z',
+            objetivos: [],
+            tarefas: [],
+            linksMapas: [],
+            mapa: { posicoes: {} },
+            conquistas: [],
+            focosSemanais: {},
+          },
+        ],
+        configuracoes: {
+          limiteDiarioTarefas: 5,
+          animacoes: 'desligada',
+          tema: 'sistema',
+        },
+      }),
+    );
+
+    render(<App />);
+
+    await user.click(
+      screen.getByRole('button', { name: /Excluir mapa Backend/i }),
+    );
+    const confirmacao = screen.getByRole('region', {
+      name: /Confirmar exclusão de Backend/i,
+    });
+    expect(confirmacao.textContent).toMatch(
+      /Também removerá 1 link em outro mapa\./i,
+    );
+
+    await user.click(
+      within(confirmacao).getByRole('button', { name: /Confirmar exclusão/i }),
+    );
+
+    const salvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    ) as {
+      mapas?: {
+        id: string;
+        linksMapas?: unknown[];
+        mapa?: { posicoes?: Record<string, unknown> };
+      }[];
+    };
+    expect(salvo.mapas).toHaveLength(1);
+    expect(salvo.mapas?.[0]?.linksMapas).toEqual([]);
+    expect(salvo.mapas?.[0]?.mapa?.posicoes).toEqual({});
+  });
 });

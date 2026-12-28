@@ -1,6 +1,10 @@
 import { createContext, useContext } from 'react';
 import type { ResumoConquista } from '../dominio/conquistas';
 import type { ViolacaoLimiteDiario } from '../dominio/limiteDiario';
+import type {
+  MotivoFalhaLinkMapa,
+  MotivoRotuloLinkMapaInvalido,
+} from '../dominio/linksMapas';
 import type { MotivoFalhaConexaoTarefa } from '../dominio/mapa';
 import type {
   MotivoDescricaoMapaInvalida,
@@ -117,6 +121,55 @@ export type ResultadoAtualizarMapa =
   | { readonly ok: true }
   | { readonly ok: false; readonly motivo: MotivoErroMapa };
 
+export interface EntradaAdicionarLinkMapa {
+  readonly mapaDestinoId: string;
+  readonly objetivoId?: string | null;
+  readonly rotulo?: string | null;
+  readonly posicao?: PosicaoMapa;
+  readonly mapaOrigemId?: string;
+}
+
+export type MotivoErroLinkMapa =
+  | MotivoFalhaLinkMapa
+  | MotivoRotuloLinkMapaInvalido;
+
+export type ResultadoAdicionarLinkMapa =
+  | { readonly ok: true; readonly linkId: string }
+  | { readonly ok: false; readonly motivo: MotivoErroLinkMapa };
+
+export interface EntradaCriarELinkarMapa {
+  readonly titulo: string;
+  readonly descricao?: string | null;
+  readonly cor?: CorCategoria | null;
+  readonly icone?: IconeMapa | null;
+  readonly objetivoId?: string | null;
+  readonly rotulo?: string | null;
+  readonly posicao?: PosicaoMapa;
+  readonly mapaOrigemId?: string;
+}
+
+export type ResultadoCriarELinkarMapa =
+  | { readonly ok: true; readonly mapaId: string; readonly linkId: string }
+  | {
+      readonly ok: false;
+      readonly motivo:
+        | MotivoTituloMapaInvalido
+        | MotivoDescricaoMapaInvalida
+        | MotivoErroLinkMapa;
+    };
+
+export interface EntradaAtualizarLinkMapa {
+  readonly linkId: string;
+  readonly mapaDestinoId?: string;
+  readonly objetivoId?: string | null;
+  readonly rotulo?: string | null;
+  readonly mapaOrigemId?: string;
+}
+
+export type ResultadoAtualizarLinkMapa =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly motivo: MotivoErroLinkMapa | 'LINK_NAO_ENCONTRADO' };
+
 export interface EntradaCriarObjetivo {
   readonly titulo: string;
   readonly paiId?: string | null;
@@ -204,6 +257,19 @@ export interface ValorAppContext {
   readonly atualizarMapa: (entrada: EntradaAtualizarMapa) => ResultadoAtualizarMapa;
   readonly excluirMapa: (mapaId: string) => void;
   readonly selecionarMapa: (mapaId: string) => void;
+  readonly adicionarLinkMapa: (
+    entrada: EntradaAdicionarLinkMapa,
+  ) => ResultadoAdicionarLinkMapa;
+  readonly criarELinkarMapa: (
+    entrada: EntradaCriarELinkarMapa,
+  ) => ResultadoCriarELinkarMapa;
+  readonly atualizarLinkMapa: (
+    entrada: EntradaAtualizarLinkMapa,
+  ) => ResultadoAtualizarLinkMapa;
+  readonly removerLinksMapas: (
+    linkIds: readonly string[],
+    mapaOrigemId?: string,
+  ) => void;
   readonly criarObjetivo: (entrada: EntradaCriarObjetivo) => ResultadoCriarObjetivo;
   readonly editarObjetivo: (entrada: EntradaEditarObjetivo) => void;
   readonly definirPaiObjetivo: (
@@ -220,6 +286,7 @@ export interface ValorAppContext {
   readonly excluirItensEmLote: (
     objetivoIds: readonly string[],
     tarefaIds: readonly string[],
+    linkMapaIds?: readonly string[],
   ) => void;
   readonly reabrirTarefa: (tarefaId: string) => void;
   readonly criarTarefaLivre: (entrada?: EntradaCriarTarefaLivre) => string;

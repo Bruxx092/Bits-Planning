@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Background,
   BackgroundVariant,
@@ -26,6 +26,7 @@ import {
   BookOpen,
   CheckCircle2,
   CheckSquare,
+  FolderSymlink,
   LayoutGrid,
   ListOrdered,
   Maximize2,
@@ -40,8 +41,10 @@ import {
   construirElementosMapa,
   extrairDependenciaDaAresta,
   extrairFilhoIdDaArestaHierarquia,
+  extrairLinkMapaIdDaAresta,
   extrairTarefaIdDaAresta,
   interpretarConexaoHierarquia,
+  interpretarConexaoLinkMapaObjetivo,
   interpretarConexaoTarefaObjetivo,
   ordenarChavesPorDistanciaDaOrigem,
   type ArestaMapaFlow,
@@ -60,6 +63,7 @@ import {
   useMediaQuery,
 } from '../componentes/useMediaQuery';
 import { usePrefereMovimentoReduzido } from '../componentes/usePrefereMovimentoReduzido';
+import { FormularioLinkMapa } from '../componentes/FormularioLinkMapa';
 import {
   FormularioObjetivo,
   type DadosFormularioObjetivo,
@@ -68,10 +72,13 @@ import { IconeMapaVisual } from '../componentes/IconeMapaVisual';
 import {
   mensagemFalhaConexaoTarefa,
   mensagemFalhaHierarquiaObjetivo,
+  mensagemFalhaLinkMapa,
 } from '../componentes/mensagensConexao';
 import { mensagemFalhaReplanejamento } from '../componentes/mensagensReplanejamento';
+import { NoLinkMapa } from '../componentes/NoLinkMapa';
 import { NoObjetivo } from '../componentes/NoObjetivo';
 import { NoTarefa } from '../componentes/NoTarefa';
+import { PainelLinkMapa } from '../componentes/PainelLinkMapa';
 import {
   PainelObjetivo,
   type DadosEdicaoObjetivo,
@@ -79,6 +86,8 @@ import {
 import { PainelResumo } from '../componentes/PainelResumo';
 import { PainelSelecaoLote } from '../componentes/PainelSelecaoLote';
 import { PainelTarefa } from '../componentes/PainelTarefa';
+import { PARAM_TRILHA_MAPA, rotaMapa } from '../componentes/rotasMapa';
+import { TrilhaNavegacaoMapa } from '../componentes/TrilhaNavegacaoMapa';
 import { resolverModoAnimacao } from '../dominio/conquistas';
 import { formatarDataLocal } from '../dominio/datas';
 import {
@@ -86,6 +95,12 @@ import {
   contribuicaoDaTarefa,
 } from '../dominio/hierarquia';
 import { contarTarefasPendentesPorDiaNosMapas } from '../dominio/limiteDiario';
+import {
+  avancarTrilhaMapa,
+  chaveNoLinkMapa,
+  construirTrilhaNavegacao,
+  decodificarTrilhaQuery,
+} from '../dominio/linksMapas';
 import {
   calcularVisibilidadeMapa,
   chaveNoObjetivo,
@@ -106,6 +121,7 @@ import {
 const nodeTypes: NodeTypes = {
   objetivo: NoObjetivo,
   tarefa: NoTarefa,
+  linkMapa: NoLinkMapa,
 };
 
 const edgeTypes: EdgeTypes = {
@@ -150,6 +166,11 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     excluirTarefas,
     excluirItensEmLote,
     reabrirTarefa,
+    adicionarLinkMapa,
+    criarELinkarMapa,
+    atualizarLinkMapa,
+    removerLinksMapas,
+    selecionarMapa,
     criarTarefaLivre,
     criarTarefaNoObjetivo,
     editarTituloTarefa,
@@ -198,9 +219,26 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     [feedback.marcos],
   );
   const { fitView, screenToFlowPosition, zoomIn, zoomOut } = useReactFlow();
+  const navegar = useNavigate();
   const duracaoTransicaoMapa = modoAnimacao === 'normal' ? 250 : 0;
   const [searchParams, setSearchParams] = useSearchParams();
   const hoje = formatarDataLocal(new Date());
+
+  const trilhaAncestraisIds = useMemo(
+    () => decodificarTrilhaQuery(searchParams.get(PARAM_TRILHA_MAPA)),
+    [searchParams],
+  );
+  const trilhaNavegacao = useMemo(
+    () =>
+      mapaAtivo
+        ? construirTrilhaNavegacao(
+            estado.mapas,
+            trilhaAncestraisIds,
+            mapaAtivo.id,
+          )
+        : [],
+    [estado.mapas, mapaAtivo, trilhaAncestraisIds],
+  );
 
   const [ui, dispatchUi] = useReducer(mapaUiReducer, undefined, () => {
     const objetivoDaUrl = searchParams.get('objetivo');
@@ -213,6 +251,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
   });
 
   const formularioAberto = ui.painel === 'formulario';
+  const formularioLinkAberto = ui.painel === 'formulario-link';
   const resumoAberto = ui.painel === 'resumo';
   const {
     modoSelecaoMultipla,
@@ -340,6 +379,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
   const refBotaoAdicionarMovel = useRef<HTMLButtonElement>(null);
   const refItemNovoObjetivo = useRef<HTMLButtonElement>(null);
   const refItemNovaTarefa = useRef<HTMLButtonElement>(null);
+  const refItemLinkarMapa = useRef<HTMLButtonElement>(null);
   const refBotaoSelecionarVarios = useRef<HTMLButtonElement>(null);
   const refBotaoResumo = useRef<HTMLButtonElement>(null);
   const refBotaoAcoesSelecao = useRef<HTMLButtonElement>(null);
@@ -413,6 +453,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
         ...organizarPorDia({
           objetivos: conteudoMapaAtivo.objetivos,
           tarefas: conteudoMapaAtivo.tarefas,
+          linksMapas: conteudoMapaAtivo.linksMapas,
           direcoes: conteudoMapaAtivo.mapa.direcoes,
         }),
         ...conteudoMapaAtivo.mapa.posicoes,
@@ -437,6 +478,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
       });
     },
     [
+      conteudoMapaAtivo.linksMapas,
       conteudoMapaAtivo.mapa.direcoes,
       conteudoMapaAtivo.mapa.posicoes,
       conteudoMapaAtivo.objetivos,
@@ -473,6 +515,32 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
       selecionarChave(chaveNoTarefa(tarefaId), alternarMultiplo);
     },
     [selecionarChave],
+  );
+
+  const selecionarLinkMapa = useCallback(
+    (linkId: string, alternarMultiplo: boolean) => {
+      selecionarChave(chaveNoLinkMapa(linkId), alternarMultiplo);
+    },
+    [selecionarChave],
+  );
+
+  const aoAbrirMapaVinculado = useCallback(
+    (mapaDestinoId: string) => {
+      if (!mapaAtivo || mapaDestinoId === mapaAtivo.id) {
+        return;
+      }
+      if (!estado.mapas.some((mapa) => mapa.id === mapaDestinoId)) {
+        return;
+      }
+      const proximosAncestrais = avancarTrilhaMapa(
+        trilhaAncestraisIds,
+        mapaAtivo.id,
+        mapaDestinoId,
+      );
+      selecionarMapa(mapaDestinoId);
+      navegar(rotaMapa(mapaDestinoId, null, proximosAncestrais));
+    },
+    [estado.mapas, mapaAtivo, navegar, selecionarMapa, trilhaAncestraisIds],
   );
 
   const aoDistribuirNoMapa = useCallback(
@@ -526,6 +594,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
       const visibilidadeAntes = calcularVisibilidadeMapa({
         objetivos: conteudoMapaAtivo.objetivos,
         tarefas: conteudoMapaAtivo.tarefas,
+        linksMapas: conteudoMapaAtivo.linksMapas,
         recolhidos: recolhidosAtuais,
       });
 
@@ -533,6 +602,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
         const visibilidadeDepois = calcularVisibilidadeMapa({
           objetivos: conteudoMapaAtivo.objetivos,
           tarefas: conteudoMapaAtivo.tarefas,
+          linksMapas: conteudoMapaAtivo.linksMapas,
           recolhidos: [...recolhidosAtuais, objetivoId],
         });
         const chavesRecemOcultas = [
@@ -542,6 +612,9 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
           ...Array.from(visibilidadeDepois.tarefasOcultas)
             .filter((id) => !visibilidadeAntes.tarefasOcultas.has(id))
             .map(chaveNoTarefa),
+          ...Array.from(visibilidadeDepois.linksMapasOcultos)
+            .filter((id) => !visibilidadeAntes.linksMapasOcultos.has(id))
+            .map(chaveNoLinkMapa),
         ];
         if (chavesRecemOcultas.length > 0) {
           agendarTransicoesRecolhimento(
@@ -570,6 +643,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
         const visibilidadeDepois = calcularVisibilidadeMapa({
           objetivos: conteudoMapaAtivo.objetivos,
           tarefas: conteudoMapaAtivo.tarefas,
+          linksMapas: conteudoMapaAtivo.linksMapas,
           recolhidos: recolhidosAtuais.filter((id) => id !== objetivoId),
         });
         const chavesRecemVisiveis = [
@@ -579,6 +653,9 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
           ...Array.from(visibilidadeAntes.tarefasOcultas)
             .filter((id) => !visibilidadeDepois.tarefasOcultas.has(id))
             .map(chaveNoTarefa),
+          ...Array.from(visibilidadeAntes.linksMapasOcultos)
+            .filter((id) => !visibilidadeDepois.linksMapasOcultos.has(id))
+            .map(chaveNoLinkMapa),
         ];
         agendarTransicoesRecolhimento(
           chavesRecemVisiveis,
@@ -593,6 +670,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
       agendarTransicoesRecolhimento,
       alternarRecolhimentoObjetivo,
       arestaSelecionadaId,
+      conteudoMapaAtivo.linksMapas,
       conteudoMapaAtivo.mapa.recolhidos,
       conteudoMapaAtivo.objetivos,
       conteudoMapaAtivo.tarefas,
@@ -623,8 +701,15 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     for (const tarefa of conteudoMapaAtivo.tarefas) {
       chaves.add(chaveNoTarefa(tarefa.id));
     }
+    for (const link of conteudoMapaAtivo.linksMapas) {
+      chaves.add(chaveNoLinkMapa(link.id));
+    }
     return chaves;
-  }, [conteudoMapaAtivo.objetivos, conteudoMapaAtivo.tarefas]);
+  }, [
+    conteudoMapaAtivo.linksMapas,
+    conteudoMapaAtivo.objetivos,
+    conteudoMapaAtivo.tarefas,
+  ]);
 
   const dimensoesNosAtivos = useMemo(() => {
     const filtradas: Record<string, DimensaoNoMapa> = {};
@@ -654,6 +739,8 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
           modoAnimacao === 'normal' ? transicoesRecolhimento : undefined,
         aoSelecionarObjetivo: selecionarObjetivo,
         aoSelecionarTarefa: selecionarTarefa,
+        aoSelecionarLinkMapa: selecionarLinkMapa,
+        aoAbrirMapaVinculado,
         aoDistribuirObjetivo: aoDistribuirNoMapa,
         aoAdicionarTarefaNoObjetivo: aoCriarTarefaNoObjetivo,
         aoAlternarRecolhimentoObjetivo: aoAlternarRecolhimento,
@@ -673,6 +760,8 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
       transicoesRecolhimento,
       selecionarObjetivo,
       selecionarTarefa,
+      selecionarLinkMapa,
+      aoAbrirMapaVinculado,
       aoDistribuirNoMapa,
       aoCriarTarefaNoObjetivo,
       aoAlternarRecolhimento,
@@ -898,6 +987,8 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     (conexao: ArestaMapaFlow | Connection) =>
       interpretarConexaoTarefaObjetivo(conexao.source, conexao.target) !==
         null ||
+      interpretarConexaoLinkMapaObjetivo(conexao.source, conexao.target) !==
+        null ||
       interpretarConexaoHierarquia(
         conexao.source,
         conexao.target,
@@ -925,6 +1016,22 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
         return;
       }
 
+      const interpretadaLinkMapa = interpretarConexaoLinkMapaObjetivo(
+        conexao.source,
+        conexao.target,
+      );
+      if (interpretadaLinkMapa) {
+        const resultado = atualizarLinkMapa({
+          linkId: interpretadaLinkMapa.linkId,
+          objetivoId: interpretadaLinkMapa.objetivoId,
+        });
+        dispatchUi({
+          type: 'DEFINIR_ERRO_CONEXAO',
+          erro: resultado.ok ? null : mensagemFalhaLinkMapa(resultado.motivo),
+        });
+        return;
+      }
+
       const interpretadaHierarquia = interpretarConexaoHierarquia(
         conexao.source,
         conexao.target,
@@ -944,7 +1051,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
         });
       }
     },
-    [conectarTarefaAoObjetivo, definirPaiObjetivo],
+    [atualizarLinkMapa, conectarTarefaAoObjetivo, definirPaiObjetivo],
   );
 
   const aoExcluirArestas = useCallback<OnEdgesDelete<ArestaMapaFlow>>(
@@ -979,6 +1086,12 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
           continue;
         }
 
+        const linkMapaId = extrairLinkMapaIdDaAresta(aresta);
+        if (linkMapaId) {
+          atualizarLinkMapa({ linkId: linkMapaId, objetivoId: null });
+          continue;
+        }
+
         const filhoId = extrairFilhoIdDaArestaHierarquia(aresta);
         if (filhoId) {
           definirPaiObjetivo(filhoId, null);
@@ -989,6 +1102,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
       dispatchUi({ type: 'DEFINIR_ERRO_CONEXAO', erro: null });
     },
     [
+      atualizarLinkMapa,
       desconectarTarefaDoObjetivo,
       definirPaiObjetivo,
       removerBloqueioObjetivo,
@@ -1071,6 +1185,23 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     }
     refOrigemFormulario.current = 'outro';
     dispatchUi({ type: 'FECHAR_FORMULARIO' });
+  }, [ehMobileMd]);
+
+  const abrirFormularioLink = useCallback(
+    (origem: 'dock' | 'outro' = 'outro') => {
+      refOrigemFormulario.current = origem;
+      fecharMenuAdicionar();
+      dispatchUi({ type: 'ABRIR_FORMULARIO_LINK' });
+    },
+    [fecharMenuAdicionar],
+  );
+
+  const fecharFormularioLink = useCallback(() => {
+    if (ehMobileMd && refOrigemFormulario.current === 'dock') {
+      refFocoRetornoDock.current = 'adicionar';
+    }
+    refOrigemFormulario.current = 'outro';
+    dispatchUi({ type: 'FECHAR_FORMULARIO_LINK' });
   }, [ehMobileMd]);
 
   const aoAlternarResumo = useCallback(() => {
@@ -1241,11 +1372,52 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     [organizarSelecaoNoMapa],
   );
 
+  const aoAdicionarLinkMapa = useCallback(
+    (entrada: Parameters<typeof adicionarLinkMapa>[0]) => {
+      const resultado = adicionarLinkMapa(entrada);
+      if (!resultado.ok) {
+        return resultado;
+      }
+      refOrigemFormulario.current = 'outro';
+      dispatchUi({ type: 'SELECIONAR_NOVO_LINK_MAPA', linkId: resultado.linkId });
+      requestAnimationFrame(() => {
+        void fitView({ ...opcoesAjusteVisao, duration: duracaoTransicaoMapa });
+      });
+      return resultado;
+    },
+    [adicionarLinkMapa, fitView, opcoesAjusteVisao, duracaoTransicaoMapa],
+  );
+
+  const aoCriarELinkarMapa = useCallback(
+    (entrada: Parameters<typeof criarELinkarMapa>[0]) => {
+      const resultado = criarELinkarMapa(entrada);
+      if (!resultado.ok) {
+        return resultado;
+      }
+      refOrigemFormulario.current = 'outro';
+      dispatchUi({ type: 'SELECIONAR_NOVO_LINK_MAPA', linkId: resultado.linkId });
+      requestAnimationFrame(() => {
+        void fitView({ ...opcoesAjusteVisao, duration: duracaoTransicaoMapa });
+      });
+      return resultado;
+    },
+    [criarELinkarMapa, fitView, opcoesAjusteVisao, duracaoTransicaoMapa],
+  );
+
+  const aoRemoverLinkIndividual = useCallback(
+    (linkId: string) => {
+      removerLinksMapas([linkId]);
+      dispatchUi({ type: 'LIMPAR_SELECAO' });
+    },
+    [removerLinksMapas],
+  );
+
   const {
     mostrarPainelLote,
     mostrarBarraSelecaoMovel,
     objetivoSelecionadoId,
     tarefaSelecionadaId,
+    linkMapaSelecionadoId,
   } = useMemo(() => derivarPainelAtivoMapa(uiEfetivo), [uiEfetivo]);
 
   const dadosObjetivoSelecionado = useMemo(() => {
@@ -1265,11 +1437,22 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     [conteudoMapaAtivo.tarefas, tarefaSelecionadaId],
   );
 
+  const dadosLinkMapaSelecionado = useMemo(() => {
+    if (!linkMapaSelecionadoId) {
+      return null;
+    }
+    const chave = chaveNoLinkMapa(linkMapaSelecionadoId);
+    const no = nodes.find((item) => item.id === chave);
+    return no?.type === 'linkMapa' ? no.data : null;
+  }, [nodes, linkMapaSelecionadoId]);
+
   const painelLateralAberto =
     formularioAberto ||
+    formularioLinkAberto ||
     resumoAberto ||
     Boolean(dadosObjetivoSelecionado) ||
     Boolean(tarefaSelecionada) ||
+    Boolean(dadosLinkMapaSelecionado) ||
     mostrarPainelLote;
   const mostrarDockMobile =
     ehMobileMd &&
@@ -1319,6 +1502,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
         const itens = [
           refItemNovoObjetivo.current,
           refItemNovaTarefa.current,
+          refItemLinkarMapa.current,
         ].filter((item): item is HTMLButtonElement => item !== null);
         if (itens.length === 0) {
           return;
@@ -1441,19 +1625,24 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
   );
 
   const aoExcluirItensLote = useCallback(
-    (objetivoIds: readonly string[], tarefaIds: readonly string[]) => {
+    (
+      objetivoIds: readonly string[],
+      tarefaIds: readonly string[],
+      linkMapaIds: readonly string[] = [],
+    ) => {
       const impacto = calcularImpactoExclusao(
         conteudoMapaAtivo.objetivos,
         conteudoMapaAtivo.tarefas,
         objetivoIds,
         tarefaIds,
       );
-      excluirItensEmLote(objetivoIds, tarefaIds);
+      excluirItensEmLote(objetivoIds, tarefaIds, linkMapaIds);
       dispatchUi({
         type: 'REMOVER_CHAVES_SELECIONADAS',
         chaves: [
           ...Array.from(impacto.objetivoIdsRemovidos, chaveNoObjetivo),
           ...Array.from(impacto.tarefaIdsRemovidas, chaveNoTarefa),
+          ...linkMapaIds.map(chaveNoLinkMapa),
         ],
       });
     },
@@ -1482,7 +1671,10 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     [conteudoMapaAtivo.objetivos, conteudoMapaAtivo.tarefas, tarefaSelecionada],
   );
 
-  const mapaVazio = conteudoMapaAtivo.objetivos.length === 0 && conteudoMapaAtivo.tarefas.length === 0;
+  const mapaVazio =
+    conteudoMapaAtivo.objetivos.length === 0 &&
+    conteudoMapaAtivo.tarefas.length === 0 &&
+    conteudoMapaAtivo.linksMapas.length === 0;
   const mostrarFiltroTags = !mapaVazio && estado.tags.length > 0;
   const totalCorrespondentesFiltro = useMemo(() => {
     if (filtroTagIds.length === 0) {
@@ -1588,7 +1780,9 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
   );
 
   return (
-    <main className="relative min-h-0 flex-1 overflow-clip">
+    <main className="flex min-h-0 flex-1 flex-col overflow-clip">
+      <TrilhaNavegacaoMapa trilha={trilhaNavegacao} />
+      <div className="relative min-h-0 flex-1 overflow-clip">
       {ehMobileMd &&
         mostrarFiltroTags &&
         !painelLateralAberto &&
@@ -1641,6 +1835,15 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
               >
                 <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
                 Nova tarefa
+              </button>
+
+              <button
+                type="button"
+                onClick={() => abrirFormularioLink()}
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-3.5 text-sm font-medium text-text transition-colors hover:bg-fill-subtle sm:px-4"
+              >
+                <FolderSymlink size={16} strokeWidth={1.5} aria-hidden="true" />
+                Linkar mapa
               </button>
 
               {botoesAcoesMapa}
@@ -1784,7 +1987,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
           </ReactFlow>
         </div>
 
-        {mapaVazio && !formularioAberto && !resumoAberto && (
+        {mapaVazio && !formularioAberto && !formularioLinkAberto && !resumoAberto && (
           <div className="pointer-events-none absolute inset-x-0 top-[64px] bottom-0 flex items-start justify-center overflow-y-auto px-3 pt-2 pb-[calc(80px+var(--safe-bottom))] sm:items-center sm:px-6 sm:pt-6 md:pb-6">
             <section className="pointer-events-auto w-full max-w-md rounded-card border-[length:var(--hairline)] border-border bg-surface p-4 text-center shadow-sm sm:p-6">
               <span
@@ -1797,7 +2000,8 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
                 {mapaAtivo?.titulo ?? 'Mapa'}
               </h2>
               <p className="mt-1.5 text-sm text-text-2">
-                Nenhum objetivo ainda. Crie o primeiro no Mapa.
+                Nenhum objetivo ainda. Crie o primeiro no Mapa. Você também pode
+                linkar outro mapa neste canvas.
               </p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
                 <button
@@ -1807,6 +2011,14 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
                 >
                   <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
                   Criar primeiro objetivo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => abrirFormularioLink()}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-fill-subtle"
+                >
+                  <FolderSymlink size={16} strokeWidth={1.5} aria-hidden="true" />
+                  Linkar mapa
                 </button>
                 {aoAbrirComoUsar && (
                   <button
@@ -1832,6 +2044,17 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
             aoExcluirTag={aoExcluirTag}
             aoCriar={aoCriarObjetivo}
             aoFechar={fecharFormulario}
+          />
+        )}
+
+        {formularioLinkAberto && mapaAtivo && (
+          <FormularioLinkMapa
+            mapas={estado.mapas}
+            mapaOrigemId={mapaAtivo.id}
+            objetivos={conteudoMapaAtivo.objetivos}
+            aoAdicionarLink={aoAdicionarLinkMapa}
+            aoCriarELinkar={aoCriarELinkarMapa}
+            aoFechar={fecharFormularioLink}
           />
         )}
 
@@ -1912,6 +2135,24 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
             aoConcluir={concluirTarefa}
             aoReabrir={reabrirTarefa}
             aoExcluir={aoExcluirTarefaIndividual}
+            aoFechar={limparSelecao}
+          />
+        )}
+
+        {dadosLinkMapaSelecionado && mapaAtivo && (
+          <PainelLinkMapa
+            key={dadosLinkMapaSelecionado.link.id}
+            link={dadosLinkMapaSelecionado.link}
+            mapaDestino={dadosLinkMapaSelecionado.mapaDestino}
+            resumo={dadosLinkMapaSelecionado.resumo}
+            mapas={estado.mapas}
+            mapaOrigemId={mapaAtivo.id}
+            objetivos={conteudoMapaAtivo.objetivos}
+            modoAnimacao={modoAnimacao}
+            revisaoHistorico={revisaoHistorico}
+            aoAbrirMapa={aoAbrirMapaVinculado}
+            aoAtualizarLink={atualizarLinkMapa}
+            aoRemoverLink={aoRemoverLinkIndividual}
             aoFechar={limparSelecao}
           />
         )}
@@ -2023,6 +2264,29 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
                     </span>
                   </span>
                 </button>
+
+                <button
+                  ref={refItemLinkarMapa}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => abrirFormularioLink('dock')}
+                  className="flex min-h-[44px] w-full cursor-pointer items-start gap-2.5 rounded-row px-3 py-2 text-left transition-colors hover:bg-fill-subtle"
+                >
+                  <FolderSymlink
+                    size={16}
+                    strokeWidth={1.5}
+                    className="mt-0.5 shrink-0 text-text-2"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium text-text">
+                      Linkar mapa
+                    </span>
+                    <span className="block text-xs text-text-2">
+                      Card portal para abrir outro mapa ou submapa
+                    </span>
+                  </span>
+                </button>
               </div>
             )}
           </div>
@@ -2065,6 +2329,8 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
           <PainelSelecaoLote
             objetivos={conteudoMapaAtivo.objetivos}
             tarefas={conteudoMapaAtivo.tarefas}
+            linksMapas={conteudoMapaAtivo.linksMapas}
+            mapas={estado.mapas}
             nosSelecionados={nosSelecionadosEfetivos}
             chavesVisiveis={chavesNosVisiveis}
             focarAoAbrir={modoSelecaoMultipla}
@@ -2094,6 +2360,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
           aoDispensarCelebracao={dispensarCelebracao}
           aoSalvarReflexao={salvarReflexaoConquista}
         />
+      </div>
     </main>
   );
 }

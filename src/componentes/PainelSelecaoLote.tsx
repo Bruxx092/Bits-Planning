@@ -5,6 +5,7 @@ import {
   calcularImpactoExclusao,
   type ImpactoExclusaoLote,
 } from '../dominio/hierarquia';
+import { chaveNoLinkMapa } from '../dominio/linksMapas';
 import {
   chaveNoObjetivo,
   chaveNoTarefa,
@@ -12,6 +13,8 @@ import {
 } from '../dominio/mapa';
 import type {
   DirecaoLayoutMapa,
+  LinkMapa,
+  MapaPlanejamento,
   NivelPrioridade,
   Objetivo,
   Tarefa,
@@ -26,6 +29,8 @@ import { SeletorPrioridade } from './SeletorPrioridade';
 interface PainelSelecaoLoteProps {
   readonly objetivos: readonly Objetivo[];
   readonly tarefas: readonly Tarefa[];
+  readonly linksMapas?: readonly LinkMapa[];
+  readonly mapas?: readonly MapaPlanejamento[];
   readonly nosSelecionados: ReadonlySet<string>;
   readonly chavesVisiveis?: ReadonlySet<string>;
   readonly focarAoAbrir: boolean;
@@ -51,18 +56,24 @@ interface PainelSelecaoLoteProps {
   readonly aoExcluirItens: (
     objetivoIds: readonly string[],
     tarefaIds: readonly string[],
+    linkMapaIds?: readonly string[],
   ) => void;
   readonly aoFechar: () => void;
 }
 
 function formatarMensagemConfirmacaoExclusao(
   impacto: ImpactoExclusaoLote,
+  qtdLinks = 0,
 ): string {
   const qtdObj = impacto.objetivoIdsRemovidos.size;
   const qtdVinc = impacto.tarefaIdsVinculadas.size;
   const qtdAdic = impacto.tarefaIdsAdicionais.size;
   const qtdTotalTar = impacto.tarefaIdsRemovidas.size;
   const qtdFilhos = impacto.filhosSoltosIds.size;
+
+  if (qtdObj === 0 && qtdTotalTar === 0 && qtdLinks > 0) {
+    return `${qtdLinks === 1 ? 'Remover 1 link de mapa selecionado?' : `Remover ${qtdLinks} links de mapas selecionados?`} Os mapas vinculados não serão excluídos. Você poderá desfazer com Ctrl+Z nesta sessão.`;
+  }
 
   let cabecalho: string;
   if (qtdObj === 0) {
@@ -105,31 +116,58 @@ function formatarMensagemConfirmacaoExclusao(
       : qtdFilhos === 1
         ? ' 1 objetivo filho ficará sem meta principal.'
         : ` ${qtdFilhos} objetivos filhos ficarão sem meta principal.`;
+  const notaLinks =
+    qtdLinks === 0
+      ? ''
+      : qtdLinks === 1
+        ? ' Também removerá 1 link de mapa (sem excluir o mapa vinculado).'
+        : ` Também removerá ${qtdLinks} links de mapas (sem excluir os mapas vinculados).`;
 
-  return `${cabecalho}${notaFilhos} Você poderá desfazer com Ctrl+Z nesta sessão.`;
+  return `${cabecalho}${notaFilhos}${notaLinks} Você poderá desfazer com Ctrl+Z nesta sessão.`;
 }
 
-function formatarAvisoExclusaoConcluida(impacto: ImpactoExclusaoLote): string {
+function formatarAvisoExclusaoConcluida(
+  impacto: ImpactoExclusaoLote,
+  qtdLinks = 0,
+): string {
   const qtdObj = impacto.objetivoIdsRemovidos.size;
   const qtdTotalTar = impacto.tarefaIdsRemovidas.size;
 
-  if (qtdObj === 0) {
+  if (qtdObj === 0 && qtdTotalTar === 0 && qtdLinks > 0) {
+    return qtdLinks === 1
+      ? '1 link de mapa removido.'
+      : `${qtdLinks} links de mapas removidos.`;
+  }
+  if (qtdObj === 0 && qtdLinks === 0) {
     return `${qtdTotalTar} ${qtdTotalTar === 1 ? 'tarefa excluída' : 'tarefas excluídas'}.`;
   }
-  if (qtdTotalTar === 0) {
+  if (qtdTotalTar === 0 && qtdLinks === 0) {
     return `${qtdObj} ${qtdObj === 1 ? 'objetivo excluído' : 'objetivos excluídos'}.`;
   }
 
-  const objTexto = qtdObj === 1 ? '1 objetivo' : `${qtdObj} objetivos`;
-  const tarTexto = qtdTotalTar === 1 ? '1 tarefa' : `${qtdTotalTar} tarefas`;
-  return `${objTexto} e ${tarTexto} excluídos.`;
+  const partes: string[] = [];
+  if (qtdObj > 0) {
+    partes.push(qtdObj === 1 ? '1 objetivo' : `${qtdObj} objetivos`);
+  }
+  if (qtdTotalTar > 0) {
+    partes.push(qtdTotalTar === 1 ? '1 tarefa' : `${qtdTotalTar} tarefas`);
+  }
+  if (qtdLinks > 0) {
+    partes.push(qtdLinks === 1 ? '1 link de mapa' : `${qtdLinks} links de mapas`);
+  }
+  const textoPartes =
+    partes.length <= 1
+      ? (partes[0] ?? '')
+      : `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}`;
+  return `${textoPartes} ${qtdObj === 0 && qtdTotalTar === 0 ? 'removidos' : 'excluídos'}.`;
 }
 
 function resumirSelecao(
   qtdTarefas: number,
   qtdObjetivos: number,
+  qtdLinks = 0,
 ): string {
-  if (qtdTarefas === 0 && qtdObjetivos === 0) {
+  if (qtdTarefas === 0 && qtdObjetivos === 0 && qtdLinks === 0) {
     return 'Nenhum item selecionado';
   }
 
@@ -148,6 +186,13 @@ function resumirSelecao(
         : `${qtdObjetivos} objetivos selecionados`,
     );
   }
+  if (qtdLinks > 0) {
+    partes.push(
+      qtdLinks === 1
+        ? '1 link de mapa selecionado'
+        : `${qtdLinks} links de mapas selecionados`,
+    );
+  }
 
   return partes.join(' e ');
 }
@@ -155,6 +200,8 @@ function resumirSelecao(
 export function PainelSelecaoLote({
   objetivos,
   tarefas,
+  linksMapas = [],
+  mapas = [],
   nosSelecionados,
   chavesVisiveis,
   focarAoAbrir,
@@ -252,6 +299,14 @@ export function PainelSelecaoLote({
     [objetivos, nosSelecionados],
   );
 
+  const linksSelecionados = useMemo(
+    () =>
+      linksMapas.filter((link) =>
+        nosSelecionados.has(chaveNoLinkMapa(link.id)),
+      ),
+    [linksMapas, nosSelecionados],
+  );
+
   const impactoExclusao = useMemo(
     () =>
       calcularImpactoExclusao(
@@ -265,7 +320,8 @@ export function PainelSelecaoLote({
 
   const temItensSelecionados =
     impactoExclusao.objetivoIdsRemovidos.size > 0 ||
-    impactoExclusao.tarefaIdsRemovidas.size > 0;
+    impactoExclusao.tarefaIdsRemovidas.size > 0 ||
+    linksSelecionados.length > 0;
 
   const tarefasPendentesSelecionadas = useMemo(
     () => tarefasSelecionadas.filter((tarefa) => tarefa.status === 'pendente'),
@@ -394,9 +450,13 @@ export function PainelSelecaoLote({
 
     const objetivoIds = objetivosSelecionados.map((objetivo) => objetivo.id);
     const tarefaIds = tarefasSelecionadas.map((tarefa) => tarefa.id);
-    const avisoExclusao = formatarAvisoExclusaoConcluida(impactoExclusao);
+    const linkMapaIds = linksSelecionados.map((link) => link.id);
+    const avisoExclusao = formatarAvisoExclusaoConcluida(
+      impactoExclusao,
+      linkMapaIds.length,
+    );
     refFocarAvisoExclusao.current = true;
-    aoExcluirItens(objetivoIds, tarefaIds);
+    aoExcluirItens(objetivoIds, tarefaIds, linkMapaIds);
     setAviso(avisoExclusao);
   }
 
@@ -433,14 +493,31 @@ export function PainelSelecaoLote({
     [objetivos, chavesVisiveis],
   );
 
+  const linksListaVisiveis = useMemo(
+    () =>
+      chavesVisiveis
+        ? linksMapas.filter((link) =>
+            chavesVisiveis.has(chaveNoLinkMapa(link.id)),
+          )
+        : linksMapas,
+    [linksMapas, chavesVisiveis],
+  );
+
+  const tituloMapaPorId = useMemo(
+    () => new Map(mapas.map((mapa) => [mapa.id, mapa.titulo])),
+    [mapas],
+  );
+
   const quantidadeOcultosRecolhidos =
     tarefas.length -
     tarefasListaVisiveis.length +
-    (objetivos.length - objetivosListaVisiveis.length);
+    (objetivos.length - objetivosListaVisiveis.length) +
+    (linksMapas.length - linksListaVisiveis.length);
 
   const resumo = resumirSelecao(
     tarefasSelecionadas.length,
     objetivosSelecionados.length,
+    linksSelecionados.length,
   );
 
   return (
@@ -621,7 +698,10 @@ export function PainelSelecaoLote({
             {confirmandoExclusao ? (
               <div className="flex flex-col gap-3 rounded-card border border-late-border bg-late-bg p-3.5">
                 <p className="text-xs font-medium text-late-text">
-                  {formatarMensagemConfirmacaoExclusao(impactoExclusao)}
+                  {formatarMensagemConfirmacaoExclusao(
+                    impactoExclusao,
+                    linksSelecionados.length,
+                  )}
                 </p>
                 <div className="flex flex-wrap items-center justify-end gap-2">
                   <button
@@ -753,6 +833,50 @@ export function PainelSelecaoLote({
                     </span>
                     <span className="shrink-0 text-xs text-text-2">
                       Objetivo
+                    </span>
+                  </label>
+                );
+              })}
+            </fieldset>
+          )}
+
+          {linksListaVisiveis.length > 0 && (
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="mb-1 text-xs font-medium text-text-2">
+                Links de mapas
+              </legend>
+              {linksListaVisiveis.map((link) => {
+                const chave = chaveNoLinkMapa(link.id);
+                const marcada = nosSelecionados.has(chave);
+                const titulo =
+                  link.rotulo ??
+                  tituloMapaPorId.get(link.mapaDestinoId) ??
+                  'Mapa vinculado';
+                return (
+                  <label
+                    key={link.id}
+                    className={`flex min-h-[44px] cursor-pointer items-center gap-3 rounded-row border px-3 py-2 text-sm transition-colors has-[:focus-visible]:border-focus has-[:focus-visible]:shadow-[0_0_0_3px_var(--focus-halo)] ${
+                      marcada
+                        ? 'border-focus bg-surface text-text'
+                        : 'border-border bg-canvas text-text hover:bg-fill-subtle'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={marcada}
+                      onChange={() => {
+                        setErro(null);
+                        setAviso(null);
+                        setConfirmandoExclusao(false);
+                        aoAlternarChave(chave);
+                      }}
+                      className="h-4 w-4 shrink-0 accent-focus"
+                    />
+                    <span className="min-w-0 flex-1 truncate font-medium">
+                      {titulo}
+                    </span>
+                    <span className="shrink-0 text-xs text-text-2">
+                      Link de mapa
                     </span>
                   </label>
                 );
