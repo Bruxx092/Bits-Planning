@@ -304,11 +304,8 @@ function ConteudoApp() {
           <Route
             path="/semana"
             element={
-              mapaAtivo ? (
-                <Semana
-                  key={mapaAtivo.id}
-                  painelExternoAberto={comoUsarAberto}
-                />
+              estado.mapas.length > 0 ? (
+                <Semana painelExternoAberto={comoUsarAberto} />
               ) : (
                 <EstadoSemMapa variante="sem-mapas" />
               )
@@ -317,8 +314,8 @@ function ConteudoApp() {
           <Route
             path="/hoje"
             element={
-              mapaAtivo ? (
-                <Hoje key={mapaAtivo.id} painelExternoAberto={comoUsarAberto} />
+              estado.mapas.length > 0 ? (
+                <Hoje painelExternoAberto={comoUsarAberto} />
               ) : (
                 <EstadoSemMapa variante="sem-mapas" />
               )

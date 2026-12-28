@@ -85,6 +85,7 @@ import {
   calcularImpactoExclusao,
   contribuicaoDaTarefa,
 } from '../dominio/hierarquia';
+import { contarTarefasPendentesPorDiaNosMapas } from '../dominio/limiteDiario';
 import {
   calcularVisibilidadeMapa,
   chaveNoObjetivo,
@@ -1576,6 +1577,16 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     </>
   );
 
+  const existentesExternosNoMapaAtivo = useMemo(
+    () =>
+      mapaAtivo
+        ? contarTarefasPendentesPorDiaNosMapas(estado.mapas, {
+            ignorarMapaId: mapaAtivo.id,
+          })
+        : undefined,
+    [estado.mapas, mapaAtivo],
+  );
+
   return (
     <main className="relative min-h-0 flex-1 overflow-clip">
       {ehMobileMd &&
@@ -1881,6 +1892,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
             tarefas={conteudoMapaAtivo.tarefas}
             tags={estado.tags}
             limiteDiario={estado.configuracoes.limiteDiarioTarefas}
+            existentesExternosPorDia={existentesExternosNoMapaAtivo}
             contribuicoes={contribuicoesTarefaSelecionada}
             revisaoHistorico={revisaoHistorico}
             aoEditarTitulo={editarTituloTarefa}

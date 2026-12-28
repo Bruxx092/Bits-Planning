@@ -432,11 +432,11 @@ describe('Semana — navegação e quadro semanal (#56)', () => {
       within(blocoFoco).getByText('Fechar leituras sem pressa'),
     ).toBeTruthy();
 
-    // Persiste no localStorage sob a chave da segunda-feira atual no mapa ativo
+    // Persiste no localStorage sob a chave da segunda-feira atual em focosSemanais global
     const salvo = JSON.parse(
       window.localStorage.getItem(ambiente.storageKey) ?? '{}',
     );
-    expect(salvo.mapas[0].focosSemanais[segundaAtual]).toEqual({
+    expect(salvo.focosSemanais[segundaAtual]).toEqual({
       objetivoId: 'obj-baixa',
       texto: 'Fechar leituras sem pressa',
     });
@@ -924,5 +924,268 @@ describe('Semana — navegação e quadro semanal (#56)', () => {
 
     const itemArrumar = screen.getByText('Arrumar mesa').closest('li');
     expect(within(itemArrumar!).getByText('Leitura')).toBeTruthy();
+  });
+
+  it('exibe visão unificada por padrão em Semana, filtra por mapa + tags, impõe limite diário global e salva foco global com Ctrl+Z (#92)', async () => {
+    const user = userEvent.setup();
+    const hoje = formatarDataLocal(new Date());
+    const segundaAtual = inicioDaSemana(hoje);
+    const tercaAtual = adicionarDias(segundaAtual, 1);
+    const prazo = adicionarDias(hoje, 10);
+    window.location.hash = '#/semana';
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        mapaAtivoId: 'mapa-trabalho',
+        tags: [{ id: 'tag-estudo', nome: 'Estudo', cor: 'esmeralda' }],
+        focosSemanais: {},
+        mapas: [
+          {
+            id: 'mapa-trabalho',
+            titulo: 'Trabalho',
+            descricao: null,
+            cor: 'indigo',
+            icone: 'trabalho',
+            criadoEm: '2026-12-01T08:00:00.000Z',
+            atualizadoEm: '2026-12-01T08:00:00.000Z',
+            objetivos: [
+              {
+                id: 'obj-trabalho',
+                titulo: 'Entregar API',
+                paiId: null,
+                bloqueadoPorIds: [],
+                prioridade: 'alta',
+                cor: 'indigo',
+                tagIds: [],
+                recompensa: null,
+                link: null,
+                iconeDataUrl: null,
+                nomeUnidade: 'Etapa',
+                primeiraUnidade: 1,
+                ultimaUnidade: 1,
+                tarefasPorUnidade: 1,
+                prazo,
+                diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+                status: 'ativo',
+                criadoEm: '2026-12-01T08:00:00.000Z',
+              },
+            ],
+            tarefas: [
+              {
+                id: 't-trab-seg',
+                objetivoId: 'obj-trabalho',
+                bloqueadaPorIds: [],
+                unidade: 1,
+                parte: 1,
+                titulo: 'Revisar deploy',
+                dataPlanejada: segundaAtual,
+                prioridade: 'alta',
+                tagIds: [],
+                link: null,
+                iconeDataUrl: null,
+                status: 'pendente',
+                concluidaEm: null,
+              },
+            ],
+            mapa: { posicoes: {} },
+            conquistas: [],
+          },
+          {
+            id: 'mapa-faculdade',
+            titulo: 'Faculdade',
+            descricao: null,
+            cor: 'esmeralda',
+            icone: 'formatura',
+            criadoEm: '2026-12-01T09:00:00.000Z',
+            atualizadoEm: '2026-12-01T09:00:00.000Z',
+            objetivos: [
+              {
+                id: 'obj-faculdade',
+                titulo: 'Algoritmos',
+                paiId: null,
+                bloqueadoPorIds: [],
+                prioridade: 'media',
+                cor: 'esmeralda',
+                tagIds: ['tag-estudo'],
+                recompensa: null,
+                link: null,
+                iconeDataUrl: null,
+                nomeUnidade: 'Lista',
+                primeiraUnidade: 1,
+                ultimaUnidade: 2,
+                tarefasPorUnidade: 1,
+                prazo,
+                diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+                status: 'ativo',
+                criadoEm: '2026-12-01T09:00:00.000Z',
+              },
+            ],
+            tarefas: [
+              {
+                id: 't-fac-seg',
+                objetivoId: 'obj-faculdade',
+                bloqueadaPorIds: [],
+                unidade: 1,
+                parte: 1,
+                titulo: 'Lista de grafos',
+                dataPlanejada: segundaAtual,
+                prioridade: 'media',
+                tagIds: [],
+                link: null,
+                iconeDataUrl: null,
+                status: 'pendente',
+                concluidaEm: null,
+              },
+              {
+                id: 't-fac-ter',
+                objetivoId: 'obj-faculdade',
+                bloqueadaPorIds: [],
+                unidade: 2,
+                parte: 1,
+                titulo: 'Estudar árvores',
+                dataPlanejada: tercaAtual,
+                prioridade: 'media',
+                tagIds: [],
+                link: null,
+                iconeDataUrl: null,
+                status: 'pendente',
+                concluidaEm: null,
+              },
+              {
+                id: 't-fac-solta',
+                objetivoId: null,
+                bloqueadaPorIds: [],
+                unidade: null,
+                parte: null,
+                titulo: 'Separar caderno',
+                dataPlanejada: tercaAtual,
+                prioridade: 'media',
+                tagIds: [],
+                link: null,
+                iconeDataUrl: null,
+                status: 'pendente',
+                concluidaEm: null,
+              },
+            ],
+            mapa: { posicoes: {} },
+            conquistas: [],
+          },
+        ],
+        configuracoes: { limiteDiarioTarefas: 2, animacoes: 'normal' },
+      }),
+    );
+
+    render(<App />);
+
+    // 1. Abre em Todos os mapas: exibe tarefas de Trabalho e Faculdade (inclusive tarefa solta) com selos e links de origem
+    const filtroMapas = screen.getByRole('region', {
+      name: 'Filtrar por mapa',
+    });
+    expect(
+      within(filtroMapas)
+        .getByRole('button', { name: /Todos os mapas/i })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+
+    expect(screen.getByText('Revisar deploy')).toBeTruthy();
+    expect(screen.getByText('Lista de grafos')).toBeTruthy();
+    expect(
+      screen
+        .getByRole('link', {
+          name: /Abrir Lista de grafos no mapa Faculdade/i,
+        })
+        .getAttribute('href'),
+    ).toBe('#/mapa/mapa-faculdade?objetivo=obj-faculdade');
+    expect(
+      screen
+        .getByRole('link', {
+          name: /Abrir Separar caderno no mapa Faculdade/i,
+        })
+        .getAttribute('href'),
+    ).toBe('#/mapa/mapa-faculdade');
+
+    // 2. Filtra para Faculdade -> oculta Trabalho, mas segunda continua 2 / 2 (limite global real!)
+    await user.click(
+      within(filtroMapas).getByRole('button', { name: /^Faculdade$/i }),
+    );
+    expect(screen.queryByText('Revisar deploy')).toBeNull();
+    expect(screen.getByText('Lista de grafos')).toBeTruthy();
+    expect(screen.getAllByText('2 / 2').length).toBeGreaterThanOrEqual(1);
+
+    // Tentar mover "Estudar árvores" (terça) para segunda (já cheia globalmente com 1 Trabalho + 1 Faculdade) exibe alerta
+    const seletorDia = screen.getByLabelText(
+      /Mover Estudar árvores para outro dia/i,
+    );
+    await user.selectOptions(seletorDia, segundaAtual);
+    expect(screen.getByRole('alert').textContent).toMatch(/limite/i);
+
+    // Abrir PainelTarefa para "Estudar árvores" e tentar agendar na segunda também avisa sobre o limite global
+    await user.click(screen.getByRole('button', { name: /^Estudar árvores/i }));
+    const painelTarefa = screen.getByRole('complementary', {
+      name: /Detalhes da tarefa/i,
+    });
+    const campoData = within(painelTarefa).getByLabelText(/Data planejada/i);
+    await user.clear(campoData);
+    await user.type(campoData, segundaAtual);
+    expect(within(painelTarefa).getByRole('alert').textContent).toMatch(
+      /limite/i,
+    );
+    await user.click(
+      within(painelTarefa).getByRole('button', {
+        name: /Fechar painel da tarefa/i,
+      }),
+    );
+
+    // 3. Volta para Todos os mapas e conclui tarefa do mapa INATIVO (Faculdade) + Ctrl+Z desfaz
+    await user.click(
+      within(filtroMapas).getByRole('button', { name: /Todos os mapas/i }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: /^Concluir Lista de grafos$/i }),
+    );
+    const aposConcluir = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(
+      aposConcluir.mapas
+        .find((m: { id: string }) => m.id === 'mapa-faculdade')
+        .tarefas.find((t: { id: string }) => t.id === 't-fac-seg').status,
+    ).toBe('feita');
+
+    await user.keyboard('{Control>}z{/Control}');
+    const aposUndo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(
+      aposUndo.mapas
+        .find((m: { id: string }) => m.id === 'mapa-faculdade')
+        .tarefas.find((t: { id: string }) => t.id === 't-fac-seg').status,
+    ).toBe('pendente');
+
+    // 4. Define Foco da semana global apontando para objetivo do mapa Faculdade e verifica link + persistência
+    const blocoFoco = screen.getByRole('region', { name: /Foco da semana/i });
+    await user.click(
+      within(blocoFoco).getByRole('button', { name: /^Manual$/i }),
+    );
+    await user.selectOptions(
+      within(blocoFoco).getByLabelText(/Objetivo ou Meta em foco/i),
+      'obj-faculdade',
+    );
+    await user.click(
+      within(blocoFoco).getByRole('button', { name: /Salvar foco/i }),
+    );
+
+    expect(
+      within(blocoFoco).getByRole('link', { name: /Ver no Mapa/i }).getAttribute('href'),
+    ).toBe('#/mapa/mapa-faculdade?objetivo=obj-faculdade');
+    const comFoco = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(comFoco.focosSemanais[segundaAtual]).toEqual({
+      objetivoId: 'obj-faculdade',
+      texto: null,
+    });
   });
 });

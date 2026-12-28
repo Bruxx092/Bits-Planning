@@ -1,14 +1,30 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import {
   CheckCircle2,
   Gauge,
   Monitor,
   Moon,
+  Pencil,
+  Plus,
   Sparkles,
   Sun,
   SunMoon,
+  Tag as IconeTag,
+  Trash2,
+  X,
 } from 'lucide-react';
-import type { PreferenciaAnimacoes, PreferenciaTema } from '../dominio/tipos';
+import { PilhaTag } from '../componentes/PilhaTag';
+import { SeletorCorCategoria } from '../componentes/SeletorCorCategoria';
+import {
+  ordenarTagsParaExibicao,
+  TAMANHO_MAXIMO_NOME_TAG,
+} from '../dominio/tags';
+import type {
+  CorCategoria,
+  PreferenciaAnimacoes,
+  PreferenciaTema,
+  Tag,
+} from '../dominio/tipos';
 import { useAppEstado } from '../estado/contexto';
 
 const OPCOES_TEMA: readonly {
@@ -70,6 +86,21 @@ function lerInteiroPositivo(texto: string): number | null {
   return Number.isSafeInteger(numero) && numero >= 1 ? numero : null;
 }
 
+function mensagemErroTag(
+  motivo: 'VAZIO' | 'MUITO_LONGO' | 'DUPLICADA' | 'NAO_ENCONTRADA',
+): string {
+  switch (motivo) {
+    case 'VAZIO':
+      return 'Informe um nome para a tag.';
+    case 'MUITO_LONGO':
+      return `Use no máximo ${TAMANHO_MAXIMO_NOME_TAG} caracteres para o nome da tag.`;
+    case 'DUPLICADA':
+      return 'Já existe outra tag com este nome.';
+    case 'NAO_ENCONTRADA':
+      return 'Tag não encontrada.';
+  }
+}
+
 export function Ajustes() {
   const {
     estado,
@@ -77,6 +108,9 @@ export function Ajustes() {
     atualizarLimiteDiarioTarefas,
     atualizarAnimacoes,
     atualizarTema,
+    criarTag,
+    atualizarTag,
+    excluirTag,
   } = useAppEstado();
   const { limiteDiarioTarefas, animacoes, tema } = estado.configuracoes;
   const [limiteTexto, setLimiteTexto] = useState(String(limiteDiarioTarefas));
@@ -87,6 +121,14 @@ export function Ajustes() {
   const [avisoAnimacoes, setAvisoAnimacoes] = useState<string | null>(null);
   const [avisoTema, setAvisoTema] = useState<string | null>(null);
 
+  const [novoNomeTag, setNovoNomeTag] = useState('');
+  const [novaCorTag, setNovaCorTag] = useState<CorCategoria | null>(null);
+  const [tagEditandoId, setTagEditandoId] = useState<string | null>(null);
+  const [nomeEdicaoTag, setNomeEdicaoTag] = useState('');
+  const [corEdicaoTag, setCorEdicaoTag] = useState<CorCategoria | null>(null);
+  const [erroTag, setErroTag] = useState<string | null>(null);
+  const [avisoTag, setAvisoTag] = useState<string | null>(null);
+
   if (revisaoHistorico !== revisaoAnterior) {
     setRevisaoAnterior(revisaoHistorico);
     setLimiteAnterior(limiteDiarioTarefas);
@@ -95,11 +137,42 @@ export function Ajustes() {
     setAviso(null);
     setAvisoAnimacoes(null);
     setAvisoTema(null);
+    setErroTag(null);
+    setAvisoTag(null);
+    setTagEditandoId(null);
   } else if (limiteDiarioTarefas !== limiteAnterior) {
     setLimiteAnterior(limiteDiarioTarefas);
     setLimiteTexto(String(limiteDiarioTarefas));
     setErro(null);
   }
+
+  const tagsOrdenadas = useMemo(
+    () => ordenarTagsParaExibicao(estado.tags),
+    [estado.tags],
+  );
+
+  const usoPorTag = useMemo(() => {
+    const mapaUso = new Map<string, { itens: number; mapas: Set<string> }>();
+    for (const mapa of estado.mapas) {
+      for (const objetivo of mapa.objetivos) {
+        for (const tagId of objetivo.tagIds) {
+          const entrada = mapaUso.get(tagId) ?? { itens: 0, mapas: new Set() };
+          entrada.itens += 1;
+          entrada.mapas.add(mapa.id);
+          mapaUso.set(tagId, entrada);
+        }
+      }
+      for (const tarefa of mapa.tarefas) {
+        for (const tagId of tarefa.tagIds) {
+          const entrada = mapaUso.get(tagId) ?? { itens: 0, mapas: new Set() };
+          entrada.itens += 1;
+          entrada.mapas.add(mapa.id);
+          mapaUso.set(tagId, entrada);
+        }
+      }
+    }
+    return mapaUso;
+  }, [estado.mapas]);
 
   function aoSalvarCapacidade(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -134,6 +207,63 @@ export function Ajustes() {
     setAvisoTema(`Tema definido como ${rotulo.toLowerCase()}.`);
   }
 
+  function aoCriarTag(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    setErroTag(null);
+    setAvisoTag(null);
+
+    const resultado = criarTag(novoNomeTag, novaCorTag);
+    if (!resultado.ok) {
+      setErroTag(mensagemErroTag(resultado.motivo));
+      return;
+    }
+
+    setNovoNomeTag('');
+    setNovaCorTag(null);
+    setAvisoTag(
+      resultado.criada
+        ? `Tag "${resultado.tag.nome}" criada para todos os mapas.`
+        : `A tag "${resultado.tag.nome}" já existia no catálogo compartilhado.`,
+    );
+  }
+
+  function aoAbrirEdicaoTag(tag: Tag) {
+    setTagEditandoId(tag.id);
+    setNomeEdicaoTag(tag.nome);
+    setCorEdicaoTag(tag.cor);
+    setErroTag(null);
+    setAvisoTag(null);
+  }
+
+  function aoSalvarEdicaoTag(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (!tagEditandoId) {
+      return;
+    }
+    setErroTag(null);
+    setAvisoTag(null);
+
+    const resultado = atualizarTag(tagEditandoId, nomeEdicaoTag, corEdicaoTag);
+    if (!resultado.ok) {
+      setErroTag(mensagemErroTag(resultado.motivo));
+      return;
+    }
+
+    setTagEditandoId(null);
+    setAvisoTag(
+      `Tag "${resultado.tag.nome}" atualizada em todos os mapas.`,
+    );
+  }
+
+  function aoExcluirTagGlobal(tag: Tag) {
+    setErroTag(null);
+    if (tagEditandoId === tag.id) {
+      setTagEditandoId(null);
+    }
+    excluirTag(tag.id);
+    setAvisoTag(`Tag "${tag.nome}" removida de todos os mapas.`);
+  }
+
   return (
     <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-canvas">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
@@ -142,7 +272,8 @@ export function Ajustes() {
             Ajustes
           </h2>
           <p className="mt-1 text-sm text-text-2">
-            Preferências do seu planejamento diário e da interface.
+            Preferências globais do seu planejamento e da interface, válidas
+            para todos os seus mapas.
           </p>
         </div>
 
@@ -165,8 +296,9 @@ export function Ajustes() {
             </h3>
           </div>
           <p className="mt-2.5 text-sm text-text-2">
-            Usada para calcular a urgência dos objetivos, sugerir o orçamento do
-            dia e avisar quando houver sobrecarga.
+            Vale para a soma de tarefas entre todos os seus mapas — usada para
+            calcular a urgência dos objetivos, limitar o agendamento diário e
+            avisar quando houver sobrecarga.
           </p>
 
           <form
@@ -210,7 +342,8 @@ export function Ajustes() {
               <strong className="font-medium text-text">
                 {limiteDiarioTarefas}{' '}
                 {limiteDiarioTarefas === 1 ? 'tarefa' : 'tarefas'} por dia
-              </strong>
+              </strong>{' '}
+              (somando todos os mapas)
             </p>
 
             {erro && (
@@ -241,6 +374,212 @@ export function Ajustes() {
         </section>
 
         <section
+          aria-labelledby="ajustes-tags"
+          className="rounded-card border-[length:var(--hairline)] border-border bg-surface p-4 sm:p-5"
+        >
+          <div className="flex items-center gap-3">
+            <span
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-pill bg-fill-subtle text-text-2"
+              aria-hidden="true"
+            >
+              <IconeTag size={16} strokeWidth={1.5} />
+            </span>
+            <h3
+              id="ajustes-tags"
+              className="min-w-0 text-sm font-semibold tracking-[-0.015em] text-text"
+            >
+              Tags compartilhadas
+            </h3>
+          </div>
+          <p className="mt-2.5 text-sm text-text-2">
+            As tags são compartilhadas entre todos os mapas e podem ser usadas
+            para filtrar Hoje, Semana e Mapa. Editar ou excluir uma tag aqui
+            atualiza todos os mapas.
+          </p>
+
+          <form
+            onSubmit={aoCriarTag}
+            noValidate
+            className="mt-4 flex flex-col gap-3 rounded-row border-[length:var(--hairline)] border-border bg-canvas p-3"
+          >
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <label
+                  htmlFor="ajustes-nova-tag"
+                  className="text-xs font-medium text-text"
+                >
+                  Nova tag
+                </label>
+                <input
+                  id="ajustes-nova-tag"
+                  type="text"
+                  maxLength={TAMANHO_MAXIMO_NOME_TAG}
+                  value={novoNomeTag}
+                  onChange={(evento) => {
+                    setNovoNomeTag(evento.target.value);
+                    setErroTag(null);
+                    setAvisoTag(null);
+                  }}
+                  placeholder="Ex.: Foco profundo, Revisão, Casa"
+                  className="min-h-[44px] w-full min-w-0 rounded-row border-[length:var(--hairline)] border-border bg-surface px-3 text-sm text-text placeholder:text-text-3"
+                />
+              </div>
+              <button
+                type="submit"
+                className="inline-flex min-h-[44px] w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-pill bg-btn-primary-bg px-4 text-sm font-medium text-btn-primary-text transition-opacity hover:opacity-90 sm:w-auto"
+              >
+                <Plus size={15} strokeWidth={1.5} aria-hidden="true" />
+                Criar tag
+              </button>
+            </div>
+            <SeletorCorCategoria
+              nomeGrupo="ajustes-nova-tag-cor"
+              legenda="Cor da nova tag"
+              valor={novaCorTag}
+              aoAlterar={setNovaCorTag}
+            />
+          </form>
+
+          {tagsOrdenadas.length === 0 ? (
+            <p className="mt-3 text-xs text-text-2">
+              Nenhuma tag criada ainda. Crie acima ou diretamente ao editar um
+              objetivo ou tarefa.
+            </p>
+          ) : (
+            <ul
+              aria-label="Tags compartilhadas entre mapas"
+              className="mt-3 flex flex-col gap-2"
+            >
+              {tagsOrdenadas.map((tag) => {
+                const uso = usoPorTag.get(tag.id);
+                const totalItens = uso?.itens ?? 0;
+                const totalMapas = uso?.mapas.size ?? 0;
+                const editando = tagEditandoId === tag.id;
+
+                return (
+                  <li
+                    key={tag.id}
+                    className="rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3 py-2"
+                  >
+                    {editando ? (
+                      <form
+                        onSubmit={aoSalvarEdicaoTag}
+                        noValidate
+                        className="flex flex-col gap-2.5"
+                      >
+                        <div className="flex flex-col gap-1.5">
+                          <label
+                            htmlFor={`ajustes-editar-tag-${tag.id}`}
+                            className="text-xs font-medium text-text"
+                          >
+                            Nome da tag
+                          </label>
+                          <input
+                            id={`ajustes-editar-tag-${tag.id}`}
+                            type="text"
+                            maxLength={TAMANHO_MAXIMO_NOME_TAG}
+                            value={nomeEdicaoTag}
+                            onChange={(evento) => {
+                              setNomeEdicaoTag(evento.target.value);
+                              setErroTag(null);
+                            }}
+                            className="min-h-[44px] w-full rounded-row border-[length:var(--hairline)] border-border bg-surface px-3 text-sm text-text"
+                          />
+                        </div>
+                        <SeletorCorCategoria
+                          nomeGrupo={`ajustes-editar-tag-cor-${tag.id}`}
+                          legenda={`Cor da tag ${tag.nome}`}
+                          valor={corEdicaoTag}
+                          aoAlterar={setCorEdicaoTag}
+                        />
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="submit"
+                            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-pill bg-btn-primary-bg px-4 text-xs font-medium text-btn-primary-text transition-opacity hover:opacity-90"
+                          >
+                            Salvar tag
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setTagEditandoId(null)}
+                            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-pill border-[length:var(--hairline)] border-border bg-surface px-3.5 text-xs font-medium text-text transition-colors hover:bg-fill-subtle"
+                          >
+                            <X size={13} strokeWidth={1.5} aria-hidden="true" />
+                            Cancelar
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex min-w-0 flex-wrap items-center gap-2">
+                          <PilhaTag tag={tag} />
+                          <span className="text-xs text-text-2 tabular-nums">
+                            {totalItens === 0
+                              ? 'Sem uso ainda'
+                              : `${totalItens} ${totalItens === 1 ? 'item' : 'itens'} em ${totalMapas} ${totalMapas === 1 ? 'mapa' : 'mapas'}`}
+                          </span>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => aoAbrirEdicaoTag(tag)}
+                            aria-label={`Editar tag ${tag.nome}`}
+                            className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-fill-subtle hover:text-text"
+                          >
+                            <Pencil
+                              size={15}
+                              strokeWidth={1.5}
+                              aria-hidden="true"
+                            />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => aoExcluirTagGlobal(tag)}
+                            aria-label={`Excluir tag ${tag.nome}`}
+                            className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-pill text-text-2 transition-colors hover:bg-late-bg hover:text-late-text"
+                          >
+                            <Trash2
+                              size={15}
+                              strokeWidth={1.5}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          {erroTag && (
+            <p
+              role="alert"
+              className="mt-3 rounded-row border border-late-border bg-late-bg px-3.5 py-2.5 text-xs font-medium text-late-text"
+            >
+              {erroTag}
+            </p>
+          )}
+
+          {avisoTag && (
+            <p
+              role="status"
+              aria-live="polite"
+              className="mt-3 flex items-center gap-2 rounded-row border border-done-border bg-done-bg px-4 py-3 text-sm font-medium text-done-text"
+            >
+              <CheckCircle2
+                size={16}
+                strokeWidth={1.5}
+                className="shrink-0 text-done-icon"
+                aria-hidden="true"
+              />
+              <span>{avisoTag}</span>
+            </p>
+          )}
+        </section>
+
+        <section
           aria-labelledby="ajustes-tema"
           className="rounded-card border-[length:var(--hairline)] border-border bg-surface p-4 sm:p-5"
         >
@@ -259,7 +598,8 @@ export function Ajustes() {
             </h3>
           </div>
           <p className="mt-2.5 text-sm text-text-2">
-            Escolha entre acompanhar o sistema ou fixar o modo claro ou escuro.
+            Escolha entre acompanhar o sistema ou fixar o modo claro ou escuro
+            em todos os mapas e telas.
           </p>
 
           <fieldset className="mt-4 flex flex-col gap-2 border-0 p-0">
@@ -351,8 +691,8 @@ export function Ajustes() {
           </div>
           <p className="mt-2.5 text-sm text-text-2">
             Controle a intensidade do feedback positivo ao concluir tarefas,
-            marcos e metas. Sem som e respeitando sempre a preferência de
-            movimento reduzido do sistema.
+            marcos e metas em todos os mapas. Sem som e respeitando sempre a
+            preferência de movimento reduzido do sistema.
           </p>
 
           <fieldset className="mt-4 flex flex-col gap-2 border-0 p-0">

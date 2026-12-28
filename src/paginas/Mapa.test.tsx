@@ -5340,6 +5340,9 @@ describe('Exclusão em lote de objetivos e tarefas no Mapa (#87)', () => {
       screen.getByRole('button', { name: /Objetivo Mantido/i }),
     ).toBeTruthy();
 
+    const estadoSalvo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
     const salvo = lerMapaPrincipalSalvo();
     expect(salvo.objetivos).toHaveLength(1);
     expect(salvo.objetivos[0]).toMatchObject({
@@ -5350,7 +5353,7 @@ describe('Exclusão em lote de objetivos e tarefas no Mapa (#87)', () => {
     expect(salvo.tarefas).toHaveLength(0);
     expect(Object.keys(salvo.mapa.posicoes)).toEqual(['obj:obj-c']);
     expect(salvo.mapa.direcoes).toEqual({ 'obj-c': 'direita' });
-    expect(salvo.focosSemanais).toEqual({
+    expect(estadoSalvo.focosSemanais).toEqual({
       '2026-12-07': { objetivoId: null, texto: 'Foco com nota' },
     });
 
@@ -5366,6 +5369,9 @@ describe('Exclusão em lote de objetivos e tarefas no Mapa (#87)', () => {
     expect(screen.getByRole('button', { name: /Tarefa A1/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Tarefa A2/i })).toBeTruthy();
 
+    const estadoAposUndo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
     const salvoAposUndo = lerMapaPrincipalSalvo();
     expect(salvoAposUndo.objetivos.map((o: { id: string }) => o.id)).toEqual([
       'meta-1',
@@ -5378,7 +5384,7 @@ describe('Exclusão em lote de objetivos e tarefas no Mapa (#87)', () => {
       paiId: 'meta-1',
       bloqueadoPorIds: ['obj-a'],
     });
-    expect(salvoAposUndo.focosSemanais).toEqual({
+    expect(estadoAposUndo.focosSemanais).toEqual({
       '2026-12-07': { objetivoId: 'obj-a', texto: 'Foco com nota' },
     });
   });

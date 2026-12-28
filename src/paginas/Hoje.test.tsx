@@ -1743,4 +1743,226 @@ describe('Hierarquia e contribuição em Hoje (#11)', () => {
     expect(screen.getByText('Ler capítulo 3')).toBeTruthy();
     expect(screen.getByText('Ajustar copy')).toBeTruthy();
   });
+
+  it('exibe visão unificada por padrão em Hoje com origem do mapa, filtra por mapa + tags, conclui/replaneja no mapa correto e desfaz com Ctrl+Z (#92)', async () => {
+    const user = userEvent.setup();
+    const hoje = dataDaquiADias(0);
+    const ontem = dataDaquiADias(-1);
+    const prazo = dataDaquiADias(5);
+    window.location.hash = '#/hoje';
+
+    window.localStorage.setItem(
+      ambiente.storageKey,
+      JSON.stringify({
+        versao: 1,
+        mapaAtivoId: 'mapa-trabalho',
+        tags: [
+          { id: 'tag-dev', nome: 'Dev', cor: 'indigo' },
+          { id: 'tag-estudo', nome: 'Estudo', cor: 'esmeralda' },
+        ],
+        focosSemanais: {},
+        mapas: [
+          {
+            id: 'mapa-trabalho',
+            titulo: 'Trabalho',
+            descricao: null,
+            cor: 'indigo',
+            icone: 'trabalho',
+            criadoEm: '2026-12-01T08:00:00.000Z',
+            atualizadoEm: '2026-12-01T08:00:00.000Z',
+            objetivos: [
+              {
+                id: 'obj-trab',
+                titulo: 'Backend v2',
+                paiId: null,
+                bloqueadoPorIds: [],
+                prioridade: 'alta',
+                cor: 'indigo',
+                tagIds: ['tag-dev'],
+                recompensa: null,
+                link: null,
+                iconeDataUrl: null,
+                nomeUnidade: 'Etapa',
+                primeiraUnidade: 1,
+                ultimaUnidade: 1,
+                tarefasPorUnidade: 1,
+                prazo,
+                diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+                status: 'ativo',
+                criadoEm: '2026-12-01T08:00:00.000Z',
+              },
+            ],
+            tarefas: [
+              {
+                id: 't-trab-hoje',
+                objetivoId: 'obj-trab',
+                bloqueadaPorIds: [],
+                unidade: 1,
+                parte: 1,
+                titulo: 'Subir migração',
+                dataPlanejada: hoje,
+                prioridade: 'alta',
+                tagIds: [],
+                link: null,
+                iconeDataUrl: null,
+                status: 'pendente',
+                concluidaEm: null,
+              },
+            ],
+            mapa: { posicoes: {} },
+            conquistas: [],
+          },
+          {
+            id: 'mapa-faculdade',
+            titulo: 'Faculdade',
+            descricao: null,
+            cor: 'esmeralda',
+            icone: 'formatura',
+            criadoEm: '2026-12-01T09:00:00.000Z',
+            atualizadoEm: '2026-12-01T09:00:00.000Z',
+            objetivos: [
+              {
+                id: 'obj-fac',
+                titulo: 'Compiladores',
+                paiId: null,
+                bloqueadoPorIds: [],
+                prioridade: 'media',
+                cor: 'esmeralda',
+                tagIds: ['tag-estudo'],
+                recompensa: null,
+                link: null,
+                iconeDataUrl: null,
+                nomeUnidade: 'Capítulo',
+                primeiraUnidade: 1,
+                ultimaUnidade: 2,
+                tarefasPorUnidade: 1,
+                prazo,
+                diasAtivos: [0, 1, 2, 3, 4, 5, 6],
+                status: 'ativo',
+                criadoEm: '2026-12-01T09:00:00.000Z',
+              },
+            ],
+            tarefas: [
+              {
+                id: 't-fac-hoje',
+                objetivoId: 'obj-fac',
+                bloqueadaPorIds: [],
+                unidade: 1,
+                parte: 1,
+                titulo: 'Ler capítulo de análise léxica',
+                dataPlanejada: hoje,
+                prioridade: 'media',
+                tagIds: [],
+                link: null,
+                iconeDataUrl: null,
+                status: 'pendente',
+                concluidaEm: null,
+              },
+              {
+                id: 't-fac-atrasada',
+                objetivoId: 'obj-fac',
+                bloqueadaPorIds: [],
+                unidade: 2,
+                parte: 1,
+                titulo: 'Resolver exercícios atrasados',
+                dataPlanejada: ontem,
+                prioridade: 'media',
+                tagIds: [],
+                link: null,
+                iconeDataUrl: null,
+                status: 'pendente',
+                concluidaEm: null,
+              },
+            ],
+            mapa: { posicoes: {} },
+            conquistas: [],
+          },
+        ],
+        configuracoes: { limiteDiarioTarefas: 4, animacoes: 'normal' },
+      }),
+    );
+
+    render(<App />);
+
+    // 1. Abre em Todos os mapas com itens de ambos os mapas e link direto para o mapa de origem
+    const filtroMapas = screen.getByRole('region', {
+      name: 'Filtrar por mapa',
+    });
+    expect(
+      within(filtroMapas)
+        .getByRole('button', { name: /Todos os mapas/i })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+
+    const listaHoje = screen.getByRole('list', { name: /Tarefas de hoje/i });
+    expect(within(listaHoje).getByText('Subir migração')).toBeTruthy();
+    expect(
+      within(listaHoje).getByText('Ler capítulo de análise léxica'),
+    ).toBeTruthy();
+    expect(
+      within(listaHoje)
+        .getByRole('link', {
+          name: /Abrir Ler capítulo de análise léxica no mapa Faculdade/i,
+        })
+        .getAttribute('href'),
+    ).toBe('#/mapa/mapa-faculdade?objetivo=obj-fac');
+
+    // 2. Combina filtro de mapa com filtro de tags
+    await user.click(
+      within(filtroMapas).getByRole('button', { name: /^Faculdade$/i }),
+    );
+    expect(within(listaHoje).queryByText('Subir migração')).toBeNull();
+    expect(
+      within(listaHoje).getByText('Ler capítulo de análise léxica'),
+    ).toBeTruthy();
+
+    const filtroTags = screen.getByRole('region', { name: 'Filtrar por tags' });
+    await user.click(within(filtroTags).getByRole('button', { name: 'Dev' }));
+    expect(
+      screen.getByText('Nenhuma tarefa de hoje com este filtro.'),
+    ).toBeTruthy();
+
+    await user.click(
+      within(filtroTags).getByRole('button', { name: 'Limpar filtro' }),
+    );
+    await user.click(
+      within(filtroMapas).getByRole('button', { name: /Todos os mapas/i }),
+    );
+
+    // 3. Conclui tarefa do mapa INATIVO (Faculdade) na visão unificada e desfaz com Ctrl+Z
+    await user.click(
+      screen.getByRole('button', {
+        name: /^Concluir Ler capítulo de análise léxica$/i,
+      }),
+    );
+    const salvoConcluida = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(
+      salvoConcluida.mapas
+        .find((m: { id: string }) => m.id === 'mapa-faculdade')
+        .tarefas.find((t: { id: string }) => t.id === 't-fac-hoje').status,
+    ).toBe('feita');
+
+    await user.keyboard('{Control>}z{/Control}');
+    const salvoUndo = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    expect(
+      salvoUndo.mapas
+        .find((m: { id: string }) => m.id === 'mapa-faculdade')
+        .tarefas.find((t: { id: string }) => t.id === 't-fac-hoje').status,
+    ).toBe('pendente');
+
+    // 4. Replaneja tarefa atrasada do mapa INATIVO na visão unificada e verifica atualização no mapa correto
+    await user.click(screen.getByRole('button', { name: /^Replanejar$/i }));
+    const salvoReplanejado = JSON.parse(
+      window.localStorage.getItem(ambiente.storageKey) ?? '{}',
+    );
+    const dataReplanejada = salvoReplanejado.mapas
+      .find((m: { id: string }) => m.id === 'mapa-faculdade')
+      .tarefas.find((t: { id: string }) => t.id === 't-fac-atrasada')
+      .dataPlanejada;
+    expect(dataReplanejada >= hoje).toBe(true);
+  });
 });

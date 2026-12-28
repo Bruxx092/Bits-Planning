@@ -582,53 +582,45 @@ describe('Menu inicial e múltiplos mapas (#90)', () => {
 
     // Navega para Semana: vê Trabalho e link "Ver no Mapa" do foco automático aponta para /mapa/mapa-a?objetivo=obj-a
     const nav = screen.getByRole('navigation', { name: /Navegação principal/i });
+    // Vai para Semana: abre em "Todos os mapas" por padrão (#92) e permite filtrar por mapa específico
     await user.click(within(nav).getByRole('link', { name: /^Semana$/i }));
     expect(screen.getAllByText('Tarefa do Trabalho').length).toBeGreaterThanOrEqual(
       1,
     );
-    expect(screen.queryByText('Aula de Hooks')).toBeNull();
+    expect(screen.getAllByText('Aula de Hooks').length).toBeGreaterThanOrEqual(
+      1,
+    );
     const linkVerNoMapa = screen.getByRole('link', { name: /Ver no Mapa/i });
     expect(linkVerNoMapa.getAttribute('href')).toBe(
       '#/mapa/mapa-a?objetivo=obj-a',
     );
 
-    // Troca para "Estudos" pelo seletor rápido permanecendo em #/semana
-    const seletor = screen.getByRole('button', {
-      name: /Mapa ativo: Trabalho\. Alternar mapa/i,
+    // Filtra para "Estudos" pelo filtro de mapas permanecendo em #/semana
+    const filtroSemana = screen.getByRole('region', {
+      name: /Filtrar por mapa/i,
     });
-    await user.click(seletor);
     await user.click(
-      within(screen.getByRole('region', { name: /Alternar mapa/i })).getByRole(
-        'button',
-        { name: /Estudos/i },
-      ),
+      within(filtroSemana).getByRole('button', { name: /^Estudos$/i }),
     );
     expect(window.location.hash).toBe('#/semana');
     expect(screen.getAllByText('Aula de Hooks').length).toBeGreaterThanOrEqual(
       1,
     );
     expect(screen.queryByText('Tarefa do Trabalho')).toBeNull();
-    expect(document.activeElement).toBe(
-      screen.getByRole('button', {
-        name: /Mapa ativo: Estudos\. Alternar mapa/i,
-      }),
-    );
 
-    // Vai para Hoje (mostra Estudos) e alterna de volta para Trabalho permanecendo em #/hoje
+    // Vai para Hoje (abre em Todos os mapas) e filtra para Trabalho permanecendo em #/hoje
     await user.click(within(nav).getByRole('link', { name: /^Hoje$/i }));
     expect(screen.getAllByText('Aula de Hooks').length).toBeGreaterThanOrEqual(
       1,
     );
+    expect(
+      screen.getAllByText('Tarefa do Trabalho').length,
+    ).toBeGreaterThanOrEqual(1);
+    const filtroHoje = screen.getByRole('region', {
+      name: /Filtrar por mapa/i,
+    });
     await user.click(
-      screen.getByRole('button', {
-        name: /Mapa ativo: Estudos\. Alternar mapa/i,
-      }),
-    );
-    await user.click(
-      within(screen.getByRole('region', { name: /Alternar mapa/i })).getByRole(
-        'button',
-        { name: /Trabalho/i },
-      ),
+      within(filtroHoje).getByRole('button', { name: /^Trabalho$/i }),
     );
     expect(window.location.hash).toBe('#/hoje');
     expect(
