@@ -37,7 +37,7 @@ export function TrilhaNavegacaoMapa({ trilha }: TrilhaNavegacaoMapaProps) {
         </span>
       </Link>
 
-      <ol className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto text-xs text-text-2 sm:text-sm">
+      <ol className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1 py-1 text-xs text-text-2 sm:text-sm">
         <li className="flex shrink-0 items-center">
           <Link
             to={ROTA_MENU_INICIAL}

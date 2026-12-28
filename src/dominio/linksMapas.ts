@@ -2,7 +2,7 @@ import { progressoDoObjetivo } from './progresso';
 import type { LinkMapa, MapaPlanejamento, PosicaoMapa } from './tipos';
 
 export const LARGURA_LINK_MAPA = 236;
-export const ALTURA_LINK_MAPA = 148;
+export const ALTURA_LINK_MAPA = 196;
 export const TAMANHO_MAXIMO_ROTULO_LINK_MAPA = 80;
 export const PREFIXO_NO_LINK_MAPA = 'lnk:';
 const LIMITE_PROFUNDIDADE_TRILHA = 24;
@@ -64,7 +64,7 @@ export interface OpcoesValidacaoLinkMapa {
   readonly ignorarLinkId?: string;
 }
 
-export interface ResumoSeguroMapa {
+export interface ResumoBaseMapa {
   readonly totalObjetivos: number;
   readonly objetivosAtivos: number;
   readonly objetivosConcluidos: number;
@@ -72,7 +72,45 @@ export interface ResumoSeguroMapa {
   readonly tarefasPendentes: number;
   readonly tarefasConcluidas: number;
   readonly percentual: number;
+}
+
+export interface ResumoSeguroMapa extends ResumoBaseMapa {
   readonly totalLinksMapas: number;
+}
+
+export function calcularResumoBaseMapa(
+  mapa: Pick<MapaPlanejamento, 'objetivos' | 'tarefas'>,
+): ResumoBaseMapa {
+  const totalObjetivos = mapa.objetivos.length;
+  let objetivosAtivos = 0;
+  let objetivosConcluidos = 0;
+
+  for (const objetivo of mapa.objetivos) {
+    if (objetivo.status === 'ativo') {
+      objetivosAtivos += 1;
+    } else if (objetivo.status === 'concluido') {
+      objetivosConcluidos += 1;
+    }
+  }
+
+  const progressoTarefas = progressoDoObjetivo(mapa.tarefas);
+  const tarefasPendentes = progressoTarefas.total - progressoTarefas.feitos;
+  const percentual =
+    progressoTarefas.total > 0
+      ? progressoTarefas.percentual
+      : totalObjetivos > 0 && objetivosConcluidos === totalObjetivos
+        ? 100
+        : 0;
+
+  return {
+    totalObjetivos,
+    objetivosAtivos,
+    objetivosConcluidos,
+    totalTarefas: progressoTarefas.total,
+    tarefasPendentes,
+    tarefasConcluidas: progressoTarefas.feitos,
+    percentual,
+  };
 }
 
 export type StatusCandidatoLinkMapa =
@@ -199,27 +237,7 @@ export function calcularResumoSeguroMapa(
     return null;
   }
 
-  const totalObjetivos = mapa.objetivos.length;
-  let objetivosAtivos = 0;
-  let objetivosConcluidos = 0;
-
-  for (const objetivo of mapa.objetivos) {
-    if (objetivo.status === 'ativo') {
-      objetivosAtivos += 1;
-    } else if (objetivo.status === 'concluido') {
-      objetivosConcluidos += 1;
-    }
-  }
-
-  const progressoTarefas = progressoDoObjetivo(mapa.tarefas);
-  const tarefasPendentes = progressoTarefas.total - progressoTarefas.feitos;
-  const percentual =
-    progressoTarefas.total > 0
-      ? progressoTarefas.percentual
-      : totalObjetivos > 0 && objetivosConcluidos === totalObjetivos
-        ? 100
-        : 0;
-
+  const base = calcularResumoBaseMapa(mapa);
   const destinosValidos = new Set<string>();
   for (const link of mapa.linksMapas) {
     if (link.mapaDestinoId !== mapa.id && porId.has(link.mapaDestinoId)) {
@@ -228,13 +246,7 @@ export function calcularResumoSeguroMapa(
   }
 
   return {
-    totalObjetivos,
-    objetivosAtivos,
-    objetivosConcluidos,
-    totalTarefas: progressoTarefas.total,
-    tarefasPendentes,
-    tarefasConcluidas: progressoTarefas.feitos,
-    percentual,
+    ...base,
     totalLinksMapas: destinosValidos.size,
   };
 }

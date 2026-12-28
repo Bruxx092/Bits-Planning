@@ -6319,6 +6319,27 @@ describe('Links entre mapas e navegação de retorno (#91)', () => {
     const painelDetalhes = screen.getByRole('complementary', {
       name: /Detalhes do link para Backend/i,
     });
+
+    // Edita rótulo no PainelLinkMapa, salva e desfaz com Ctrl+Z mantendo o painel sincronizado
+    const campoRotulo = within(painelDetalhes).getByLabelText(
+      /Rótulo no card/i,
+    ) as HTMLInputElement;
+    await user.clear(campoRotulo);
+    await user.type(campoRotulo, 'Serviços Core');
+    await user.click(
+      within(painelDetalhes).getByRole('button', { name: /Salvar alterações/i }),
+    );
+    expect(within(painelDetalhes).getByText(/Link de mapa atualizado\./i)).toBeTruthy();
+    expect(screen.getByText('Serviços Core')).toBeTruthy();
+
+    // Tira foco do campo de texto para acionar Ctrl+Z global
+    campoRotulo.blur();
+    await user.keyboard('{Control>}z{/Control}');
+    expect(campoRotulo.value).toBe('');
+    expect(
+      within(painelDetalhes).queryByText(/Link de mapa atualizado\./i),
+    ).toBeNull();
+
     await user.click(
       within(painelDetalhes).getByRole('button', {
         name: /Remover link do Mapa/i,

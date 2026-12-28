@@ -7,9 +7,11 @@ import {
 import { progressoAgregado } from './hierarquia';
 import {
   ALTURA_LINK_MAPA,
+  calcularResumoBaseMapa,
   chaveNoLinkMapa,
   LARGURA_LINK_MAPA,
   limparLinksParaMapaExcluido,
+  type ResumoBaseMapa,
 } from './linksMapas';
 import {
   ALTURA_OBJETIVO_MAPA,
@@ -21,7 +23,6 @@ import {
   LARGURA_TAREFA_MAPA,
   organizarPorDia,
 } from './mapa';
-import { progressoDoObjetivo } from './progresso';
 import type {
   Conquista,
   ConteudoMapa,
@@ -106,15 +107,7 @@ export type ResultadoValidacaoDescricaoMapa =
   | { readonly ok: true; readonly descricao: string | null }
   | { readonly ok: false; readonly motivo: MotivoDescricaoMapaInvalida };
 
-export interface ResumoMapa {
-  readonly totalObjetivos: number;
-  readonly objetivosAtivos: number;
-  readonly objetivosConcluidos: number;
-  readonly totalTarefas: number;
-  readonly tarefasPendentes: number;
-  readonly tarefasConcluidas: number;
-  readonly percentual: number;
-}
+export type ResumoMapa = ResumoBaseMapa;
 
 export interface NoVisaoGeralMapa {
   readonly id: string;
@@ -295,36 +288,7 @@ export function obterConteudoMapaAtivo(
 export function calcularResumoMapa(
   mapa: Pick<MapaPlanejamento, 'objetivos' | 'tarefas'>,
 ): ResumoMapa {
-  const totalObjetivos = mapa.objetivos.length;
-  let objetivosAtivos = 0;
-  let objetivosConcluidos = 0;
-
-  for (const objetivo of mapa.objetivos) {
-    if (objetivo.status === 'ativo') {
-      objetivosAtivos += 1;
-    } else if (objetivo.status === 'concluido') {
-      objetivosConcluidos += 1;
-    }
-  }
-
-  const progressoTarefas = progressoDoObjetivo(mapa.tarefas);
-  const tarefasPendentes = progressoTarefas.total - progressoTarefas.feitos;
-  const percentual =
-    progressoTarefas.total > 0
-      ? progressoTarefas.percentual
-      : totalObjetivos > 0 && objetivosConcluidos === totalObjetivos
-        ? 100
-        : 0;
-
-  return {
-    totalObjetivos,
-    objetivosAtivos,
-    objetivosConcluidos,
-    totalTarefas: progressoTarefas.total,
-    tarefasPendentes,
-    tarefasConcluidas: progressoTarefas.feitos,
-    percentual,
-  };
+  return calcularResumoBaseMapa(mapa);
 }
 
 export function adicionarMapa(

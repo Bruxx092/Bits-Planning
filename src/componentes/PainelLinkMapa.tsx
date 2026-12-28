@@ -30,6 +30,7 @@ export interface PainelLinkMapaProps {
   readonly mapaOrigemId: string;
   readonly objetivos: readonly Objetivo[];
   readonly modoAnimacao: PreferenciaAnimacoes;
+  readonly revisaoHistorico?: number;
   readonly aoAbrirMapa: (mapaDestinoId: string) => void;
   readonly aoAtualizarLink: (
     entrada: EntradaAtualizarLinkMapa,
@@ -46,6 +47,7 @@ export function PainelLinkMapa({
   mapaOrigemId,
   objetivos,
   modoAnimacao,
+  revisaoHistorico = 0,
   aoAbrirMapa,
   aoAtualizarLink,
   aoRemoverLink,
@@ -56,6 +58,35 @@ export function PainelLinkMapa({
   const [destinoId, setDestinoId] = useState(link.mapaDestinoId);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [revisaoAnterior, setRevisaoAnterior] = useState(revisaoHistorico);
+  const [linkAnterior, setLinkAnterior] = useState(link);
+
+  if (revisaoHistorico !== revisaoAnterior) {
+    setRevisaoAnterior(revisaoHistorico);
+    setLinkAnterior(link);
+    setRotulo(link.rotulo ?? '');
+    setObjetivoId(link.objetivoId ?? '');
+    setDestinoId(link.mapaDestinoId);
+    setErro(null);
+    setAviso(null);
+  } else if (link !== linkAnterior) {
+    if (link.rotulo !== linkAnterior.rotulo) {
+      setRotulo(link.rotulo ?? '');
+    }
+    if (link.objetivoId !== linkAnterior.objetivoId) {
+      setObjetivoId(link.objetivoId ?? '');
+    }
+    if (link.mapaDestinoId !== linkAnterior.mapaDestinoId) {
+      setDestinoId(link.mapaDestinoId);
+    }
+    setLinkAnterior(link);
+  }
+
+  const objetivoSelecionadoValido = objetivos.some(
+    (item) => item.id === objetivoId,
+  )
+    ? objetivoId
+    : '';
 
   const candidatos = useMemo(
     () => classificarCandidatosLinkMapa(mapas, mapaOrigemId, link.id),
@@ -81,7 +112,10 @@ export function PainelLinkMapa({
     const resultado = aoAtualizarLink({
       linkId: link.id,
       mapaDestinoId: destinoId,
-      objetivoId: objetivoId.length > 0 ? objetivoId : null,
+      objetivoId:
+        objetivoSelecionadoValido.length > 0
+          ? objetivoSelecionadoValido
+          : null,
       rotulo: validacaoRotulo.rotulo,
     });
     if (!resultado.ok) {
@@ -259,7 +293,7 @@ export function PainelLinkMapa({
             </label>
             <select
               id="painel-link-objetivo"
-              value={objetivoId}
+              value={objetivoSelecionadoValido}
               onChange={(evento) => {
                 setObjetivoId(evento.target.value);
                 setErro(null);

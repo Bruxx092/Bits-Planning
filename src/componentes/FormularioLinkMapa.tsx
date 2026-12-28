@@ -84,6 +84,11 @@ export function FormularioLinkMapa({
   )
     ? mapaDestinoId
     : primeiroDisponivel;
+  const objetivoSelecionadoValido = objetivos.some(
+    (item) => item.id === objetivoId,
+  )
+    ? objetivoId
+    : '';
 
   function aoSubmeter(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -94,7 +99,8 @@ export function FormularioLinkMapa({
       return;
     }
 
-    const objetivoFinal = objetivoId.length > 0 ? objetivoId : null;
+    const objetivoFinal =
+      objetivoSelecionadoValido.length > 0 ? objetivoSelecionadoValido : null;
 
     if (modo === 'existente') {
       if (destinoSelecionadoValido.length === 0) {
@@ -372,7 +378,7 @@ export function FormularioLinkMapa({
               </label>
               <select
                 id="link-mapa-objetivo-pai"
-                value={objetivoId}
+                value={objetivoSelecionadoValido}
                 onChange={(evento) => setObjetivoId(evento.target.value)}
                 className="min-h-[44px] w-full rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text focus:border-focus focus:shadow-[0_0_0_3px_var(--focus-halo)] focus:outline-none"
               >

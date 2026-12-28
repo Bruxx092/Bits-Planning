@@ -2137,6 +2137,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
             mapaOrigemId={mapaAtivo.id}
             objetivos={conteudoMapaAtivo.objetivos}
             modoAnimacao={modoAnimacao}
+            revisaoHistorico={revisaoHistorico}
             aoAbrirMapa={aoAbrirMapaVinculado}
             aoAtualizarLink={atualizarLinkMapa}
             aoRemoverLink={aoRemoverLinkIndividual}

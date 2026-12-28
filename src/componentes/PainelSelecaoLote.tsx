@@ -155,7 +155,11 @@ function formatarAvisoExclusaoConcluida(
   if (qtdLinks > 0) {
     partes.push(qtdLinks === 1 ? '1 link de mapa' : `${qtdLinks} links de mapas`);
   }
-  return `${partes.join(' e ')} ${qtdObj === 0 && qtdTotalTar === 0 ? 'removidos' : 'excluídos'}.`;
+  const textoPartes =
+    partes.length <= 1
+      ? (partes[0] ?? '')
+      : `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}`;
+  return `${textoPartes} ${qtdObj === 0 && qtdTotalTar === 0 ? 'removidos' : 'excluídos'}.`;
 }
 
 function resumirSelecao(
