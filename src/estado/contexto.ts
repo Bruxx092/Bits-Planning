@@ -328,6 +328,12 @@ export interface ValorAppContext {
   ) => ResultadoConexaoTarefa;
   readonly moverNo: (chaveNo: string, posicao: PosicaoMapa) => void;
   readonly moverNos: (posicoes: Readonly<Record<string, PosicaoMapa>>) => void;
+  readonly posicoesGrafoMapaAtivo: Readonly<Record<string, PosicaoMapa>>;
+  readonly moverNosNoGrafo: (
+    posicoes: Readonly<Record<string, PosicaoMapa>>,
+    opcoes?: { readonly registrarNoHistorico?: boolean },
+  ) => void;
+  readonly reorganizarGrafo: () => void;
   readonly organizarMapaPorDia: () => void;
   readonly organizarObjetivoNoMapa: (
     objetivoId: string,

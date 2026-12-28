@@ -684,9 +684,11 @@ export function PainelSelecaoLote({
 
         {tarefasSelecionadas.length === 0 && objetivosSelecionados.length > 0 && (
           <p className="rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 py-2.5 text-sm text-text-2">
-            Use Organizar seleção no Mapa acima ou arraste o grupo para
-            reposicionar os objetivos juntos. Prioridade, vínculo e conclusão em
-            lote se aplicam às tarefas selecionadas.
+            {aoOrganizarSelecao
+              ? 'Use Organizar seleção no Mapa acima ou arraste o grupo para reposicionar os objetivos juntos.'
+              : 'Arraste o grupo no canvas para reposicionar os objetivos juntos.'}{' '}
+            Prioridade, vínculo e conclusão em lote se aplicam às tarefas
+            selecionadas.
           </p>
         )}
 

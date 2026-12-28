@@ -5,7 +5,7 @@ import {
 import { progressoAgregado } from '../dominio/hierarquia';
 import { progressoDoObjetivo } from '../dominio/progresso';
 import { listarTarefasDeHoje } from '../dominio/tarefas';
-import type { DataLocal, EstadoApp } from '../dominio/tipos';
+import type { DataLocal, EstadoApp, PosicaoMapa } from '../dominio/tipos';
 import type {
   FeedbackAtivo,
   FeedbackCelebracaoObjetivo,
@@ -22,14 +22,20 @@ export const FEEDBACK_VAZIO: FeedbackAtivo = {
   celebracoes: [],
 };
 
+export type PosicoesGrafoPorMapa = Readonly<
+  Record<string, Readonly<Record<string, PosicaoMapa>>>
+>;
+
 export interface EntradaHistorico {
   readonly estado: EstadoApp;
+  readonly posicoesGrafoPorMapa: PosicoesGrafoPorMapa;
   readonly descricao: string;
 }
 
 export interface EstadoProvider {
   readonly estado: EstadoApp;
   readonly estadoReal: EstadoApp;
+  readonly posicoesGrafoPorMapa: PosicoesGrafoPorMapa;
   readonly modoExemplo: boolean;
   readonly versaoSessao: number;
   readonly revisaoHistorico: number;
@@ -43,6 +49,7 @@ export function criarEstadoProvider(estadoInicial: EstadoApp): EstadoProvider {
   return {
     estado: estadoInicial,
     estadoReal: estadoInicial,
+    posicoesGrafoPorMapa: {},
     modoExemplo: false,
     versaoSessao: 0,
     revisaoHistorico: 0,
@@ -59,6 +66,16 @@ export type AcaoProvider =
       readonly acao: AcaoApp;
       readonly hoje: DataLocal;
       readonly eventoId?: string;
+    }
+  | {
+      readonly kind: 'MOVER_NOS_GRAFO';
+      readonly mapaId: string;
+      readonly posicoes: Readonly<Record<string, PosicaoMapa>>;
+      readonly registrarNoHistorico?: boolean;
+    }
+  | {
+      readonly kind: 'REORGANIZAR_GRAFO';
+      readonly mapaId: string;
     }
   | { readonly kind: 'DESFAZER'; readonly eventoId?: string }
   | { readonly kind: 'REFAZER'; readonly eventoId?: string }
@@ -422,6 +439,78 @@ export function providerReducer(
         avisoHistorico: null,
       };
 
+    case 'MOVER_NOS_GRAFO': {
+      const entradas = Object.entries(acao.posicoes);
+      if (entradas.length === 0 || !acao.mapaId) {
+        return atual;
+      }
+
+      const atuaisMapa = atual.posicoesGrafoPorMapa[acao.mapaId] ?? {};
+      let mudou = false;
+      const proximoMapa: Record<string, PosicaoMapa> = { ...atuaisMapa };
+
+      for (const [chave, pos] of entradas) {
+        const anterior = atuaisMapa[chave];
+        if (!anterior || anterior.x !== pos.x || anterior.y !== pos.y) {
+          proximoMapa[chave] = { x: pos.x, y: pos.y };
+          mudou = true;
+        }
+      }
+
+      if (!mudou) {
+        return atual;
+      }
+
+      const proximasPosicoes: PosicoesGrafoPorMapa = {
+        ...atual.posicoesGrafoPorMapa,
+        [acao.mapaId]: proximoMapa,
+      };
+      const registrar = acao.registrarNoHistorico !== false;
+      const descricao =
+        entradas.length > 1
+          ? 'mover itens no Grafo'
+          : 'mover item no Grafo';
+
+      return {
+        ...atual,
+        posicoesGrafoPorMapa: proximasPosicoes,
+        historicoPassado: registrar
+          ? empilharHistorico(atual.historicoPassado, {
+              estado: atual.estado,
+              posicoesGrafoPorMapa: atual.posicoesGrafoPorMapa,
+              descricao,
+            })
+          : atual.historicoPassado,
+        historicoFuturo: registrar ? [] : atual.historicoFuturo,
+        avisoHistorico: registrar ? null : atual.avisoHistorico,
+      };
+    }
+
+    case 'REORGANIZAR_GRAFO': {
+      const atuaisMapa = atual.posicoesGrafoPorMapa[acao.mapaId];
+      if (!atuaisMapa || Object.keys(atuaisMapa).length === 0) {
+        return atual;
+      }
+
+      const proximasPosicoes: Record<
+        string,
+        Readonly<Record<string, PosicaoMapa>>
+      > = { ...atual.posicoesGrafoPorMapa };
+      delete proximasPosicoes[acao.mapaId];
+
+      return {
+        ...atual,
+        posicoesGrafoPorMapa: proximasPosicoes,
+        historicoPassado: empilharHistorico(atual.historicoPassado, {
+          estado: atual.estado,
+          posicoesGrafoPorMapa: atual.posicoesGrafoPorMapa,
+          descricao: 'reorganizar grafo',
+        }),
+        historicoFuturo: [],
+        avisoHistorico: null,
+      };
+    }
+
     case 'DESFAZER': {
       if (atual.historicoPassado.length === 0) {
         return atual;
@@ -433,11 +522,13 @@ export function providerReducer(
         ...atual,
         estado: proximoEstado,
         estadoReal: atual.modoExemplo ? atual.estadoReal : proximoEstado,
+        posicoesGrafoPorMapa: ultima.posicoesGrafoPorMapa,
         revisaoHistorico: atual.revisaoHistorico + 1,
         feedback: FEEDBACK_VAZIO,
         historicoPassado: atual.historicoPassado.slice(0, -1),
         historicoFuturo: empilharHistorico(atual.historicoFuturo, {
           estado: atual.estado,
+          posicoesGrafoPorMapa: atual.posicoesGrafoPorMapa,
           descricao: ultima.descricao,
         }),
         avisoHistorico: {
@@ -459,10 +550,12 @@ export function providerReducer(
         ...atual,
         estado: proximoEstado,
         estadoReal: atual.modoExemplo ? atual.estadoReal : proximoEstado,
+        posicoesGrafoPorMapa: proxima.posicoesGrafoPorMapa,
         revisaoHistorico: atual.revisaoHistorico + 1,
         feedback: FEEDBACK_VAZIO,
         historicoPassado: empilharHistorico(atual.historicoPassado, {
           estado: atual.estado,
+          posicoesGrafoPorMapa: atual.posicoesGrafoPorMapa,
           descricao: proxima.descricao,
         }),
         historicoFuturo: atual.historicoFuturo.slice(0, -1),
@@ -478,6 +571,7 @@ export function providerReducer(
       return {
         ...atual,
         estado: acao.estadoExemplo,
+        posicoesGrafoPorMapa: {},
         modoExemplo: true,
         versaoSessao: atual.versaoSessao + 1,
         feedback: FEEDBACK_VAZIO,
@@ -493,6 +587,7 @@ export function providerReducer(
       return {
         ...atual,
         estado: acao.estadoExemplo,
+        posicoesGrafoPorMapa: {},
         versaoSessao: atual.versaoSessao + 1,
         feedback: FEEDBACK_VAZIO,
         historicoPassado: [],
@@ -507,6 +602,7 @@ export function providerReducer(
       return {
         ...atual,
         estado: atual.estadoReal,
+        posicoesGrafoPorMapa: {},
         modoExemplo: false,
         versaoSessao: atual.versaoSessao + 1,
         feedback: FEEDBACK_VAZIO,
@@ -539,6 +635,7 @@ export function providerReducer(
         historicoPassado: registrarNoHistorico
           ? empilharHistorico(atual.historicoPassado, {
               estado: atual.estado,
+              posicoesGrafoPorMapa: atual.posicoesGrafoPorMapa,
               descricao: descricaoHistorico,
             })
           : atual.historicoPassado,
