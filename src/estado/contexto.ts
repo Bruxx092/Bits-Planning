@@ -342,7 +342,9 @@ export interface ValorAppContext {
   readonly distribuirObjetivo: (
     objetivoId: string,
   ) => ResultadoDistribuicaoObjetivo;
-  readonly replanejarTarefasAtrasadas: () => ResultadoReplanejarAtrasadas;
+  readonly replanejarTarefasAtrasadas: (
+    escopoMapaId?: string | null,
+  ) => ResultadoReplanejarAtrasadas;
   readonly atualizarLimiteDiarioTarefas: (limiteDiarioTarefas: number) => void;
   readonly atualizarAnimacoes: (animacoes: PreferenciaAnimacoes) => void;
   readonly atualizarTema: (tema: PreferenciaTema) => void;

@@ -29,6 +29,7 @@ import {
   progressoAgregado,
 } from '../dominio/hierarquia';
 import {
+  contarTarefasPendentesPorDiaNosMapas,
   extrairDatasPendentesDoObjetivo,
   verificarLimiteAoAgendarTarefa,
   verificarLimiteAoPlanejarDatas,
@@ -60,7 +61,11 @@ import {
   adicionarMapa,
   atualizarMetadadosMapa,
   criarMapaPlanejamento,
+  encontrarMapaDaConquista,
+  encontrarMapaDaTarefa,
+  encontrarMapaDoObjetivo,
   excluirMapaDoEstado,
+  limparObjetivosDosFocosSemanais,
   obterMapaAtivo,
   sanitizarIconeMapa,
   selecionarMapaAtivo,
@@ -79,7 +84,7 @@ import {
   extrairMotivoFalhaReplanejamento,
   gerarTarefas,
   replanejar,
-  replanejarAtrasadas,
+  replanejarAtrasadasNosMapas,
 } from '../dominio/tarefas';
 import type {
   Configuracoes,
@@ -90,10 +95,10 @@ import type {
   DiaDaSemana,
   DirecaoLayoutMapa,
   EstadoApp,
-  FocoSemanal,
   IconeMapa,
   LinkMapa,
   MapaEstado,
+  MapaPlanejamento,
   NivelPrioridade,
   Objetivo,
   PosicaoMapa,
@@ -107,6 +112,7 @@ import type {
 interface EstadoMapaAtivo extends ConteudoMapa {
   readonly tags: readonly Tag[];
   readonly configuracoes: Configuracoes;
+  readonly existentesExternosPorDia?: ReadonlyMap<DataLocal, number>;
 }
 
 export type PlanoInicialObjetivo =
@@ -264,6 +270,27 @@ export type AcaoGlobal =
       readonly payload: {
         readonly tagId: string;
       };
+    }
+  | {
+      readonly type: 'DEFINIR_FOCO_SEMANAL';
+      readonly payload: {
+        readonly inicioSemana: DataLocal;
+        readonly objetivoId: string | null;
+        readonly texto: string | null;
+      };
+    }
+  | {
+      readonly type: 'LIMPAR_FOCO_SEMANAL';
+      readonly payload: {
+        readonly inicioSemana: DataLocal;
+      };
+    }
+  | {
+      readonly type: 'REPLANEJAR_ATRASADAS';
+      readonly payload: {
+        readonly hoje: DataLocal;
+        readonly escopoMapaId?: string | null;
+      };
     };
 
 export type AcaoConteudoMapa =
@@ -395,12 +422,6 @@ export type AcaoConteudoMapa =
       };
     }
   | {
-      readonly type: 'REPLANEJAR_ATRASADAS';
-      readonly payload: {
-        readonly hoje: DataLocal;
-      };
-    }
-  | {
       readonly type: 'CRIAR_TAREFA_LIVRE';
       readonly payload: {
         readonly idTarefa: string;
@@ -508,20 +529,6 @@ export type AcaoConteudoMapa =
       };
     }
   | {
-      readonly type: 'DEFINIR_FOCO_SEMANAL';
-      readonly payload: {
-        readonly inicioSemana: DataLocal;
-        readonly objetivoId: string | null;
-        readonly texto: string | null;
-      };
-    }
-  | {
-      readonly type: 'LIMPAR_FOCO_SEMANAL';
-      readonly payload: {
-        readonly inicioSemana: DataLocal;
-      };
-    }
-  | {
       readonly type: 'ADICIONAR_BLOQUEIO_TAREFA';
       readonly payload: {
         readonly tarefaId: string;
@@ -577,32 +584,6 @@ function normalizarTextoOpcional(valor?: string | null): string | null {
   }
   const limpo = valor.trim();
   return limpo.length > 0 ? limpo : null;
-}
-
-function limparObjetivosDosFocosSemanais(
-  focosSemanais: Readonly<Record<DataLocal, FocoSemanal>>,
-  objetivoIds: ReadonlySet<string>,
-): Readonly<Record<DataLocal, FocoSemanal>> {
-  if (objetivoIds.size === 0) {
-    return focosSemanais;
-  }
-
-  let alterou = false;
-  const proximos: Record<DataLocal, FocoSemanal> = {};
-
-  for (const [semana, foco] of Object.entries(focosSemanais)) {
-    if (foco.objetivoId === null || !objetivoIds.has(foco.objetivoId)) {
-      proximos[semana] = foco;
-      continue;
-    }
-
-    alterou = true;
-    if (foco.texto !== null) {
-      proximos[semana] = { objetivoId: null, texto: foco.texto };
-    }
-  }
-
-  return alterou ? proximos : focosSemanais;
 }
 
 function extrairDataConclusao(
@@ -806,13 +787,6 @@ function excluirItens(
     objetivoIdsRemovidos.size > 0
       ? removerRecolhidos(estado.mapa.recolhidos, objetivoIdsRemovidos)
       : estado.mapa.recolhidos;
-  const novosFocosSemanais =
-    objetivoIdsRemovidos.size > 0
-      ? limparObjetivosDosFocosSemanais(
-          estado.focosSemanais,
-          objetivoIdsRemovidos,
-        )
-      : estado.focosSemanais;
 
   const objetivosSemExcluidos =
     objetivoIdsRemovidos.size > 0
@@ -847,7 +821,6 @@ function excluirItens(
     tarefas: tarefasLimpas,
     linksMapas: alterouLinks ? novosLinksMapas : estado.linksMapas,
     conquistas: novasConquistas,
-    focosSemanais: novosFocosSemanais,
     mapa: comMapaAtualizado(
       estado.mapa,
       novasPosicoes,
@@ -1186,7 +1159,7 @@ function atualizarStatusObjetivo(
 }
 
 function atualizarPosicoesAposReplanejamento(
-  estado: EstadoMapaAtivo,
+  estado: Pick<ConteudoMapa, 'objetivos' | 'mapa'>,
   novasTarefas: readonly Tarefa[],
   idsObjetivosReplanejados: ReadonlySet<string>,
 ): Record<string, PosicaoMapa> {
@@ -1264,6 +1237,7 @@ function aplicarAcaoConteudoMapa(
         tarefas: estado.tarefas,
         novasDatas: datasGeradas,
         limiteDiario: estado.configuracoes.limiteDiarioTarefas,
+        existentesExternosPorDia: estado.existentesExternosPorDia,
       });
       if (!verificacaoLimite.ok) {
         return estado;
@@ -1773,6 +1747,7 @@ function aplicarAcaoConteudoMapa(
         novasDatas: novasDatasObjetivo,
         limiteDiario: estado.configuracoes.limiteDiarioTarefas,
         ignorarObjetivoId: objetivoId,
+        existentesExternosPorDia: estado.existentesExternosPorDia,
       });
       if (!verificacaoLimite.ok) {
         return estado;
@@ -1798,31 +1773,6 @@ function aplicarAcaoConteudoMapa(
       return {
         ...estado,
         tarefas: novasTarefas,
-        mapa: comMapaAtualizado(estado.mapa, novasPosicoes),
-      };
-    }
-
-    case 'REPLANEJAR_ATRASADAS': {
-      const { hoje } = acao.payload;
-      const resultado = replanejarAtrasadas(
-        estado.objetivos,
-        estado.tarefas,
-        hoje,
-        estado.configuracoes.limiteDiarioTarefas,
-      );
-      if (resultado.replanejados.length === 0) {
-        return estado;
-      }
-
-      const novasPosicoes = atualizarPosicoesAposReplanejamento(
-        estado,
-        resultado.tarefas,
-        new Set(resultado.replanejados),
-      );
-
-      return {
-        ...estado,
-        tarefas: resultado.tarefas,
         mapa: comMapaAtualizado(estado.mapa, novasPosicoes),
       };
     }
@@ -1991,6 +1941,7 @@ function aplicarAcaoConteudoMapa(
         tarefaId,
         novaData: dataNormalizada,
         limiteDiario: estado.configuracoes.limiteDiarioTarefas,
+        existentesExternosPorDia: estado.existentesExternosPorDia,
       });
       if (!verificacaoLimite.ok) {
         return estado;
@@ -2120,71 +2071,6 @@ function aplicarAcaoConteudoMapa(
             ? { ...conquista, reflexao: reflexaoNormalizada }
             : conquista,
         ),
-      };
-    }
-
-    case 'DEFINIR_FOCO_SEMANAL': {
-      const { inicioSemana, objetivoId, texto } = acao.payload;
-      if (!ehDataLocalValida(inicioSemana)) {
-        return estado;
-      }
-
-      const chaveSemana = inicioDaSemana(inicioSemana);
-      const objetivoExiste =
-        objetivoId !== null &&
-        estado.objetivos.some((objetivo) => objetivo.id === objetivoId);
-      const objetivoNormalizado = objetivoExiste ? objetivoId : null;
-      const textoNormalizado = normalizarTextoOpcional(texto);
-
-      if (objetivoNormalizado === null && textoNormalizado === null) {
-        if (!(chaveSemana in estado.focosSemanais)) {
-          return estado;
-        }
-        const proximos = { ...estado.focosSemanais };
-        delete proximos[chaveSemana];
-        return {
-          ...estado,
-          focosSemanais: proximos,
-        };
-      }
-
-      const atual = estado.focosSemanais[chaveSemana];
-      if (
-        atual &&
-        atual.objetivoId === objetivoNormalizado &&
-        atual.texto === textoNormalizado
-      ) {
-        return estado;
-      }
-
-      return {
-        ...estado,
-        focosSemanais: {
-          ...estado.focosSemanais,
-          [chaveSemana]: {
-            objetivoId: objetivoNormalizado,
-            texto: textoNormalizado,
-          },
-        },
-      };
-    }
-
-    case 'LIMPAR_FOCO_SEMANAL': {
-      const { inicioSemana } = acao.payload;
-      if (!ehDataLocalValida(inicioSemana)) {
-        return estado;
-      }
-
-      const chaveSemana = inicioDaSemana(inicioSemana);
-      if (!(chaveSemana in estado.focosSemanais)) {
-        return estado;
-      }
-
-      const proximos = { ...estado.focosSemanais };
-      delete proximos[chaveSemana];
-      return {
-        ...estado,
-        focosSemanais: proximos,
       };
     }
 
@@ -2353,6 +2239,109 @@ function aplicarAcaoConteudoMapa(
         ),
       };
     }
+  }
+}
+
+function resolverMapaAlvoDaAcao(
+  estado: EstadoApp,
+  acao: AcaoConteudoMapa,
+): MapaPlanejamento | null {
+  switch (acao.type) {
+    case 'CONCLUIR_TAREFA':
+    case 'REABRIR_TAREFA':
+    case 'EDITAR_TITULO_TAREFA':
+    case 'DEFINIR_LINK_TAREFA':
+    case 'DEFINIR_DATA_PLANEJADA_TAREFA':
+    case 'DEFINIR_ICONE_TAREFA':
+    case 'DEFINIR_PRIORIDADE_TAREFA':
+    case 'CONECTAR_TAREFA':
+    case 'DESCONECTAR_TAREFA':
+    case 'ADICIONAR_BLOQUEIO_TAREFA':
+    case 'REMOVER_BLOQUEIO_TAREFA':
+    case 'DEFINIR_TAGS_TAREFA':
+      return (
+        encontrarMapaDaTarefa(
+          estado.mapas,
+          acao.payload.tarefaId,
+          estado.mapaAtivoId,
+        ) ?? obterMapaAtivo(estado)
+      );
+
+    case 'CONCLUIR_TAREFAS':
+    case 'DEFINIR_PRIORIDADE_TAREFAS':
+    case 'CONECTAR_TAREFAS':
+    case 'DESCONECTAR_TAREFAS':
+    case 'EXCLUIR_TAREFAS': {
+      for (const tarefaId of acao.payload.tarefaIds) {
+        const encontrado = encontrarMapaDaTarefa(
+          estado.mapas,
+          tarefaId,
+          estado.mapaAtivoId,
+        );
+        if (encontrado) {
+          return encontrado;
+        }
+      }
+      return obterMapaAtivo(estado);
+    }
+
+    case 'SALVAR_REFLEXAO_CONQUISTA':
+      return (
+        encontrarMapaDaConquista(
+          estado.mapas,
+          acao.payload.conquistaId,
+          estado.mapaAtivoId,
+        ) ?? obterMapaAtivo(estado)
+      );
+
+    case 'EDITAR_OBJETIVO':
+    case 'DEFINIR_PAI_OBJETIVO':
+    case 'PAUSAR_OBJETIVO':
+    case 'RETOMAR_OBJETIVO':
+    case 'CONCLUIR_OBJETIVO':
+    case 'EXCLUIR_OBJETIVO':
+    case 'ORGANIZAR_OBJETIVO':
+    case 'ALTERNAR_RECOLHIMENTO_OBJETIVO':
+    case 'DISTRIBUIR_OBJETIVO':
+    case 'CRIAR_TAREFA_NO_OBJETIVO':
+    case 'ADICIONAR_BLOQUEIO_OBJETIVO':
+    case 'REMOVER_BLOQUEIO_OBJETIVO':
+    case 'ENCADEAR_TAREFAS_OBJETIVO':
+    case 'LIMPAR_ENCADEAMENTO_OBJETIVO':
+      return (
+        encontrarMapaDoObjetivo(
+          estado.mapas,
+          acao.payload.objetivoId,
+          estado.mapaAtivoId,
+        ) ?? obterMapaAtivo(estado)
+      );
+
+    case 'EXCLUIR_ITENS_EM_LOTE': {
+      for (const objetivoId of acao.payload.objetivoIds) {
+        const encontrado = encontrarMapaDoObjetivo(
+          estado.mapas,
+          objetivoId,
+          estado.mapaAtivoId,
+        );
+        if (encontrado) {
+          return encontrado;
+        }
+      }
+      for (const tarefaId of acao.payload.tarefaIds) {
+        const encontrado = encontrarMapaDaTarefa(
+          estado.mapas,
+          tarefaId,
+          estado.mapaAtivoId,
+        );
+        if (encontrado) {
+          return encontrado;
+        }
+      }
+      return obterMapaAtivo(estado);
+    }
+
+    default:
+      return obterMapaAtivo(estado);
   }
 }
 
@@ -2832,21 +2821,131 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
       };
     }
 
-    default: {
-      const mapaAtivo = obterMapaAtivo(estado);
-      if (!mapaAtivo) {
+    case 'DEFINIR_FOCO_SEMANAL': {
+      const { inicioSemana, objetivoId, texto } = acao.payload;
+      if (!ehDataLocalValida(inicioSemana)) {
         return estado;
       }
 
+      const chaveSemana = inicioDaSemana(inicioSemana);
+      const objetivoExiste =
+        objetivoId !== null &&
+        estado.mapas.some((mapa) =>
+          mapa.objetivos.some((objetivo) => objetivo.id === objetivoId),
+        );
+      const objetivoNormalizado = objetivoExiste ? objetivoId : null;
+      const textoNormalizado = normalizarTextoOpcional(texto);
+
+      if (objetivoNormalizado === null && textoNormalizado === null) {
+        if (!(chaveSemana in estado.focosSemanais)) {
+          return estado;
+        }
+        const proximos = { ...estado.focosSemanais };
+        delete proximos[chaveSemana];
+        return {
+          ...estado,
+          focosSemanais: proximos,
+        };
+      }
+
+      const atual = estado.focosSemanais[chaveSemana];
+      if (
+        atual &&
+        atual.objetivoId === objetivoNormalizado &&
+        atual.texto === textoNormalizado
+      ) {
+        return estado;
+      }
+
+      return {
+        ...estado,
+        focosSemanais: {
+          ...estado.focosSemanais,
+          [chaveSemana]: {
+            objetivoId: objetivoNormalizado,
+            texto: textoNormalizado,
+          },
+        },
+      };
+    }
+
+    case 'LIMPAR_FOCO_SEMANAL': {
+      const { inicioSemana } = acao.payload;
+      if (!ehDataLocalValida(inicioSemana)) {
+        return estado;
+      }
+
+      const chaveSemana = inicioDaSemana(inicioSemana);
+      if (!(chaveSemana in estado.focosSemanais)) {
+        return estado;
+      }
+
+      const proximos = { ...estado.focosSemanais };
+      delete proximos[chaveSemana];
+      return {
+        ...estado,
+        focosSemanais: proximos,
+      };
+    }
+
+    case 'REPLANEJAR_ATRASADAS': {
+      const { hoje, escopoMapaId } = acao.payload;
+      const resultado = replanejarAtrasadasNosMapas(
+        estado.mapas,
+        hoje,
+        estado.configuracoes.limiteDiarioTarefas,
+        escopoMapaId,
+      );
+      if (resultado.replanejados.length === 0) {
+        return estado;
+      }
+
+      const novosMapas = resultado.mapasAtualizados.map((mapaAtualizado) => {
+        const replanejadosNoMapa = resultado.replanejadosPorMapa.get(
+          mapaAtualizado.id,
+        );
+        if (!replanejadosNoMapa || replanejadosNoMapa.length === 0) {
+          return mapaAtualizado;
+        }
+
+        const novasPosicoes = atualizarPosicoesAposReplanejamento(
+          mapaAtualizado,
+          mapaAtualizado.tarefas,
+          new Set(replanejadosNoMapa),
+        );
+
+        return {
+          ...mapaAtualizado,
+          mapa: comMapaAtualizado(mapaAtualizado.mapa, novasPosicoes),
+        };
+      });
+
+      return {
+        ...estado,
+        mapas: novosMapas,
+      };
+    }
+
+    default: {
+      const mapaAlvo = resolverMapaAlvoDaAcao(estado, acao);
+      if (!mapaAlvo) {
+        return estado;
+      }
+
+      const existentesExternosPorDia = contarTarefasPendentesPorDiaNosMapas(
+        estado.mapas,
+        { ignorarMapaId: mapaAlvo.id },
+      );
+
       const contextoAtual: EstadoMapaAtivo = {
-        objetivos: mapaAtivo.objetivos,
-        tarefas: mapaAtivo.tarefas,
-        linksMapas: mapaAtivo.linksMapas,
-        mapa: mapaAtivo.mapa,
-        conquistas: mapaAtivo.conquistas,
-        focosSemanais: mapaAtivo.focosSemanais,
+        objetivos: mapaAlvo.objetivos,
+        tarefas: mapaAlvo.tarefas,
+        linksMapas: mapaAlvo.linksMapas,
+        mapa: mapaAlvo.mapa,
+        conquistas: mapaAlvo.conquistas,
         tags: estado.tags,
         configuracoes: estado.configuracoes,
+        existentesExternosPorDia,
       };
 
       const proximoContexto = aplicarAcaoConteudoMapa(contextoAtual, acao);
@@ -2854,10 +2953,28 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
         return estado;
       }
 
+      let proximosFocosSemanais = estado.focosSemanais;
+      if (proximoContexto.objetivos.length < mapaAlvo.objetivos.length) {
+        const idsRestantes = new Set(
+          proximoContexto.objetivos.map((objetivo) => objetivo.id),
+        );
+        const idsRemovidos = new Set<string>();
+        for (const objetivo of mapaAlvo.objetivos) {
+          if (!idsRestantes.has(objetivo.id)) {
+            idsRemovidos.add(objetivo.id);
+          }
+        }
+        proximosFocosSemanais = limparObjetivosDosFocosSemanais(
+          estado.focosSemanais,
+          idsRemovidos,
+        );
+      }
+
       return {
         ...estado,
+        focosSemanais: proximosFocosSemanais,
         mapas: estado.mapas.map((mapa) =>
-          mapa.id === mapaAtivo.id
+          mapa.id === mapaAlvo.id
             ? {
                 ...mapa,
                 objetivos: proximoContexto.objetivos,
@@ -2865,7 +2982,6 @@ export function estadoReducer(estado: EstadoApp, acao: AcaoApp): EstadoApp {
                 linksMapas: proximoContexto.linksMapas,
                 mapa: proximoContexto.mapa,
                 conquistas: proximoContexto.conquistas,
-                focosSemanais: proximoContexto.focosSemanais,
               }
             : mapa,
         ),

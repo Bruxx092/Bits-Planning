@@ -41,13 +41,13 @@ export function BarraNavegacao({
   const { pathname } = useLocation();
   const mostrarHistorico = Boolean(aoDesfazer && aoRefazer);
   const estaNoMenuInicial = pathname === ROTA_MENU_INICIAL;
+  const estaNoMapa = pathname.startsWith('/mapa');
   const estaEmAjustes = pathname.startsWith('/ajustes');
   const mostrarSeletorMapa =
     mapaAtivo !== null &&
     aoSelecionarMapa !== undefined &&
     aoIrParaMenuInicial !== undefined &&
-    !estaNoMenuInicial &&
-    !estaEmAjustes;
+    estaNoMapa;
 
   const destinoMapa = mapaAtivo ? rotaMapa(mapaAtivo.id) : '/mapa';
   const itensNavegacao = [

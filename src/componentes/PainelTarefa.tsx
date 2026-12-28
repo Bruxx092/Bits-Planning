@@ -16,6 +16,7 @@ import {
   Unlink,
   X,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { corEfetivaDoObjetivo } from '../dominio/cores';
 import { ehDataLocalValida, formatarDataExibicao } from '../dominio/datas';
 import {
@@ -52,11 +53,13 @@ import type { ResultadoProcessamentoIcone } from './imagemIcone';
 import { mensagemFalhaConexaoTarefa } from './mensagensConexao';
 import { mensagemLimiteAoAgendarTarefa } from './mensagensLimiteDiario';
 import { PainelLateral } from './PainelLateral';
+import { rotaMapaOuInicio } from './rotasMapa';
 import { SeletorIconeObjetivo } from './SeletorIconeObjetivo';
 import { SeletorPrioridade } from './SeletorPrioridade';
 import { SeletorTags } from './SeletorTags';
 import { formatarTextoBloqueadores } from './formatadoresDependencias';
 import { SeloBloqueio } from './SeloBloqueio';
+import { SeloMapa, type ResumoMapaOrigem } from './SeloMapa';
 import { SeloPrioridade } from './SeloPrioridade';
 
 interface PainelTarefaProps {
@@ -66,6 +69,8 @@ interface PainelTarefaProps {
   readonly tarefas?: readonly Tarefa[];
   readonly tags?: readonly Tag[];
   readonly limiteDiario?: number;
+  readonly existentesExternosPorDia?: ReadonlyMap<DataLocal, number>;
+  readonly mapaOrigem?: ResumoMapaOrigem | null;
   readonly contribuicoes?: readonly ContribuicaoAncestral[];
   readonly revisaoHistorico?: number;
   readonly aoEditarTitulo?: (tarefaId: string, titulo: string) => void;
@@ -126,6 +131,8 @@ export function PainelTarefa({
   tarefas,
   tags = [],
   limiteDiario,
+  existentesExternosPorDia,
+  mapaOrigem = null,
   contribuicoes = [],
   revisaoHistorico = 0,
   aoEditarTitulo,
@@ -375,6 +382,7 @@ export function PainelTarefa({
             tarefaId: tarefa.id,
             novaData: dataLimpaAtual,
             limiteDiario,
+            existentesExternosPorDia,
           });
           return verificacao.ok ? null : (verificacao.violacoes[0] ?? null);
         })()
@@ -549,6 +557,19 @@ export function PainelTarefa({
               {tarefa.titulo}
             </h3>
           </div>
+
+          {mapaOrigem && (
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+              <SeloMapa mapa={mapaOrigem} />
+              <Link
+                to={rotaMapaOuInicio(mapaOrigem.id, tarefa.objetivoId)}
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-pill border-[length:var(--hairline)] border-border bg-canvas px-3 text-xs font-medium text-text transition-colors hover:bg-fill-subtle"
+              >
+                <span>Abrir no Mapa</span>
+                <ArrowUpRight size={13} strokeWidth={1.5} aria-hidden="true" />
+              </Link>
+            </div>
+          )}
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {feita ? (

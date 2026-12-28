@@ -114,4 +114,40 @@ describe('Ajustes — capacidade diária (#10)', () => {
     expect(document.documentElement.dataset.theme).toBeUndefined();
     expect(carregarEstado().configuracoes.tema).toBe('sistema');
   });
+
+  it('permite criar, editar e excluir tags compartilhadas entre todos os mapas em Ajustes (#92)', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <AppProvider>
+        <Ajustes />
+      </AppProvider>,
+    );
+
+    expect(screen.getByText(/somando todos os mapas/i)).toBeTruthy();
+
+    await user.type(screen.getByLabelText(/Nova tag/i), 'Foco profundo');
+    await user.click(screen.getByRole('button', { name: /Criar tag/i }));
+
+    expect(carregarEstado().tags.map((tag) => tag.nome)).toEqual([
+      'Foco profundo',
+    ]);
+
+    await user.click(
+      screen.getByRole('button', { name: /Editar tag Foco profundo/i }),
+    );
+    const campoEditar = screen.getByLabelText(/Nome da tag/i);
+    await user.clear(campoEditar);
+    await user.type(campoEditar, 'Prioridade');
+    await user.click(screen.getByRole('button', { name: /Salvar tag/i }));
+
+    expect(carregarEstado().tags.map((tag) => tag.nome)).toEqual([
+      'Prioridade',
+    ]);
+
+    await user.click(
+      screen.getByRole('button', { name: /Excluir tag Prioridade/i }),
+    );
+    expect(carregarEstado().tags).toEqual([]);
+  });
 });

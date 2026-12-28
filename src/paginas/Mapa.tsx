@@ -94,6 +94,7 @@ import {
   calcularImpactoExclusao,
   contribuicaoDaTarefa,
 } from '../dominio/hierarquia';
+import { contarTarefasPendentesPorDiaNosMapas } from '../dominio/limiteDiario';
 import {
   avancarTrilhaMapa,
   chaveNoLinkMapa,
@@ -1768,6 +1769,16 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
     </>
   );
 
+  const existentesExternosNoMapaAtivo = useMemo(
+    () =>
+      mapaAtivo
+        ? contarTarefasPendentesPorDiaNosMapas(estado.mapas, {
+            ignorarMapaId: mapaAtivo.id,
+          })
+        : undefined,
+    [estado.mapas, mapaAtivo],
+  );
+
   return (
     <main className="flex min-h-0 flex-1 flex-col overflow-clip">
       <TrilhaNavegacaoMapa trilha={trilhaNavegacao} />
@@ -2104,6 +2115,7 @@ function CanvasMapa({ aoAbrirComoUsar, painelExternoAberto = false }: MapaProps)
             tarefas={conteudoMapaAtivo.tarefas}
             tags={estado.tags}
             limiteDiario={estado.configuracoes.limiteDiarioTarefas}
+            existentesExternosPorDia={existentesExternosNoMapaAtivo}
             contribuicoes={contribuicoesTarefaSelecionada}
             revisaoHistorico={revisaoHistorico}
             aoEditarTitulo={editarTituloTarefa}

@@ -92,7 +92,6 @@ export const CONTEUDO_MAPA_VAZIO: ConteudoMapa = {
   linksMapas: [],
   mapa: { posicoes: {} },
   conquistas: [],
-  focosSemanais: {},
 };
 
 export type MotivoTituloMapaInvalido = 'VAZIO' | 'MUITO_LONGO';
@@ -160,7 +159,6 @@ export interface EntradaCriarMapaPlanejamento {
   readonly linksMapas?: readonly LinkMapa[];
   readonly mapa?: MapaEstado;
   readonly conquistas?: readonly Conquista[];
-  readonly focosSemanais?: Readonly<Record<DataLocal, FocoSemanal>>;
 }
 
 export interface EntradaAtualizarMetadadosMapa {
@@ -234,7 +232,6 @@ export function criarMapaPlanejamento(
     linksMapas: entrada.linksMapas ?? [],
     mapa: entrada.mapa ?? { posicoes: {} },
     conquistas: entrada.conquistas ?? [],
-    focosSemanais: entrada.focosSemanais ?? {},
   };
 }
 
@@ -254,7 +251,6 @@ export function criarMapaPadrao(
     linksMapas: opcoes?.linksMapas,
     mapa: opcoes?.mapa,
     conquistas: opcoes?.conquistas,
-    focosSemanais: opcoes?.focosSemanais,
   });
 }
 
@@ -283,6 +279,61 @@ export function obterConteudoMapaAtivo(
   estado: Pick<EstadoApp, 'mapas' | 'mapaAtivoId'>,
 ): ConteudoMapa {
   return obterMapaAtivo(estado) ?? CONTEUDO_MAPA_VAZIO;
+}
+
+export function encontrarMapaDaTarefa(
+  mapas: readonly MapaPlanejamento[],
+  tarefaId: string,
+  mapaPreferencialId?: string | null,
+): MapaPlanejamento | null {
+  if (mapaPreferencialId) {
+    const preferencial = obterMapaPorId(mapas, mapaPreferencialId);
+    if (preferencial?.tarefas.some((tarefa) => tarefa.id === tarefaId)) {
+      return preferencial;
+    }
+  }
+  return (
+    mapas.find((mapa) => mapa.tarefas.some((tarefa) => tarefa.id === tarefaId)) ??
+    null
+  );
+}
+
+export function encontrarMapaDoObjetivo(
+  mapas: readonly MapaPlanejamento[],
+  objetivoId: string,
+  mapaPreferencialId?: string | null,
+): MapaPlanejamento | null {
+  if (mapaPreferencialId) {
+    const preferencial = obterMapaPorId(mapas, mapaPreferencialId);
+    if (preferencial?.objetivos.some((objetivo) => objetivo.id === objetivoId)) {
+      return preferencial;
+    }
+  }
+  return (
+    mapas.find((mapa) =>
+      mapa.objetivos.some((objetivo) => objetivo.id === objetivoId),
+    ) ?? null
+  );
+}
+
+export function encontrarMapaDaConquista(
+  mapas: readonly MapaPlanejamento[],
+  conquistaId: string,
+  mapaPreferencialId?: string | null,
+): MapaPlanejamento | null {
+  if (mapaPreferencialId) {
+    const preferencial = obterMapaPorId(mapas, mapaPreferencialId);
+    if (
+      preferencial?.conquistas.some((conquista) => conquista.id === conquistaId)
+    ) {
+      return preferencial;
+    }
+  }
+  return (
+    mapas.find((mapa) =>
+      mapa.conquistas.some((conquista) => conquista.id === conquistaId),
+    ) ?? null
+  );
 }
 
 export function calcularResumoMapa(
@@ -387,6 +438,32 @@ export function selecionarMapaAtivo(
   };
 }
 
+export function limparObjetivosDosFocosSemanais(
+  focosSemanais: Readonly<Record<DataLocal, FocoSemanal>>,
+  objetivoIds: ReadonlySet<string>,
+): Readonly<Record<DataLocal, FocoSemanal>> {
+  if (objetivoIds.size === 0) {
+    return focosSemanais;
+  }
+
+  let alterou = false;
+  const proximos: Record<DataLocal, FocoSemanal> = {};
+
+  for (const [semana, foco] of Object.entries(focosSemanais)) {
+    if (foco.objetivoId === null || !objetivoIds.has(foco.objetivoId)) {
+      proximos[semana] = foco;
+      continue;
+    }
+
+    alterou = true;
+    if (foco.texto !== null) {
+      proximos[semana] = { objetivoId: null, texto: foco.texto };
+    }
+  }
+
+  return alterou ? proximos : focosSemanais;
+}
+
 export function excluirMapaDoEstado(
   estado: EstadoApp,
   mapaId: string,
@@ -396,6 +473,7 @@ export function excluirMapaDoEstado(
     return estado;
   }
 
+  const mapaExcluido = estado.mapas[indice];
   const restantesSemExcluido = estado.mapas.filter(
     (mapa) => mapa.id !== mapaId,
   );
@@ -412,10 +490,19 @@ export function excluirMapaDoEstado(
     proximoAtivoId = restantes[proximoIndice]?.id ?? null;
   }
 
+  const idsObjetivosExcluidos = new Set(
+    mapaExcluido.objetivos.map((objetivo) => objetivo.id),
+  );
+  const focosSemanais = limparObjetivosDosFocosSemanais(
+    estado.focosSemanais,
+    idsObjetivosExcluidos,
+  );
+
   return {
     ...estado,
     mapas: restantes,
     mapaAtivoId: proximoAtivoId,
+    focosSemanais,
   };
 }
 

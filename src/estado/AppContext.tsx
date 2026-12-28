@@ -23,6 +23,7 @@ import {
 import { criarEstadoExemplo } from '../dominio/exemplo';
 import { podeSerFilho } from '../dominio/hierarquia';
 import {
+  contarTarefasPendentesPorDiaNosMapas,
   extrairDatasPendentesDoObjetivo,
   verificarLimiteAoAgendarTarefa,
   verificarLimiteAoPlanejarDatas,
@@ -39,6 +40,8 @@ import {
   extrairMotivoFalhaConexaoTarefa,
 } from '../dominio/mapa';
 import {
+  encontrarMapaDaTarefa,
+  encontrarMapaDoObjetivo,
   obterConteudoMapaAtivo,
   obterMapaAtivo,
   obterMapaPorId,
@@ -49,7 +52,7 @@ import {
 import {
   extrairMotivoFalhaReplanejamento,
   replanejar,
-  replanejarAtrasadas,
+  replanejarAtrasadasNosMapas,
 } from '../dominio/tarefas';
 import {
   chaveComparacaoTag,
@@ -496,11 +499,18 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
           throw erro;
         }
 
+        const existentesExternosPorDia = mapaAtivo
+          ? contarTarefasPendentesPorDiaNosMapas(estado.mapas, {
+              ignorarMapaId: mapaAtivo.id,
+            })
+          : undefined;
+
         const verificacao = verificarLimiteAoPlanejarDatas({
           objetivos: conteudoMapaAtivo.objetivos,
           tarefas: conteudoMapaAtivo.tarefas,
           novasDatas: datasGeradas,
           limiteDiario: estado.configuracoes.limiteDiarioTarefas,
+          existentesExternosPorDia,
         });
         if (!verificacao.ok) {
           return {
@@ -537,6 +547,8 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       conteudoMapaAtivo.tarefas,
       dispatch,
       estado.configuracoes.limiteDiarioTarefas,
+      estado.mapas,
+      mapaAtivo,
     ],
   );
 
@@ -792,12 +804,24 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
         return { ok: false, motivo: 'DATA_INVALIDA' };
       }
 
+      const mapaAlvo =
+        encontrarMapaDaTarefa(estado.mapas, tarefaId, mapaAtivo?.id) ??
+        mapaAtivo;
+      const objetivosAlvo = mapaAlvo?.objetivos ?? conteudoMapaAtivo.objetivos;
+      const tarefasAlvo = mapaAlvo?.tarefas ?? conteudoMapaAtivo.tarefas;
+      const existentesExternosPorDia = mapaAlvo
+        ? contarTarefasPendentesPorDiaNosMapas(estado.mapas, {
+            ignorarMapaId: mapaAlvo.id,
+          })
+        : undefined;
+
       const verificacao = verificarLimiteAoAgendarTarefa({
-        objetivos: conteudoMapaAtivo.objetivos,
-        tarefas: conteudoMapaAtivo.tarefas,
+        objetivos: objetivosAlvo,
+        tarefas: tarefasAlvo,
         tarefaId,
         novaData: dataNormalizada,
         limiteDiario: estado.configuracoes.limiteDiarioTarefas,
+        existentesExternosPorDia,
       });
       if (!verificacao.ok) {
         return {
@@ -821,6 +845,8 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       conteudoMapaAtivo.tarefas,
       dispatch,
       estado.configuracoes.limiteDiarioTarefas,
+      estado.mapas,
+      mapaAtivo,
     ],
   );
 
@@ -868,8 +894,12 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
 
   const conectarTarefaAoObjetivo = useCallback(
     (tarefaId: string, objetivoId: string): ResultadoConexaoTarefa => {
+      const mapaAlvo =
+        encontrarMapaDaTarefa(estado.mapas, tarefaId, mapaAtivo?.id) ??
+        mapaAtivo;
+      const tarefasAlvo = mapaAlvo?.tarefas ?? conteudoMapaAtivo.tarefas;
       try {
-        conectarTarefa(conteudoMapaAtivo.tarefas, tarefaId, objetivoId);
+        conectarTarefa(tarefasAlvo, tarefaId, objetivoId);
       } catch (erro) {
         const motivo = extrairMotivoFalhaConexaoTarefa(erro);
         if (motivo !== null) {
@@ -887,13 +917,17 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       });
       return { ok: true };
     },
-    [conteudoMapaAtivo.tarefas, dispatch],
+    [conteudoMapaAtivo.tarefas, dispatch, estado.mapas, mapaAtivo],
   );
 
   const desconectarTarefaDoObjetivo = useCallback(
     (tarefaId: string): ResultadoConexaoTarefa => {
+      const mapaAlvo =
+        encontrarMapaDaTarefa(estado.mapas, tarefaId, mapaAtivo?.id) ??
+        mapaAtivo;
+      const tarefasAlvo = mapaAlvo?.tarefas ?? conteudoMapaAtivo.tarefas;
       try {
-        desconectarTarefa(conteudoMapaAtivo.tarefas, tarefaId);
+        desconectarTarefa(tarefasAlvo, tarefaId);
       } catch (erro) {
         const motivo = extrairMotivoFalhaConexaoTarefa(erro);
         if (motivo !== null) {
@@ -910,7 +944,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       });
       return { ok: true };
     },
-    [conteudoMapaAtivo.tarefas, dispatch],
+    [conteudoMapaAtivo.tarefas, dispatch, estado.mapas, mapaAtivo],
   );
 
   const conectarTarefasAoObjetivo = useCallback(
@@ -1037,9 +1071,12 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
 
   const distribuirObjetivo = useCallback(
     (objetivoId: string): ResultadoDistribuicaoObjetivo => {
-      const objetivo = conteudoMapaAtivo.objetivos.find(
-        (item) => item.id === objetivoId,
-      );
+      const mapaAlvo =
+        encontrarMapaDoObjetivo(estado.mapas, objetivoId, mapaAtivo?.id) ??
+        mapaAtivo;
+      const objetivosAlvo = mapaAlvo?.objetivos ?? conteudoMapaAtivo.objetivos;
+      const tarefasAlvo = mapaAlvo?.tarefas ?? conteudoMapaAtivo.tarefas;
+      const objetivo = objetivosAlvo.find((item) => item.id === objetivoId);
       if (!objetivo) {
         return { ok: true };
       }
@@ -1047,7 +1084,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       const hoje = formatarDataLocal(new Date());
       let novasTarefas;
       try {
-        novasTarefas = replanejar(objetivo, conteudoMapaAtivo.tarefas, hoje);
+        novasTarefas = replanejar(objetivo, tarefasAlvo, hoje);
       } catch (erro) {
         const motivo = extrairMotivoFalhaReplanejamento(erro);
         if (motivo !== null) {
@@ -1060,12 +1097,18 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
         novasTarefas,
         objetivoId,
       );
+      const existentesExternosPorDia = mapaAlvo
+        ? contarTarefasPendentesPorDiaNosMapas(estado.mapas, {
+            ignorarMapaId: mapaAlvo.id,
+          })
+        : undefined;
       const verificacao = verificarLimiteAoPlanejarDatas({
-        objetivos: conteudoMapaAtivo.objetivos,
-        tarefas: conteudoMapaAtivo.tarefas,
+        objetivos: objetivosAlvo,
+        tarefas: tarefasAlvo,
         novasDatas: novasDatasObjetivo,
         limiteDiario: estado.configuracoes.limiteDiarioTarefas,
         ignorarObjetivoId: objetivoId,
+        existentesExternosPorDia,
       });
       if (!verificacao.ok) {
         return {
@@ -1086,34 +1129,34 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       conteudoMapaAtivo.tarefas,
       dispatch,
       estado.configuracoes.limiteDiarioTarefas,
+      estado.mapas,
+      mapaAtivo,
     ],
   );
 
-  const replanejarTarefasAtrasadas = useCallback((): ResultadoReplanejarAtrasadas => {
-    const hoje = formatarDataLocal(new Date());
-    const resultado = replanejarAtrasadas(
-      conteudoMapaAtivo.objetivos,
-      conteudoMapaAtivo.tarefas,
-      hoje,
-      estado.configuracoes.limiteDiarioTarefas,
-    );
-    if (resultado.replanejados.length > 0) {
-      dispatch({
-        type: 'REPLANEJAR_ATRASADAS',
-        payload: { hoje },
-      });
-    }
+  const replanejarTarefasAtrasadas = useCallback(
+    (escopoMapaId?: string | null): ResultadoReplanejarAtrasadas => {
+      const hoje = formatarDataLocal(new Date());
+      const resultado = replanejarAtrasadasNosMapas(
+        estado.mapas,
+        hoje,
+        estado.configuracoes.limiteDiarioTarefas,
+        escopoMapaId,
+      );
+      if (resultado.replanejados.length > 0) {
+        dispatch({
+          type: 'REPLANEJAR_ATRASADAS',
+          payload: { hoje, escopoMapaId },
+        });
+      }
 
-    return {
-      replanejados: resultado.replanejados,
-      falhas: resultado.falhas,
-    };
-  }, [
-    conteudoMapaAtivo.objetivos,
-    conteudoMapaAtivo.tarefas,
-    dispatch,
-    estado.configuracoes.limiteDiarioTarefas,
-  ]);
+      return {
+        replanejados: resultado.replanejados,
+        falhas: resultado.falhas,
+      };
+    },
+    [dispatch, estado.configuracoes.limiteDiarioTarefas, estado.mapas],
+  );
 
   const atualizarLimiteDiarioTarefas = useCallback(
     (limiteDiarioTarefas: number) => {
@@ -1177,18 +1220,18 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
 
   const adicionarBloqueioTarefa = useCallback(
     (tarefaId: string, preRequisitoId: string): ResultadoBloqueio => {
-      const existeTarefa = conteudoMapaAtivo.tarefas.some(
-        (item) => item.id === tarefaId,
-      );
-      const existePreReq = conteudoMapaAtivo.tarefas.some(
+      const mapaAlvo =
+        encontrarMapaDaTarefa(estado.mapas, tarefaId, mapaAtivo?.id) ??
+        mapaAtivo;
+      const tarefasAlvo = mapaAlvo?.tarefas ?? conteudoMapaAtivo.tarefas;
+      const existeTarefa = tarefasAlvo.some((item) => item.id === tarefaId);
+      const existePreReq = tarefasAlvo.some(
         (item) => item.id === preRequisitoId,
       );
       if (!existeTarefa || !existePreReq) {
         return { ok: false, motivo: 'ITEM_NAO_ENCONTRADO' };
       }
-      if (
-        !podeBloquearTarefa(conteudoMapaAtivo.tarefas, tarefaId, preRequisitoId)
-      ) {
+      if (!podeBloquearTarefa(tarefasAlvo, tarefaId, preRequisitoId)) {
         return { ok: false, motivo: 'CICLO_DEPENDENCIA' };
       }
       dispatch({
@@ -1197,7 +1240,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       });
       return { ok: true };
     },
-    [conteudoMapaAtivo.tarefas, dispatch],
+    [conteudoMapaAtivo.tarefas, dispatch, estado.mapas, mapaAtivo],
   );
 
   const removerBloqueioTarefa = useCallback(

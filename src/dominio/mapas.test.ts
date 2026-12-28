@@ -80,6 +80,7 @@ function criarEstadoBase(mapas = [criarMapaPadrao()]): EstadoApp {
     versao: 1,
     mapas,
     mapaAtivoId: mapas[0]?.id ?? null,
+    focosSemanais: {},
     tags: [],
     configuracoes: {
       limiteDiarioTarefas: 6,

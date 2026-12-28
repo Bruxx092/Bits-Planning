@@ -133,7 +133,6 @@ export interface ConteudoMapa {
   readonly linksMapas: readonly LinkMapa[];
   readonly mapa: MapaEstado;
   readonly conquistas: readonly Conquista[];
-  readonly focosSemanais: Readonly<Record<DataLocal, FocoSemanal>>;
 }
 
 export interface MapaPlanejamento extends ConteudoMapa {
@@ -150,6 +149,7 @@ export interface EstadoApp {
   readonly versao: 1;
   readonly mapas: readonly MapaPlanejamento[];
   readonly mapaAtivoId: string | null;
+  readonly focosSemanais: Readonly<Record<DataLocal, FocoSemanal>>;
   readonly tags: readonly Tag[];
   readonly configuracoes: Configuracoes;
 }

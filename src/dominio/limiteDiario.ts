@@ -22,6 +22,22 @@ export interface EntradaContagemPorDia {
   readonly ignorarObjetivoId?: string | null;
 }
 
+export interface MapaParaLimiteDiario {
+  readonly id: string;
+  readonly objetivos: readonly Pick<Objetivo, 'id' | 'status'>[];
+  readonly tarefas: readonly Pick<
+    Tarefa,
+    'id' | 'objetivoId' | 'dataPlanejada' | 'status'
+  >[];
+}
+
+export interface OpcoesContagemNosMapas {
+  readonly ignorarMapaId?: string;
+  readonly mapaAlvoId?: string;
+  readonly ignorarTarefaIds?: ReadonlySet<string>;
+  readonly ignorarObjetivoId?: string | null;
+}
+
 export interface EntradaVerificarAgendamentoTarefa {
   readonly objetivos: readonly Pick<Objetivo, 'id' | 'status'>[];
   readonly tarefas: readonly Pick<
@@ -31,6 +47,7 @@ export interface EntradaVerificarAgendamentoTarefa {
   readonly tarefaId: string;
   readonly novaData: DataLocal | null;
   readonly limiteDiario: number;
+  readonly existentesExternosPorDia?: ReadonlyMap<DataLocal, number>;
 }
 
 export interface EntradaVerificarPlanejamentoDatas {
@@ -43,6 +60,7 @@ export interface EntradaVerificarPlanejamentoDatas {
   readonly limiteDiario: number;
   readonly ignorarTarefaIds?: ReadonlySet<string>;
   readonly ignorarObjetivoId?: string | null;
+  readonly existentesExternosPorDia?: ReadonlyMap<DataLocal, number>;
 }
 
 function normalizarLimite(limiteDiario: number): number {
@@ -93,6 +111,39 @@ export function contarTarefasPendentesPorDia({
   return contagem;
 }
 
+export function contarTarefasPendentesPorDiaNosMapas(
+  mapas: readonly MapaParaLimiteDiario[],
+  opcoes?: OpcoesContagemNosMapas,
+): Map<DataLocal, number> {
+  const total = new Map<DataLocal, number>();
+
+  for (const mapa of mapas) {
+    if (opcoes?.ignorarMapaId !== undefined && mapa.id === opcoes.ignorarMapaId) {
+      continue;
+    }
+
+    const aplicarFiltrosItem =
+      opcoes?.mapaAlvoId === undefined || opcoes.mapaAlvoId === mapa.id;
+
+    const parcial = contarTarefasPendentesPorDia({
+      objetivos: mapa.objetivos,
+      tarefas: mapa.tarefas,
+      ignorarTarefaIds: aplicarFiltrosItem
+        ? opcoes?.ignorarTarefaIds
+        : undefined,
+      ignorarObjetivoId: aplicarFiltrosItem
+        ? opcoes?.ignorarObjetivoId
+        : undefined,
+    });
+
+    for (const [data, quantidade] of parcial.entries()) {
+      total.set(data, (total.get(data) ?? 0) + quantidade);
+    }
+  }
+
+  return total;
+}
+
 export function extrairDatasPendentesDoObjetivo(
   tarefas: readonly Pick<Tarefa, 'objetivoId' | 'status' | 'dataPlanejada'>[],
   objetivoId: string,
@@ -117,6 +168,7 @@ export function verificarLimiteAoPlanejarDatas({
   limiteDiario,
   ignorarTarefaIds,
   ignorarObjetivoId,
+  existentesExternosPorDia,
 }: EntradaVerificarPlanejamentoDatas): ResultadoVerificacaoLimiteDiario {
   if (novasDatas.length === 0) {
     return { ok: true, violacoes: [] };
@@ -142,7 +194,9 @@ export function verificarLimiteAoPlanejarDatas({
 
   for (const data of datasOrdenadas) {
     const adicionadas = adicionadasPorDia.get(data) ?? 0;
-    const existentes = existentesPorDia.get(data) ?? 0;
+    const existentes =
+      (existentesPorDia.get(data) ?? 0) +
+      (existentesExternosPorDia?.get(data) ?? 0);
     const totalResultante = existentes + adicionadas;
 
     if (totalResultante > limite) {
@@ -169,6 +223,7 @@ export function verificarLimiteAoAgendarTarefa({
   tarefaId,
   novaData,
   limiteDiario,
+  existentesExternosPorDia,
 }: EntradaVerificarAgendamentoTarefa): ResultadoVerificacaoLimiteDiario {
   if (novaData === null) {
     return { ok: true, violacoes: [] };
@@ -185,5 +240,6 @@ export function verificarLimiteAoAgendarTarefa({
     novasDatas: [novaData],
     limiteDiario,
     ignorarTarefaIds: new Set([tarefaId]),
+    existentesExternosPorDia,
   });
 }

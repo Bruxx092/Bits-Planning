@@ -12,15 +12,24 @@ import { Link } from 'react-router-dom';
 import { corEfetivaDoObjetivo } from '../dominio/cores';
 import { progressoAgregado } from '../dominio/hierarquia';
 import type { FocoSemanalResolvido } from '../dominio/semana';
-import type { DataLocal, Objetivo, Tarefa } from '../dominio/tipos';
+import type {
+  DataLocal,
+  MapaPlanejamento,
+  Objetivo,
+  Tarefa,
+} from '../dominio/tipos';
 import { AvatarObjetivo } from './AvatarObjetivo';
 import { obterEstiloCorCategoria } from './estiloCorCategoria';
 import { rotaMapaOuInicio } from './rotasMapa';
+import { SeloMapa } from './SeloMapa';
 import { SeloPrioridade } from './SeloPrioridade';
 
 interface FocoSemanaCardProps {
   readonly foco: FocoSemanalResolvido;
   readonly mapaId?: string | null;
+  readonly mapas?: readonly MapaPlanejamento[];
+  readonly mapaDoFoco?: MapaPlanejamento | null;
+  readonly mostrarMapaOrigem?: boolean;
   readonly objetivos: readonly Objetivo[];
   readonly tarefas: readonly Tarefa[];
   readonly revisaoHistorico?: number;
@@ -45,6 +54,9 @@ function rotuloOpcaoObjetivo(objetivo: Objetivo): string {
 export function FocoSemanaCard({
   foco,
   mapaId = null,
+  mapas,
+  mapaDoFoco = null,
+  mostrarMapaOrigem = false,
   objetivos,
   tarefas,
   revisaoHistorico = 0,
@@ -77,11 +89,20 @@ export function FocoSemanaCard({
         ? foco.objetivo
         : null;
 
+  const objetivosParaProgresso = mapaDoFoco?.objetivos ?? objetivos;
+  const tarefasParaProgresso = mapaDoFoco?.tarefas ?? tarefas;
+  const mapaIdDestino = mapaDoFoco?.id ?? mapaId;
+  const usarAgrupamentoPorMapa = mapas !== undefined && mapas.length > 1;
+
   const progressoFoco = objetivoFocado
-    ? progressoAgregado(objetivoFocado.id, objetivos, tarefas)
+    ? progressoAgregado(
+        objetivoFocado.id,
+        objetivosParaProgresso,
+        tarefasParaProgresso,
+      )
     : null;
   const corEfetivaFoco = objetivoFocado
-    ? corEfetivaDoObjetivo(objetivoFocado.id, objetivos)
+    ? corEfetivaDoObjetivo(objetivoFocado.id, objetivosParaProgresso)
     : null;
   const estiloCorFoco = obterEstiloCorCategoria(corEfetivaFoco);
   const classeBarraProgressoFoco =
@@ -256,11 +277,23 @@ export function FocoSemanaCard({
                 className="min-h-[44px] w-full rounded-row border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-sm text-text transition-shadow focus:border-focus focus:shadow-[0_0_0_3px_var(--focus-halo)] focus:outline-none"
               >
                 <option value="">Nenhum objetivo específico</option>
-                {objetivos.map((objetivo) => (
-                  <option key={objetivo.id} value={objetivo.id}>
-                    {rotuloOpcaoObjetivo(objetivo)}
-                  </option>
-                ))}
+                {usarAgrupamentoPorMapa
+                  ? mapas.map((mapa) =>
+                      mapa.objetivos.length > 0 ? (
+                        <optgroup key={mapa.id} label={mapa.titulo}>
+                          {mapa.objetivos.map((objetivo) => (
+                            <option key={objetivo.id} value={objetivo.id}>
+                              {rotuloOpcaoObjetivo(objetivo)}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ) : null,
+                    )
+                  : objetivos.map((objetivo) => (
+                      <option key={objetivo.id} value={objetivo.id}>
+                        {rotuloOpcaoObjetivo(objetivo)}
+                      </option>
+                    ))}
               </select>
             </div>
 
@@ -331,6 +364,9 @@ export function FocoSemanaCard({
                   <p className="break-words text-base font-semibold tracking-[-0.015em] text-text">
                     {foco.objetivo.titulo}
                   </p>
+                  {mostrarMapaOrigem && mapaDoFoco && (
+                    <SeloMapa mapa={mapaDoFoco} compacto />
+                  )}
                   {foco.objetivo.prioridade !== 'media' && (
                     <SeloPrioridade prioridade={foco.objetivo.prioridade} />
                   )}
@@ -380,7 +416,7 @@ export function FocoSemanaCard({
 
           {foco.objetivo && (
             <Link
-              to={rotaMapaOuInicio(mapaId, foco.objetivo.id)}
+              to={rotaMapaOuInicio(mapaIdDestino, foco.objetivo.id)}
               className="inline-flex min-h-[44px] w-fit shrink-0 items-center gap-1 rounded-pill border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-xs font-medium text-text transition-colors hover:bg-fill-subtle"
             >
               <span>Ver no Mapa</span>
@@ -402,6 +438,9 @@ export function FocoSemanaCard({
                 <p className="break-words text-base font-semibold tracking-[-0.015em] text-text">
                   {foco.objetivo.titulo}
                 </p>
+                {mostrarMapaOrigem && mapaDoFoco && (
+                  <SeloMapa mapa={mapaDoFoco} compacto />
+                )}
                 {foco.objetivo.prioridade !== 'media' && (
                   <SeloPrioridade prioridade={foco.objetivo.prioridade} />
                 )}
@@ -434,7 +473,7 @@ export function FocoSemanaCard({
           </div>
 
           <Link
-            to={rotaMapaOuInicio(mapaId, foco.objetivo.id)}
+            to={rotaMapaOuInicio(mapaIdDestino, foco.objetivo.id)}
             className="inline-flex min-h-[44px] w-fit shrink-0 items-center gap-1 rounded-pill border-[length:var(--hairline)] border-border bg-canvas px-3.5 text-xs font-medium text-text transition-colors hover:bg-fill-subtle"
           >
             <span>Ver no Mapa</span>

@@ -83,6 +83,7 @@ export function criarEstadoInicial(
     versao: 1,
     mapas: [criarMapaPadrao()],
     mapaAtivoId: ID_MAPA_PADRAO,
+    focosSemanais: {},
     tags: [],
     configuracoes: {
       limiteDiarioTarefas,
@@ -451,10 +452,6 @@ function sanitizarConteudoMapa(
       ...(recolhidosSanitizados ? { recolhidos: recolhidosSanitizados } : {}),
     },
     conquistas: sanitizarConquistas(dados.conquistas),
-    focosSemanais: sanitizarFocosSemanais(
-      dados.focosSemanais,
-      idsObjetivosValidos,
-    ),
   };
 }
 
@@ -493,9 +490,13 @@ function sanitizarDescricaoMapaPersistida(bruto: unknown): string | null {
 function sanitizarListaMapas(
   bruto: readonly unknown[],
   idsTagsValidos: ReadonlySet<string>,
-): MapaPlanejamento[] {
+): {
+  readonly mapas: MapaPlanejamento[];
+  readonly focosLegadosPorMapa: ReadonlyMap<string, unknown>;
+} {
   const idsVistos = new Set<string>();
   const mapas: MapaPlanejamento[] = [];
+  const focosLegadosPorMapa = new Map<string, unknown>();
 
   for (const item of bruto) {
     if (typeof item !== 'object' || item === null || Array.isArray(item)) {
@@ -516,6 +517,10 @@ function sanitizarListaMapas(
     const atualizadoEm =
       sanitizarTextoOpcional(registro.atualizadoEm) ?? criadoEm;
 
+    if (registro.focosSemanais !== undefined) {
+      focosLegadosPorMapa.set(id, registro.focosSemanais);
+    }
+
     mapas.push({
       id,
       titulo: sanitizarTituloMapaPersistido(registro.titulo),
@@ -528,7 +533,56 @@ function sanitizarListaMapas(
     });
   }
 
-  return mapas;
+  return { mapas, focosLegadosPorMapa };
+}
+
+function migrarFocosSemanaisGlobais(
+  focosRaizBrutos: unknown,
+  mapas: readonly MapaPlanejamento[],
+  mapaAtivoId: string | null,
+  focosLegadosPorMapa: ReadonlyMap<string, unknown>,
+): Record<DataLocal, FocoSemanal> {
+  const idsObjetivosGlobais = new Set<string>();
+  for (const mapa of mapas) {
+    for (const objetivo of mapa.objetivos) {
+      idsObjetivosGlobais.add(objetivo.id);
+    }
+  }
+
+  const combinados: Record<DataLocal, FocoSemanal> = {};
+
+  // 1. Focos legados de mapas não-ativos (menor precedência; primeiros mapas prevalecem sobre posteriores)
+  const mapasNaoAtivos = mapas.filter((mapa) => mapa.id !== mapaAtivoId);
+  for (let indice = mapasNaoAtivos.length - 1; indice >= 0; indice -= 1) {
+    const mapa = mapasNaoAtivos[indice];
+    const brutoMapa = focosLegadosPorMapa.get(mapa.id);
+    if (brutoMapa === undefined) {
+      continue;
+    }
+    Object.assign(
+      combinados,
+      sanitizarFocosSemanais(brutoMapa, idsObjetivosGlobais),
+    );
+  }
+
+  // 2. Focos legados do mapa ativo prevalecem sobre os demais mapas
+  if (mapaAtivoId !== null) {
+    const brutoAtivo = focosLegadosPorMapa.get(mapaAtivoId);
+    if (brutoAtivo !== undefined) {
+      Object.assign(
+        combinados,
+        sanitizarFocosSemanais(brutoAtivo, idsObjetivosGlobais),
+      );
+    }
+  }
+
+  // 3. Focos salvos na raiz têm maior precedência
+  Object.assign(
+    combinados,
+    sanitizarFocosSemanais(focosRaizBrutos, idsObjetivosGlobais),
+  );
+
+  return combinados;
 }
 
 export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
@@ -572,10 +626,8 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
   };
 
   if (Array.isArray(dados.mapas)) {
-    const mapasBrutosNormalizados = sanitizarListaMapas(
-      dados.mapas,
-      idsTagsValidos,
-    );
+    const { mapas: mapasBrutosNormalizados, focosLegadosPorMapa } =
+      sanitizarListaMapas(dados.mapas, idsTagsValidos);
     if (dados.mapas.length > 0 && mapasBrutosNormalizados.length === 0) {
       return fallback;
     }
@@ -593,10 +645,18 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
           ? ativoBruto
           : mapasNormalizados[0].id;
 
+    const focosSemanais = migrarFocosSemanaisGlobais(
+      dados.focosSemanais,
+      mapasNormalizados,
+      mapaAtivoId,
+      focosLegadosPorMapa,
+    );
+
     return {
       versao: 1,
       mapas: mapasNormalizados,
       mapaAtivoId,
+      focosSemanais,
       tags: tagsNormalizadas,
       configuracoes,
     };
@@ -615,11 +675,19 @@ export function migrarEstado(bruto: unknown, fallback: EstadoApp): EstadoApp {
     ...conteudoLegado,
     linksMapas: [],
   });
+  const idsObjetivosLegado = new Set(
+    mapaMigrado.objetivos.map((objetivo) => objetivo.id),
+  );
+  const focosSemanais = sanitizarFocosSemanais(
+    dados.focosSemanais,
+    idsObjetivosLegado,
+  );
 
   return {
     versao: 1,
     mapas: [mapaMigrado],
     mapaAtivoId: ID_MAPA_PADRAO,
+    focosSemanais,
     tags: tagsNormalizadas,
     configuracoes,
   };

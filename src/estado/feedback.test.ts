@@ -9,6 +9,7 @@ import {
   providerReducer,
   type EstadoProvider,
 } from './feedback';
+import { estadoReducer } from './reducer';
 
 function criarEstadoComMetaEFilho(): EstadoProvider {
   const base = criarEstadoInicial();
@@ -870,6 +871,69 @@ describe('providerReducer (feedback de transições)', () => {
     expect(aposDesfazer.avisoHistorico?.mensagem).toBe(
       'Desfeito: excluir objetivos.',
     );
+  });
+
+  it('gera feedback, conquistas e desfazer (Ctrl+Z) corretamente ao concluir tarefa de mapa inativo (#92)', () => {
+    let estado = estadoReducer(criarEstadoInicial(), {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-a',
+        titulo: 'Entrega Trabalho',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-08',
+        hoje: '2026-12-08',
+        criadoEm: '2026-12-01T09:00:00.000Z',
+        criarIdTarefa: () => 'tar-a1',
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_MAPA',
+      payload: {
+        idMapa: 'mapa-b',
+        titulo: 'Faculdade',
+        criadoEm: '2026-12-01T10:00:00.000Z',
+      },
+    });
+    estado = estadoReducer(estado, {
+      type: 'CRIAR_OBJETIVO',
+      payload: {
+        idObjetivo: 'obj-b',
+        titulo: 'Estudar',
+        plano: { modo: 'quantidade', quantidadeTarefas: 1 },
+        prazo: '2026-12-08',
+        hoje: '2026-12-08',
+        criadoEm: '2026-12-01T10:05:00.000Z',
+        criarIdTarefa: () => 'tar-b1',
+      },
+    });
+
+    const inicial = criarEstadoProvider(estado);
+    const aposConcluirA = providerReducer(inicial, {
+      kind: 'APP',
+      hoje: '2026-12-08',
+      eventoId: 'ev-a1',
+      acao: {
+        type: 'CONCLUIR_TAREFA',
+        payload: {
+          tarefaId: 'tar-a1',
+          concluidaEm: '2026-12-08T12:00:00.000Z',
+          hoje: '2026-12-08',
+          criarIdConquista: () => 'conq-a1',
+        },
+      },
+    });
+
+    expect(aposConcluirA.feedback.avisoTarefa).toEqual({
+      id: 'ev-a1',
+      quantidadeConcluida: 1,
+      feitasHoje: 1,
+      totalHoje: 2,
+    });
+    expect(aposConcluirA.feedback.celebracoes).toHaveLength(1);
+    expect(aposConcluirA.feedback.celebracoes[0]?.objetivoId).toBe('obj-a');
+
+    const aposDesfazer = providerReducer(aposConcluirA, { kind: 'DESFAZER' });
+    expect(aposDesfazer.estado).toBe(inicial.estado);
   });
 
   it('suporta desfazer e refazer ao criar, linkar, remover link e excluir mapa referenciado (#91)', () => {
