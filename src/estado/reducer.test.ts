@@ -3666,4 +3666,185 @@ describe('estadoReducer — EXCLUIR_ITENS_EM_LOTE (#87)', () => {
       'concluido',
     );
   });
+
+  describe('links entre mapas (#91)', () => {
+    it('adiciona, atualiza e remove link de mapa respeitando DAG sem excluir mapa alvo', () => {
+      let estado = estadoReducer(criarEstadoInicial(), {
+        type: 'CRIAR_MAPA',
+        payload: {
+          idMapa: 'mapa-backend',
+          titulo: 'Backend',
+          criadoEm: '2026-12-01T10:00:00.000Z',
+          ativar: false,
+        },
+      });
+      estado = estadoReducer(estado, {
+        type: 'CRIAR_OBJETIVO',
+        payload: {
+          idObjetivo: 'obj-infra',
+          titulo: 'Infra',
+          plano: { modo: 'livre' },
+          prazo: '2026-12-30',
+          hoje: '2026-12-01',
+          criadoEm: '2026-12-01T10:00:00.000Z',
+        },
+      });
+
+      // Impede auto-link
+      expect(
+        estadoReducer(estado, {
+          type: 'ADICIONAR_LINK_MAPA',
+          payload: {
+            idLink: 'lnk-self',
+            mapaOrigemId: ID_MAPA_PADRAO,
+            mapaDestinoId: ID_MAPA_PADRAO,
+          },
+        }),
+      ).toBe(estado);
+
+      // Adiciona link conectado ao objetivo
+      const comLink = estadoReducer(estado, {
+        type: 'ADICIONAR_LINK_MAPA',
+        payload: {
+          idLink: 'lnk-1',
+          mapaOrigemId: ID_MAPA_PADRAO,
+          mapaDestinoId: 'mapa-backend',
+          objetivoId: 'obj-infra',
+          rotulo: '  Serviços Backend  ',
+          posicao: { x: 420, y: 120 },
+        },
+      });
+
+      expect(ativo(comLink).linksMapas).toEqual([
+        {
+          id: 'lnk-1',
+          mapaDestinoId: 'mapa-backend',
+          objetivoId: 'obj-infra',
+          rotulo: 'Serviços Backend',
+        },
+      ]);
+      expect(ativo(comLink).mapa.posicoes['lnk:lnk-1']).toEqual({
+        x: 420,
+        y: 120,
+      });
+
+      // Impede ciclo reverso (mapa-backend → mapa-principal)
+      expect(
+        estadoReducer(comLink, {
+          type: 'ADICIONAR_LINK_MAPA',
+          payload: {
+            idLink: 'lnk-ciclo',
+            mapaOrigemId: 'mapa-backend',
+            mapaDestinoId: ID_MAPA_PADRAO,
+          },
+        }),
+      ).toBe(comLink);
+
+      // Atualiza rótulo e desvincula do objetivo
+      const atualizado = estadoReducer(comLink, {
+        type: 'ATUALIZAR_LINK_MAPA',
+        payload: {
+          mapaOrigemId: ID_MAPA_PADRAO,
+          linkId: 'lnk-1',
+          objetivoId: null,
+          rotulo: null,
+        },
+      });
+      expect(ativo(atualizado).linksMapas[0]).toEqual({
+        id: 'lnk-1',
+        mapaDestinoId: 'mapa-backend',
+        objetivoId: null,
+        rotulo: null,
+      });
+
+      // Remove o link sem excluir o mapa destino
+      const semLink = estadoReducer(atualizado, {
+        type: 'REMOVER_LINKS_MAPAS',
+        payload: {
+          mapaOrigemId: ID_MAPA_PADRAO,
+          linkIds: ['lnk-1'],
+        },
+      });
+      expect(ativo(semLink).linksMapas).toEqual([]);
+      expect(ativo(semLink).mapa.posicoes['lnk:lnk-1']).toBeUndefined();
+      expect(semLink.mapas.some((m) => m.id === 'mapa-backend')).toBe(true);
+    });
+
+    it('cria novo mapa já linkado em uma única ação mantendo o mapa de origem ativo', () => {
+      const inicial = criarEstadoInicial();
+      const proximo = estadoReducer(inicial, {
+        type: 'CRIAR_E_LINKAR_MAPA',
+        payload: {
+          idMapa: 'sub-estudos',
+          idLink: 'lnk-estudos',
+          mapaOrigemId: ID_MAPA_PADRAO,
+          titulo: 'Estudos',
+          cor: 'ciano',
+          icone: 'estudos',
+          criadoEm: '2026-12-01T10:00:00.000Z',
+        },
+      });
+
+      expect(proximo.mapaAtivoId).toBe(ID_MAPA_PADRAO);
+      expect(proximo.mapas.map((m) => m.id)).toEqual([
+        ID_MAPA_PADRAO,
+        'sub-estudos',
+      ]);
+      expect(ativo(proximo).linksMapas).toEqual([
+        {
+          id: 'lnk-estudos',
+          mapaDestinoId: 'sub-estudos',
+          objetivoId: null,
+          rotulo: null,
+        },
+      ]);
+      expect(ativo(proximo).mapa.posicoes['lnk:lnk-estudos']).toBeDefined();
+    });
+
+    it('desvincula objetivoId do link ao excluir o objetivo sem remover o portal do mapa', () => {
+      let estado = estadoReducer(criarEstadoInicial(), {
+        type: 'CRIAR_MAPA',
+        payload: {
+          idMapa: 'sub-1',
+          titulo: 'Submapa',
+          criadoEm: '2026-12-01T10:00:00.000Z',
+          ativar: false,
+        },
+      });
+      estado = estadoReducer(estado, {
+        type: 'CRIAR_OBJETIVO',
+        payload: {
+          idObjetivo: 'obj-1',
+          titulo: 'Meta',
+          plano: { modo: 'livre' },
+          prazo: '2026-12-30',
+          hoje: '2026-12-01',
+          criadoEm: '2026-12-01T10:00:00.000Z',
+        },
+      });
+      estado = estadoReducer(estado, {
+        type: 'ADICIONAR_LINK_MAPA',
+        payload: {
+          idLink: 'lnk-1',
+          mapaOrigemId: ID_MAPA_PADRAO,
+          mapaDestinoId: 'sub-1',
+          objetivoId: 'obj-1',
+        },
+      });
+
+      const aposExcluirObj = estadoReducer(estado, {
+        type: 'EXCLUIR_OBJETIVO',
+        payload: { objetivoId: 'obj-1' },
+      });
+
+      expect(ativo(aposExcluirObj).linksMapas).toEqual([
+        {
+          id: 'lnk-1',
+          mapaDestinoId: 'sub-1',
+          objetivoId: null,
+          rotulo: null,
+        },
+      ]);
+    });
+  });
 });
