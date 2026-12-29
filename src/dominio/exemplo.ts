@@ -8,12 +8,14 @@ import type {
   Conquista,
   DataLocal,
   EstadoApp,
+  LinkMapa,
   Objetivo,
   Tag,
   Tarefa,
 } from './tipos';
 
 export const ID_MAPA_EXEMPLO = 'exemplo-mapa-principal';
+export const ID_SUBMAPA_EXEMPLO = 'exemplo-submapa-divulgacao';
 
 const LIMITE_DIARIO_PADRAO_EXEMPLO = 6;
 
@@ -36,6 +38,11 @@ const IDS_EXEMPLO = {
   tarefaL4: 'exemplo-tar-l4',
   tarefaSolta: 'exemplo-tar-solta',
   conquistaLeitura25: 'exemplo-conq-leitura-25',
+  linkSubmapa: 'exemplo-link-submapa',
+  subObjetivoEntrevistas: 'exemplo-sub-obj-entrevistas',
+  subTarefa1: 'exemplo-sub-tar-1',
+  subTarefa2: 'exemplo-sub-tar-2',
+  subTarefa3: 'exemplo-sub-tar-3',
 } as const;
 
 function timestampMeioDia(data: DataLocal): string {
@@ -57,9 +64,11 @@ export function criarEstadoExemplo(
   const dataConcluida = adicionarDiasLocal(hoje, -2);
   const dataAtrasada = adicionarDiasLocal(hoje, -1);
   const dataMais2 = adicionarDiasLocal(hoje, 2);
+  const dataMais3 = adicionarDiasLocal(hoje, 3);
   const dataMais4 = adicionarDiasLocal(hoje, 4);
   const prazoObjetivoA = adicionarDiasLocal(hoje, 5);
   const prazoIndependente = adicionarDiasLocal(hoje, 6);
+  const prazoSubmapa = adicionarDiasLocal(hoje, 7);
   const dataMais6 = adicionarDiasLocal(hoje, 6);
   const dataMais8 = adicionarDiasLocal(hoje, 8);
   const prazoObjetivoB = adicionarDiasLocal(hoje, 10);
@@ -317,26 +326,128 @@ export function criarEstadoExemplo(
     },
   ];
 
+  const linksMapas: readonly LinkMapa[] = [
+    {
+      id: IDS_EXEMPLO.linkSubmapa,
+      mapaDestinoId: ID_SUBMAPA_EXEMPLO,
+      objetivoId: IDS_EXEMPLO.metaPai,
+      rotulo: 'Frente de pesquisa e divulgação',
+    },
+  ];
+
+  const objetivosSubmapa: readonly Objetivo[] = [
+    {
+      id: IDS_EXEMPLO.subObjetivoEntrevistas,
+      titulo: 'Entrevistar primeiros usuários',
+      paiId: null,
+      bloqueadoPorIds: [],
+      prioridade: 'media',
+      cor: 'violeta',
+      tagIds: [IDS_EXEMPLO.tagProduto, IDS_EXEMPLO.tagDesign],
+      recompensa: null,
+      link: null,
+      iconeDataUrl: null,
+      nomeUnidade: 'Rodada',
+      primeiraUnidade: 1,
+      ultimaUnidade: 3,
+      tarefasPorUnidade: 1,
+      prazo: prazoSubmapa,
+      diasAtivos: [...TODOS_OS_DIAS],
+      status: 'ativo',
+      criadoEm: criadoEmBase,
+    },
+  ];
+
+  const tarefasSubmapa: readonly Tarefa[] = [
+    {
+      id: IDS_EXEMPLO.subTarefa1,
+      objetivoId: IDS_EXEMPLO.subObjetivoEntrevistas,
+      bloqueadaPorIds: [],
+      unidade: 1,
+      parte: 1,
+      titulo: 'Preparar roteiro de perguntas',
+      dataPlanejada: dataConcluida,
+      prioridade: 'media',
+      tagIds: [],
+      link: null,
+      iconeDataUrl: null,
+      status: 'feita',
+      concluidaEm: timestampMeioDia(dataConcluida),
+    },
+    {
+      id: IDS_EXEMPLO.subTarefa2,
+      objetivoId: IDS_EXEMPLO.subObjetivoEntrevistas,
+      bloqueadaPorIds: [],
+      unidade: 2,
+      parte: 1,
+      titulo: 'Convidar 3 pessoas para teste',
+      dataPlanejada: hoje,
+      prioridade: 'baixa',
+      tagIds: [],
+      link: null,
+      iconeDataUrl: null,
+      status: 'pendente',
+      concluidaEm: null,
+    },
+    {
+      id: IDS_EXEMPLO.subTarefa3,
+      objetivoId: IDS_EXEMPLO.subObjetivoEntrevistas,
+      bloqueadaPorIds: [IDS_EXEMPLO.subTarefa2],
+      unidade: 3,
+      parte: 1,
+      titulo: 'Consolidar aprendizados da pesquisa',
+      dataPlanejada: dataMais3,
+      prioridade: 'media',
+      tagIds: [],
+      link: null,
+      iconeDataUrl: null,
+      status: 'pendente',
+      concluidaEm: null,
+    },
+  ];
+
   const mapaExemplo = criarMapaPlanejamento({
     id: ID_MAPA_EXEMPLO,
     titulo: 'Projeto pessoal (exemplo)',
     descricao:
-      'Cenário de demonstração com meta, objetivos, tarefas, bloqueios e tags.',
+      'Cenário de demonstração com meta, objetivos, tarefas, bloqueios, tags e submapa vinculado.',
     cor: 'indigo',
     icone: 'foguete',
     criadoEm: criadoEmBase,
     atualizadoEm: criadoEmBase,
     objetivos,
     tarefas,
+    linksMapas,
     mapa: {
-      posicoes: organizarPorDia({ objetivos, tarefas }),
+      posicoes: organizarPorDia({ objetivos, tarefas, linksMapas }),
     },
     conquistas,
   });
 
+  const submapaExemplo = criarMapaPlanejamento({
+    id: ID_SUBMAPA_EXEMPLO,
+    titulo: 'Pesquisa e divulgação (exemplo)',
+    descricao:
+      'Submapa vinculado para acompanhar entrevistas e divulgação do lançamento.',
+    cor: 'violeta',
+    icone: 'bussola',
+    criadoEm: criadoEmBase,
+    atualizadoEm: criadoEmBase,
+    objetivos: objetivosSubmapa,
+    tarefas: tarefasSubmapa,
+    linksMapas: [],
+    mapa: {
+      posicoes: organizarPorDia({
+        objetivos: objetivosSubmapa,
+        tarefas: tarefasSubmapa,
+      }),
+    },
+    conquistas: [],
+  });
+
   return {
     versao: 1,
-    mapas: [mapaExemplo],
+    mapas: [mapaExemplo, submapaExemplo],
     mapaAtivoId: ID_MAPA_EXEMPLO,
     focosSemanais: {},
     tags,
