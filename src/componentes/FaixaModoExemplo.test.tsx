@@ -32,6 +32,10 @@ describe('FaixaModoExemplo (#62)', () => {
     const regiao = screen.getByRole('region', { name: /Modo exemplo/i });
     expect(regiao.textContent).toMatch(/No Mapa, experimente:/i);
     expect(regiao.textContent).toMatch(/Organizar tarefas/i);
+    expect(regiao.textContent).toMatch(/Grafo/i);
+    expect(regiao.textContent).toMatch(/Linkar mapa/i);
+    expect(regiao.textContent).toMatch(/Selecionar vários/i);
+    expect(regiao.textContent).toMatch(/Ctrl\+Z/i);
     expect(regiao.textContent).toMatch(/tarefa solta/i);
 
     const botaoDicas = screen.getByRole('button', { name: /Ocultar dicas/i });
@@ -56,6 +60,7 @@ describe('FaixaModoExemplo (#62)', () => {
       </MemoryRouter>,
     );
     expect(screen.getByText(/No Menu Inicial, experimente:/i)).toBeTruthy();
+    expect(screen.getByText(/submapa vinculado/i)).toBeTruthy();
     unmountInicio();
     const { unmount: unmountSemana } = render(
       <MemoryRouter initialEntries={['/semana']}>
@@ -63,6 +68,7 @@ describe('FaixaModoExemplo (#62)', () => {
       </MemoryRouter>,
     );
     expect(screen.getByText(/Na Semana, experimente:/i)).toBeTruthy();
+    expect(screen.getByText(/visão unificada/i)).toBeTruthy();
     expect(screen.getByText(/carga diária/i)).toBeTruthy();
     unmountSemana();
 
@@ -72,6 +78,7 @@ describe('FaixaModoExemplo (#62)', () => {
       </MemoryRouter>,
     );
     expect(screen.getByText(/Em Hoje, experimente:/i)).toBeTruthy();
+    expect(screen.getByText(/visão unificada/i)).toBeTruthy();
     expect(screen.getByText(/replanejamento/i)).toBeTruthy();
     unmountHoje();
 
@@ -81,6 +88,7 @@ describe('FaixaModoExemplo (#62)', () => {
       </MemoryRouter>,
     );
     expect(screen.getByText(/Em Ajustes, experimente:/i)).toBeTruthy();
+    expect(screen.getByText(/tema/i)).toBeTruthy();
     expect(screen.getByText(/sobrecarga/i)).toBeTruthy();
   });
 
