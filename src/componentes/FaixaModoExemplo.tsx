@@ -20,7 +20,7 @@ function obterDicaParaRota(pathname: string): DicaTela {
     return {
       titulo: 'No Menu Inicial, experimente:',
       texto:
-        'explorar os dois mapas de exemplo (incluindo o submapa vinculado), criar um mapa com cor e ícone e alternar entre mapas pelo seletor no topo. Nada aqui altera seus mapas reais.',
+        'explorar os dois mapas de exemplo (incluindo o submapa vinculado), criar um mapa com cor e ícone, abrir um mapa e alternar entre eles pelo seletor no topo. Nada aqui altera seus mapas reais.',
     };
   }
 

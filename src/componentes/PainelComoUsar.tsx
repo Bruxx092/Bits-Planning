@@ -39,7 +39,7 @@ const PASSOS_ROTEIRO: readonly PassoRoteiro[] = [
     numero: 1,
     titulo: 'Mapas e links entre mapas',
     descricao:
-      'Organize vários mapas com cor e ícone na tela Mapas e alterne rápido pelo seletor no topo. Use Linkar mapa para criar portais de submapas com progresso derivado, abra por duplo clique ou pelo painel e volte pela trilha.',
+      'Organize vários mapas com cor e ícone na tela Mapas e alterne rápido pelo seletor no topo. Use Linkar mapa para criar portais de submapas com progresso derivado, abra por duplo clique, botão ou painel e volte pela trilha.',
     rota: '/',
     rotuloAtalho: 'Abrir Mapas',
     Icone: LayoutGrid,
@@ -49,7 +49,7 @@ const PASSOS_ROTEIRO: readonly PassoRoteiro[] = [
     numero: 2,
     titulo: 'Mapa, cores e modo Grafo',
     descricao:
-      'Monte sua estrutura de Meta → Objetivo → Tarefa com herança das 8 cores de categoria e progresso automático. Alterne entre Cards | Grafo para destacar vizinhos ao selecionar, usar Reorganizar grafo e operar pelo dock inferior no mobile.',
+      'Monte sua estrutura de Meta → Objetivo → Tarefa com herança das 8 cores de categoria e progresso automático. Alterne entre Cards | Grafo com paridade de ações, destaque vizinhos ao selecionar, use Reorganizar grafo e opere pelo dock inferior no mobile.',
     rota: '/mapa',
     rotuloAtalho: 'Abrir Mapa',
     Icone: IconeMapa,
@@ -59,7 +59,7 @@ const PASSOS_ROTEIRO: readonly PassoRoteiro[] = [
     numero: 3,
     titulo: 'Bloqueios, seleção em lote e desfazer',
     descricao:
-      'Conecte pré-requisitos para destravar etapas ao concluir. Use Shift + arrastar, Ctrl/Shift + clique ou Selecionar vários para editar, conectar, concluir ou excluir em lote — e use Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z ou os botões no topo para desfazer e refazer.',
+      'Conecte pré-requisitos para destravar etapas ao concluir. Use Shift + arrastar, Ctrl/Shift + clique ou Selecionar vários para priorizar, conectar/desconectar, concluir ou excluir em lote — e desfaça ou refaça ações e movimentos (no Mapa e no Grafo) com Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z ou os botões no topo.',
     rota: '/mapa',
     rotuloAtalho: 'Conectar no Mapa',
     Icone: Link2,
@@ -69,7 +69,7 @@ const PASSOS_ROTEIRO: readonly PassoRoteiro[] = [
     numero: 4,
     titulo: 'Tags e filtros',
     descricao:
-      'Crie tags com cor em objetivos e tarefas para cruzar frentes transversais; tarefas herdam as tags do objetivo pai. Combine filtros por mapa e por tags no Mapa, na Semana e em Hoje.',
+      'Crie tags com cor em objetivos e tarefas para cruzar frentes transversais; tarefas herdam as tags do objetivo pai. Filtre por tags no Mapa e combine filtros por mapa e por tags na Semana e em Hoje.',
     rota: '/mapa',
     rotuloAtalho: 'Filtrar no Mapa',
     Icone: IconeTag,

@@ -197,6 +197,30 @@ describe('App', () => {
         screen.getByText(/Frente de pesquisa e divulgação/i),
       ).toBeTruthy();
 
+      // Abre submapa vinculado pelo portal, valida trilha (breadcrumb) e retorna ao mapa principal (#98)
+      await user.click(
+        screen.getByRole('button', {
+          name: /Abrir mapa Pesquisa e divulgação \(exemplo\)/i,
+        }),
+      );
+      expect(screen.getByText('Entrevistar primeiros usuários')).toBeTruthy();
+      const trilha = screen.getByRole('navigation', {
+        name: /Trilha de navegação entre mapas/i,
+      });
+      await user.click(
+        within(trilha).getByRole('link', {
+          name: /Voltar para Projeto pessoal \(exemplo\)/i,
+        }),
+      );
+      expect(screen.getByText('Lançar projeto pessoal')).toBeTruthy();
+
+      // Alterna para o modo Grafo no cenário de exemplo (#75 + #98)
+      await user.click(screen.getByRole('button', { name: /^Grafo$/i }));
+      expect(
+        screen.getByRole('button', { name: /Reorganizar grafo/i }),
+      ).toBeTruthy();
+      await user.click(screen.getByRole('button', { name: /^Cards$/i }));
+
       // Navega para Semana e verifica dicas contextuais, tarefas dos dois mapas e foco
       const nav = screen.getByRole('navigation', {
         name: /Navegação principal/i,

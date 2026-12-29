@@ -9,7 +9,6 @@ import {
   Lock,
   Monitor,
   Moon,
-  Network,
   Redo2,
   RotateCcw,
   SlidersHorizontal,
@@ -19,6 +18,7 @@ import {
   Target,
   Undo2,
   Unlock,
+  Waypoints,
 } from 'lucide-react';
 import type { PreferenciaAnimacoes } from '../dominio/tipos';
 
@@ -136,7 +136,7 @@ function DemonstracaoMapaGrafo({
             Cards
           </span>
           <span className="inline-flex items-center gap-1 rounded-pill bg-fill-subtle px-2 py-[1px] text-[10px] font-semibold text-text">
-            <Network size={10} strokeWidth={1.5} />
+            <Waypoints size={10} strokeWidth={1.5} />
             Grafo
           </span>
         </div>
@@ -174,10 +174,8 @@ function DemonstracaoMapaGrafo({
 
           <div className="relative flex min-w-0 items-center justify-between gap-1 overflow-hidden rounded-[8px] border-[length:var(--hairline)] border-border bg-canvas py-1 pr-1.5 pl-2">
             <span className="absolute inset-y-0 left-0 w-[3px] bg-cat-indigo-icon" />
-            <span className="truncate text-[10px] font-medium text-text">
-              Tarefa 1
-            </span>
-            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-pill border border-done-border bg-done-bg px-1 py-[1px] text-[9px] font-medium text-done-text">
+            <span className="truncate text-[10px] text-text-2">Tarefa 1</span>
+            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-pill border border-done-border bg-done-bg px-1.5 py-[1px] text-[10px] font-medium text-done-text">
               <Check size={9} strokeWidth={1.5} className="text-done-icon" />
               Feita
             </span>
@@ -232,7 +230,11 @@ function DemonstracaoMapaGrafo({
               cy="30"
               r="11"
               fill="var(--focus-halo)"
-              className={animacaoAtiva ? 'animacao-demo-pulso' : undefined}
+              className={
+                animacaoAtiva
+                  ? 'origin-center [transform-box:fill-box] animacao-demo-pulso'
+                  : undefined
+              }
             />
             <circle
               cx="52"
@@ -349,7 +351,7 @@ function DemonstracaoTagsFiltros({
   return (
     <div aria-hidden="true" className="flex flex-col gap-2">
       {/* Mini barra de filtro por mapa + tags */}
-      <div className="flex flex-wrap items-center gap-1.5 rounded-pill border-[length:var(--hairline)] border-border bg-canvas px-2 py-1">
+      <div className="flex flex-wrap items-center gap-1.5 rounded-[10px] border-[length:var(--hairline)] border-border bg-canvas px-2 py-1">
         <span className="inline-flex items-center gap-1 rounded-pill bg-fill-subtle px-2 py-[1px] text-[10px] font-medium text-text">
           Todos os mapas
         </span>
