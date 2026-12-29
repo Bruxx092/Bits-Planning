@@ -4,6 +4,7 @@ import {
   CalendarCheck2,
   CalendarDays,
   Compass,
+  LayoutGrid,
   Link2,
   ListOrdered,
   LogOut,
@@ -34,61 +35,71 @@ interface PassoRoteiro {
 
 const PASSOS_ROTEIRO: readonly PassoRoteiro[] = [
   {
-    id: 'mapa-hierarquia',
+    id: 'mapas-links',
     numero: 1,
-    titulo: 'Mapa e hierarquia',
+    titulo: 'Mapas e links entre mapas',
     descricao:
-      'Monte sua estrutura de Meta → Objetivo → Tarefa no canvas, acompanhe o progresso automático e use Organizar tarefas ou recolha ramos quando quiser.',
+      'Organize vários mapas com cor e ícone na tela Mapas e alterne rápido pelo seletor no topo. Use Linkar mapa para criar portais de submapas com progresso derivado, abra por duplo clique ou pelo painel e volte pela trilha.',
+    rota: '/',
+    rotuloAtalho: 'Abrir Mapas',
+    Icone: LayoutGrid,
+  },
+  {
+    id: 'mapa-grafo',
+    numero: 2,
+    titulo: 'Mapa, cores e modo Grafo',
+    descricao:
+      'Monte sua estrutura de Meta → Objetivo → Tarefa com herança das 8 cores de categoria e progresso automático. Alterne entre Cards | Grafo para destacar vizinhos ao selecionar, usar Reorganizar grafo e operar pelo dock inferior no mobile.',
     rota: '/mapa',
     rotuloAtalho: 'Abrir Mapa',
     Icone: IconeMapa,
   },
   {
-    id: 'bloqueios-encadeamento',
-    numero: 2,
-    titulo: 'Bloqueios e encadeamento',
+    id: 'bloqueios-lote-desfazer',
+    numero: 3,
+    titulo: 'Bloqueios, seleção em lote e desfazer',
     descricao:
-      'Conecte um item ao próximo pelo ponto de ligação ou pelo painel lateral para marcar pré-requisitos. Ao concluir o primeiro, o bloqueio sai automaticamente.',
+      'Conecte pré-requisitos para destravar etapas ao concluir. Use Shift + arrastar, Ctrl/Shift + clique ou Selecionar vários para editar, conectar, concluir ou excluir em lote — e use Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z ou os botões no topo para desfazer e refazer.',
     rota: '/mapa',
     rotuloAtalho: 'Conectar no Mapa',
     Icone: Link2,
   },
   {
     id: 'tags-filtros',
-    numero: 3,
+    numero: 4,
     titulo: 'Tags e filtros',
     descricao:
-      'Crie tags com cor em objetivos e tarefas para organizar frentes transversais. Ao filtrar no Mapa, na Semana ou em Hoje, tarefas herdam as tags do objetivo pai.',
+      'Crie tags com cor em objetivos e tarefas para cruzar frentes transversais; tarefas herdam as tags do objetivo pai. Combine filtros por mapa e por tags no Mapa, na Semana e em Hoje.',
     rota: '/mapa',
     rotuloAtalho: 'Filtrar no Mapa',
     Icone: IconeTag,
   },
   {
     id: 'semana',
-    numero: 4,
-    titulo: 'Semana',
+    numero: 5,
+    titulo: 'Semana unificada',
     descricao:
-      'Tarefas com data planejada aparecem automaticamente na Semana. Acompanhe a carga de cada dia, mova tarefas e ajuste o foco da semana.',
+      'Veja juntas na Semana as tarefas planejadas de todos os mapas, filtre por mapa ou tags, acompanhe a carga diária global, mova entregas entre os dias e ajuste o foco da semana compartilhado.',
     rota: '/semana',
     rotuloAtalho: 'Abrir Semana',
     Icone: CalendarDays,
   },
   {
     id: 'hoje',
-    numero: 5,
-    titulo: 'Hoje',
+    numero: 6,
+    titulo: 'Hoje unificado',
     descricao:
-      'Em Hoje, siga a Próxima melhor tarefa explicada, use Replanejar em De dias anteriores e conclua uma tarefa para atualizar o progresso.',
+      'Em Hoje, siga a Próxima melhor tarefa explicada entre todos os mapas dentro da capacidade diária global, filtre por mapa ou tags e use Replanejar em De dias anteriores.',
     rota: '/hoje',
     rotuloAtalho: 'Abrir Hoje',
     Icone: CalendarCheck2,
   },
   {
     id: 'resumo-ajustes',
-    numero: 6,
-    titulo: 'Resumo e Ajustes',
+    numero: 7,
+    titulo: 'Resumo, Ajustes e tema',
     descricao:
-      'No Resumo do Mapa consulte o ranking de prioridade e as conquistas; em Ajustes defina capacidade diária, tema e animações.',
+      'No Resumo do Mapa consulte o ranking de prioridade e as conquistas. Em Ajustes defina capacidade diária global, tags, animações e o tema Automático, Claro ou Escuro.',
     rota: '/ajustes',
     rotuloAtalho: 'Abrir Ajustes',
     Icone: ListOrdered,
@@ -119,6 +130,7 @@ export function PainelComoUsar({
     preferenciaAnimacoes,
     prefereMovimentoReduzido,
   );
+  const totalPassos = PASSOS_ROTEIRO.length;
 
   return (
     <PainelLateral
@@ -162,8 +174,8 @@ export function PainelComoUsar({
 
           <p className="text-xs leading-relaxed text-text-2">
             {modoExemplo
-              ? 'Você está explorando um canvas pronto em memória. Suas alterações aqui não modificam nem apagam seus dados reais.'
-              : 'Carregue um canvas já montado com meta, objetivos, tags, bloqueios, tarefas e conquista para testar todas as telas sem alterar seus dados reais.'}
+              ? 'Você está explorando um cenário pronto com dois mapas em memória. Suas alterações aqui não modificam nem apagam seus dados reais.'
+              : 'Carregue um cenário pronto com dois mapas conectados por Linkar mapa, objetivos coloridos, tags, bloqueios, tarefas e conquista para testar Grafo, trilha e visão unificada sem alterar seus dados reais.'}
           </p>
 
           {modoExemplo ? (
@@ -220,11 +232,13 @@ export function PainelComoUsar({
             >
               Roteiro rápido
             </h3>
-            <span className="text-xs text-text-2 tabular-nums">6 passos</span>
+            <span className="text-xs text-text-2 tabular-nums">
+              {totalPassos} passos
+            </span>
           </div>
 
           <ol
-            aria-label="Roteiro rápido em 6 passos"
+            aria-label={`Roteiro rápido em ${totalPassos} passos`}
             className="flex flex-col gap-3"
           >
             {PASSOS_ROTEIRO.map(
@@ -288,8 +302,9 @@ export function PainelComoUsar({
         </section>
 
         <p className="text-xs leading-relaxed text-text-2">
-          Prefere começar do zero? Feche este guia e crie seu primeiro objetivo
-          no Mapa. Seus dados ficam salvos apenas neste navegador.
+          Prefere começar do zero? Feche este guia e crie um mapa em Mapas ou
+          adicione seu primeiro objetivo. Seus dados ficam salvos apenas neste
+          navegador.
         </p>
       </div>
     </PainelLateral>
