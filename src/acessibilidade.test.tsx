@@ -533,7 +533,7 @@ describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
     }
   });
 
-  it('integra atalhos de navegação e preferência de animações nas demonstrações visuais do Como usar (#67)', async () => {
+  it('integra atalhos de navegação e preferência de animações nas demonstrações visuais do Como usar (#67 e #98)', async () => {
     const user = userEvent.setup();
     window.localStorage.setItem(
       ambiente.storageKey,
@@ -556,12 +556,28 @@ describe('Qualidade, acessibilidade do canvas e 380px (#15)', () => {
 
     const painel = screen.getByRole('complementary', { name: /Como usar/i });
     const demonstracoes = within(painel).getAllByRole('img');
-    expect(demonstracoes).toHaveLength(6);
+    expect(demonstracoes).toHaveLength(7);
     for (const demo of demonstracoes) {
       expect(demo.getAttribute('data-animacao')).toBe('reduzida');
     }
 
-    const botaoAbrirHoje = within(painel).getByRole('button', {
+    const botaoAbrirMapas = within(painel).getByRole('button', {
+      name: /Abrir Mapas/i,
+    });
+    expect(temAlvoMinimo44px(botaoAbrirMapas)).toBe(true);
+    await user.click(botaoAbrirMapas);
+
+    expect(
+      screen.queryByRole('complementary', { name: /Como usar/i }),
+    ).toBeNull();
+    expect(window.location.hash).toBe('#/');
+    expect(document.activeElement).toBe(gatilhoComoUsar);
+
+    await user.click(gatilhoComoUsar);
+    const painelReaberto = screen.getByRole('complementary', {
+      name: /Como usar/i,
+    });
+    const botaoAbrirHoje = within(painelReaberto).getByRole('button', {
       name: /Abrir Hoje/i,
     });
     expect(temAlvoMinimo44px(botaoAbrirHoje)).toBe(true);

@@ -8,17 +8,31 @@ import {
   tarefaEstaBloqueada,
   temEncadeamentoInternoNoObjetivo,
 } from './dependencias';
-import { criarEstadoExemplo, ID_MAPA_EXEMPLO } from './exemplo';
+import {
+  criarEstadoExemplo,
+  ID_MAPA_EXEMPLO,
+  ID_SUBMAPA_EXEMPLO,
+} from './exemplo';
 import { progressoAgregado } from './hierarquia';
 import { validarLink } from './links';
+import {
+  calcularResumoBaseMapa,
+  chaveNoLinkMapa,
+  mapaAlcanca,
+  podeVincularMapa,
+} from './linksMapas';
 import { chaveNoObjetivo, chaveNoTarefa, organizarPorDia } from './mapa';
-import { obterConteudoMapaAtivo } from './mapas';
+import { obterConteudoMapaAtivo, obterMapaPorId } from './mapas';
 import {
   alocarTarefasDoDia,
   escolherProximaMelhorTarefa,
   ordenarTarefasDeHojePorPrioridade,
 } from './prioridade';
 import { listarTarefasAtrasadas, listarTarefasDeHoje } from './tarefas';
+import {
+  montarDadosHojeMultimapa,
+  montarDadosSemanaMultimapa,
+} from './visaoMultimapa';
 
 describe('criarEstadoExemplo (#62)', () => {
   it('gera um EstadoApp (versao: 1) puro e determinístico cobrindo hierarquia, bloqueios, encadeamento, datas relativas, marco e tarefa solta', () => {
@@ -26,7 +40,7 @@ describe('criarEstadoExemplo (#62)', () => {
     const estado = criarEstadoExemplo(hoje);
 
     expect(estado.versao).toBe(1);
-    expect(estado.mapas).toHaveLength(1);
+    expect(estado.mapas).toHaveLength(2);
     expect(estado.mapaAtivoId).toBe(ID_MAPA_EXEMPLO);
     expect('nodes' in estado).toBe(false);
     expect('edges' in estado).toBe(false);
@@ -160,10 +174,11 @@ describe('criarEstadoExemplo (#62)', () => {
     expect(tarefasSoltas[0].status).toBe('pendente');
     expect(tarefasSoltas[0].dataPlanejada).toBeNull();
 
-    // Posições organizadas via organizarPorDia para todos os nós
+    // Posições organizadas via organizarPorDia para todos os nós (incluindo links de mapas)
     const posicoesEsperadas = organizarPorDia({
       objetivos: conteudo.objetivos,
       tarefas: conteudo.tarefas,
+      linksMapas: conteudo.linksMapas,
     });
     expect(conteudo.mapa.posicoes).toEqual(posicoesEsperadas);
     for (const obj of conteudo.objetivos) {
@@ -171,6 +186,9 @@ describe('criarEstadoExemplo (#62)', () => {
     }
     for (const tar of conteudo.tarefas) {
       expect(conteudo.mapa.posicoes[chaveNoTarefa(tar.id)]).toBeDefined();
+    }
+    for (const link of conteudo.linksMapas) {
+      expect(conteudo.mapa.posicoes[chaveNoLinkMapa(link.id)]).toBeDefined();
     }
   });
 
@@ -247,5 +265,96 @@ describe('criarEstadoExemplo (#62)', () => {
         metaPai.cor,
       );
     }
+  });
+
+  it('inclui submapa vinculado via Linkar mapa sem ciclos e alimenta visão unificada de Hoje e Semana (#98)', () => {
+    const hoje = '2026-12-08';
+    const estado = criarEstadoExemplo(hoje);
+
+    const mapaPrincipal = obterMapaPorId(estado.mapas, ID_MAPA_EXEMPLO);
+    const submapa = obterMapaPorId(estado.mapas, ID_SUBMAPA_EXEMPLO);
+    expect(mapaPrincipal).not.toBeNull();
+    expect(submapa).not.toBeNull();
+    expect(submapa!.cor).not.toBe(mapaPrincipal!.cor);
+    expect(submapa!.icone).not.toBeNull();
+
+    // Link do mapa principal para o submapa sob a meta pai, sem ciclos
+    expect(mapaPrincipal!.linksMapas).toHaveLength(1);
+    const link = mapaPrincipal!.linksMapas[0];
+    expect(link.mapaDestinoId).toBe(ID_SUBMAPA_EXEMPLO);
+    expect(link.objetivoId).not.toBeNull();
+    expect(
+      mapaPrincipal!.objetivos.some((obj) => obj.id === link.objetivoId),
+    ).toBe(true);
+    expect(mapaAlcanca(estado.mapas, ID_MAPA_EXEMPLO, ID_SUBMAPA_EXEMPLO)).toBe(
+      true,
+    );
+    expect(mapaAlcanca(estado.mapas, ID_SUBMAPA_EXEMPLO, ID_MAPA_EXEMPLO)).toBe(
+      false,
+    );
+    expect(
+      podeVincularMapa(
+        estado.mapas,
+        ID_MAPA_EXEMPLO,
+        ID_SUBMAPA_EXEMPLO,
+        { objetivoId: link.objetivoId, ignorarLinkId: link.id },
+      ),
+    ).toEqual({ ok: true });
+
+    // Submapa tem progresso derivado positivo (1 concluída, 2 pendentes) e posições organizadas
+    const resumoSubmapa = calcularResumoBaseMapa(submapa!);
+    expect(resumoSubmapa.totalObjetivos).toBe(1);
+    expect(resumoSubmapa.totalTarefas).toBe(3);
+    expect(resumoSubmapa.tarefasConcluidas).toBe(1);
+    expect(resumoSubmapa.tarefasPendentes).toBe(2);
+    expect(resumoSubmapa.percentual).toBe(33);
+    expect(submapa!.mapa.posicoes).toEqual(
+      organizarPorDia({
+        objetivos: submapa!.objetivos,
+        tarefas: submapa!.tarefas,
+      }),
+    );
+
+    // Visão unificada de Hoje e Semana recebe tarefas dos dois mapas e exibe origem
+    const hojeUnificado = montarDadosHojeMultimapa({
+      mapas: estado.mapas,
+      mapaFiltroId: null,
+      filtroTagIds: [],
+      hoje,
+      capacidadeDiaria: estado.configuracoes.limiteDiarioTarefas,
+    });
+    expect(hojeUnificado.exibirOrigemMapa).toBe(true);
+    expect(hojeUnificado.tarefasDeHoje).toHaveLength(3);
+    const mapasEmHoje = new Set(
+      hojeUnificado.tarefasDeHoje.map(
+        (tarefa) => hojeUnificado.mapaPorTarefaId.get(tarefa.id)?.id,
+      ),
+    );
+    expect(mapasEmHoje.has(ID_MAPA_EXEMPLO)).toBe(true);
+    expect(mapasEmHoje.has(ID_SUBMAPA_EXEMPLO)).toBe(true);
+    expect(hojeUnificado.proximaMelhor?.tarefa.titulo).toBe(
+      'Definir escopo da primeira versão',
+    );
+
+    const semanaUnificada = montarDadosSemanaMultimapa({
+      mapas: estado.mapas,
+      focosSemanais: estado.focosSemanais,
+      mapaFiltroId: null,
+      filtroTagIds: [],
+      dataReferencia: hoje,
+      hoje,
+      limiteDiario: estado.configuracoes.limiteDiarioTarefas,
+    });
+    expect(semanaUnificada.exibirOrigemMapa).toBe(true);
+    const tarefasNaSemana = semanaUnificada.colunasComResumo.flatMap(
+      (c) => c.tarefasVisiveis,
+    );
+    const mapasNaSemana = new Set(
+      tarefasNaSemana.map(
+        (tarefa) => semanaUnificada.mapaPorTarefaId.get(tarefa.id)?.id,
+      ),
+    );
+    expect(mapasNaSemana.has(ID_MAPA_EXEMPLO)).toBe(true);
+    expect(mapasNaSemana.has(ID_SUBMAPA_EXEMPLO)).toBe(true);
   });
 });

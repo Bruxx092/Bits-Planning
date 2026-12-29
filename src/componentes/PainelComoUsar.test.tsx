@@ -69,8 +69,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('PainelComoUsar (#62 e #67)', () => {
-  it('abre com foco inicial, lista o roteiro em 6 passos e devolve o foco ao gatilho ao fechar com Escape', async () => {
+describe('PainelComoUsar (#62, #67 e #98)', () => {
+  it('abre com foco inicial, lista o roteiro em 7 passos cobrindo as novas features e devolve o foco ao gatilho ao fechar com Escape', async () => {
     const user = userEvent.setup();
     render(<CenarioComoUsar />);
 
@@ -84,16 +84,32 @@ describe('PainelComoUsar (#62 e #67)', () => {
     );
 
     const listaPassos = within(painel).getByRole('list', {
-      name: /Roteiro rápido/i,
+      name: /Roteiro rápido em 7 passos/i,
     });
     const itens = within(listaPassos).getAllByRole('listitem');
-    expect(itens).toHaveLength(6);
-    expect(painel.textContent).toMatch(/Mapa e hierarquia/i);
-    expect(painel.textContent).toMatch(/Bloqueios e encadeamento/i);
+    expect(itens).toHaveLength(7);
+    expect(painel.textContent).toMatch(/7 passos/i);
+
+    // Títulos dos 7 passos
+    expect(painel.textContent).toMatch(/Mapas e links entre mapas/i);
+    expect(painel.textContent).toMatch(/Mapa, cores e modo Grafo/i);
+    expect(painel.textContent).toMatch(/Bloqueios, seleção em lote e desfazer/i);
     expect(painel.textContent).toMatch(/Tags e filtros/i);
-    expect(painel.textContent).toMatch(/Semana/i);
-    expect(painel.textContent).toMatch(/Hoje/i);
-    expect(painel.textContent).toMatch(/Resumo e Ajustes/i);
+    expect(painel.textContent).toMatch(/Semana unificada/i);
+    expect(painel.textContent).toMatch(/Hoje unificado/i);
+    expect(painel.textContent).toMatch(/Resumo, Ajustes e tema/i);
+
+    // Cobertura explícita das features adicionadas desde #67 (#98)
+    expect(painel.textContent).toMatch(/Linkar mapa/i);
+    expect(painel.textContent).toMatch(/trilha/i);
+    expect(painel.textContent).toMatch(/Cards\s*\|\s*Grafo/i);
+    expect(painel.textContent).toMatch(/Reorganizar grafo/i);
+    expect(painel.textContent).toMatch(/Selecionar vários/i);
+    expect(painel.textContent).toMatch(/Shift \+ arrastar/i);
+    expect(painel.textContent).toMatch(/Ctrl\+Z/i);
+    expect(painel.textContent).toMatch(/Ctrl\+Y/i);
+    expect(painel.textContent).toMatch(/Automático, Claro ou Escuro/i);
+    expect(painel.textContent).toMatch(/dock inferior/i);
 
     await user.keyboard('{Escape}');
     expect(
@@ -168,7 +184,7 @@ describe('PainelComoUsar (#62 e #67)', () => {
     expect(aoSair).toHaveBeenCalledTimes(1);
   });
 
-  it('exibe uma demonstração visual acessível em cada um dos 6 passos sem depender de nomes do modo exemplo', async () => {
+  it('exibe uma demonstração visual acessível em cada um dos 7 passos sem depender de nomes do modo exemplo', async () => {
     const user = userEvent.setup();
     render(<CenarioComoUsar modoExemplo={false} />);
 
@@ -177,12 +193,14 @@ describe('PainelComoUsar (#62 e #67)', () => {
 
     expect(painel.textContent).not.toMatch(/Validar protótipo/i);
     expect(painel.textContent).not.toMatch(/Publicar primeira versão/i);
+    expect(painel.textContent).not.toMatch(/Pesquisa e divulgação/i);
+    expect(painel.textContent).not.toMatch(/Entrevistar primeiros usuários/i);
 
     const listaPassos = within(painel).getByRole('list', {
       name: /Roteiro rápido/i,
     });
     const itens = within(listaPassos).getAllByRole('listitem');
-    expect(itens).toHaveLength(6);
+    expect(itens).toHaveLength(7);
 
     for (const item of itens) {
       const demonstracao = within(item).getByRole('img');
@@ -191,10 +209,15 @@ describe('PainelComoUsar (#62 e #67)', () => {
     }
 
     expect(
-      within(painel).getByRole('img', { name: /Meta.*Objetivo.*Tarefa/i }),
+      within(painel).getByRole('img', { name: /múltiplos mapas.*Linkar mapa/i }),
     ).toBeTruthy();
     expect(
-      within(painel).getByRole('img', { name: /bloqueio/i }),
+      within(painel).getByRole('img', { name: /Meta.*Objetivo.*Tarefa.*Grafo/i }),
+    ).toBeTruthy();
+    expect(
+      within(painel).getByRole('img', {
+        name: /bloqueio.*seleção em lote.*desfazer/i,
+      }),
     ).toBeTruthy();
     expect(
       within(painel).getByRole('img', { name: /tags e filtros/i }),
@@ -206,7 +229,7 @@ describe('PainelComoUsar (#62 e #67)', () => {
       within(painel).getByRole('img', { name: /Próxima melhor tarefa/i }),
     ).toBeTruthy();
     expect(
-      within(painel).getByRole('img', { name: /Resumo.*Ajustes/i }),
+      within(painel).getByRole('img', { name: /Resumo.*Ajustes.*tema/i }),
     ).toBeTruthy();
 
     // Garante que não há cores hexadecimais hardcoded em atributos inline
@@ -253,7 +276,8 @@ describe('PainelComoUsar (#62 e #67)', () => {
       readonly nome: RegExp;
       readonly rota: RotaGuiaComoUsar;
     }> = [
-      { nome: /Abrir Mapa/i, rota: '/mapa' },
+      { nome: /Abrir Mapas/i, rota: '/' },
+      { nome: /Abrir Mapa$/i, rota: '/mapa' },
       { nome: /Conectar no Mapa/i, rota: '/mapa' },
       { nome: /Filtrar no Mapa/i, rota: '/mapa' },
       { nome: /Abrir Semana/i, rota: '/semana' },

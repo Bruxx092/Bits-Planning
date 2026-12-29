@@ -186,15 +186,42 @@ describe('App', () => {
       expect(temAlvoMinimo44px(botaoResetar)).toBe(true);
       expect(temAlvoMinimo44px(botaoSair)).toBe(true);
 
-      // Mapa exibe cenário de exemplo, não o objetivo real
+      // Mapa exibe cenário de exemplo (incluindo portal para submapa), não o objetivo real
       expect(screen.queryByText('Meu objetivo real')).toBeNull();
       expect(screen.getByText('Lançar projeto pessoal')).toBeTruthy();
       expect(screen.getByText('Validar protótipo')).toBeTruthy();
       expect(screen.getByText('Publicar primeira versão')).toBeTruthy();
       expect(screen.getByText('Ler livro de hábitos')).toBeTruthy();
       expect(screen.getByText('Separar referências visuais')).toBeTruthy();
+      expect(
+        screen.getByText(/Frente de pesquisa e divulgação/i),
+      ).toBeTruthy();
 
-      // Navega para Semana e verifica dicas contextuais, tarefas e foco
+      // Abre submapa vinculado pelo portal, valida trilha (breadcrumb) e retorna ao mapa principal (#98)
+      await user.click(
+        screen.getByRole('button', {
+          name: /Abrir mapa Pesquisa e divulgação \(exemplo\)/i,
+        }),
+      );
+      expect(screen.getByText('Entrevistar primeiros usuários')).toBeTruthy();
+      const trilha = screen.getByRole('navigation', {
+        name: /Trilha de navegação entre mapas/i,
+      });
+      await user.click(
+        within(trilha).getByRole('link', {
+          name: /Voltar para Projeto pessoal \(exemplo\)/i,
+        }),
+      );
+      expect(screen.getByText('Lançar projeto pessoal')).toBeTruthy();
+
+      // Alterna para o modo Grafo no cenário de exemplo (#75 + #98)
+      await user.click(screen.getByRole('button', { name: /^Grafo$/i }));
+      expect(
+        screen.getByRole('button', { name: /Reorganizar grafo/i }),
+      ).toBeTruthy();
+      await user.click(screen.getByRole('button', { name: /^Cards$/i }));
+
+      // Navega para Semana e verifica dicas contextuais, tarefas dos dois mapas e foco
       const nav = screen.getByRole('navigation', {
         name: /Navegação principal/i,
       });
@@ -203,20 +230,26 @@ describe('App', () => {
       expect(
         screen.getAllByText(/Definir escopo da primeira versão/i).length,
       ).toBeGreaterThanOrEqual(1);
+      expect(
+        screen.getAllByText(/Convidar 3 pessoas para teste/i).length,
+      ).toBeGreaterThanOrEqual(1);
 
-      // Navega para Hoje, verifica dicas contextuais, Próxima melhor tarefa e De dias anteriores
+      // Navega para Hoje, verifica visão unificada dos 2 mapas, Próxima melhor tarefa e De dias anteriores
       await user.click(within(nav).getByRole('link', { name: /Hoje/i }));
       expect(faixa.textContent).toMatch(/Em Hoje, experimente:/i);
-      expect(screen.getByText(/Próxima melhor tarefa/i)).toBeTruthy();
+      expect(
+        screen.getByRole('heading', { name: /Próxima melhor tarefa/i }),
+      ).toBeTruthy();
       expect(screen.getByText(/De dias anteriores/i)).toBeTruthy();
       expect(screen.getByText(/Capítulo 2 — Gatilhos diários/i)).toBeTruthy();
+      expect(screen.getByText(/Convidar 3 pessoas para teste/i)).toBeTruthy();
 
       await user.click(
         screen.getByRole('button', {
           name: /Concluir sugestão: Definir escopo da primeira versão/i,
         }),
       );
-      expect(screen.getByText(/^1 de 2$/i)).toBeTruthy();
+      expect(screen.getByText(/^1 de 3$/i)).toBeTruthy();
 
       await user.click(screen.getByRole('button', { name: /^Replanejar$/i }));
       expect(screen.queryByText(/De dias anteriores/i)).toBeNull();
@@ -245,7 +278,7 @@ describe('App', () => {
       ).toBe('6');
 
       await user.click(within(nav).getByRole('link', { name: /Hoje/i }));
-      expect(screen.getByText(/0 de 2/i)).toBeTruthy();
+      expect(screen.getByText(/0 de 3/i)).toBeTruthy();
       expect(screen.getByText(/De dias anteriores/i)).toBeTruthy();
 
       // Nenhuma escrita no localStorage durante todo o modo exemplo

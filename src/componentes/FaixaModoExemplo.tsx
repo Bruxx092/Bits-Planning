@@ -20,7 +20,7 @@ function obterDicaParaRota(pathname: string): DicaTela {
     return {
       titulo: 'No Menu Inicial, experimente:',
       texto:
-        'criar um mapa de teste com cor, renomear, abrir o mapa de exemplo e alternar entre mapas pelo seletor no topo. Nada aqui altera seus mapas reais.',
+        'explorar os dois mapas de exemplo (incluindo o submapa vinculado), criar um mapa com cor e ícone, abrir um mapa e alternar entre eles pelo seletor no topo. Nada aqui altera seus mapas reais.',
     };
   }
 
@@ -28,7 +28,7 @@ function obterDicaParaRota(pathname: string): DicaTela {
     return {
       titulo: 'Na Semana, experimente:',
       texto:
-        'mover tarefas entre os dias (arrastando ou pelo seletor) acompanhando a carga diária, alternar o foco semanal entre automático e manual e abrir os detalhes de uma tarefa.',
+        'filtrar por mapa ou tags na visão unificada, mover tarefas entre os dias acompanhando a carga diária global, alternar o foco semanal compartilhado e abrir os detalhes de uma tarefa.',
     };
   }
 
@@ -36,7 +36,7 @@ function obterDicaParaRota(pathname: string): DicaTela {
     return {
       titulo: 'Em Hoje, experimente:',
       texto:
-        'concluir a sugestão principal para ver progresso e celebração, e usar o replanejamento das tarefas atrasadas para redistribuí-las a partir de hoje.',
+        'filtrar por mapa ou tags na visão unificada, concluir a Próxima melhor tarefa para ver progresso e celebração, e usar o replanejamento das tarefas atrasadas para redistribuí-las a partir de hoje.',
     };
   }
 
@@ -44,14 +44,14 @@ function obterDicaParaRota(pathname: string): DicaTela {
     return {
       titulo: 'Em Ajustes, experimente:',
       texto:
-        'reduzir a capacidade diária (por exemplo, para 1) e voltar a Hoje ou ao Resumo para ver o aviso de sobrecarga, e alternar os níveis de animação.',
+        'reduzir a capacidade diária global (por exemplo, para 2) e voltar a Hoje ou ao Resumo para ver o aviso de sobrecarga, escolher o tema (Automático, Claro ou Escuro) e alternar os níveis de animação.',
     };
   }
 
   return {
     titulo: 'No Mapa, experimente:',
     texto:
-      'arrastar nós e usar Organizar tarefas, filtrar por tags no topo, recolher ramos na meta, concluir a 1ª etapa encadeada para destravar as próximas e o objetivo bloqueado, vincular a tarefa solta a um objetivo e abrir Resumo para ver prioridade e conquistas.',
+      'alternar entre Cards e Grafo, usar Organizar tarefas ou Reorganizar grafo, abrir o portal Linkar mapa e voltar pela trilha, testar Selecionar vários em lote e Desfazer/Refazer (Ctrl+Z / Ctrl+Y), filtrar por tags, concluir a 1ª etapa encadeada e vincular a tarefa solta.',
   };
 }
 
